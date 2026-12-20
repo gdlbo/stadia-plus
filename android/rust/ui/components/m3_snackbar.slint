@@ -1,0 +1,60 @@
+import { M3Theme, M3Shape, M3Motion, M3Body } from "../theme.slint";
+import { M3Button, ButtonVariant } from "m3_button.slint";
+
+export component M3Snackbar inherits Rectangle {
+    out property <bool> showing;
+    private property <string> message;
+    accessible-role: region;
+    accessible-label: root.message;
+    accessible-live-region: polite;
+
+    public function show-message(value: string) {
+        expiry.running = false;
+        root.message = value;
+        root.showing = true;
+        expiry.running = true;
+    }
+
+    preferred-width: content.preferred-width;
+    height: max(52px, content.preferred-height);
+    visible: root.opacity > 0;
+    opacity: root.showing ? 1 : 0;
+    border-radius: M3Shape.radius-md;
+    background: M3Theme.surface-container-high;
+    animate opacity, background { duration: M3Motion.standard; easing: ease-out; }
+
+    expiry := Timer {
+        interval: 4s;
+        running: false;
+        triggered => {
+            self.running = false;
+            root.showing = false;
+        }
+    }
+
+    content := HorizontalLayout {
+        padding-left: 16px;
+        padding-right: 8px;
+        padding-top: 6px;
+        padding-bottom: 6px;
+        spacing: 12px;
+        M3Body {
+            text: root.message;
+            color: M3Theme.on-surface;
+            vertical-alignment: center;
+            min-width: 0px;
+            wrap: word-wrap;
+        }
+        M3Button {
+            height: self.control-height;
+            y: (parent.height - self.height) / 2;
+            label: "Dismiss";
+            variant: ButtonVariant.text;
+            enabled: root.showing;
+            clicked => {
+                expiry.running = false;
+                root.showing = false;
+            }
+        }
+    }
+}

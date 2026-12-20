@@ -1,0 +1,61 @@
+"""Exercise the production factory-reset case and main-loop center update."""
+from pathlib import Path
+import subprocess
+import tempfile
+
+here = Path(__file__).resolve().parent
+source = (here / "main.c").read_text(encoding="utf-8")
+start = source.index("    case 0x06u: { /* RESET_DEFAULTS */")
+case = source[start:source.index("    case 0x0Au:", start)]
+start = source.index("        if(g_a20_reset_centers) {")
+hook = source[start:source.index("\n#endif\n        hall_probe_poll();", start)]
+test = r'''
+#include <stdint.h>
+#include <assert.h>
+#define STADIA_A20 1
+#define PROFILE_SWITCH 0
+#define PROFILE_STADIA 2
+typedef struct { uint8_t btn_right,btn_shared,btn_left; uint16_t lx,ly,rx,ry,lt,rt; } pro_input_t;
+#include "a20_tuning.h"
+static uint8_t g_led_level=4,g_req_led_level,g_stick_center_calibrated;
+static uint8_t g_stick_calibrating,g_a20_cal_request,g_a20_reset_centers;
+static uint16_t g_stick_center_cal[4],g_a20_adc_baseline[4];
+static int g_hid_profile_req,erase_result; static uint8_t status;
+static int nvm_erase_sector(void){return erase_result;}
+static void hid_cfg_reply(uint8_t op,const uint8_t *data,uint8_t len,uint8_t s)
+{(void)op;(void)data;(void)len;status=s;}
+static void reset_command(void){uint8_t op=6;switch(op){
+''' + case + r'''
+}}
+static void main_iteration(uint16_t idle_sticks[6]) {
+    uint32_t calibration_chord_at=9,last_led_state=0;
+''' + hook + r'''
+    (void)calibration_chord_at;(void)last_led_state;
+}
+int main(void){
+    uint16_t idle[6]={100,200,300,400,500,600};
+    a20_capture_baseline(g_a20_adc_baseline,idle);
+    for(unsigned i=0;i<4;i++) g_stick_center_cal[i]=(uint16_t)(2000+i);
+    g_stick_center_calibrated=1;
+    a20_restore_centers(idle,g_stick_center_cal,1); /* loaded calibration */
+    g_stick_calibrating=1;g_a20_cal_request=1;erase_result=-1;
+    reset_command();main_iteration(idle);
+    assert(status==5 && idle[0]==2000 && g_stick_center_calibrated && g_stick_calibrating);
+    erase_result=0;reset_command();main_iteration(idle);
+    assert(status==0 && !g_stick_center_calibrated && !g_stick_calibrating && !g_a20_cal_request);
+    assert(idle[0]==100 && idle[3]==400 && idle[4]==500 && g_stick_center_cal[2]==300);
+    uint16_t wake[6]={111,222,333,444,555,666};
+    a20_capture_baseline(g_a20_adc_baseline,wake); /* fresh STOP-wake baseline */
+    for(unsigned i=0;i<4;i++)g_stick_center_cal[i]=(uint16_t)(1800+i);
+    g_stick_center_calibrated=1;a20_restore_centers(wake,g_stick_center_cal,1);
+    reset_command();main_iteration(wake);
+    assert(wake[0]==111 && wake[2]==333 && g_stick_center_cal[3]==444 && wake[4]==555);
+    return 0;
+}
+'''
+with tempfile.TemporaryDirectory() as d:
+    c, exe = Path(d) / "reset.c", Path(d) / "reset"
+    c.write_text(test, encoding="utf-8")
+    subprocess.run(["cc", "-std=c11", "-Wall", "-Wextra", "-Wno-unused-function", "-I", str(here), str(c), "-o", str(exe)], check=True)
+    subprocess.run([str(exe)], check=True)
+print("A20 factory reset baseline restoration passed")

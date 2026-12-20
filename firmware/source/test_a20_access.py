@@ -1,0 +1,81 @@
+"""Host-test the production A20 command gates using mocked connection state."""
+from pathlib import Path
+import subprocess
+import tempfile
+
+here = Path(__file__).resolve().parent
+src = (here / "main.c").read_text(encoding="utf-8")
+start = src.index("static int a20_cfg_ble_paired(void)")
+helpers = src[start:src.index("\n#endif", src.index("static int a20_has_pending_changes(void)", start))]
+
+def case(op, next_op):
+    start = src.index(f"    case 0x{op}u:")
+    return src[start:src.index(f"    case 0x{next_op}u:", start)]
+
+cases = case("21", "22") + case("22", "23") + case("24", "25")
+start = src.index("    case 0x25u:")
+cases += src[start:src.index("\n#endif", start)]
+start = src.index("    case 0x05u: { /* SAVE */")
+cases += src[start:src.index("    case 0x06u:", start)]
+test = r'''
+#include <stdint.h>
+#include <assert.h>
+#include <string.h>
+#define STADIA_A20 1
+#define STADIA_BLE_PROFILE 1
+#define PROFILE_SWITCH 0
+typedef struct { uint8_t btn_right,btn_shared,btn_left; uint16_t lx,ly,rx,ry,lt,rt; } pro_input_t;
+#include "a20_tuning.h"
+static struct { uint8_t connected,encrypted,type,peer[6],cfg_retained_bond; } g_ble;
+static struct { uint8_t valid,type,peer[6]; } g_ble_bonds[4];
+static int ble_equal(const uint8_t *a,const uint8_t *b,unsigned n){return !memcmp(a,b,n);}
+static uint8_t g_led_level=4,g_stick_center_calibrated,g_hid_cfg_from_ble;
+static uint16_t g_stick_center_cal[4];
+''' + helpers + r'''
+static uint8_t g_a20_cal_request,g_stick_calibrating,g_req_led_level;
+static unsigned g_rumble_wdog, calls, saves, commits; static uint8_t result;
+static void hid_cfg_reply(uint8_t op,const uint8_t *data,uint8_t len,uint8_t status)
+{ (void)op;(void)data;(void)len;result=status; }
+static void bt_set_rumble(uint8_t l,uint8_t r){ (void)l;(void)r;calls++;g_rumble_wdog=1; }
+static int nvm_save(void){saves++;return 0;}
+static int nvm_save_a20_user(void){commits++;return 0;}
+static void command(uint8_t op,uint8_t n,uint8_t x,uint8_t y) {
+    uint8_t c[64]={0}; c[3]=x;c[4]=y; result=0xee;
+    switch(op) {
+''' + cases + r'''
+    default: assert(0);
+    }
+}
+int main(void) {
+    g_hid_cfg_from_ble=1; g_ble.connected=1;
+    command(0x21,0,0,0); assert(result==0); /* unpaired read */
+    command(0x22,2,1,10); assert(result==7 && g_a20_tuning[1]==0);
+    command(0x24,0,0,0); assert(result==7 && !g_a20_cal_request);
+    command(0x25,1,0,0); assert(result==7 && !calls);
+    command(0x05,0,0,0); assert(result==0 && saves==1 && !commits);
+    g_led_level=3; command(0x05,0,0,0); assert(result==7 && saves==1 && !commits);
+    g_led_level=4; g_a20_tuning[1]=3; command(0x05,0,0,0); assert(result==7);
+    g_a20_tuning[1]=0; g_stick_center_calibrated=1;
+    command(0x05,0,0,0); assert(result==7); g_stick_center_calibrated=0;
+    g_ble.encrypted=1; command(0x22,2,1,10); assert(result==7); /* no bond */
+    g_ble_bonds[0].valid=1; g_ble_bonds[0].peer[0]=1;
+    command(0x22,2,1,10); assert(result==7); /* wrong peer */
+    g_ble.cfg_retained_bond=1; command(0x22,2,1,10); assert(result==7); /* not confirmed */
+    g_ble.cfg_retained_bond=2; command(0x22,2,1,10); assert(result==0); /* rotated address */
+    g_ble.encrypted=0; command(0x22,2,1,11); assert(result==7);
+    g_ble.encrypted=1; g_ble.cfg_retained_bond=0;
+    g_ble_bonds[0].peer[0]=0; command(0x22,2,1,10); assert(result==0 && g_a20_tuning[1]==10);
+    command(0x05,0,0,0); assert(result==0 && commits==1);
+    command(0x24,0,0,0); assert(result==0 && g_a20_cal_request);
+    command(0x25,1,1,0); assert(result==0 && calls==1 && g_rumble_wdog==3000);
+    g_ble.connected=0; command(0x22,2,1,11); assert(result==7);
+    g_hid_cfg_from_ble=0; command(0x22,2,1,11); assert(result==0); /* USB */
+    return 0;
+}
+'''
+with tempfile.TemporaryDirectory() as d:
+    c, exe = Path(d) / "access.c", Path(d) / "access"
+    c.write_text(test, encoding="utf-8")
+    subprocess.run(["cc", "-std=c11", "-Wall", "-Wextra", "-Wno-unused-function", "-I", str(here), str(c), "-o", str(exe)], check=True)
+    subprocess.run([str(exe)], check=True)
+print("A20 BLE access gates passed")

@@ -1,0 +1,43 @@
+name: Firmware
+
+on:
+  push:
+    paths:
+      - "firmware/**"
+      - ".github/workflows/firmware.yml"
+  pull_request:
+    paths:
+      - "firmware/**"
+      - ".github/workflows/firmware.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v7.0.1
+
+      - name: Install ARM GNU Toolchain
+        uses: carlosperate/arm-none-eabi-gcc-action@v1.15.0
+        with:
+          release: "16.2.Rel1"
+
+      - name: Set up Python
+        uses: actions/setup-python@v7.1.0
+        with:
+          python-version: "3.x"
+
+      - name: Build and validate production NOR image
+        shell: pwsh
+        run: ./firmware/tools/build.ps1
+
+      - name: Upload firmware image
+        uses: actions/upload-artifact@v7.0.2
+        with:
+          name: stadia-firmware-nor
+          path: firmware/out/*.nor.bin
+          if-no-files-found: error

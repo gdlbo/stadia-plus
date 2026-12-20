@@ -1,0 +1,27 @@
+# Rust / Cargo
+**/target/
+
+# Android / Gradle
+**/.gradle/
+**/build/
+**/local.properties
+**/src/main/jniLibs/
+
+# Python
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.mypy_cache/
+.venv/
+venv/
+
+# Firmware build outputs
+/firmware/source/build/
+/firmware/out/
+
+# Editors and operating systems
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+Desktop.ini

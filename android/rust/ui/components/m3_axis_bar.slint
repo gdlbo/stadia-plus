@@ -1,0 +1,49 @@
+import { M3Theme, M3Shape, M3Motion, M3Label, M3Code } from "../theme.slint";
+
+export component M3AxisBar inherits Rectangle {
+    in property <string> label;
+    in property <float> value;
+    in property <bool> bipolar: true;
+    in property <bool> live: true;
+    private property <float> reading: root.live ? clamp(root.value, root.bipolar ? -1 : 0, 1) : 0;
+
+    height: 20px;
+    HorizontalLayout {
+        spacing: 8px;
+        M3Label {
+            width: 21px;
+            text: root.label;
+            color: M3Theme.on-surface-variant;
+            vertical-alignment: center;
+        }
+        Rectangle {
+            horizontal-stretch: 1;
+            height: 8px;
+            y: (parent.height - self.height) / 2;
+            border-radius: M3Shape.radius-xs;
+            background: M3Theme.surface-container-high;
+            animate background { duration: M3Motion.standard; easing: ease-out; }
+
+            Rectangle {
+                x: root.bipolar ? parent.width / 2 - 0.5px : 0px;
+                width: 1px;
+                height: 8px;
+                background: M3Theme.on-surface-variant;
+                visible: root.bipolar;
+            }
+            Rectangle {
+                x: root.bipolar ? (0.5 + min(root.reading, 0) / 2) * parent.width : 0px;
+                width: abs(root.reading) * parent.width / (root.bipolar ? 2 : 1);
+                height: 8px;
+                border-radius: M3Shape.radius-xs;
+                background: M3Theme.primary;
+            }
+        }
+        M3Code {
+            width: 36px;
+            text: root.live ? round(root.reading * 100) + "%" : "—";
+            horizontal-alignment: right;
+            vertical-alignment: center;
+        }
+    }
+}

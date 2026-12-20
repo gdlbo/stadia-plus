@@ -1,0 +1,80 @@
+import { M3Theme, M3Shape, M3Motion, M3Title, M3Body } from "../theme.slint";
+import { M3Button, ButtonVariant } from "m3_button.slint";
+
+export component M3Dialog inherits Rectangle {
+    in property <string> heading;
+    in property <string> detail;
+    in property <string> confirm-label;
+    in property <bool> ready: true;
+    private property <bool> entered;
+
+    callback cancelled();
+    callback confirmed();
+
+    background: M3Theme.scrim;
+    accessible-role: region;
+    accessible-label: root.heading;
+    accessible-description: root.detail;
+
+    Timer {
+        running: !root.entered;
+        interval: 16ms;
+        triggered => {
+            root.entered = true;
+            cancel.focus();
+        }
+    }
+
+    FocusScope {
+        width: parent.width;
+        height: parent.height;
+        focus-on-click: false;
+        focus-on-tab-navigation: false;
+
+        key-pressed(event) => {
+            if (event.text == Key.Escape) {
+                root.cancelled();
+                return accept;
+            }
+            // Keep Tab and Shift+Tab inside the confirmation.
+            if (event.text == Key.Tab || event.text == Key.Backtab) {
+                if (confirm.has-focus || !root.ready) { cancel.focus(); }
+                else { confirm.focus(); }
+                return accept;
+            }
+            return reject;
+        }
+
+        Rectangle {
+            width: min(416px, parent.width - 32px);
+            height: dialog-content.preferred-height;
+            border-radius: M3Shape.radius-xl;
+            background: M3Theme.surface-container-high;
+            opacity: root.entered ? 1 : 0;
+            y: (parent.height - self.height) / 2 + (root.entered ? 0px : 12px);
+            animate opacity { duration: M3Motion.standard; easing: ease-out; }
+
+            dialog-content := VerticalLayout {
+                padding: 24px;
+                spacing: 12px;
+                M3Title { text: root.heading; horizontal-alignment: center; }
+                M3Body { text: root.detail; wrap: word-wrap; }
+                HorizontalLayout {
+                    alignment: end;
+                    spacing: 8px;
+                    cancel := M3Button {
+                        label: "Cancel";
+                        variant: ButtonVariant.text;
+                        clicked => { root.cancelled(); }
+                    }
+                    confirm := M3Button {
+                        label: root.confirm-label;
+                        variant: ButtonVariant.danger;
+                        enabled: root.ready;
+                        clicked => { root.confirmed(); }
+                    }
+                }
+            }
+        }
+    }
+}

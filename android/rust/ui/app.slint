@@ -1,0 +1,375 @@
+import { TabWidget, ListView, ScrollView, VerticalBox, HorizontalBox, SpinBox, Palette } from "std-widgets.slint";
+import { M3Theme, M3Shape, M3Type } from "theme.slint";
+import { M3Button, ButtonVariant } from "components/m3_button.slint";
+
+component MobileActionButton inherits M3Button {
+    in property <string> text;
+    in property <bool> prominent;
+    label: root.text;
+    control-height: 48px;
+    variant: root.prominent ? ButtonVariant.filled : ButtonVariant.tonal;
+}
+
+export component AppWindow inherits Window {
+    title: "Stadia Controller";
+    full-screen: true;
+    background: M3Theme.surface;
+    default-font-size: M3Type.body-medium;
+    init => { Palette.color-scheme = ColorScheme.dark; }
+
+    in-out property <string> status-text: "Not connected";
+    in-out property <bool> connected: false;
+    in-out property <string> info-text: "";
+    in-out property <[string]> profiles;
+    in-out property <int> current-profile: -1;
+    in-out property <[string]> log-lines;
+    in-out property <bool> ble-busy: false;
+    in-out property <string> diagnostics-text: "Connect to view controller health, battery, and firmware capabilities.";
+    in-out property <string> tuning-text: "Connect to read tuning for the selected profile.";
+    in-out property <[int]> tuning-values;
+    in-out property <int> remap-button: 0;
+    in-out property <int> remap-target: 0;
+    in-out property <bool> pad-connected: false;
+    in-out property <float> pad-lx: 0;
+    in-out property <float> pad-ly: 0;
+    in-out property <float> pad-rx: 0;
+    in-out property <float> pad-ry: 0;
+    in-out property <float> pad-lt: 0;
+    in-out property <float> pad-rt: 0;
+    in-out property <string> pad-buttons: "";
+    in-out property <bool> reset-armed: false;
+    in-out property <bool> sdp-armed: false;
+
+    callback connect-clicked();
+    callback ble-connect-clicked();
+    callback profile-chosen(int);
+    callback save-clicked();
+    callback reset-clicked();
+    callback sdp-clicked();
+    callback clear-log-clicked();
+    callback diagnostics-clicked();
+    callback calibrate-clicked();
+    callback rumble-clicked(int);
+    callback tuning-changed(int, int);
+    callback remap-changed(int, int);
+
+    private property <bool> ready: root.connected && !root.ble-busy;
+
+    VerticalBox {
+        padding-left: 16px;
+        padding-right: 16px;
+        padding-top: 28px;
+        padding-bottom: 12px;
+        spacing: 10px;
+
+        HorizontalBox {
+            spacing: 8px;
+            Text {
+                text: "Stadia Controller";
+                color: M3Theme.on-surface;
+                font-size: 23px;
+                font-weight: 700;
+                vertical-alignment: center;
+            }
+            Rectangle { horizontal-stretch: 1; }
+            if root.ble-busy : Text {
+                text: "Working…";
+                color: M3Theme.primary;
+                vertical-alignment: center;
+            }
+        }
+        Text {
+            text: root.status-text;
+            color: root.connected ? M3Theme.success : M3Theme.on-surface-variant;
+            font-weight: 600;
+            wrap: word-wrap;
+        }
+        if root.info-text != "" : Text {
+            text: root.info-text;
+            color: M3Theme.on-surface-variant;
+            font-size: 12px;
+            wrap: word-wrap;
+        }
+
+        TabWidget {
+            vertical-stretch: 1;
+
+            Tab {
+                title: "Controller";
+                ScrollView {
+                    VerticalBox {
+                        padding: 12px;
+                        spacing: 12px;
+
+                        Rectangle {
+                            background: M3Theme.surface-container-low;
+                            border-radius: M3Shape.radius-xl;
+                            height: connection-card.preferred-height + 24px;
+                            VerticalBox {
+                                x: 12px; y: 12px;
+                                width: parent.width - 24px;
+                                connection-card := VerticalBox {
+                                    spacing: 8px;
+                                    Text { text: "Connection"; color: M3Theme.primary; font-weight: 700; }
+                                    MobileActionButton {
+                                        text: "Connect over USB";
+                                        
+                                        enabled: !root.ble-busy;
+                                        clicked => { root.connect-clicked(); }
+                                    }
+                                    MobileActionButton {
+                                        text: root.ble-busy ? "Connecting over Bluetooth…" : "Connect over Bluetooth";
+                                        
+                                        enabled: !root.ble-busy;
+                                        clicked => { root.ble-connect-clicked(); }
+                                    }
+                                }
+                            }
+                        }
+
+                        Rectangle {
+                            background: M3Theme.surface-container-low;
+                            border-radius: M3Shape.radius-xl;
+                            height: modes-card.preferred-height + 24px;
+                            VerticalBox {
+                                x: 12px; y: 12px;
+                                width: parent.width - 24px;
+                                modes-card := VerticalBox {
+                                    spacing: 8px;
+                                    Text { text: "Controller mode"; color: M3Theme.primary; font-weight: 700; }
+                                    for profile[i] in root.profiles : MobileActionButton {
+                                        text: i == root.current-profile ? ("✓  " + profile) : profile;
+                                        
+                                        enabled: root.ready;
+                                        clicked => { root.profile-chosen(i); }
+                                    }
+                                }
+                            }
+                        }
+
+                        Rectangle {
+                            background: M3Theme.surface-container-low;
+                            border-radius: M3Shape.radius-xl;
+                            height: health-card.preferred-height + 24px;
+                            VerticalBox {
+                                x: 12px; y: 12px;
+                                width: parent.width - 24px;
+                                health-card := VerticalBox {
+                                    spacing: 8px;
+                                    Text { text: "Controller health"; color: M3Theme.primary; font-weight: 700; }
+                                    Text { text: root.diagnostics-text; color: M3Theme.on-surface; wrap: word-wrap; }
+                                    MobileActionButton {
+                                        text: "Refresh diagnostics";
+                                        
+                                        enabled: root.ready;
+                                        clicked => { root.diagnostics-clicked(); }
+                                    }
+                                    MobileActionButton {
+                                        text: "Calibrate sticks";
+                                        
+                                        enabled: root.ready;
+                                        clicked => { root.calibrate-clicked(); }
+                                    }
+                                    HorizontalBox {
+                                        spacing: 8px;
+                                        MobileActionButton { text: "Test left rumble";  enabled: root.ready; clicked => { root.rumble-clicked(0); } }
+                                        MobileActionButton { text: "Test right rumble";  enabled: root.ready; clicked => { root.rumble-clicked(1); } }
+                                    }
+                                    Text {
+                                        text: "Keep both sticks centered while calibration runs.";
+                                        color: M3Theme.on-surface-variant;
+                                        font-size: 12px;
+                                        wrap: word-wrap;
+                                    }
+                                }
+                            }
+                        }
+
+                        Rectangle {
+                            background: M3Theme.surface-container-low;
+                            border-radius: M3Shape.radius-xl;
+                            height: tuning-card.preferred-height + 24px;
+                            VerticalBox {
+                                x: 12px; y: 12px;
+                                width: parent.width - 24px;
+                                tuning-card := VerticalBox {
+                                    spacing: 8px;
+                                    Text { text: "Profile tuning"; color: M3Theme.primary; font-weight: 700; }
+                                    Text { text: root.tuning-text; color: M3Theme.on-surface; wrap: word-wrap; }
+                                    Text { text: "Stick deadzone"; color: M3Theme.on-surface-variant; font-size: 12px; }
+                                    HorizontalBox {
+                                        spacing: 8px;
+                                        MobileActionButton { text: "0%"; enabled: root.ready; clicked => { root.tuning-changed(1, 0); } }
+                                        MobileActionButton { text: "5%"; enabled: root.ready; clicked => { root.tuning-changed(1, 5); } }
+                                        MobileActionButton { text: "10%"; enabled: root.ready; clicked => { root.tuning-changed(1, 10); } }
+                                    }
+                                    Text { text: "Response curve"; color: M3Theme.on-surface-variant; font-size: 12px; }
+                                    HorizontalBox {
+                                        spacing: 8px;
+                                        MobileActionButton { text: "Linear"; enabled: root.ready; clicked => { root.tuning-changed(2, 0); } }
+                                        MobileActionButton { text: "Precision"; enabled: root.ready; clicked => { root.tuning-changed(2, 1); } }
+                                        MobileActionButton { text: "Fast"; enabled: root.ready; clicked => { root.tuning-changed(2, 2); } }
+                                    }
+                                    Text { text: "Other settings"; color: M3Theme.on-surface-variant; font-size: 12px; }
+                                    for label[i] in ["LED brightness", "Trigger minimum (%)", "Trigger maximum (%)", "Rumble strength (%)", "Disconnected idle (minutes)", "Connected idle (minutes)"] : VerticalBox {
+                                        spacing: 3px;
+                                        Text { text: label; color: M3Theme.on-surface; font-size: 12px; }
+                                        SpinBox {
+                                            property <int> setting-key: i == 0 ? 0 : i + 2;
+                                            minimum: 0;
+                                            maximum: setting-key == 0 ? 4 : setting-key >= 6 ? 60 : 100;
+                                            value: root.tuning-values.length == 25 ? root.tuning-values[setting-key] : 0;
+                                            enabled: root.ready && root.tuning-values.length == 25;
+                                            edited(value) => { root.tuning-changed(setting-key, value); }
+                                        }
+                                    }
+                                    Text { text: "Button remapping"; color: M3Theme.on-surface-variant; font-size: 12px; }
+                                    HorizontalBox {
+                                        spacing: 8px;
+                                        MobileActionButton {
+                                            text: "Button " + (root.remap-button + 1);
+                                            
+                                            enabled: root.ready;
+                                            clicked => { root.remap-button = Math.mod(root.remap-button + 1, 17); }
+                                        }
+                                        MobileActionButton {
+                                            text: root.tuning-values.length == 25 ? ("Output " + root.tuning-values[root.remap-button + 8]) : ("Output " + root.remap-target);
+                                            
+                                            enabled: root.ready;
+                                            clicked => {
+                                                root.remap-target = Math.mod(root.remap-target + 1, root.current-profile == 2 || root.current-profile == 3 ? 17 : 16);
+                                                if (root.tuning-values.length == 25) { root.remap-target = Math.mod(root.tuning-values[root.remap-button + 8] + 1, root.current-profile == 2 || root.current-profile == 3 ? 17 : 16); }
+                                                root.remap-changed(root.remap-button, root.remap-target);
+                                            }
+                                        }
+                                    }
+                                    Text {
+                                        text: "Edits apply to the selected profile. Save to flash to keep them after restart.";
+                                        color: M3Theme.on-surface-variant;
+                                        font-size: 12px;
+                                        wrap: word-wrap;
+                                    }
+                                }
+                            }
+                        }
+
+                        Rectangle {
+                            background: M3Theme.surface-container-low;
+                            border-radius: M3Shape.radius-xl;
+                            height: maintenance-card.preferred-height + 24px;
+                            VerticalBox {
+                                x: 12px; y: 12px;
+                                width: parent.width - 24px;
+                                maintenance-card := VerticalBox {
+                                    spacing: 8px;
+                                    Text { text: "Device maintenance"; color: M3Theme.primary; font-weight: 700; }
+                                    MobileActionButton { text: "Save to flash";  enabled: root.ready; clicked => { root.save-clicked(); } }
+                                    MobileActionButton {
+                                        text: root.reset-armed ? "Confirm factory reset" : "Factory reset";
+                                        enabled: root.ready;
+                                        clicked => {
+                                            if (root.reset-armed) { root.reset-armed = false; root.reset-clicked(); }
+                                            else { root.reset-armed = true; }
+                                        }
+                                    }
+                                    if root.reset-armed : Text {
+                                        text: "This clears saved controller settings. Tap Confirm factory reset to continue.";
+                                        color: M3Theme.error;
+                                        wrap: word-wrap;
+                                    }
+                                    MobileActionButton {
+                                        text: root.sdp-armed ? "Confirm reboot to update mode" : "Reboot to firmware update mode";
+                                        enabled: root.ready;
+                                        clicked => {
+                                            if (root.sdp-armed) { root.sdp-armed = false; root.sdp-clicked(); }
+                                            else { root.sdp-armed = true; }
+                                        }
+                                    }
+                                    if root.sdp-armed : Text {
+                                        text: "The controller disconnects and enters Serial Download Protocol mode.";
+                                        color: M3Theme.on-surface-variant;
+                                        wrap: word-wrap;
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            Tab {
+                title: "Input";
+                ScrollView {
+                    VerticalBox {
+                        padding: 12px;
+                        spacing: 12px;
+                        Rectangle {
+                            background: M3Theme.surface-container-low;
+                            border-radius: M3Shape.radius-xl;
+                            height: input-card.preferred-height + 24px;
+                            VerticalBox {
+                                x: 12px; y: 12px;
+                                width: parent.width - 24px;
+                                input-card := VerticalBox {
+                                    spacing: 8px;
+                                    Text { text: "Input tester"; color: M3Theme.primary; font-weight: 700; }
+                                    Text {
+                                        text: root.pad-connected ? "Gamepad input received" : "Press a controller button or move a stick while this screen is open.";
+                                        color: root.pad-connected ? M3Theme.success : M3Theme.on-surface-variant;
+                                        wrap: word-wrap;
+                                    }
+                                    Text { text: "Left stick"; color: M3Theme.on-surface-variant; font-size: 12px; }
+                                    HorizontalBox {
+                                        spacing: 8px;
+                                        Text { text: "X  " + root.pad-lx; color: M3Theme.on-surface; horizontal-stretch: 1; }
+                                        Text { text: "Y  " + root.pad-ly; color: M3Theme.on-surface; horizontal-stretch: 1; }
+                                    }
+                                    Text { text: "Right stick"; color: M3Theme.on-surface-variant; font-size: 12px; }
+                                    HorizontalBox {
+                                        spacing: 8px;
+                                        Text { text: "X  " + root.pad-rx; color: M3Theme.on-surface; horizontal-stretch: 1; }
+                                        Text { text: "Y  " + root.pad-ry; color: M3Theme.on-surface; horizontal-stretch: 1; }
+                                    }
+                                    Text { text: "Triggers"; color: M3Theme.on-surface-variant; font-size: 12px; }
+                                    HorizontalBox {
+                                        spacing: 8px;
+                                        Text { text: "L2  " + root.pad-lt; color: M3Theme.on-surface; horizontal-stretch: 1; }
+                                        Text { text: "R2  " + root.pad-rt; color: M3Theme.on-surface; horizontal-stretch: 1; }
+                                    }
+                                    Text { text: "Pressed buttons"; color: M3Theme.on-surface-variant; font-size: 12px; }
+                                    Text {
+                                        text: root.pad-buttons == "" ? "—" : root.pad-buttons;
+                                        color: M3Theme.on-surface;
+                                        wrap: word-wrap;
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            Tab {
+                title: "Activity";
+                VerticalBox {
+                    padding: 12px;
+                    spacing: 8px;
+                    HorizontalBox {
+                        Text { text: "Recent activity"; color: M3Theme.primary; font-weight: 700; vertical-alignment: center; }
+                        Rectangle { horizontal-stretch: 1; }
+                        MobileActionButton { text: "Clear"; enabled: root.log-lines.length > 0; clicked => { root.clear-log-clicked(); } }
+                    }
+                    ListView {
+                        vertical-stretch: 1;
+                        for line in root.log-lines : Text {
+                            text: line;
+                            color: M3Theme.on-surface;
+                            font-size: 12px;
+                            wrap: word-wrap;
+                        }
+                    }
+                }
+            }
+        }
+    }
+}

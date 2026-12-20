@@ -1,0 +1,60 @@
+import { ListView } from "std-widgets.slint";
+import { M3Theme, M3Shape, M3Motion, M3Label, M3Body, M3Code } from "../theme.slint";
+import { M3Button, ButtonVariant } from "../components/m3_button.slint";
+
+export component LogView inherits Rectangle {
+    in property <bool> active;
+    in property <[string]> lines;
+
+    callback clear();
+
+    VerticalLayout {
+        spacing: 12px;
+        HorizontalLayout {
+            spacing: 8px;
+            M3Label { text: "Activity log"; horizontal-stretch: 1; vertical-alignment: center; }
+            M3Button {
+                width: 64px;
+                label: "Clear";
+                variant: ButtonVariant.text;
+                enabled: root.active && root.lines.length > 0;
+                clicked => { root.clear(); }
+            }
+        }
+
+        Rectangle {
+            vertical-stretch: 1;
+            border-radius: M3Shape.radius-lg;
+            background: M3Theme.surface-container-low;
+            clip: true;
+            animate background { duration: M3Motion.standard; easing: ease-out; }
+
+            if root.lines.length != 0 : ListView {
+                x: 12px;
+                y: 12px;
+                width: parent.width - 24px;
+                height: parent.height - 24px;
+                horizontal-scrollbar-policy: always-off;
+                enabled: root.active;
+
+                for line[i] in root.lines : Rectangle {
+                    width: parent.width;
+                    height: max(28px, entry.preferred-height + 12px);
+                    background: mod(i, 2) == 0 ? transparent : M3Theme.surface-container;
+                    entry := M3Code {
+                        x: 8px;
+                        width: parent.width - 28px;
+                        text: line;
+                        wrap: word-wrap;
+                    }
+                }
+            }
+
+            if root.lines.length == 0 : M3Body {
+                text: "No log entries yet";
+                horizontal-alignment: center;
+                vertical-alignment: center;
+            }
+        }
+    }
+}

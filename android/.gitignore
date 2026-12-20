@@ -1,0 +1,6 @@
+# Gradle output and local SDK configuration
+/.gradle/
+/build/
+/local.properties
+/app/build/
+/app/src/main/jniLibs/

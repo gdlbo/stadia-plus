@@ -1,0 +1,30 @@
+[package]
+name = "stadia_hid_config_android"
+version = "0.1.0"
+edition = "2021"
+
+[lib]
+crate-type = ["cdylib"]
+
+[profile.release]
+opt-level = "z"
+lto = "thin"
+codegen-units = 1
+strip = "symbols"
+panic = "abort"
+
+[dependencies]
+slint = { version = "1.8", features = ["backend-android-activity-06"] }
+btleplug = "0.11"
+futures = "0.3"
+uuid = "1"
+android-activity = "0.6"
+jni = "0.19"
+jni-utils = "0.1"
+ndk-context = "0.1"
+
+[patch.crates-io]
+btleplug = { path = "vendor/btleplug" }
+
+[build-dependencies]
+slint-build = "1.8"

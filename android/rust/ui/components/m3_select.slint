@@ -1,0 +1,178 @@
+import { ScrollView } from "std-widgets.slint";
+import { M3Theme } from "../theme.slint";
+import { M3Control } from "m3_control.slint";
+
+export component M3Select inherits M3Control {
+    in property <string> label;
+    in property <[string]> model;
+    in property <int> current-index;
+    callback chosen(int);
+
+    private property <int> highlighted-index;
+    private property <bool> popup-has-focus;
+    private property <length> row-height: 32px;
+
+    accessible-role: combobox;
+    accessible-label: root.label;
+    accessible-value: value.text;
+    accessible-expandable: true;
+    accessible-expanded: root.popup-has-focus;
+    accessible-action-expand => { root.open-menu(); }
+
+    height: 36px;
+    min-width: 0px;
+    preferred-width: 140px;
+    horizontal-stretch: 1;
+    border-top-left-radius: 10px;
+    border-top-right-radius: 10px;
+    border-bottom-left-radius: 10px;
+    border-bottom-right-radius: 10px;
+    outlined: true;
+    background: !root.enabled ? M3Theme.disabled-container :
+        root.is-hovered || root.is-pressed ? M3Theme.surface-container-high : M3Theme.surface-container;
+    hover-layer: transparent;
+
+    function open-menu() {
+        if (root.enabled && root.model.length > 0) {
+            root.highlighted-index = clamp(root.current-index, 0, root.model.length - 1);
+            popup.show();
+        }
+    }
+
+    function commit(index: int) {
+        popup.close();
+        if (root.enabled && index >= 0 && index < root.model.length) {
+            root.chosen(index);
+        }
+    }
+
+    clicked => { root.open-menu(); }
+    navigation-key(key) => {
+        if (key == Key.UpArrow || key == Key.DownArrow) {
+            root.open-menu();
+            return accept;
+        }
+        return reject;
+    }
+
+    HorizontalLayout {
+        padding-left: 10px;
+        padding-right: 10px;
+        spacing: 8px;
+
+        value := Text {
+            text: root.current-index >= 0 && root.current-index < root.model.length ?
+                root.model[root.current-index] : "—";
+            font-size: 12px;
+            color: root.enabled ? M3Theme.on-surface : M3Theme.disabled-label;
+            vertical-alignment: center;
+            overflow: elide;
+            min-width: 0px;
+            horizontal-stretch: 1;
+        }
+
+        Path {
+            width: 12px;
+            height: 12px;
+            y: (parent.height - self.height) / 2;
+            viewbox-width: 12;
+            viewbox-height: 12;
+            commands: "M 2 4 L 6 8 L 10 4";
+            stroke: M3Theme.on-surface-variant;
+            stroke-width: 1.5px;
+        }
+    }
+
+    popup := PopupWindow {
+        x: 0px;
+        y: root.height + 4px;
+        width: root.width;
+        height: min(6, root.model.length) * root.row-height + 8px;
+        close-policy: close-on-click-outside;
+        forward-focus: popup-focus;
+
+        popup-focus := FocusScope {
+            function reveal-selection() {
+                let top = root.highlighted-index * root.row-height;
+                let bottom = top + root.row-height;
+                if (top < -menu.content-y) {
+                    menu.content-y = -top;
+                } else if (bottom > menu.visible-height - menu.content-y) {
+                    menu.content-y = menu.visible-height - bottom;
+                }
+            }
+
+            focus-changed-event => {
+                root.popup-has-focus = self.has-focus;
+                if (self.has-focus) {
+                    self.reveal-selection();
+                }
+            }
+
+            key-pressed(event) => {
+                if (event.text == Key.UpArrow || event.text == Key.DownArrow) {
+                    let step = event.text == Key.UpArrow ? -1 : 1;
+                    root.highlighted-index = clamp(root.highlighted-index + step, 0, max(0, root.model.length - 1));
+                    self.reveal-selection();
+                    return accept;
+                }
+                if (event.text == Key.Return || event.text == Key.Space) {
+                    root.commit(root.highlighted-index);
+                    return accept;
+                }
+                if (event.text == Key.Escape || event.text == Key.Tab || event.text == Key.Backtab) {
+                    popup.close();
+                    return event.text == Key.Escape ? accept : reject;
+                }
+                return reject;
+            }
+
+            Rectangle {
+                background: M3Theme.surface-container-high;
+                border-color: M3Theme.outline-variant;
+                border-width: 1px;
+                border-radius: 10px;
+                clip: true;
+
+                menu := ScrollView {
+                    x: 4px;
+                    y: 4px;
+                    width: parent.width - 8px;
+                    height: parent.height - 8px;
+                    content-width: self.visible-width;
+                    content-height: root.model.length * root.row-height;
+                    horizontal-scrollbar-policy: always-off;
+                    vertical-scrollbar-policy: as-needed;
+                    accessible-role: list;
+
+                    for option[i] in root.model : M3Control {
+                        x: 0px;
+                        y: i * root.row-height;
+                        width: menu.visible-width - (root.model.length > 6 ? 12px : 0px);
+                        height: root.row-height;
+                        border-top-left-radius: 6px;
+                        border-top-right-radius: 6px;
+                        border-bottom-left-radius: 6px;
+                        border-bottom-right-radius: 6px;
+                        background: root.highlighted-index == i ? M3Theme.secondary-container : transparent;
+                        accessible-role: list-item;
+                        accessible-label: option;
+                        accessible-item-selectable: true;
+                        accessible-item-selected: root.current-index == i;
+                        clicked => { root.commit(i); }
+
+                        Text {
+                            x: 7px;
+                            width: parent.width - 14px;
+                            text: option;
+                            color: M3Theme.on-surface;
+                            font-size: 12px;
+                            overflow: elide;
+                            vertical-alignment: center;
+                        }
+                    }
+                }
+            }
+        }
+    }
+}

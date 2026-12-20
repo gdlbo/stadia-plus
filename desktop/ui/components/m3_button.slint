@@ -1,0 +1,47 @@
+import { M3Shape, M3Theme, M3Type, M3Motion } from "../theme.slint";
+import { M3Control } from "m3_control.slint";
+
+export enum ButtonVariant { filled, tonal, outlined, text, danger }
+export enum ButtonShape { standard, leading, trailing }
+
+export component M3Button inherits M3Control {
+    in property <string> label;
+    in property <ButtonVariant> variant: ButtonVariant.filled;
+    in property <ButtonShape> shape: ButtonShape.standard;
+    in property <length> control-height: 40px;
+    private property <length> round: root.control-height / 2;
+    private property <length> leading-radius: root.is-pressed || root.shape == ButtonShape.trailing ? M3Shape.radius-sm : root.round;
+    private property <length> trailing-radius: root.is-pressed || root.shape == ButtonShape.leading ? M3Shape.radius-sm : root.round;
+
+    accessible-label: root.label;
+    min-height: root.control-height;
+    min-width: caption.preferred-width + 24px;
+    preferred-width: self.min-width;
+    border-top-left-radius: root.leading-radius;
+    border-bottom-left-radius: root.leading-radius;
+    border-top-right-radius: root.trailing-radius;
+    border-bottom-right-radius: root.trailing-radius;
+    animate border-top-left-radius, border-bottom-left-radius, border-top-right-radius, border-bottom-right-radius {
+        duration: M3Motion.standard;
+        easing: ease-out;
+    }
+
+    background: !root.enabled ? M3Theme.disabled-container :
+        root.variant == ButtonVariant.filled ? M3Theme.primary :
+        root.variant == ButtonVariant.tonal ? M3Theme.secondary-container :
+        root.variant == ButtonVariant.danger ? M3Theme.error-container : transparent;
+    ink: !root.enabled ? M3Theme.disabled-label :
+        root.variant == ButtonVariant.filled ? M3Theme.on-primary :
+        root.variant == ButtonVariant.tonal ? M3Theme.on-secondary-container :
+        root.variant == ButtonVariant.danger ? M3Theme.on-error-container : M3Theme.on-surface;
+    outlined: root.variant == ButtonVariant.outlined;
+
+    caption := Text {
+        text: root.label;
+        color: root.ink;
+        font-size: M3Type.label-large;
+        font-weight: M3Type.label-large-weight;
+        horizontal-alignment: center;
+        vertical-alignment: center;
+    }
+}

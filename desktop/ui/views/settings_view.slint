@@ -1,0 +1,161 @@
+import { M3ScrollView } from "../components/m3_scroll_view.slint";
+import { M3Theme, M3Label } from "../theme.slint";
+import { M3Button, ButtonVariant, ButtonShape } from "../components/m3_button.slint";
+import { M3ModeItem } from "../components/m3_mode_item.slint";
+
+export enum DeviceAction { none, reset, reboot }
+
+component SectionDivider inherits Rectangle {
+    height: 1px;
+    background: M3Theme.outline-variant;
+}
+
+export component SettingsView inherits M3ScrollView {
+    in property <bool> active;
+    in property <bool> connected;
+    in property <bool> ble-busy;
+    in property <string> info;
+    in property <[string]> profiles;
+    in property <[string]> profile-details;
+    in property <int> current-profile;
+    out property <bool> device-ready: root.connected && !root.ble-busy;
+
+    callback connect();
+    callback scan();
+    callback choose-profile(int);
+    callback save();
+    callback request-confirmation(DeviceAction);
+
+    public function focus-action(action: DeviceAction) {
+        if (root.device-ready) {
+            if (action == DeviceAction.reset) { reset.focus(); }
+            else { reboot.focus(); }
+        } else {
+            usb.focus();
+        }
+    }
+
+    function reveal(top: length, bottom: length) {
+        if (top < -root.content-y) {
+            root.content-y = -top;
+        } else if (bottom > root.visible-height - root.content-y) {
+            root.content-y = max(root.visible-height - root.content-height, root.visible-height - bottom);
+        }
+    }
+
+    enabled: root.active;
+    content-height: sections.preferred-height;
+
+    sections := VerticalLayout {
+        x: 0;
+        width: root.visible-width;
+        spacing: 16px;
+
+        connection := VerticalLayout {
+            spacing: 8px;
+            M3Label { text: "Connection"; }
+            connection-buttons := HorizontalLayout {
+                spacing: 2px;
+                usb := M3Button {
+                    width: (connection-buttons.width - 2px) / 2;
+                    label: "Connect (USB HID)";
+                    shape: ButtonShape.leading;
+                    enabled: root.active && !root.ble-busy;
+                    changed has-focus => {
+                        if (self.has-focus) { root.reveal(connection.y, connection.y + connection.height); }
+                    }
+                    clicked => { root.connect(); }
+                }
+                M3Button {
+                    width: (connection-buttons.width - 2px) / 2;
+                    label: root.ble-busy ? "Scanning Bluetooth…" : "Connect Bluetooth";
+                    variant: ButtonVariant.tonal;
+                    shape: ButtonShape.trailing;
+                    enabled: root.active && !root.ble-busy;
+                    changed has-focus => {
+                        if (self.has-focus) { root.reveal(connection.y, connection.y + connection.height); }
+                    }
+                    clicked => { root.scan(); }
+                }
+            }
+
+            if root.connected && root.info != "" : M3Label {
+                text: root.info;
+                font-weight: 400;
+                overflow: elide;
+            }
+        }
+
+        modes-section := VerticalLayout {
+            spacing: 8px;
+            SectionDivider {}
+            M3Label { text: "Controller modes"; }
+            modes := VerticalLayout {
+                spacing: 2px;
+                if root.profiles.length == 0 : M3Label {
+                    height: 40px;
+                    text: "Connect controller to load modes";
+                    font-weight: 400;
+                    vertical-alignment: center;
+                }
+                for profile[i] in root.profiles : M3ModeItem {
+                    label: profile;
+                    description: i < root.profile-details.length ? root.profile-details[i] : "";
+                    selected: root.connected && i == root.current-profile;
+                    first: i == 0;
+                    last: i == root.profiles.length - 1;
+                    enabled: root.active && root.device-ready;
+                    changed has-focus => {
+                        if (self.has-focus) {
+                            let top = modes-section.y + modes.y + self.y;
+                            root.reveal(top, top + self.height);
+                        }
+                    }
+                    clicked => { root.choose-profile(i); }
+                }
+            }
+        }
+
+        actions := VerticalLayout {
+            spacing: 8px;
+            SectionDivider {}
+            M3Label { text: "Device & firmware"; }
+            HorizontalLayout {
+                spacing: 8px;
+                M3Button {
+                    horizontal-stretch: 1;
+                    label: "Save to flash";
+                    control-height: 38px;
+                    variant: ButtonVariant.tonal;
+                    enabled: root.active && root.device-ready;
+                    changed has-focus => {
+                        if (self.has-focus) { root.reveal(actions.y, actions.y + actions.height); }
+                    }
+                    clicked => { root.save(); }
+                }
+                reboot := M3Button {
+                    horizontal-stretch: 1;
+                    label: "Reboot to SDP";
+                    control-height: 38px;
+                    variant: ButtonVariant.outlined;
+                    enabled: root.active && root.device-ready;
+                    changed has-focus => {
+                        if (self.has-focus) { root.reveal(actions.y, actions.y + actions.height); }
+                    }
+                    clicked => { root.request-confirmation(DeviceAction.reboot); }
+                }
+                reset := M3Button {
+                    horizontal-stretch: 1;
+                    label: "Factory reset";
+                    control-height: 38px;
+                    variant: ButtonVariant.danger;
+                    enabled: root.active && root.device-ready;
+                    changed has-focus => {
+                        if (self.has-focus) { root.reveal(actions.y, actions.y + actions.height); }
+                    }
+                    clicked => { root.request-confirmation(DeviceAction.reset); }
+                }
+            }
+        }
+    }
+}

@@ -1,0 +1,987 @@
+//! Android app (Slint) — BLE transport for the settings protocol.
+
+use std::sync::mpsc::{channel, Receiver};
+use std::sync::{Arc, Mutex};
+use std::time::Duration;
+use std::sync::atomic::{AtomicBool, AtomicU32, AtomicU64, Ordering};
+
+use btleplug::api::{Central, Manager as _, Peripheral as _, ScanFilter, WriteType};
+use btleplug::platform::Manager;
+use futures::executor::block_on;
+use futures::StreamExt;
+use slint::{ModelRc, SharedString, VecModel};
+use uuid::Uuid;
+
+slint::include_modules!();
+
+/// libc++ 19 internal referenced by Skia's prebuilt static libraries. NDK r27
+/// does not export it yet (`std::__ndk1::__hash_memory`). Hash values are not
+/// persisted anywhere, so a stable 64-bit mix is sufficient; containers still
+/// handle collisions.
+#[no_mangle]
+#[allow(non_snake_case)]
+pub unsafe extern "C" fn _ZNSt6__ndk113__hash_memoryEPKvm(p: *const u8, n: usize) -> usize {
+    let mut h: u64 = 0xcbf2_9ce4_8422_2325;
+    for i in 0..n {
+        h ^= *p.add(i) as u64;
+        h = h.wrapping_mul(0x0000_0100_0000_01b3);
+    }
+    h ^= h >> 33;
+    h = h.wrapping_mul(0xff51_afd7_ed55_8ccd);
+    h ^= h >> 33;
+    h as usize
+}
+
+const MAGIC: u8 = 0x5A;
+const REPORT_SIZE: usize = 64;
+const OP_INFO: u8 = 0x01;
+const OP_GET: u8 = 0x02;
+const OP_SET_PROFILE: u8 = 0x03;
+const OP_SAVE: u8 = 0x05;
+const OP_RESET: u8 = 0x06;
+const OP_SDP: u8 = 0x0A;
+const OP_GET_TUNING: u8 = 0x21;
+const OP_SET_TUNING: u8 = 0x22;
+const OP_TELEMETRY: u8 = 0x23;
+const OP_CALIBRATE: u8 = 0x24;
+const OP_GET_PROFILE_TUNING: u8 = 0x26;
+const OP_SET_PROFILE_TUNING: u8 = 0x27;
+const OP_TEST_RUMBLE: u8 = 0x25;
+const OP_NVM_DIAGNOSTICS: u8 = 0x70;
+const CAP_TUNING: u16 = 1;
+const CAP_TELEMETRY: u16 = 2;
+const CAP_CALIBRATION: u16 = 4;
+const CAP_PROFILE_TUNING: u16 = 0x10;
+const CAP_RUMBLE: u16 = 8;
+
+static PAD_CONNECTED: AtomicBool = AtomicBool::new(false);
+static PAD_AXES: [AtomicU32; 6] = [
+    AtomicU32::new(0), AtomicU32::new(0), AtomicU32::new(0),
+    AtomicU32::new(0), AtomicU32::new(0), AtomicU32::new(0),
+];
+static PAD_BUTTONS: AtomicU64 = AtomicU64::new(0);
+
+const PROFILES: [&str; 5] = [
+    "Switch Pro",
+    "Xbox",
+    "Stadia Classic",
+    "Stadia BLE",
+    "DualSense",
+];
+
+const SERVICE_UUID: Uuid = Uuid::from_u128(0x0000ff10_0000_1000_8000_00805f9b34fb);
+const RX_UUID: Uuid = Uuid::from_u128(0x0000ff11_0000_1000_8000_00805f9b34fb);
+const TX_UUID: Uuid = Uuid::from_u128(0x0000ff12_0000_1000_8000_00805f9b34fb);
+
+fn frame(op: u8, payload: &[u8]) -> [u8; REPORT_SIZE] {
+    let mut b = [0u8; REPORT_SIZE];
+    b[0] = MAGIC;
+    b[1] = op;
+    b[2] = payload.len() as u8;
+    b[3..3 + payload.len()].copy_from_slice(payload);
+    let mut x = 0u8;
+    for v in &b[..REPORT_SIZE - 1] {
+        x ^= *v;
+    }
+    b[REPORT_SIZE - 1] = x;
+    b
+}
+
+struct Rsp {
+    op: u8,
+    payload: Vec<u8>,
+    status: u8,
+}
+
+fn parse(buf: &[u8]) -> Option<Rsp> {
+    if buf.len() < REPORT_SIZE {
+        return None;
+    }
+    let b = &buf[..REPORT_SIZE];
+    if b[0] != MAGIC {
+        return None;
+    }
+    let mut x = 0u8;
+    for v in &b[..REPORT_SIZE - 1] {
+        x ^= *v;
+    }
+    if b[REPORT_SIZE - 1] != x {
+        return None;
+    }
+    let n = b[2] as usize;
+    if n > 59 {
+        return None;
+    }
+    if b[1] == 0xFF {
+        return Some(Rsp {
+            op: b[4],
+            payload: Vec::new(),
+            status: b[3],
+        });
+    }
+    Some(Rsp {
+        op: b[1],
+        payload: b[3..3 + n].to_vec(),
+        status: 0,
+    })
+}
+
+struct Ble {
+    peripheral: btleplug::platform::Peripheral,
+    rx: btleplug::api::Characteristic,
+    notes: Receiver<Vec<u8>>,
+}
+
+fn jni_describe_pending() {
+    if let Ok(vm) = unsafe { jni::JavaVM::from_raw(ndk_context::android_context().vm().cast()) } {
+        if let Ok(env) = vm.attach_current_thread() {
+            let _ = env.exception_describe();
+            let _ = env.exception_clear();
+        }
+    }
+}
+
+static BONDED_ADDR: Mutex<Option<String>> = Mutex::new(None);
+
+fn try_open(peripheral: &btleplug::platform::Peripheral) -> Result<Ble, String> {
+    let connected = block_on(peripheral.is_connected()).unwrap_or(false);
+    if !connected {
+        block_on(peripheral.connect()).map_err(|e| format!("connect: {e:?}"))?;
+    }
+    block_on(peripheral.discover_services()).map_err(|e| format!("discover: {e:?}"))?;
+
+    let chars = peripheral.characteristics();
+    let rx = chars
+        .iter()
+        .find(|c| c.uuid == RX_UUID)
+        .cloned()
+        .ok_or("RX char missing")?;
+    let tx = chars
+        .iter()
+        .find(|c| c.uuid == TX_UUID)
+        .cloned()
+        .ok_or("TX char missing")?;
+    block_on(peripheral.subscribe(&tx)).map_err(|e| format!("subscribe: {e:?}"))?;
+
+    let (sender, receiver) = channel();
+    let p = peripheral.clone();
+    std::thread::spawn(move || {
+        let ctx = ndk_context::android_context();
+        let vm = unsafe { jni::JavaVM::from_raw(ctx.vm().cast()) }.ok();
+        let _guard = vm.as_ref().and_then(|vm| vm.attach_current_thread().ok());
+        if let Ok(mut stream) = block_on(p.notifications()) {
+            while let Some(note) = block_on(stream.next()) {
+                if note.uuid == TX_UUID && sender.send(note.value).is_err() {
+                    break;
+                }
+            }
+        }
+    });
+
+    Ok(Ble {
+        peripheral: peripheral.clone(),
+        rx,
+        notes: receiver,
+    })
+}
+
+fn ble_open() -> Result<Ble, String> {
+    // btleplug's Android backend requires the calling thread to be attached
+    // to the JVM (`ThreadDetached` otherwise). Keep the guard alive for the
+    // duration of all GATT calls on this worker thread.
+    let ctx = ndk_context::android_context();
+    let vm = unsafe { jni::JavaVM::from_raw(ctx.vm().cast()) }.ok();
+    let _jvm_guard = vm.as_ref().and_then(|vm| vm.attach_current_thread().ok());
+
+    let manager = block_on(Manager::new()).map_err(|e| format!("ble: {e:?}"))?;
+    let adapters = block_on(manager.adapters()).map_err(|e| format!("adapters: {e:?}"))?;
+    let central = adapters.into_iter().next().ok_or("no BLE adapter")?;
+
+    let mut last_err = String::from("Stadia controller not found over BLE");
+
+    // First try the phone's bonded controller address. This works even when
+    // the controller is connected to Android as a system HID gamepad and
+    // therefore does not advertise.
+    #[cfg(target_os = "android")]
+    {
+        let bonded = BONDED_ADDR.lock().unwrap().clone();
+        if let Some(s) = bonded {
+            if let Ok(addr) = btleplug::api::BDAddr::from_str_delim(&s) {
+                if let Ok(p) = central.add_peripheral_by_address(addr) {
+                    match try_open(&p) {
+                        Ok(b) => return Ok(b),
+                        Err(e) => last_err = format!("bonded: {e}"),
+                    }
+                }
+            }
+        }
+    }
+
+    if let Err(e) = block_on(central.start_scan(ScanFilter::default())) {
+        jni_describe_pending();
+        return Err(format!("scan: {e:?}"));
+    }
+
+    let mut candidates: Vec<(btleplug::platform::Peripheral, bool)> = Vec::new();
+    for _ in 0..60 {
+        std::thread::sleep(Duration::from_millis(250));
+        candidates.clear();
+        let peripherals = block_on(central.peripherals()).map_err(|e| format!("list: {e:?}"))?;
+        for p in peripherals {
+            if let Ok(Some(props)) = block_on(p.properties()) {
+                let name = props.local_name.unwrap_or_default();
+                if name.starts_with("Stadia")
+                    || name.starts_with("Xbox")
+                    || props.services.contains(&SERVICE_UUID)
+                {
+                    candidates.push((p, props.rssi.is_some()));
+                }
+            }
+        }
+        if candidates.iter().any(|(_, live)| *live) {
+            break;
+        }
+    }
+    let _ = block_on(central.stop_scan());
+
+    for (p, _) in candidates {
+        match try_open(&p) {
+            Ok(b) => return Ok(b),
+            Err(e) => last_err = e,
+        }
+    }
+    Err(last_err)
+}
+
+/// Called from `MainActivity` with the address of the bonded Stadia controller.
+#[no_mangle]
+pub extern "system" fn Java_dev_stadia_hidconfig_MainActivity_setBleAddress(
+    mut env: jni::JNIEnv,
+    _class: jni::objects::JClass,
+    addr: jni::objects::JString,
+) {
+    if let Ok(js) = env.get_string(addr) {
+        let s: String = js.into();
+        *BONDED_ADDR.lock().unwrap() = if s.is_empty() { None } else { Some(s) };
+    }
+}
+
+#[no_mangle]
+pub extern "system" fn Java_dev_stadia_hidconfig_MainActivity_updateGamepad(
+    _env: jni::JNIEnv,
+    _class: jni::objects::JClass,
+    lx: f32, ly: f32, rx: f32, ry: f32, lt: f32, rt: f32,
+    buttons: jni::sys::jlong,
+    connected: jni::sys::jboolean,
+) {
+    for (slot, value) in PAD_AXES.iter().zip([lx, ly, rx, ry, lt, rt]) {
+        slot.store(value.to_bits(), Ordering::Relaxed);
+    }
+    PAD_BUTTONS.store(buttons as u64, Ordering::Relaxed);
+    PAD_CONNECTED.store(connected != 0, Ordering::Relaxed);
+}
+
+impl Ble {
+    fn cmd(&self, op: u8, payload: &[u8]) -> Result<Rsp, String> {
+        let f = frame(op, payload);
+        while self.notes.try_recv().is_ok() {}
+        for chunk in f.chunks(20) {
+            block_on(
+                self.peripheral
+                    .write(&self.rx, chunk, WriteType::WithResponse),
+            )
+            .map_err(|e| format!("write: {e}"))?;
+        }
+        let deadline = std::time::Instant::now() + Duration::from_secs(3);
+        let mut data = Vec::with_capacity(REPORT_SIZE);
+        loop {
+            let remaining = deadline.saturating_duration_since(std::time::Instant::now());
+            if remaining.is_zero() {
+                return Err("notification timeout".into());
+            }
+            let part = self
+                .notes
+                .recv_timeout(remaining)
+                .map_err(|_| "notification timeout".to_string())?;
+            data.extend_from_slice(&part);
+            while data.len() >= REPORT_SIZE {
+                let frame: Vec<u8> = data.drain(..REPORT_SIZE).collect();
+                if let Some(r) = parse(&frame) {
+                    if r.op == (op | 0x80) || r.op == op {
+                        return Ok(r);
+                    }
+                }
+            }
+        }
+    }
+}
+
+type Log = Arc<Mutex<Vec<SharedString>>>;
+
+fn push_log(ui: &AppWindow, log: &Log, text: impl Into<SharedString>) {
+    let text = text.into();
+    eprintln!("ui-log: {}", text.as_str());
+    let mut guard = log.lock().unwrap();
+    guard.insert(0, text);
+    if guard.len() > 400 {
+        guard.truncate(400);
+    }
+    let snapshot = guard.clone();
+    drop(guard);
+    ui.set_log_lines(ModelRc::new(VecModel::from(snapshot)));
+}
+
+struct BleInfo {
+    info: String,
+    profile: i32,
+}
+
+enum BleOutcome {
+    Connected(BleInfo, &'static str, Option<[u8; 25]>, String, String),
+    Profile(i32, String, Option<[u8; 25]>, String, String),
+    Diagnostics(String),
+    Tuning(String, Option<[u8; 25]>),
+    Log(String),
+}
+
+fn tuning_summary(profile: i32, bytes: [u8; 25]) -> String {
+    format!(
+        "{} · deadzone {}% · curve {} · trigger range {}–{}",
+        PROFILES[profile as usize], bytes[1], bytes[2], bytes[3], bytes[4]
+    )
+}
+
+fn get_profile_tuning(
+    mut cmd: impl FnMut(u8, &[u8]) -> Result<Rsp, String>,
+    profile: u8,
+) -> Result<[u8; 25], String> {
+    let info = cmd(OP_INFO, &[])?;
+    if info.status != 0 || info.payload.len() < 8 {
+        return Err("firmware INFO unavailable".into());
+    }
+    let caps = u16::from_le_bytes([info.payload[6], info.payload[7]]);
+    let profile_tuning = info.payload[5] & 0x10 != 0 || caps & CAP_PROFILE_TUNING != 0;
+    let (op, payload) = if profile_tuning {
+        (OP_GET_PROFILE_TUNING, vec![profile])
+    } else if caps & CAP_TUNING != 0 {
+        (OP_GET_TUNING, Vec::new())
+    } else {
+        return Err("Firmware does not support tuning".into());
+    };
+    let r = cmd(op, &payload)?;
+    if r.status != 0 {
+        return Err(format!("tuning read status {}", r.status));
+    }
+    let bytes = if op == OP_GET_PROFILE_TUNING {
+        if r.payload.len() != 26 || r.payload[0] != profile {
+            return Err("invalid profile tuning response".into());
+        }
+        &r.payload[1..]
+    } else {
+        r.payload.as_slice()
+    };
+    bytes.try_into().map_err(|_| "invalid tuning record".into())
+}
+
+fn set_profile_tuning(
+    mut cmd: impl FnMut(u8, &[u8]) -> Result<Rsp, String>,
+    profile: u8,
+    key: u8,
+    value: u8,
+) -> Result<[u8; 25], String> {
+    let info = cmd(OP_INFO, &[])?;
+    if info.status != 0 || info.payload.len() < 8 {
+        return Err("firmware INFO unavailable".into());
+    }
+    let caps = u16::from_le_bytes([info.payload[6], info.payload[7]]);
+    let profile_tuning = info.payload[5] & 0x10 != 0 || caps & CAP_PROFILE_TUNING != 0;
+    let (op, payload) = if profile_tuning {
+        (OP_SET_PROFILE_TUNING, vec![profile, key, value])
+    } else if caps & CAP_TUNING != 0 {
+        (OP_SET_TUNING, vec![key, value])
+    } else {
+        return Err("Firmware does not support tuning".into());
+    };
+    let r = cmd(op, &payload)?;
+    if r.status != 0 {
+        return Err(format!("tuning write status {}", r.status));
+    }
+    let bytes = if op == OP_SET_PROFILE_TUNING {
+        if r.payload.len() != 26 || r.payload[0] != profile {
+            return Err("invalid profile tuning confirmation".into());
+        }
+        &r.payload[1..]
+    } else {
+        r.payload.as_slice()
+    };
+    bytes
+        .try_into()
+        .map_err(|_| "invalid tuning confirmation".into())
+}
+
+fn read_diagnostics(
+    mut cmd: impl FnMut(u8, &[u8]) -> Result<Rsp, String>,
+) -> Result<String, String> {
+    let info = cmd(OP_INFO, &[])?;
+    if info.status != 0 || info.payload.len() < 8 {
+        return Err("firmware INFO unavailable".into());
+    }
+    let caps = u16::from_le_bytes([info.payload[6], info.payload[7]]);
+    let mut lines = vec![format!(
+        "Firmware {}.{} · capabilities 0x{caps:04x}",
+        info.payload[1], info.payload[2]
+    )];
+    if caps & CAP_TELEMETRY != 0 {
+        let r = cmd(OP_TELEMETRY, &[])?;
+        if r.status == 0 && r.payload.len() >= 16 {
+            let flags = r.payload[0];
+            let pct = r.payload[1];
+            let charging = if flags & 8 != 0 && flags & 16 != 0 {
+                " · charging"
+            } else if flags & 8 != 0 && flags & 32 != 0 {
+                " · USB power"
+            } else {
+                ""
+            };
+            lines.push(if flags & 1 != 0 && pct <= 100 {
+                format!("Battery {pct}%{charging}")
+            } else {
+                format!("Battery level unavailable{charging}")
+            });
+            lines.push(format!(
+                "Stick centers L({},{}) R({},{}) · offsets from 2048 L({},{}) R({},{}) · calibration state {}",
+                u16::from_le_bytes([r.payload[8], r.payload[9]]),
+                u16::from_le_bytes([r.payload[10], r.payload[11]]),
+                u16::from_le_bytes([r.payload[12], r.payload[13]]),
+                u16::from_le_bytes([r.payload[14], r.payload[15]]),
+                (i32::from(u16::from_le_bytes([r.payload[8], r.payload[9]])) - 2048).abs(),
+                (i32::from(u16::from_le_bytes([r.payload[10], r.payload[11]])) - 2048).abs(),
+                (i32::from(u16::from_le_bytes([r.payload[12], r.payload[13]])) - 2048).abs(),
+                (i32::from(u16::from_le_bytes([r.payload[14], r.payload[15]])) - 2048).abs(),
+                r.payload[6]
+            ));
+            if flags & 2 != 0 {
+                lines.push(format!(
+                    "Battery voltage {} mV",
+                    u16::from_le_bytes([r.payload[2], r.payload[3]])
+                ));
+            }
+            if flags & 4 != 0 {
+                lines.push(format!(
+                    "Battery current {} mA",
+                    i16::from_le_bytes([r.payload[4], r.payload[5]])
+                ));
+            }
+        } else {
+            lines.push("Telemetry unavailable".into());
+        }
+    } else {
+        lines.push("Firmware does not advertise telemetry".into());
+    }
+    if caps & CAP_TUNING != 0 {
+        let settings = cmd(OP_GET, &[])?;
+        let profile = if settings.status == 0
+            && settings.payload.len() > 1
+            && settings.payload[0] == 3
+            && settings.payload[1] != 0
+        {
+            1
+        } else if settings.status == 0 && !settings.payload.is_empty() {
+            settings.payload[0]
+        } else {
+            0
+        };
+        lines.push(match get_profile_tuning(&mut cmd, profile) {
+            Ok(tuning) => format!(
+                "{} tuning · deadzone {}% · curve {}",
+                PROFILES[profile as usize], tuning[1], tuning[2]
+            ),
+            Err(error) => format!("Tuning unavailable · {error}"),
+        });
+    } else {
+        lines.push("Live tuning is not supported by this firmware".into());
+    }
+    if caps & CAP_CALIBRATION == 0 {
+        lines.push("Stick calibration is not supported by this firmware".into());
+    }
+    let nvm = cmd(OP_NVM_DIAGNOSTICS, &[])?;
+    if nvm.status == 0 && nvm.payload.len() >= 6 {
+        lines.push(format!(
+            "NVM · load {} · save {} · BLE bonds {} · link keys {}",
+            nvm.payload[0], nvm.payload[1], nvm.payload[2], nvm.payload[3]
+        ));
+    } else {
+        lines.push("NVM diagnostics unavailable".into());
+    }
+    Ok(lines.join("\n"))
+}
+
+fn info_from_cmd(cmd: impl Fn(u8, &[u8]) -> Result<Rsp, String>) -> Result<BleInfo, String> {
+    let i = cmd(OP_INFO, &[])?;
+    let s = cmd(OP_GET, &[])?;
+    if i.status != 0 || s.status != 0 || i.payload.len() < 6 || s.payload.len() < 10 {
+        return Err("read failed".into());
+    }
+    if i.payload[0] != 1 || i.payload[4] == 0 || i.payload[3] >= i.payload[4] {
+        return Err(format!(
+            "invalid INFO (proto {}, profile {}/{})",
+            i.payload[0], i.payload[3], i.payload[4]
+        ));
+    }
+    let xbox_ble = s.payload[1] != 0 && s.payload[0] == 3;
+    Ok(BleInfo {
+        info: format!(
+            "FW {}.{} · NVM {} · profile {}/{}{}",
+            i.payload[1],
+            i.payload[2],
+            if i.payload[5] & 1 != 0 { "ok" } else { "empty" },
+            i.payload[3],
+            i.payload[4],
+            if xbox_ble { " · Xbox BLE" } else { "" }
+        ),
+        profile: if xbox_ble { 1 } else { s.payload[0] as i32 },
+    })
+}
+
+fn ble_read_info() -> Result<BleInfo, String> {
+    let b = ble_open()?;
+    info_from_cmd(|op, payload| b.cmd(op, payload))
+}
+
+fn ble_set_profile(idx: i32) -> Result<BleOutcome, String> {
+    let b = ble_open()?;
+    let r = b.cmd(OP_SET_PROFILE, &[idx as u8])?;
+    if r.status != 0 {
+        return Err(format!("status {}", r.status));
+    }
+    let tuning = get_profile_tuning(|op, p| b.cmd(op, p), idx as u8);
+    let tuning_text = tuning.as_ref().map(|v| tuning_summary(idx, *v)).unwrap_or_else(|e| format!("Tuning unavailable: {e}"));
+    let diagnostics = read_diagnostics(|op, p| b.cmd(op, p)).unwrap_or_else(|e| format!("Diagnostics unavailable: {e}"));
+    Ok(BleOutcome::Profile(
+        idx,
+        format!(
+            "mode -> {}",
+            PROFILES.get(idx as usize).copied().unwrap_or("?")
+        ), tuning.ok(), tuning_text, diagnostics,
+    ))
+}
+
+fn ble_action(op: u8, msg: &'static str) -> Result<BleOutcome, String> {
+    let b = ble_open()?;
+    let r = b.cmd(op, &[])?;
+    if r.status != 0 {
+        return Err(format!("status {}", r.status));
+    }
+    Ok(BleOutcome::Log(msg.into()))
+}
+
+static USB_OPEN: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+fn usb_open() -> Result<(), String> {
+    let ctx = ndk_context::android_context();
+    let vm =
+        unsafe { jni::JavaVM::from_raw(ctx.vm().cast()) }.map_err(|e| format!("jvm: {e:?}"))?;
+    let env = vm
+        .attach_current_thread()
+        .map_err(|e| format!("jni: {e:?}"))?;
+    let class = env
+        .find_class("dev/stadia/hidconfig/UsbHid")
+        .map_err(|e| format!("UsbHid class: {e:?}"))?;
+    let res = env
+        .call_static_method(class, "open", "()Ljava/lang/String;", &[])
+        .map_err(|e| format!("usb open: {e:?}"))?;
+    let obj = res.l().map_err(|e| format!("usb result: {e:?}"))?;
+    let js = jni::objects::JString::from(obj);
+    let s: String = env
+        .get_string(js)
+        .map_err(|e| format!("usb string: {e:?}"))?
+        .into();
+    if s == "OK" {
+        USB_OPEN.store(true, std::sync::atomic::Ordering::SeqCst);
+        Ok(())
+    } else {
+        Err(s)
+    }
+}
+
+fn usb_cmd(op: u8, payload: &[u8]) -> Result<Rsp, String> {
+    if !USB_OPEN.load(std::sync::atomic::Ordering::SeqCst) {
+        return Err("USB not connected".into());
+    }
+    let ctx = ndk_context::android_context();
+    let vm =
+        unsafe { jni::JavaVM::from_raw(ctx.vm().cast()) }.map_err(|e| format!("jvm: {e:?}"))?;
+    let env = vm
+        .attach_current_thread()
+        .map_err(|e| format!("jni: {e:?}"))?;
+    let class = env
+        .find_class("dev/stadia/hidconfig/UsbHid")
+        .map_err(|e| format!("UsbHid class: {e:?}"))?;
+    let f = frame(op, payload);
+    let arr = env
+        .byte_array_from_slice(&f)
+        .map_err(|e| format!("usb frame: {e:?}"))?;
+    let arg = jni::objects::JObject::from(arr);
+    let res = env
+        .call_static_method(
+            class,
+            "command",
+            "([B)[B",
+            &[jni::objects::JValue::Object(arg)],
+        )
+        .map_err(|e| format!("usb command: {e:?}"))?;
+    let obj = res.l().map_err(|e| format!("usb result: {e:?}"))?;
+    let jb = obj.into_inner();
+    let bytes = env
+        .convert_byte_array(jb)
+        .map_err(|e| format!("usb reply: {e:?}"))?;
+    parse(&bytes).ok_or_else(|| "bad USB reply".to_string())
+}
+
+fn usb_read_info() -> Result<BleInfo, String> {
+    info_from_cmd(usb_cmd)
+}
+
+fn usb_set_profile(idx: i32) -> Result<BleOutcome, String> {
+    let r = usb_cmd(OP_SET_PROFILE, &[idx as u8])?;
+    if r.status != 0 {
+        return Err(format!("status {}", r.status));
+    }
+    let tuning = get_profile_tuning(usb_cmd, idx as u8);
+    let tuning_text = tuning.as_ref().map(|v| tuning_summary(idx, *v)).unwrap_or_else(|e| format!("Tuning unavailable: {e}"));
+    let diagnostics = read_diagnostics(usb_cmd).unwrap_or_else(|e| format!("Diagnostics unavailable: {e}"));
+    Ok(BleOutcome::Profile(
+        idx,
+        format!(
+            "mode -> {}",
+            PROFILES.get(idx as usize).copied().unwrap_or("?")
+        ), tuning.ok(), tuning_text, diagnostics,
+    ))
+}
+
+fn usb_action(op: u8, msg: &'static str) -> Result<BleOutcome, String> {
+    let r = usb_cmd(op, &[])?;
+    if r.status != 0 {
+        return Err(format!("status {}", r.status));
+    }
+    Ok(BleOutcome::Log(msg.into()))
+}
+
+fn usb_is_open() -> bool {
+    USB_OPEN.load(std::sync::atomic::Ordering::SeqCst)
+}
+
+fn usb_forget() {
+    if let Ok(vm) = unsafe { jni::JavaVM::from_raw(ndk_context::android_context().vm().cast()) } {
+        if let Ok(env) = vm.attach_current_thread() {
+            if let Ok(class) = env.find_class("dev/stadia/hidconfig/UsbHid") {
+                let _ = env.call_static_method(class, "close", "()V", &[]);
+            }
+        }
+    }
+    USB_OPEN.store(false, std::sync::atomic::Ordering::SeqCst);
+}
+
+/// Run a blocking BLE operation on a worker thread; UI updates happen on the
+/// Slint event loop, so the Android UI never hits its ANR watchdog.
+fn spawn_ble<F>(ui: &AppWindow, log: &Log, f: F)
+where
+    F: FnOnce() -> Result<BleOutcome, String> + Send + 'static,
+{
+    let weak = ui.as_weak();
+    let log = log.clone();
+    ui.set_ble_busy(true);
+    std::thread::spawn(move || {
+        // Run the blocking GATT work in an inner thread so a system-owned
+        // connection (e.g. HID gamepad) cannot leave the UI stuck forever.
+        let (tx, rx) = std::sync::mpsc::channel();
+        std::thread::spawn(move || {
+            // Keep the worker attached to the JVM for the whole operation
+            // (connect + discover + write/read), not just ble_open().
+            let ctx = ndk_context::android_context();
+            let vm = unsafe { jni::JavaVM::from_raw(ctx.vm().cast()) }.ok();
+            let _guard = vm.as_ref().and_then(|vm| vm.attach_current_thread().ok());
+            let _ = tx.send(f());
+        });
+        let res = match rx.recv_timeout(Duration::from_secs(30)) {
+            Ok(r) => r,
+            Err(_) => Err("timeout (controller busy / connected as gamepad?)".to_string()),
+        };
+        let _ = slint::invoke_from_event_loop(move || {
+            let Some(ui) = weak.upgrade() else { return };
+            ui.set_ble_busy(false);
+            match res {
+                Ok(BleOutcome::Connected(b, transport, tuning, tuning_text, diagnostics)) => {
+                    ui.set_connected(true);
+                    ui.set_status_text(format!("connected ({transport})").into());
+                    ui.set_info_text(b.info.into());
+                    ui.set_current_profile(b.profile);
+                    ui.set_tuning_text(tuning_text.into());
+                    ui.set_tuning_values(ModelRc::new(VecModel::from(tuning.map(|values| values.into_iter().map(i32::from).collect::<Vec<_>>()).unwrap_or_default())));
+                    ui.set_diagnostics_text(diagnostics.into());
+                }
+                Ok(BleOutcome::Profile(idx, msg, tuning, tuning_text, diagnostics)) => {
+                    ui.set_current_profile(idx);
+                    ui.set_tuning_text(tuning_text.into());
+                    ui.set_tuning_values(ModelRc::new(VecModel::from(tuning.map(|values| values.into_iter().map(i32::from).collect::<Vec<_>>()).unwrap_or_default())));
+                    ui.set_diagnostics_text(diagnostics.into());
+                    push_log(&ui, &log, msg);
+                }
+                Ok(BleOutcome::Diagnostics(text)) => ui.set_diagnostics_text(text.into()),
+                Ok(BleOutcome::Tuning(text, tuning)) => {
+                    ui.set_tuning_text(text.into());
+                    if let Some(values) = tuning {
+                        ui.set_tuning_values(ModelRc::new(VecModel::from(values.into_iter().map(i32::from).collect::<Vec<_>>())));
+                    }
+                }
+                Ok(BleOutcome::Log(msg)) => push_log(&ui, &log, msg),
+                Err(e) => {
+                    ui.set_connected(false);
+                    ui.set_status_text("not connected".into());
+                    push_log(&ui, &log, format!("error: {e}"));
+                }
+            }
+        });
+    });
+}
+
+/// Called from `MainActivity.onCreate` on the Java main thread, where
+/// `FindClass` resolves against the app classloader (btleplug's Java helpers).
+#[no_mangle]
+pub extern "system" fn Java_dev_stadia_hidconfig_MainActivity_initBle(
+    env: jni::JNIEnv,
+    _class: jni::objects::JClass,
+) {
+    if let Err(e) = jni_utils::init(&env) {
+        eprintln!("jni-utils init failed: {e:?}");
+        return;
+    }
+    if let Err(e) = btleplug::platform::init(&env) {
+        eprintln!("btleplug init failed: {e:?}");
+    }
+}
+
+#[no_mangle]
+fn android_main(app: slint::android::AndroidApp) {
+    slint::android::init(app).expect("slint android init");
+
+    let ui = AppWindow::new().expect("ui");
+    let log: Log = Arc::new(Mutex::new(Vec::new()));
+    let profiles: Vec<SharedString> = PROFILES.iter().map(|s| (*s).into()).collect();
+    ui.set_profiles(ModelRc::new(VecModel::from(profiles)));
+    let input_timer = slint::Timer::default();
+    let input_ui = ui.as_weak();
+    input_timer.start(slint::TimerMode::Repeated, Duration::from_millis(33), move || {
+        let Some(ui) = input_ui.upgrade() else { return };
+        let axes = std::array::from_fn::<_, 6, _>(|index| {
+            f32::from_bits(PAD_AXES[index].load(Ordering::Relaxed))
+        });
+        let buttons = PAD_BUTTONS.load(Ordering::Relaxed);
+        ui.set_pad_connected(PAD_CONNECTED.load(Ordering::Relaxed));
+        ui.set_pad_lx(axes[0]);
+        ui.set_pad_ly(axes[1]);
+        ui.set_pad_rx(axes[2]);
+        ui.set_pad_ry(axes[3]);
+        ui.set_pad_lt(axes[4]);
+        ui.set_pad_rt(axes[5]);
+        let names = ["A", "B", "X", "Y", "LB", "RB", "L3", "R3", "Start", "Back", "Guide", "Up", "Down", "Left", "Right", "Capture", "Assistant"];
+        ui.set_pad_buttons(names.iter().enumerate().filter_map(|(index, name)| {
+            (buttons & (1 << index) != 0).then_some(*name)
+        }).collect::<Vec<_>>().join(" · ").into());
+    });
+
+    ui.on_connect_clicked({
+        let weak = ui.as_weak();
+        let log = log.clone();
+        move || {
+            let Some(ui) = weak.upgrade() else { return };
+            spawn_ble(&ui, &log, || {
+                usb_open()?;
+                let b = usb_read_info()?;
+                let tuning = get_profile_tuning(usb_cmd, b.profile as u8);
+                let tuning_text = tuning.as_ref().map(|v| tuning_summary(b.profile, *v)).unwrap_or_else(|e| format!("Tuning unavailable: {e}"));
+                let diagnostics = read_diagnostics(usb_cmd).unwrap_or_else(|e| format!("Diagnostics unavailable: {e}"));
+                Ok(BleOutcome::Connected(b, "USB HID", tuning.ok(), tuning_text, diagnostics))
+            });
+        }
+    });
+    ui.on_ble_connect_clicked({
+        let weak = ui.as_weak();
+        let log = log.clone();
+        move || {
+            let Some(ui) = weak.upgrade() else { return };
+            usb_forget();
+            spawn_ble(&ui, &log, || {
+                let b = ble_read_info()?;
+                let c = ble_open()?;
+                let tuning = get_profile_tuning(|op, p| c.cmd(op, p), b.profile as u8);
+                let tuning_text = tuning.as_ref().map(|v| tuning_summary(b.profile, *v)).unwrap_or_else(|e| format!("Tuning unavailable: {e}"));
+                let diagnostics = read_diagnostics(|op, p| c.cmd(op, p)).unwrap_or_else(|e| format!("Diagnostics unavailable: {e}"));
+                Ok(BleOutcome::Connected(b, "BLE", tuning.ok(), tuning_text, diagnostics))
+            });
+        }
+    });
+    ui.on_profile_chosen({
+        let weak = ui.as_weak();
+        let log = log.clone();
+        move |idx: i32| {
+            let Some(ui) = weak.upgrade() else { return };
+            if usb_is_open() {
+                spawn_ble(&ui, &log, move || usb_set_profile(idx));
+            } else {
+                spawn_ble(&ui, &log, move || ble_set_profile(idx));
+            }
+        }
+    });
+    ui.on_save_clicked({
+        let weak = ui.as_weak();
+        let log = log.clone();
+        move || {
+            let Some(ui) = weak.upgrade() else { return };
+            if usb_is_open() {
+                spawn_ble(&ui, &log, || usb_action(OP_SAVE, "save: OK"));
+            } else {
+                spawn_ble(&ui, &log, || ble_action(OP_SAVE, "save: OK"));
+            }
+        }
+    });
+    ui.on_diagnostics_clicked({
+        let weak = ui.as_weak();
+        let log = log.clone();
+        move || {
+            let Some(ui) = weak.upgrade() else { return };
+            if usb_is_open() {
+                spawn_ble(&ui, &log, || {
+                    read_diagnostics(usb_cmd).map(BleOutcome::Diagnostics)
+                });
+            } else {
+                spawn_ble(&ui, &log, || {
+                    let b = ble_open()?;
+                    read_diagnostics(|op, p| b.cmd(op, p)).map(BleOutcome::Diagnostics)
+                });
+            }
+        }
+    });
+    ui.on_calibrate_clicked({
+        let weak = ui.as_weak();
+        let log = log.clone();
+        move || {
+            let Some(ui) = weak.upgrade() else { return };
+            let action = || {
+                let r = if usb_is_open() {
+                    usb_cmd(OP_CALIBRATE, &[])?
+                } else {
+                    ble_open()?.cmd(OP_CALIBRATE, &[])?
+                };
+                if r.status != 0 {
+                    return Err(format!("calibration status {}", r.status));
+                }
+                Ok(BleOutcome::Log(
+                    "stick calibration completed; keep sticks centered during the operation".into(),
+                ))
+            };
+            spawn_ble(&ui, &log, action);
+        }
+    });
+    ui.on_rumble_clicked({
+        let weak = ui.as_weak();
+        let log = log.clone();
+        move |motor: i32| {
+            let Some(ui) = weak.upgrade() else { return };
+            if !(0..=1).contains(&motor) { return; }
+            spawn_ble(&ui, &log, move || {
+                let info = if usb_is_open() { usb_cmd(OP_INFO, &[])? } else { ble_open()?.cmd(OP_INFO, &[])? };
+                if info.status != 0 || info.payload.len() < 8 {
+                    return Err("firmware INFO unavailable".into());
+                }
+                let caps = u16::from_le_bytes([info.payload[6], info.payload[7]]);
+                if caps & CAP_RUMBLE == 0 {
+                    return Err("Firmware does not support rumble tests".into());
+                }
+                let reply = if usb_is_open() {
+                    usb_cmd(OP_TEST_RUMBLE, &[motor as u8])?
+                } else {
+                    ble_open()?.cmd(OP_TEST_RUMBLE, &[motor as u8])?
+                };
+                if reply.status != 0 { return Err(format!("rumble status {}", reply.status)); }
+                Ok(BleOutcome::Log(if motor == 0 { "left rumble test sent" } else { "right rumble test sent" }.into()))
+            });
+        }
+    });
+    ui.on_tuning_changed({
+        let weak = ui.as_weak();
+        let log = log.clone();
+        move |key: i32, value: i32| {
+            let Some(ui) = weak.upgrade() else { return };
+            let profile = ui.get_current_profile();
+            if !(0..5).contains(&profile) || !(0..=u8::MAX as i32).contains(&value) {
+                return;
+            }
+            spawn_ble(&ui, &log, move || {
+                let mut command = |op, payload: &[u8]| {
+                    if usb_is_open() {
+                        usb_cmd(op, payload)
+                    } else {
+                        ble_open()?.cmd(op, payload)
+                    }
+                };
+                let confirmed =
+                    set_profile_tuning(&mut command, profile as u8, key as u8, value as u8)?;
+                Ok(BleOutcome::Tuning(format!(
+                    "{} · use Save to persist",
+                    tuning_summary(profile, confirmed)
+                ), Some(confirmed)))
+            });
+        }
+    });
+    ui.on_remap_changed({
+        let weak = ui.as_weak();
+        let log = log.clone();
+        move |button: i32, target: i32| {
+            let Some(ui) = weak.upgrade() else { return };
+            let profile = ui.get_current_profile();
+            if !(0..5).contains(&profile) || !(0..17).contains(&target) || !(0..17).contains(&button) { return; }
+            spawn_ble(&ui, &log, move || {
+                let mut command = |op, payload: &[u8]| if usb_is_open() { usb_cmd(op, payload) } else { ble_open()?.cmd(op, payload) };
+                let record = set_profile_tuning(&mut command, profile as u8, (button + 8) as u8, target as u8)?;
+                Ok(BleOutcome::Tuning(format!("{} · button {} → target {} · use Save to persist", tuning_summary(profile, record), button + 1, target), Some(record)))
+            });
+        }
+    });
+    ui.on_reset_clicked({
+        let weak = ui.as_weak();
+        let log = log.clone();
+        move || {
+            let Some(ui) = weak.upgrade() else { return };
+            if usb_is_open() {
+                spawn_ble(&ui, &log, || usb_action(OP_RESET, "reset: OK"));
+            } else {
+                spawn_ble(&ui, &log, || ble_action(OP_RESET, "reset: OK"));
+            }
+        }
+    });
+    ui.on_sdp_clicked({
+        let weak = ui.as_weak();
+        let log = log.clone();
+        move || {
+            let Some(ui) = weak.upgrade() else { return };
+            if usb_is_open() {
+                spawn_ble(&ui, &log, || usb_action(OP_SDP, "reboot to SDP"));
+            } else {
+                spawn_ble(&ui, &log, || ble_action(OP_SDP, "reboot to SDP"));
+            }
+        }
+    });
+
+    ui.on_clear_log_clicked({
+        let weak = ui.as_weak();
+        let log = log.clone();
+        move || {
+            let Some(ui) = weak.upgrade() else { return };
+            log.lock().unwrap().clear();
+            ui.set_log_lines(ModelRc::new(VecModel::from(Vec::<SharedString>::new())));
+        }
+    });
+
+    ui.run().expect("ui run");
+}

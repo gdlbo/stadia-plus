@@ -1,0 +1,123 @@
+{
+  "source": "https://github.com/bluekitchen/btstack/tree/80847419689c627717684551d3dde0e8c47299cf/3rd-party/bluedroid/decoder",
+  "commit": "80847419689c627717684551d3dde0e8c47299cf",
+  "archive_sha256": "67b33d36e8b427e743ce4ebaa58a668938facb467c8debd8770392590da4733b",
+  "files": [
+    {
+      "path": "include/oi_assert.h",
+      "sha256": "86b18b1f42635615700d50e0bd181672c1a0093b552fcdc3619f98d1227f2a16"
+    },
+    {
+      "path": "include/oi_bitstream.h",
+      "sha256": "f4668f2e9284271647564e9e20a7e37e4f80e4c636f4895e1d2a2d447eec5ff9"
+    },
+    {
+      "path": "include/oi_bt_spec.h",
+      "sha256": "7ee77fdacda11cb0cd8d09d5a06dd9c25a1473ded62bac1f1f3b85441c276fff"
+    },
+    {
+      "path": "include/oi_codec_sbc.h",
+      "sha256": "e665bad40a9edd881586b4892e4fd85ec0f886be0cfd05c3692a7ee2e49239de"
+    },
+    {
+      "path": "include/oi_codec_sbc_private.h",
+      "sha256": "8af2a6139472e2bd9bc4f6ae5f7b3d9d8af8239771a9d8b6c0c76525d8370ba0"
+    },
+    {
+      "path": "include/oi_common.h",
+      "sha256": "2418056716ff28a82a5bb35f5821f6f0ae84780db4717a12fbc322418749559e"
+    },
+    {
+      "path": "include/oi_cpu_dep.h",
+      "sha256": "d9f6b9daddd075b20c5d3b8f5ebba03de592f1b596f259edcbbae36c9cbe9b89"
+    },
+    {
+      "path": "include/oi_modules.h",
+      "sha256": "2dc352e9abc522f3e296eda9c7e4db5436556bdc575c7d760a16dd2c26a4a8fd"
+    },
+    {
+      "path": "include/oi_osinterface.h",
+      "sha256": "b729680022b581c987b2bd062511f704c6ddf2b159d4a250630fa13b444f3a1b"
+    },
+    {
+      "path": "include/oi_status.h",
+      "sha256": "5b2c06f1d5eec0d06544795d4634dfec363eddef82e182b6089dfc8a291a3e65"
+    },
+    {
+      "path": "include/oi_stddefs.h",
+      "sha256": "bfbd94af22019e78412789712af9927f644f2167201f281c6e8b7367d9163f21"
+    },
+    {
+      "path": "include/oi_string.h",
+      "sha256": "8d1c70a91e223177a91df29219132611175101cc12be5adad9962634c66230ce"
+    },
+    {
+      "path": "include/oi_time.h",
+      "sha256": "e8fa7509bc19bc0bbd7263166be02ebf44a90060c9acc06647dda1364d1dbbe7"
+    },
+    {
+      "path": "include/oi_utils.h",
+      "sha256": "e3599534351fdb46244e607a3f7bd679328078481a949eaa5fe20f61253173ec"
+    },
+    {
+      "path": "srce/alloc.c",
+      "sha256": "c0da554738ba8b54963c3b9793699dae74b7d0a1e40cfbc570cac84d52427e06"
+    },
+    {
+      "path": "srce/bitalloc-sbc.c",
+      "sha256": "8d7f6c994cb4bf25db3b2d470783f38370de6ab0f46c9f7ede7d37584b0b9cf8"
+    },
+    {
+      "path": "srce/bitalloc.c",
+      "sha256": "da7b6418d021d41f0ec423fdbfc9db078abf14d1714301ee8977008ed1e18d40"
+    },
+    {
+      "path": "srce/bitstream-decode.c",
+      "sha256": "a54b07404b75f6d94455418272582264fbd62a26159626318c3935ec15ddc5f0"
+    },
+    {
+      "path": "srce/decoder-oina.c",
+      "sha256": "a6afedb26a370a76d50e39ff56315041aa40e93b01db80e38fde4ea84396577b"
+    },
+    {
+      "path": "srce/decoder-private.c",
+      "sha256": "fd50a42072fef9fdf48d72c112b0c40815306a13a7ac0460f69d2b2adb605dfe"
+    },
+    {
+      "path": "srce/decoder-sbc.c",
+      "sha256": "0948cad4a91325a85aa725d4900531076324aa64e4753699cbceb4f3ab62da7c"
+    },
+    {
+      "path": "srce/dequant.c",
+      "sha256": "dbf2731020e3aaf72b35be82a9fbfd06717c0e53311e6372957717e85a0dc327"
+    },
+    {
+      "path": "srce/framing-sbc.c",
+      "sha256": "4abb96e9421b4ae28d85587ae70332028c5419b808c87e0d0950fb503023e238"
+    },
+    {
+      "path": "srce/framing.c",
+      "sha256": "7f3db4f5904697284c372704ff24d8348fe756057b53f65b10a58367471814bb"
+    },
+    {
+      "path": "srce/oi_codec_version.c",
+      "sha256": "176e470a87914e82ea2928500f028af779bcebefd99b5fe6be838cf1b03ba605"
+    },
+    {
+      "path": "srce/readsamplesjoint.inc",
+      "sha256": "d90b27b0613fce0a17ca1822ad1e1a2b846cf5884ae81ed021130e6495b52573"
+    },
+    {
+      "path": "srce/synthesis-8-generated.c",
+      "sha256": "20782085d5635b2db6fd6ce02e7e6849a05c963eb0744a834417fdabb3465c9a"
+    },
+    {
+      "path": "srce/synthesis-dct8.c",
+      "sha256": "423c962619882a8c54fe4bb5dc5fdbc9bbfd13e1d3d5b10a704780ce75a26203"
+    },
+    {
+      "path": "srce/synthesis-sbc.c",
+      "sha256": "6e20cc92b6af725aadde19e0a172d3b05363023ef019c416bb5a559a7d46d4e4"
+    }
+  ]
+}

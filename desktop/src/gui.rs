@@ -1,0 +1,852 @@
+//! Slint desktop GUI and input tester.
+
+use std::collections::VecDeque;
+use std::io::Write;
+use std::path::PathBuf;
+use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::mpsc::{self, SyncSender};
+use std::sync::{Arc, Mutex, OnceLock};
+use std::time::{Duration, Instant};
+#[cfg(not(windows))]
+use std::time::{SystemTime, UNIX_EPOCH};
+
+use slint::{ModelRc, SharedString, VecModel};
+
+use crate::gamepad::{self, DeviceInfo, PadState};
+use crate::protocol::{parse_tuning, DEFAULT_TUNING, PROFILES, PROFILE_DETAILS, TUNING_LEN};
+use crate::tools_data::{self, CatalogEntry, Diagnostics, Verification};
+use device_tools::Request;
+
+#[path = "device_tools.rs"]
+mod device_tools;
+
+slint::include_modules!();
+
+type Log = Arc<Mutex<Vec<SharedString>>>;
+static FILE_LOG: OnceLock<SyncSender<String>> = OnceLock::new();
+
+fn strings(values: impl IntoIterator<Item = String>) -> ModelRc<SharedString> {
+    ModelRc::new(VecModel::from(
+        values
+            .into_iter()
+            .map(SharedString::from)
+            .collect::<Vec<_>>(),
+    ))
+}
+
+fn tuning_model(tuning: Option<&[u8; TUNING_LEN]>) -> ModelRc<i32> {
+    let rows = tuning
+        .into_iter()
+        .flatten()
+        .map(|&value| i32::from(value))
+        .collect::<Vec<_>>();
+    ModelRc::new(VecModel::from(rows))
+}
+
+fn post(weak: &slint::Weak<AppWindow>, update: impl FnOnce(AppWindow) + Send + 'static) {
+    let weak = weak.clone();
+    let _ = slint::invoke_from_event_loop(move || {
+        if let Some(ui) = weak.upgrade() {
+            update(ui);
+        }
+    });
+}
+
+#[cfg(windows)]
+fn timestamp() -> String {
+    #[repr(C)]
+    struct SysTime {
+        year: u16,
+        month: u16,
+        day_of_week: u16,
+        day: u16,
+        hour: u16,
+        minute: u16,
+        second: u16,
+        millis: u16,
+    }
+    extern "system" {
+        fn GetLocalTime(out: *mut SysTime);
+    }
+    let mut t: SysTime = unsafe { std::mem::zeroed() };
+    unsafe { GetLocalTime(&mut t) };
+    format!(
+        "[{:02}:{:02}:{:02}.{:03}]",
+        t.hour, t.minute, t.second, t.millis
+    )
+}
+
+#[cfg(not(windows))]
+fn timestamp() -> String {
+    let secs = SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map(|d| d.as_secs())
+        .unwrap_or(0);
+    format!(
+        "[{:02}:{:02}:{:02}]",
+        (secs / 3600) % 24,
+        (secs / 60) % 60,
+        secs % 60
+    )
+}
+
+fn push_log(ui: &AppWindow, log: &Log, text: impl Into<SharedString>) {
+    let mut guard = log.lock().unwrap();
+    let line = format!("{} {}", timestamp(), text.into());
+    write_log_line(line.clone());
+    guard.insert(0, line.into());
+    if guard.len() > 400 {
+        guard.truncate(400);
+    }
+    let snapshot = guard.clone();
+    drop(guard);
+    ui.set_log_lines(ModelRc::new(VecModel::from(snapshot)));
+}
+
+fn write_log_line(line: String) {
+    if let Some(file_log) = FILE_LOG.get() {
+        let _ = file_log.try_send(line);
+    }
+}
+
+fn trace_ui(message: impl std::fmt::Display) {
+    write_log_line(format!("{} {message}", timestamp()));
+}
+
+fn start_file_logger() -> Option<PathBuf> {
+    let directory = std::env::var_os("LOCALAPPDATA")
+        .map(PathBuf::from)
+        .unwrap_or_else(std::env::temp_dir)
+        .join("StadiaController")
+        .join("logs");
+    std::fs::create_dir_all(&directory).ok()?;
+    let path = directory.join("app.log");
+    let mut file = std::fs::OpenOptions::new()
+        .create(true)
+        .append(true)
+        .open(&path)
+        .ok()?;
+    let (sender, receiver) = mpsc::sync_channel::<String>(256);
+    FILE_LOG.set(sender).ok()?;
+    std::thread::spawn(move || {
+        while let Ok(line) = receiver.recv() {
+            if writeln!(file, "{line}").is_err() {
+                break;
+            }
+        }
+    });
+    Some(path)
+}
+
+struct UiHeartbeat {
+    started: Instant,
+    tick: AtomicU64,
+    frame_started: AtomicU64,
+}
+
+impl UiHeartbeat {
+    fn elapsed_ms(&self) -> u64 {
+        self.started.elapsed().as_millis() as u64 + 1
+    }
+
+    fn start(ui: &AppWindow) -> Arc<Self> {
+        let heartbeat = Arc::new(Self {
+            started: Instant::now(),
+            tick: AtomicU64::new(1),
+            frame_started: AtomicU64::new(0),
+        });
+        let renderer = Arc::downgrade(&heartbeat);
+        let notifier = ui.window().set_rendering_notifier(move |state, _api| {
+            let Some(renderer) = renderer.upgrade() else {
+                return;
+            };
+            match state {
+                slint::RenderingState::BeforeRendering => {
+                    renderer
+                        .frame_started
+                        .store(renderer.elapsed_ms(), Ordering::Relaxed);
+                }
+                slint::RenderingState::AfterRendering => {
+                    let started = renderer.frame_started.swap(0, Ordering::Relaxed);
+                    let elapsed = renderer.elapsed_ms().saturating_sub(started);
+                    if started != 0 && elapsed >= 40 {
+                        trace_ui(format_args!("Slow draw · {elapsed} ms"));
+                    }
+                }
+                _ => {}
+            }
+        });
+        trace_ui(format_args!(
+            "Resize diagnostics · PID {} · render timing {}",
+            std::process::id(),
+            if notifier.is_ok() {
+                "enabled"
+            } else {
+                "unavailable"
+            }
+        ));
+        let monitor = Arc::downgrade(&heartbeat);
+        std::thread::spawn(move || {
+            let mut reported_tick = None;
+            loop {
+                std::thread::sleep(Duration::from_millis(250));
+                let Some(monitor) = monitor.upgrade() else {
+                    break;
+                };
+                let tick = monitor.tick.load(Ordering::Relaxed);
+                let delay = monitor.elapsed_ms().saturating_sub(tick);
+                if delay >= 750 && reported_tick != Some(tick) {
+                    let drawing = monitor.frame_started.load(Ordering::Relaxed) != 0;
+                    trace_ui(format_args!(
+                        "UI timer stalled · {delay} ms · drawing: {drawing}"
+                    ));
+                    reported_tick = Some(tick);
+                } else if delay < 750 && reported_tick.take().is_some() {
+                    trace_ui("UI timer resumed");
+                }
+            }
+        });
+        heartbeat
+    }
+}
+
+fn apply_pad(ui: &AppWindow, s: &crate::gamepad::PadState) {
+    ui.set_pad_connected(s.connected);
+    ui.set_pad_kind(s.kind.into());
+    ui.set_lx(s.lx);
+    ui.set_ly(s.ly);
+    ui.set_rx(s.rx);
+    ui.set_ry(s.ry);
+    ui.set_lt(s.lt);
+    ui.set_rt(s.rt);
+    ui.set_pad_a(s.a);
+    ui.set_pad_b(s.b);
+    ui.set_pad_x(s.x);
+    ui.set_pad_y(s.y);
+    ui.set_pad_lb(s.lb);
+    ui.set_pad_rb(s.rb);
+    ui.set_pad_ls(s.ls);
+    ui.set_pad_rs(s.rs);
+    ui.set_pad_start(s.start);
+    ui.set_pad_back(s.back);
+    ui.set_pad_guide(s.guide);
+    ui.set_pad_up(s.up);
+    ui.set_pad_down(s.down);
+    ui.set_pad_left(s.left);
+    ui.set_pad_right(s.right);
+    ui.set_pad_capture(s.capture);
+    ui.set_pad_assistant(s.assistant);
+    ui.set_pad_pressed(crate::gamepad::pressed_names(s).into());
+    ui.set_raw_report(s.raw.clone().into());
+}
+
+#[derive(Default)]
+struct PadFeed {
+    selected: Option<String>,
+    selection: u64,
+    pad: PadState,
+    device: Option<DeviceInfo>,
+    available: Vec<DeviceInfo>,
+    logs: VecDeque<String>,
+    diagnostics: Diagnostics,
+    revision: u64,
+    report_rate: ReportRate,
+}
+
+#[derive(Clone, Default)]
+struct ReportRate {
+    last: Option<Instant>,
+    window_started: Option<Instant>,
+    samples: u32,
+    hz: Option<u32>,
+    intervals_us: VecDeque<u64>,
+}
+
+impl ReportRate {
+    fn observe(&mut self, now: Instant) -> bool {
+        let previous_rate = self.hz;
+        if let Some(last) = self.last {
+            let interval = now.duration_since(last).as_micros() as u64;
+            if self.intervals_us.len() == 2048 {
+                self.intervals_us.pop_front();
+            }
+            self.intervals_us.push_back(interval);
+        }
+        if self.window_started.is_none() {
+            self.window_started = Some(now);
+        }
+        self.samples = self.samples.saturating_add(1);
+        if now.duration_since(self.window_started.unwrap()) >= Duration::from_secs(1) {
+            let elapsed = now
+                .duration_since(self.window_started.unwrap())
+                .as_secs_f32();
+            self.hz = Some((self.samples as f32 / elapsed).round() as u32);
+            self.samples = 0;
+            self.window_started = Some(now);
+        }
+        self.last = Some(now);
+        self.hz != previous_rate
+    }
+
+    fn summary(&self) -> String {
+        let Some(hz) = self.hz else {
+            return "Observed input rate: measuring…".into();
+        };
+        if self.intervals_us.is_empty() {
+            return format!("Observed input rate: {hz} reports/s");
+        }
+        let mut sorted = self.intervals_us.iter().copied().collect::<Vec<_>>();
+        sorted.sort_unstable();
+        let percentile =
+            |percent: usize| sorted[((sorted.len() - 1) * percent / 100).min(sorted.len() - 1)];
+        let median = percentile(50);
+        let p95 = percentile(95);
+        let p99 = percentile(99);
+        let interpretation = if sorted.len() < 30 {
+            "Collecting samples"
+        } else if p95.saturating_sub(median) <= median / 2 {
+            "Steady delivery"
+        } else if p95 <= median.saturating_mul(2) {
+            "Some timing variation"
+        } else {
+            "Large timing spikes"
+        };
+        format!(
+            "Observed input benchmark · {hz} reports/s · {} samples · interval median {:.2} ms · p95 {:.2} ms · p99 {:.2} ms · min/max {:.2}/{:.2} ms\n{interpretation}. Measures report arrival at this app. Host, transport, and controller scheduling all affect it, so compare the same controller and connection across runs.",
+            sorted.len(), median as f64 / 1000.0, p95 as f64 / 1000.0, p99 as f64 / 1000.0,
+            sorted[0] as f64 / 1000.0, sorted[sorted.len() - 1] as f64 / 1000.0
+        )
+    }
+
+    fn reset(&mut self) {
+        *self = Self::default();
+    }
+}
+
+impl PadFeed {
+    fn log(&mut self, text: String) {
+        if self.logs.len() == 80 {
+            self.logs.pop_front();
+        }
+        self.logs.push_back(text);
+    }
+
+    fn clear_input(&mut self) {
+        self.pad = PadState::default();
+        self.device = None;
+        self.diagnostics.reset();
+        self.report_rate.reset();
+        self.revision = self.revision.wrapping_add(1);
+    }
+}
+
+fn spawn_pad(feed: Arc<Mutex<PadFeed>>) {
+    std::thread::spawn(move || {
+        while Arc::strong_count(&feed) > 1 {
+            let (selected, generation) = {
+                let feed = feed.lock().unwrap();
+                (feed.selected.clone(), feed.selection)
+            };
+            let devices = gamepad::list();
+            let opened = if let Some(key) = &selected {
+                gamepad::open_selected(key)
+            } else {
+                devices
+                    .iter()
+                    .find_map(|device| gamepad::open_selected(&device.key))
+            };
+            {
+                let mut feed = feed.lock().unwrap();
+                if feed.selection != generation {
+                    continue;
+                }
+                feed.available = devices;
+                if let Some(gamepad) = &opened {
+                    feed.device = Some(gamepad.info.clone());
+                    feed.log(format!("Input opened · {}", gamepad.desc));
+                }
+            }
+            let Some(gamepad) = opened else {
+                std::thread::sleep(gamepad::reopen_delay());
+                continue;
+            };
+            let mut previous = PadState::default();
+            let mut last_report = Instant::now();
+            let mut last_enumeration = Instant::now();
+            loop {
+                if Arc::strong_count(&feed) == 1 || feed.lock().unwrap().selection != generation {
+                    break;
+                }
+                if last_enumeration.elapsed() >= Duration::from_secs(3) {
+                    let devices = gamepad::list();
+                    feed.lock().unwrap().available = devices;
+                    last_enumeration = Instant::now();
+                }
+                match gamepad.read_state() {
+                    Ok(Some(state)) => {
+                        last_report = Instant::now();
+                        let mut feed = feed.lock().unwrap();
+                        if feed.selection != generation {
+                            break;
+                        }
+                        feed.diagnostics.observe(&state);
+                        let rate_changed = feed.report_rate.observe(Instant::now());
+                        if !state.same_inputs(&previous) {
+                            for line in gamepad::changed_buttons(&previous, &state) {
+                                feed.log(line);
+                            }
+                            if state.kind != previous.kind {
+                                feed.log(format!("Input protocol · {}", state.kind));
+                            }
+                            previous = state.clone();
+                            feed.pad = state;
+                            feed.revision = feed.revision.wrapping_add(1);
+                        } else if rate_changed {
+                            feed.revision = feed.revision.wrapping_add(1);
+                        }
+                    }
+                    Ok(None) => {
+                        if last_report.elapsed() > Duration::from_secs(2) {
+                            break;
+                        }
+                    }
+                    Err(()) => break,
+                }
+            }
+            let mut state = feed.lock().unwrap();
+            if state.selection == generation {
+                state.clear_input();
+                state.log("Input disconnected".into());
+            }
+            drop(state);
+            std::thread::sleep(gamepad::reopen_delay());
+        }
+    });
+}
+
+fn input_description(device: &DeviceInfo) -> String {
+    device.transport.map_or_else(
+        || device.name.clone(),
+        |transport| format!("{} · {transport}", device.name),
+    )
+}
+
+fn publish_preview(
+    ui: &AppWindow,
+    pad: &PadState,
+    diagnostics: &Diagnostics,
+    tuning: &[u8; TUNING_LEN],
+) {
+    if !pad.connected {
+        ui.set_preview_result("Connect an input device to compare raw and preview values.".into());
+        ui.set_preview_axes(ModelRc::default());
+        ui.set_preview_extent(ModelRc::default());
+        return;
+    }
+    let preview = tools_data::preview(pad, tuning);
+    ui.set_preview_axes(ModelRc::new(VecModel::from(vec![
+        preview.lx, preview.ly, preview.rx, preview.ry, preview.lt, preview.rt,
+    ])));
+    let mut result = format!(
+        "Preview · {}\n{}",
+        gamepad::values_text(&preview),
+        gamepad::pressed_names(&preview),
+    );
+    if let Some(summary) = diagnostics.summary() {
+        ui.set_preview_extent(ModelRc::new(VecModel::from(
+            summary
+                .min
+                .into_iter()
+                .chain(summary.max)
+                .collect::<Vec<_>>(),
+        )));
+        result.push_str(&format!(
+            "\n{}\nCenter estimates include the sampled motion. Release sticks to check drift.",
+            summary.text()
+        ));
+    }
+    ui.set_preview_result(result.into());
+}
+
+fn show_catalog_entry(ui: &AppWindow, entry: &CatalogEntry, index: i32) {
+    let verification = match entry.verification {
+        Verification::Verified => "Image verified",
+        Verification::Missing => "Image file unavailable",
+        Verification::Corrupt => "Image does not match the packaged release",
+        Verification::Unknown => "Image could not be verified",
+    };
+    let location = entry
+        .path
+        .as_ref()
+        .map(|path| path.display().to_string())
+        .unwrap_or_else(|| format!("builds/firmware/{}", entry.filename));
+    ui.set_tools_image_index(index);
+    ui.set_tools_firmware_summary(verification.into());
+    ui.set_tools_firmware(
+        format!(
+            "{}\n{} · {} bytes\n{}\n{}",
+            entry.flavor, verification, entry.size, location, entry.sha256,
+        )
+        .into(),
+    );
+}
+
+#[cfg(test)]
+mod report_rate_tests {
+    use super::ReportRate;
+    use std::time::{Duration, Instant};
+
+    #[test]
+    fn rate_summary_uses_observed_report_intervals() {
+        let start = Instant::now();
+        let mut rate = ReportRate::default();
+        for sample in 0..=150 {
+            rate.observe(start + Duration::from_millis(sample * 8));
+        }
+        let summary = rate.summary();
+        assert!(summary.contains("reports/s"));
+        assert!(summary.contains("median 8.00 ms"));
+        assert!(summary.contains("p95 8.00 ms"));
+        assert!(summary.contains("p99 8.00 ms"));
+        assert!(summary.contains("Steady delivery"));
+        // The benchmark counts intervals between arrivals, so N reports yield N-1 samples.
+        assert!(summary.contains("150 samples"));
+    }
+}
+
+fn refresh_catalog(weak: slint::Weak<AppWindow>, catalog: Arc<Mutex<Vec<CatalogEntry>>>) {
+    std::thread::spawn(move || {
+        let found = tools_data::catalog();
+        post(&weak, move |ui| {
+            let selection = ui.get_tools_image_index().max(0) as usize;
+            ui.set_tools_images(strings(found.iter().map(|entry| {
+                if entry.recommended {
+                    format!("{} · Recommended", entry.flavor)
+                } else {
+                    entry.flavor.to_owned()
+                }
+            })));
+            if let Some(entry) = found.get(selection) {
+                show_catalog_entry(&ui, entry, selection as i32);
+            }
+            *catalog.lock().unwrap() = found;
+        });
+    });
+}
+
+fn show_info(ui: &AppWindow, i: &crate::protocol::Info, s: &crate::protocol::Settings, how: &str) {
+    ui.set_status_text(format!("Connected via {how}").into());
+    ui.set_connected(true);
+    let xbox_ble = s.xbox_ble && s.profile == 3;
+    ui.set_info_text(
+        format!(
+            "FW {}.{} · NVM {} · profile {}/{}{}",
+            i.fw.0,
+            i.fw.1,
+            if i.nvm_loaded { "ok" } else { "empty" },
+            i.profile,
+            i.profile_count,
+            if xbox_ble { " · Xbox BLE" } else { "" }
+        )
+        .into(),
+    );
+    // Profile 3 + xbox_ble is the Xbox identity, shown on the Xbox row.
+    ui.set_current_profile(if xbox_ble { 1 } else { s.profile as i32 });
+}
+
+pub fn run() -> Result<(), slint::PlatformError> {
+    slint::BackendSelector::new()
+        .backend_name("winit".into())
+        .renderer_name("skia".into())
+        .select()?;
+    let ui = AppWindow::new()?;
+    let log: Log = Arc::new(Mutex::new(Vec::new()));
+    let log_path = start_file_logger();
+    push_log(&ui, &log, "Renderer · Winit + Skia");
+    let weak = ui.as_weak();
+    let feed = Arc::new(Mutex::new(PadFeed::default()));
+    let catalog = Arc::new(Mutex::new(Vec::new()));
+    let preview = std::rc::Rc::new(std::cell::Cell::new(DEFAULT_TUNING));
+    ui.set_profiles(strings(PROFILES.map(str::to_owned)));
+    ui.set_profile_details(strings(PROFILE_DETAILS.map(str::to_owned)));
+    ui.set_preview_settings(tuning_model(Some(&DEFAULT_TUNING)));
+
+    let request = device_tools::spawn(weak.clone(), log.clone());
+    ui.on_connect_clicked({
+        let request = request.clone();
+        move || {
+            let _ = request.send(Request::ConnectUsb);
+        }
+    });
+    ui.on_ble_connect_clicked({
+        let request = request.clone();
+        let weak = weak.clone();
+        move || {
+            if let Some(ui) = weak.upgrade() {
+                ui.set_ble_busy(true);
+            }
+            let _ = request.send(Request::ConnectBle);
+        }
+    });
+    ui.on_profile_chosen({
+        let request = request.clone();
+        move |profile| {
+            if (0..PROFILES.len() as i32).contains(&profile) {
+                let _ = request.send(Request::Profile(profile as u8));
+            }
+        }
+    });
+    ui.on_save_clicked({
+        let request = request.clone();
+        move || {
+            let _ = request.send(Request::Save);
+        }
+    });
+    ui.on_reset_clicked({
+        let request = request.clone();
+        move || {
+            let _ = request.send(Request::Reset);
+        }
+    });
+    ui.on_sdp_clicked({
+        let request = request.clone();
+        move || {
+            let _ = request.send(Request::UpdateMode);
+        }
+    });
+    ui.on_tools_config_chosen({
+        let request = request.clone();
+        move |target| {
+            if target >= 0 {
+                let _ = request.send(Request::SelectTarget(target));
+            }
+        }
+    });
+    ui.on_tools_refresh({
+        let request = request.clone();
+        let weak = weak.clone();
+        let catalog = catalog.clone();
+        move || {
+            let _ = request.send(Request::Refresh);
+            refresh_catalog(weak.clone(), catalog.clone());
+        }
+    });
+    ui.on_tools_change_setting({
+        let request = request.clone();
+        move |key, value| {
+            if (0..TUNING_LEN as i32).contains(&key) && (0..=u8::MAX.into()).contains(&value) {
+                let _ = request.send(Request::Tune(key as u8, value as u8));
+            }
+        }
+    });
+    ui.on_tools_calibrate({
+        let request = request.clone();
+        move || {
+            let _ = request.send(Request::Calibrate);
+        }
+    });
+    ui.on_tools_rumble({
+        let request = request.clone();
+        move |motor| {
+            if (0..=1).contains(&motor) {
+                let _ = request.send(Request::Rumble(motor as u8));
+            }
+        }
+    });
+
+    ui.on_preview_change_setting({
+        let weak = weak.clone();
+        let preview = preview.clone();
+        let feed = feed.clone();
+        move |key, value| {
+            let Some(ui) = weak.upgrade() else { return };
+            let mut tuning = preview.get();
+            if let (Some(slot), Ok(value)) = (tuning.get_mut(key as usize), u8::try_from(value)) {
+                *slot = value;
+                if let Some(validated) = parse_tuning(&tuning) {
+                    preview.set(validated);
+                }
+            }
+            ui.set_preview_settings(tuning_model(Some(&preview.get())));
+            let (pad, diagnostics) = {
+                let state = feed.lock().unwrap();
+                (state.pad.clone(), state.diagnostics.clone())
+            };
+            publish_preview(&ui, &pad, &diagnostics, &preview.get());
+        }
+    });
+    ui.on_preview_reset({
+        let weak = weak.clone();
+        let preview = preview.clone();
+        let feed = feed.clone();
+        move || {
+            let Some(ui) = weak.upgrade() else { return };
+            preview.set(DEFAULT_TUNING);
+            let pad = {
+                let mut state = feed.lock().unwrap();
+                state.diagnostics.reset();
+                state.pad.clone()
+            };
+            ui.set_preview_settings(tuning_model(Some(&DEFAULT_TUNING)));
+            ui.set_preview_extent(ModelRc::default());
+            publish_preview(&ui, &pad, &Diagnostics::default(), &DEFAULT_TUNING);
+        }
+    });
+    ui.on_tools_input_chosen({
+        let weak = weak.clone();
+        let feed = feed.clone();
+        move |index| {
+            let Some(ui) = weak.upgrade() else { return };
+            let mut feed = feed.lock().unwrap();
+            let selected = if index == 0 {
+                None
+            } else {
+                let Some(device) = feed.available.get((index - 1) as usize) else {
+                    return;
+                };
+                Some(device.key.clone())
+            };
+            if selected != feed.selected {
+                feed.selected = selected;
+                feed.selection = feed.selection.wrapping_add(1);
+                feed.clear_input();
+                drop(feed);
+                ui.set_tools_input_index(index);
+            }
+        }
+    });
+    ui.on_tools_image_chosen({
+        let weak = weak.clone();
+        let catalog = catalog.clone();
+        move |index| {
+            if let Some(ui) = weak.upgrade() {
+                let entry = catalog.lock().unwrap().get(index as usize).cloned();
+                if let Some(entry) = entry {
+                    show_catalog_entry(&ui, &entry, index);
+                }
+            }
+        }
+    });
+
+    ui.on_clear_log_clicked({
+        let weak = ui.as_weak();
+        let log = log.clone();
+        move || {
+            let Some(ui) = weak.upgrade() else { return };
+            log.lock().unwrap().clear();
+            ui.set_log_lines(ModelRc::new(VecModel::from(Vec::<SharedString>::new())));
+        }
+    });
+
+    push_log(&ui, &log, "Ready · USB settings / BLE scan");
+    if let Some(path) = &log_path {
+        push_log(&ui, &log, format!("Diagnostic log · {}", path.display()));
+    }
+    let _ = request.send(Request::ConnectUsb);
+    refresh_catalog(weak.clone(), catalog);
+    spawn_pad(feed.clone());
+    let input_timer = slint::Timer::default();
+    let heartbeat = UiHeartbeat::start(&ui);
+    let mut last_revision = None;
+    let mut last_devices = Vec::new();
+    let mut last_selected = None;
+    let initial_size = ui.window().size();
+    let mut last_window_size = (initial_size.width, initial_size.height);
+    let mut resize_started = None;
+    let mut last_resize_event = Instant::now();
+    let mut resize_events = 0u32;
+    let mut last_ui_tick = Instant::now();
+    let mut maximum_ui_tick_ms = 0u128;
+    input_timer.start(
+        slint::TimerMode::Repeated,
+        Duration::from_millis(33),
+        move || {
+            let Some(ui) = weak.upgrade() else { return };
+            heartbeat
+                .tick
+                .store(heartbeat.elapsed_ms(), Ordering::Relaxed);
+            let now = Instant::now();
+            let tick_gap = now.duration_since(last_ui_tick).as_millis();
+            if resize_started.is_some() {
+                maximum_ui_tick_ms = maximum_ui_tick_ms.max(tick_gap);
+            }
+            last_ui_tick = now;
+            let size = ui.window().size();
+            let window_size = (size.width, size.height);
+            if window_size != last_window_size {
+                if resize_started.is_none() {
+                    resize_started = Some(now);
+                    resize_events = 0;
+                    maximum_ui_tick_ms = tick_gap;
+                }
+                resize_events = resize_events.saturating_add(1);
+                last_window_size = window_size;
+                last_resize_event = now;
+            } else if let Some(started) = resize_started {
+                if now.duration_since(last_resize_event) >= Duration::from_millis(500) {
+                    let elapsed = now.duration_since(started).as_millis();
+                    let message = format!(
+                        "Resize settled · {}x{} · {} ms · {} size changes · max UI tick {} ms",
+                        window_size.0, window_size.1, elapsed, resize_events, maximum_ui_tick_ms
+                    );
+                    push_log(&ui, &log, message);
+                    resize_started = None;
+                }
+            }
+            if resize_started.is_some() {
+                return;
+            }
+            let (sources, input, messages) = {
+                let Ok(mut state) = feed.try_lock() else {
+                    return;
+                };
+                let sources = (state.available != last_devices || state.selected != last_selected)
+                    .then(|| (state.available.clone(), state.selected.clone()));
+                let input = (last_revision != Some(state.revision)).then(|| {
+                    last_revision = Some(state.revision);
+                    (
+                        state.device.clone(),
+                        state.pad.clone(),
+                        state.report_rate.clone(),
+                        state.diagnostics.clone(),
+                    )
+                });
+                (sources, input, std::mem::take(&mut state.logs))
+            };
+            if let Some((devices, selected)) = sources {
+                let active = match &selected {
+                    Some(key) => devices
+                        .iter()
+                        .position(|device| &device.key == key)
+                        .map_or(devices.len() + 1, |index| index + 1),
+                    None => 0,
+                };
+                let mut choices = vec![String::from("Automatic gamepad")];
+                choices.extend(devices.iter().map(input_description));
+                if active == choices.len() {
+                    choices.push("Selected gamepad unavailable".into());
+                }
+                ui.set_tools_input_sources(strings(choices));
+                ui.set_tools_input_index(active as i32);
+                last_devices = devices;
+                last_selected = selected;
+            }
+            if let Some((device, pad, rate, diagnostics)) = input {
+                let description = device
+                    .as_ref()
+                    .map(input_description)
+                    .unwrap_or_else(|| "Waiting for a controller".into());
+                ui.set_tools_input_details(description.into());
+                apply_pad(&ui, &pad);
+                ui.set_pad_values(
+                    format!("{}\n{}", gamepad::values_text(&pad), rate.summary()).into(),
+                );
+                publish_preview(&ui, &pad, &diagnostics, &preview.get());
+            }
+            for message in messages {
+                push_log(&ui, &log, message);
+            }
+        },
+    );
+    ui.run()
+}

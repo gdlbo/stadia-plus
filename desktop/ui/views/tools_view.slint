@@ -1,0 +1,264 @@
+import { M3ScrollView } from "../components/m3_scroll_view.slint";
+import { SpinBox } from "std-widgets.slint";
+import { M3Theme, M3Body, M3Label, M3Title } from "../theme.slint";
+import { M3Select } from "../components/m3_select.slint";
+import { M3Card } from "../components/m3_card.slint";
+import { M3Button, ButtonVariant } from "../components/m3_button.slint";
+export component TuningEditor inherits VerticalLayout {
+    in property <[int]> settings;
+    in property <bool> preview: false;
+    in property <int> profile-index: 2;
+    callback change-setting(int, int);
+    spacing: 8px;
+    property <[string]> names: ["LED brightness", "Stick deadzone (%)", "Stick curve", "Trigger minimum (%)", "Trigger maximum (%)", "Rumble strength (%)", "Disconnected idle (minutes)", "Connected idle (minutes)"];
+    property <[string]> buttons: ["A", "B", "X", "Y", "LB", "RB", "LS", "RS", "Start", "Back", "Guide", "Up", "Down", "Left", "Right", "Capture", "Assistant"];
+    for name[i] in (root.preview ? ["Stick deadzone (%)", "Stick curve", "Trigger minimum (%)", "Trigger maximum (%)"] : root.names) : row := VerticalLayout {
+        property <int> key: root.preview ? i + 1 : i;
+        spacing: 3px;
+        M3Label { text: name; }
+        if row.key == 0 || row.key == 2 : M3Select {
+            label: name;
+            model: row.key == 0 ? ["Off", "10%", "25%", "50%", "100%"] : ["Linear", "Precision", "Fast"];
+            current-index: root.settings.length == 25 ? root.settings[row.key] : 0;
+            enabled: root.settings.length == 25;
+            chosen(index) => { root.change-setting(row.key, index); }
+        }
+        if row.key != 0 && row.key != 2 : SpinBox {
+            property <[int]> confirmed-settings: root.settings;
+            accessible-label: name;
+            minimum: row.key == 4 ? (root.settings.length == 25 ? root.settings[3] + 1 : 1) : 0;
+            maximum: row.key == 1 ? 40 : row.key == 3 ? min(99, root.settings.length == 25 ? root.settings[4] - 1 : 99) : row.key >= 6 ? 60 : 100;
+            value: root.settings.length == 25 ? root.settings[row.key] : 0;
+            enabled: root.settings.length == 25;
+            changed confirmed-settings => {
+                self.value = self.confirmed-settings.length == 25 ? self.confirmed-settings[row.key] : 0;
+            }
+            edited(value) => { root.change-setting(row.key, value); }
+        }
+    }
+    M3Label { text: "Button mapping"; }
+    M3Body { text: "Choose an output for each physical button. Targets may repeat; firmware control chords remain available."; wrap: word-wrap; }
+    for name[i] in root.buttons : VerticalLayout {
+        spacing: 3px;
+        M3Label { text: name; }
+        M3Select {
+            label: name + " output target";
+            model: root.profile-index == 2 || root.profile-index == 3 ? ["A", "B", "X", "Y", "LB", "RB", "LS", "RS", "Start", "Back", "Guide", "Up", "Down", "Left", "Right", "Capture", "Assistant"] : ["A", "B", "X", "Y", "LB", "RB", "LS", "RS", "Start", "Back", "Guide", "Up", "Down", "Left", "Right", "Capture"];
+            current-index: root.settings.length == 25 ? min(root.settings[i + 8], root.profile-index == 2 || root.profile-index == 3 ? 16 : 15) : i;
+            enabled: root.settings.length == 25;
+            chosen(index) => { root.change-setting(i + 8, index); }
+        }
+    }
+}
+export struct ControllerDetail {
+    label: string,
+    value: string,
+}
+
+component DetailNote inherits M3Body {
+    font-size: 11px;
+    wrap: word-wrap;
+}
+
+component TextAction inherits M3Button {
+    variant: ButtonVariant.text;
+    control-height: 28px;
+    horizontal-stretch: 0;
+    ink: M3Theme.primary;
+}
+
+export component ToolsView inherits M3ScrollView {
+    in property <string> details;
+    in property <[ControllerDetail]> detail-rows;
+    in property <string> firmware;
+    in property <string> firmware-summary;
+    in property <string> status;
+    in property <[int]> settings;
+    in property <int> profile-index: 2;
+    in property <bool> can-calibrate;
+    in property <bool> can-rumble;
+    in property <string> input-details;
+    in property <[string]> input-sources;
+    in property <int> input-index;
+    in property <[string]> config-sources;
+    in property <int> config-index;
+    in property <[string]> images;
+    in property <int> image-index;
+    private property <bool> controls-open;
+
+    callback refresh();
+    callback change-setting(int, int);
+    callback calibrate();
+    callback rumble(int);
+    callback input-chosen(int);
+    callback config-chosen(int);
+    callback image-chosen(int);
+    callback save();
+
+    content-height: sections.preferred-height;
+
+    sections := VerticalLayout {
+        width: root.visible-width;
+        padding-right: 12px;
+        padding-bottom: 4px;
+        spacing: 10px;
+
+        M3Card {
+            preferred-height: detail-content.preferred-height;
+
+            detail-content := VerticalLayout {
+                padding: 14px;
+                padding-left: 16px;
+                padding-right: 16px;
+                spacing: 8px;
+
+                HorizontalLayout {
+                    M3Title {
+                        text: "Controller details";
+                        font-size: 13px;
+                        vertical-alignment: center;
+                        horizontal-stretch: 1;
+                    }
+                    TextAction {
+                        label: "Refresh";
+                        clicked => { root.refresh(); }
+                    }
+                }
+
+                if root.detail-rows.length > 0 : VerticalLayout {
+                    spacing: 6px;
+                    for detail in root.detail-rows : HorizontalLayout {
+                        spacing: 6px;
+                        M3Body {
+                            width: 92px;
+                            text: detail.label;
+                            font-size: 12px;
+                        }
+                        M3Body {
+                            text: detail.value;
+                            font-size: 12px;
+                            color: M3Theme.on-surface;
+                            wrap: word-wrap;
+                            horizontal-stretch: 1;
+                        }
+                    }
+                }
+
+                if root.detail-rows.length == 0 : M3Body {
+                    text: root.details != "" ? root.details : "No controller details available";
+                    font-size: 12px;
+                    wrap: word-wrap;
+                }
+
+                if root.firmware-summary != "" || root.status != "" : VerticalLayout {
+                    spacing: 5px;
+                    Rectangle { height: 1px; background: M3Theme.outline-variant; }
+                    DetailNote {
+                        text: root.firmware-summary + (root.firmware-summary != "" && root.status != "" ? " · " : "") + root.status;
+                    }
+                }
+            }
+        }
+
+        M3Card {
+            preferred-height: sources.preferred-height;
+
+            sources := VerticalLayout {
+                padding: 14px;
+                padding-left: 16px;
+                padding-right: 16px;
+                spacing: 10px;
+
+                HorizontalLayout {
+                    spacing: 12px;
+
+                    VerticalLayout {
+                        width: (parent.width - 12px) / 2;
+                        spacing: 4px;
+                        alignment: start;
+                        M3Label { text: "Input source"; }
+                        M3Select {
+                            label: "Input source";
+                            model: root.input-sources;
+                            current-index: root.input-index;
+                            enabled: root.input-sources.length > 0;
+                            chosen(index) => { root.input-chosen(index); }
+                        }
+                        if root.input-details != "" : DetailNote { text: root.input-details; }
+                    }
+
+                    VerticalLayout {
+                        width: (parent.width - 12px) / 2;
+                        spacing: 4px;
+                        alignment: start;
+                        M3Label { text: "Configuration source"; }
+                        M3Select {
+                            label: "Configuration source";
+                            model: root.config-sources;
+                            current-index: root.config-index;
+                            enabled: root.config-sources.length > 0;
+                            chosen(index) => { root.config-chosen(index); }
+                        }
+                    }
+                }
+
+                VerticalLayout {
+                    spacing: 4px;
+                    M3Label { text: "Controller image"; }
+                    M3Select {
+                        label: "Controller image";
+                        model: root.images;
+                        current-index: root.image-index;
+                        enabled: root.images.length > 0;
+                        chosen(index) => { root.image-chosen(index); }
+                    }
+                }
+            }
+        }
+
+        M3Card {
+            preferred-height: actions.preferred-height;
+
+            actions := VerticalLayout {
+                padding: 14px;
+                padding-left: 16px;
+                padding-right: 16px;
+                spacing: 8px;
+                HorizontalLayout {
+                    M3Title {
+                        text: "Controller controls";
+                        font-size: 13px;
+                        vertical-alignment: center;
+                        horizontal-stretch: 1;
+                    }
+                    TextAction {
+                        label: root.controls-open ? "Hide controls" : "Show controls";
+                        clicked => { root.controls-open = !root.controls-open; }
+                    }
+                }
+                if root.controls-open : HorizontalLayout {
+                    spacing: 8px;
+                    M3Button { label: "Calibrate sticks"; control-height: 32px; enabled: root.can-calibrate; variant: ButtonVariant.outlined; clicked => { root.calibrate(); } }
+                    M3Button { label: "Vibrate left"; control-height: 32px; enabled: root.can-rumble; variant: ButtonVariant.outlined; clicked => { root.rumble(0); } }
+                    M3Button { label: "Vibrate right"; control-height: 32px; enabled: root.can-rumble; variant: ButtonVariant.outlined; clicked => { root.rumble(1); } }
+                }
+            }
+        }
+
+        if root.controls-open : M3Card {
+            preferred-height: tuning.preferred-height;
+
+            tuning := VerticalLayout {
+                padding: 14px;
+                padding-left: 16px;
+                padding-right: 16px;
+                spacing: 8px;
+                M3Title { text: "Controller tuning"; font-size: 13px; }
+                DetailNote { text: root.settings.length == 25 ? "Changes apply to the active controller tuning block. Per-profile tuning is available only when the connected firmware advertises and supports it." : "Tuning is unavailable for this controller or connection."; }
+                if root.settings.length == 25 : TuningEditor { settings: root.settings; profile-index: root.profile-index; change-setting(key, value) => { root.change-setting(key, value); } }
+                if root.status != "" : DetailNote { text: root.status; }
+                M3Button { label: "Save settings"; enabled: root.settings.length == 25; clicked => { root.save(); } }
+            }
+        }
+    }
+}

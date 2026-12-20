@@ -1,0 +1,45 @@
+[package]
+name = "stadia-hid-config"
+version = "0.1.0"
+edition = "2021"
+description = "Desktop settings app for the Stadia controller (vendor HID feature reports)"
+license = "MIT"
+
+autobins = false
+default-run = "stadia-hid-config-cli"
+
+[[bin]]
+name = "stadia-hid-config"
+path = "src/desktop.rs"
+required-features = ["gui"]
+
+[[bin]]
+name = "stadia-hid-config-cli"
+path = "src/main.rs"
+required-features = ["cli"]
+
+[features]
+default = ["cli"]
+cli = ["dep:hidapi", "ble"]
+gui = ["dep:hidapi", "dep:slint", "dep:sha2", "ble"]
+ble = ["dep:btleplug", "dep:futures", "dep:uuid", "dep:windows"]
+
+[dependencies]
+hidapi = { version = "2", optional = true }
+slint = { version = "1.8", optional = true, features = ["renderer-skia"] }
+btleplug = { version = "0.11", optional = true }
+futures = { version = "0.3", optional = true }
+uuid = { version = "1", optional = true }
+sha2 = { version = "0.10", optional = true }
+
+[build-dependencies]
+slint-build = "1.8"
+
+[target.'cfg(windows)'.dependencies]
+windows = { version = "0.62.2", optional = true, features = ["Devices_Bluetooth", "Devices_Bluetooth_GenericAttributeProfile", "Devices_Enumeration", "Storage_Streams"] }
+
+[profile.release]
+opt-level = "z"
+lto = true
+codegen-units = 1
+strip = "symbols"

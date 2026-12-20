@@ -1,0 +1,81 @@
+import { M3Theme, M3Motion } from "../theme.slint";
+
+// Shared pointer, keyboard, accessibility and state-layer behavior.
+export component M3Control inherits Rectangle {
+    in property <bool> enabled: true;
+    in property <color> ink: M3Theme.on-surface;
+    in property <bool> outlined;
+    in property <color> hover-layer: root.ink.with-alpha(0.08);
+    out property <bool> is-pressed: root.enabled && (pointer.pressed || root.key-down);
+    out property <bool> has-focus: focus-target.has-focus;
+    out property <bool> is-hovered: pointer.has-hover;
+    private property <bool> key-down;
+    private property <bool> pointer-focus;
+    private property <bool> keyboard-focus: root.has-focus && !root.pointer-focus;
+
+    callback clicked();
+    callback navigation-key(string) -> EventResult;
+
+    forward-focus: focus-target;
+    accessible-role: button;
+    accessible-enabled: root.enabled;
+    accessible-action-default => { if (root.enabled) { root.clicked(); } }
+    border-width: root.keyboard-focus ? 2px : root.outlined && root.enabled ? 1px : 0px;
+    border-color: root.keyboard-focus ? M3Theme.focus-indicator : M3Theme.outline-variant;
+    animate background { duration: M3Motion.standard; easing: ease-out; }
+
+    Rectangle {
+        width: parent.width;
+        height: parent.height;
+        border-top-left-radius: root.border-top-left-radius;
+        border-top-right-radius: root.border-top-right-radius;
+        border-bottom-left-radius: root.border-bottom-left-radius;
+        border-bottom-right-radius: root.border-bottom-right-radius;
+        background: !root.enabled ? transparent : root.is-pressed ?
+            root.ink.with-alpha(0.12) : pointer.has-hover ? root.hover-layer : transparent;
+        animate background { duration: M3Motion.standard; easing: ease-out; }
+    }
+
+    @children
+
+    pointer := TouchArea {
+        enabled: root.enabled;
+        mouse-cursor: MouseCursor.pointer;
+        clicked => {
+            root.pointer-focus = true;
+            focus-target.focus();
+            root.clicked();
+        }
+    }
+
+    focus-target := FocusScope {
+        width: 0px;
+        height: 0px;
+        enabled: root.enabled;
+        focus-on-click: false;
+        changed has-focus => {
+            if (!self.has-focus) {
+                root.key-down = false;
+                root.pointer-focus = false;
+            } else if (!root.pointer-focus) {
+                root.ensure-visible(ScrollBehavior.instant);
+            }
+        }
+        key-pressed(event) => {
+            root.pointer-focus = false;
+            if (event.text == Key.Space || event.text == Key.Return) {
+                root.key-down = true;
+                return accept;
+            }
+            return root.navigation-key(event.text);
+        }
+        key-released(event) => {
+            if (root.key-down && (event.text == Key.Space || event.text == Key.Return)) {
+                root.key-down = false;
+                root.clicked();
+                return accept;
+            }
+            return reject;
+        }
+    }
+}

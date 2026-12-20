@@ -1,0 +1,54 @@
+name: Desktop
+
+on:
+  push:
+    paths:
+      - "desktop/**"
+      - ".github/workflows/desktop.yml"
+  pull_request:
+    paths:
+      - "desktop/**"
+      - ".github/workflows/desktop.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    defaults:
+      run:
+        working-directory: desktop
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v7.0.1
+
+      - name: Install Rust
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Cache Cargo build
+        uses: Swatinem/rust-cache@v2.9.3
+        with:
+          workspaces: desktop
+
+      - name: Build desktop GUI
+        run: cargo build --locked --release --no-default-features --features gui --bin stadia-hid-config
+
+      - name: Build command-line tool
+        run: cargo build --locked --release --no-default-features --features cli --bin stadia-hid-config-cli
+
+      - name: Test desktop GUI
+        run: cargo test --locked --no-default-features --features gui
+
+      - name: Test command-line tool
+        run: cargo test --locked --no-default-features --features cli
+
+      - name: Upload desktop binaries
+        uses: actions/upload-artifact@v7.0.2
+        with:
+          name: stadia-desktop-windows-x64
+          path: |
+            desktop/target/release/stadia-hid-config.exe
+            desktop/target/release/stadia-hid-config-cli.exe
+          if-no-files-found: error

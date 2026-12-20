@@ -1,0 +1,220 @@
+import { M3ScrollView } from "../components/m3_scroll_view.slint";
+import { M3Theme, M3Shape, M3Body, M3Title } from "../theme.slint";
+import { M3Card } from "../components/m3_card.slint";
+import { TuningEditor } from "tools_view.slint";
+import { M3Button, ButtonVariant } from "../components/m3_button.slint";
+import { M3AxisBar } from "../components/m3_axis_bar.slint";
+
+// Values are normalized to -1..1, with positive Y pointing up.
+component StickPlot inherits Rectangle {
+    in property <string> label;
+    in property <bool> live;
+    in property <bool> has-preview;
+    in property <bool> has-extent;
+    in property <float> raw-x; in property <float> raw-y;
+    in property <float> preview-x; in property <float> preview-y;
+    in property <float> min-x; in property <float> min-y;
+    in property <float> max-x; in property <float> max-y;
+    private property <length> margin: 7px;
+    private property <length> span: max(0px, min(root.width, root.height) - 2 * root.margin);
+    background: M3Theme.surface-container;
+    border-color: M3Theme.outline-variant;
+    border-width: 1px;
+    border-radius: M3Shape.radius-sm;
+    accessible-role: image;
+    accessible-label: root.label + ". Hollow dot is the controller. Solid dot is the preview. The outline shows the movement range.";
+
+    Rectangle { x: root.margin; y: root.height / 2; width: root.span; height: 1px; background: M3Theme.outline-variant; }
+    Rectangle { x: root.width / 2; y: root.margin; width: 1px; height: root.span; background: M3Theme.outline-variant; }
+    if root.live && root.has-extent : Rectangle {
+        x: root.margin + (clamp(min(root.min-x, root.max-x), -1, 1) + 1) * root.span / 2;
+        y: root.margin + (1 - clamp(max(root.min-y, root.max-y), -1, 1)) * root.span / 2;
+        width: (clamp(max(root.min-x, root.max-x), -1, 1) - clamp(min(root.min-x, root.max-x), -1, 1)) * root.span / 2;
+        height: (clamp(max(root.min-y, root.max-y), -1, 1) - clamp(min(root.min-y, root.max-y), -1, 1)) * root.span / 2;
+        border-width: 1px;
+        border-color: M3Theme.success;
+        background: M3Theme.success.with-alpha(0.10);
+    }
+    if root.live : Rectangle {
+        x: root.margin + (clamp(root.raw-x, -1, 1) + 1) * root.span / 2 - self.width / 2;
+        y: root.margin + (1 - clamp(root.raw-y, -1, 1)) * root.span / 2 - self.height / 2;
+        width: 12px; height: 12px; border-radius: 6px;
+        background: M3Theme.surface-container;
+        border-color: M3Theme.on-surface; border-width: 2px;
+    }
+    if root.live && root.has-preview : Rectangle {
+        x: root.margin + (clamp(root.preview-x, -1, 1) + 1) * root.span / 2 - self.width / 2;
+        y: root.margin + (1 - clamp(root.preview-y, -1, 1)) * root.span / 2 - self.height / 2;
+        width: 7px; height: 7px; border-radius: 4px;
+        background: M3Theme.primary;
+    }
+}
+
+export component InputView inherits M3ScrollView {
+    in property <[float]> preview-axes;
+    in property <[float]> preview-extent;
+    in property <string> preview-result;
+    in property <[int]> preview-settings;
+    callback preview-change-setting(int, int);
+    callback preview-reset();
+    in property <bool> live;
+    in property <bool> xinput;
+    in property <string> pressed;
+    in property <string> values;
+    in property <string> report;
+    in property <float> lx;
+    in property <float> ly;
+    in property <float> rx;
+    in property <float> ry;
+    in property <float> lt;
+    in property <float> rt;
+
+    private property <bool> tuning-open;
+
+    content-height: sections.preferred-height;
+
+    sections := VerticalLayout {
+        width: root.visible-width;
+        spacing: 10px;
+        padding-right: 12px;
+        padding-bottom: 4px;
+
+        M3Card {
+            preferred-height: telemetry.preferred-height;
+            telemetry := VerticalLayout {
+                padding: 14px;
+                padding-left: 16px;
+                padding-right: 16px;
+                spacing: 6px;
+
+                HorizontalLayout {
+                    spacing: 8px;
+                    M3Title {
+                        text: "Input telemetry";
+                        font-size: 13px;
+                        vertical-alignment: center;
+                        horizontal-stretch: 0;
+                    }
+                    M3Body {
+                        text: root.live && root.pressed != "" ? root.pressed : "Pressed: —";
+                        font-size: 12px;
+                        horizontal-alignment: right;
+                        vertical-alignment: center;
+                        wrap: word-wrap;
+                        horizontal-stretch: 1;
+                    }
+                }
+                M3Body { text: "Sticks & triggers"; font-size: 11px; }
+                HorizontalLayout {
+                    spacing: 16px;
+                    VerticalLayout {
+                        spacing: 6px;
+                        horizontal-stretch: 1;
+                        M3AxisBar { label: "LX"; value: root.lx; live: root.live; }
+                        M3AxisBar { label: "LY"; value: root.ly; live: root.live; }
+                        M3AxisBar { label: "LT"; value: root.lt; live: root.live; bipolar: false; }
+                    }
+                    VerticalLayout {
+                        spacing: 6px;
+                        horizontal-stretch: 1;
+                        M3AxisBar { label: "RX"; value: root.rx; live: root.live; }
+                        M3AxisBar { label: "RY"; value: root.ry; live: root.live; }
+                        M3AxisBar { label: "RT"; value: root.rt; live: root.live; bipolar: false; }
+                    }
+                }
+                if !root.live : M3Body {
+                    text: "Connect a controller to test its buttons and sticks.";
+                    font-size: 11px;
+                    wrap: word-wrap;
+                }
+            }
+        }
+        M3Card {
+            preferred-height: preview-content.preferred-height;
+            preview-content := VerticalLayout {
+                padding: 12px;
+                padding-left: 16px;
+                padding-right: 16px;
+                spacing: 6px;
+                HorizontalLayout {
+                    M3Title {
+                        text: "Stick response";
+                        font-size: 13px;
+                        vertical-alignment: center;
+                        horizontal-stretch: 1;
+                    }
+                    M3Button {
+                        label: root.tuning-open ? "Hide preview settings" : "Preview settings";
+                        variant: ButtonVariant.text;
+                        control-height: 28px;
+                        horizontal-stretch: 0;
+                        ink: M3Theme.primary;
+                        clicked => { root.tuning-open = !root.tuning-open; }
+                    }
+                }
+                M3Body {
+                    text: root.live ? "Move either stick to see how it responds." : "Stick movement will appear here when a controller is connected.";
+                    font-size: 11px;
+                    wrap: word-wrap;
+                }
+                if root.live : HorizontalLayout {
+                    spacing: 12px;
+                    for title[i] in ["Left stick", "Right stick"] : HorizontalLayout {
+                        spacing: 6px;
+                        horizontal-stretch: 1;
+                        StickPlot {
+                            width: 88px;
+                            height: 88px;
+                            label: title;
+                            live: root.live;
+                            has-preview: root.preview-axes.length == 6;
+                            has-extent: root.preview-extent.length == 8;
+                            raw-x: i == 0 ? root.lx : root.rx;
+                            raw-y: i == 0 ? root.ly : root.ry;
+                            preview-x: root.preview-axes.length == 6 ? root.preview-axes[i * 2] : 0;
+                            preview-y: root.preview-axes.length == 6 ? root.preview-axes[i * 2 + 1] : 0;
+                            min-x: root.preview-extent.length == 8 ? root.preview-extent[i * 2] : 0;
+                            min-y: root.preview-extent.length == 8 ? root.preview-extent[i * 2 + 1] : 0;
+                            max-x: root.preview-extent.length == 8 ? root.preview-extent[i * 2 + 4] : 0;
+                            max-y: root.preview-extent.length == 8 ? root.preview-extent[i * 2 + 5] : 0;
+                        }
+                        M3Body {
+                            text: title;
+                            font-size: 11px;
+                            vertical-alignment: center;
+                            wrap: word-wrap;
+                        }
+                    }
+                }
+                if root.live : M3Body {
+                    text: "Hollow dot: controller  ·  Solid dot: preview  ·  Outline: movement range";
+                    font-size: 11px;
+                    wrap: word-wrap;
+                }
+            }
+        }
+        if root.tuning-open : M3Card {
+            preferred-height: tuning.preferred-height;
+            tuning := VerticalLayout {
+                padding: 16px;
+                spacing: 8px;
+                M3Title { text: "Preview settings"; font-size: 13px; }
+                M3Body {
+                    text: "Try adjustments here before changing your controller settings.";
+                    font-size: 11px;
+                    wrap: word-wrap;
+                }
+                TuningEditor {
+                    preview: true;
+                    settings: root.preview-settings;
+                    change-setting(key, value) => { root.preview-change-setting(key, value); }
+                }
+                M3Button {
+                    label: "Reset preview";
+                    variant: ButtonVariant.outlined;
+                    clicked => { root.preview-reset(); }
+                }
+            }
+        }
+    }
+}

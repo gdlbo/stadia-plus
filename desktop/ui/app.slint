@@ -1,0 +1,365 @@
+import { Palette } from "std-widgets.slint";
+import { M3Theme, M3Type, M3Motion } from "theme.slint";
+import { Icon } from "components/m3_icon.slint";
+import { M3IconButton } from "components/m3_icon_button.slint";
+import { M3Status } from "components/m3_status.slint";
+import { M3ScrollView } from "components/m3_scroll_view.slint";
+import { M3PrimaryTabs } from "components/m3_primary_tabs.slint";
+import { M3Dialog } from "components/m3_dialog.slint";
+import { M3Snackbar } from "components/m3_snackbar.slint";
+import { TesterView, PadInput } from "views/tester_view.slint";
+import { SettingsView, DeviceAction } from "views/settings_view.slint";
+import { InputView } from "views/input_view.slint";
+import { ToolsView, ControllerDetail } from "views/tools_view.slint";
+import { LogView } from "views/log_view.slint";
+
+export component AppWindow inherits Window {
+    title: "Stadia Controller";
+    min-width: 480px;
+    min-height: 340px;
+    preferred-width: 1000px;
+    preferred-height: 640px;
+    background: M3Theme.surface;
+    default-font-size: M3Type.body-medium;
+    init => { Palette.color-scheme = ColorScheme.dark; }
+    animate background { duration: M3Motion.standard; easing: ease-out; }
+
+    in-out property <string> status-text: "not connected";
+    in-out property <bool> connected: false;
+    in-out property <string> info-text: "";
+    in-out property <[string]> profiles;
+    in-out property <[string]> profile-details;
+    in-out property <int> current-profile: 2;
+    in-out property <[string]> log-lines;
+    in-out property <bool> ble-busy: false;
+
+    in property <string> tools-details: "";
+    in property <[ControllerDetail]> tools-detail-rows;
+    in property <string> tools-firmware: "";
+    in property <string> tools-firmware-summary: "";
+    in property <string> tools-status: "";
+    in property <[int]> tools-settings: [];
+    in property <bool> tools-can-calibrate: false;
+    in property <bool> tools-can-rumble: false;
+    in property <string> tools-input-details: "";
+    in property <[string]> tools-input-sources: ["Automatic"];
+    in property <int> tools-input-index: 0;
+    in property <[string]> tools-config-sources: ["Automatic"];
+    in property <int> tools-config-index: 0;
+    in property <int> tools-image-index: 0;
+    in property <[string]> tools-images: [];
+    in property <[float]> preview-axes: [];
+    in property <[float]> preview-extent: [];
+    in property <string> preview-result: "";
+    in property <[int]> preview-settings: [4, 0, 0, 0, 100, 100, 3, 10, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16];
+
+    in property <bool> pad-connected: false;
+    in property <string> pad-kind: "";
+    in property <string> pad-pressed: "";
+    in property <string> pad-values: "";
+    in property <string> raw-report: "";
+    in property <float> lx: 0.0;
+    in property <float> ly: 0.0;
+    in property <float> rx: 0.0;
+    in property <float> ry: 0.0;
+    in property <float> lt: 0.0;
+    in property <float> rt: 0.0;
+    in property <bool> pad-a: false;
+    in property <bool> pad-b: false;
+    in property <bool> pad-x: false;
+    in property <bool> pad-y: false;
+    in property <bool> pad-lb: false;
+    in property <bool> pad-rb: false;
+    in property <bool> pad-ls: false;
+    in property <bool> pad-rs: false;
+    in property <bool> pad-start: false;
+    in property <bool> pad-back: false;
+    in property <bool> pad-guide: false;
+    in property <bool> pad-up: false;
+    in property <bool> pad-down: false;
+    in property <bool> pad-left: false;
+    in property <bool> pad-right: false;
+    in property <bool> pad-capture: false;
+    in property <bool> pad-assistant: false;
+
+    callback connect-clicked();
+    callback ble-connect-clicked();
+    callback profile-chosen(int);
+    callback save-clicked();
+    callback reset-clicked();
+    callback sdp-clicked();
+    callback clear-log-clicked();
+
+    callback tools-refresh();
+    callback tools-change-setting(int, int);
+    callback tools-calibrate();
+    callback tools-rumble(int);
+    callback tools-input-chosen(int);
+    callback tools-config-chosen(int);
+    callback tools-image-chosen(int);
+    callback preview-change-setting(int, int);
+    callback preview-reset();
+
+    private property <int> selected-view;
+    private property <bool> single-pane: root.width < 840px || root.height < 530px;
+    private property <length> page-inset: root.single-pane ? 12px : 16px;
+    private property <length> pane-gap: 16px;
+    private property <length> tester-min-height: root.single-pane ? 345px : 410px;
+
+    changed single-pane => {
+        if (!root.single-pane && root.selected-view == 4) {
+            root.selected-view = 1;
+            tabs.focus-input();
+        }
+    }
+
+    private property <string> input-source: !root.pad-connected ? "No HID input" :
+        root.pad-kind == "Xbox (XUSB)" ? "Xbox XInput" : root.pad-kind + " HID";
+    private property <DeviceAction> pending-action: DeviceAction.none;
+    private property <bool> device-ready: root.connected && !root.ble-busy;
+    // The polling thread may retain its last report after unplugging the controller.
+    private property <PadInput> live-pad: root.pad-connected ? {
+        lx: root.lx, ly: root.ly, rx: root.rx, ry: root.ry, lt: root.lt, rt: root.rt,
+        a: root.pad-a, b: root.pad-b, x: root.pad-x, y: root.pad-y,
+        lb: root.pad-lb, rb: root.pad-rb, ls: root.pad-ls, rs: root.pad-rs,
+        start: root.pad-start, back: root.pad-back, guide: root.pad-guide,
+        up: root.pad-up, down: root.pad-down, left: root.pad-left, right: root.pad-right,
+        capture: root.pad-capture, assistant: root.pad-assistant,
+    } : {};
+
+    public function show-notification(message: string) {
+        snackbar.show-message(message);
+    }
+
+    function finish-confirmation(proceed: bool) {
+        let action = root.pending-action;
+        if (action != DeviceAction.none) {
+            confirmation.close();
+            root.pending-action = DeviceAction.none;
+            if (proceed && root.device-ready) {
+                if (action == DeviceAction.reset) { root.reset-clicked(); }
+                else { root.sdp-clicked(); }
+            }
+            settings.focus-action(action);
+        }
+    }
+
+    VerticalLayout {
+        Rectangle {
+            height: 52px;
+            background: M3Theme.surface;
+            animate background { duration: M3Motion.standard; easing: ease-out; }
+
+            top-bar := HorizontalLayout {
+                x: 0px;
+                width: parent.width;
+                padding-left: 20px;
+                padding-right: 16px;
+                spacing: 16px;
+                app-title := Text {
+                    text: "Stadia Controller";
+                    color: M3Theme.on-surface;
+                    font-size: M3Type.title-large;
+                    font-weight: M3Type.title-large-weight;
+                    vertical-alignment: center;
+                }
+                M3Status {
+                    y: (parent.height - self.height) / 2;
+                    label: root.status-text;
+                    connected: root.connected;
+                    width-limit: max(0px, top-bar.width - app-title.preferred-width - theme-button.width -
+                        top-bar.padding-left - top-bar.padding-right - 3 * top-bar.spacing);
+                }
+                Rectangle { horizontal-stretch: 1; }
+                theme-button := M3IconButton {
+                    y: (parent.height - self.height) / 2;
+                    label: M3Theme.is-dark ? "Switch to light theme" : "Switch to dark theme";
+                    icon: M3Theme.is-dark ? Icon.sun : Icon.moon;
+                    clicked => { M3Theme.is-dark = !M3Theme.is-dark; }
+                }
+            }
+        }
+        Rectangle { height: 1px; background: M3Theme.outline-variant; }
+
+        Rectangle {
+            vertical-stretch: 1;
+
+            Rectangle {
+                width: min(parent.width - 2 * root.page-inset, root.single-pane ? 700px : 1376px);
+                x: (parent.width - self.width) / 2;
+                y: root.page-inset;
+                height: parent.height - 2 * root.page-inset;
+
+                tester-scroll := M3ScrollView {
+                    x: 0px;
+                    y: root.single-pane ? tabs.height + root.pane-gap : 0px;
+                    width: root.single-pane ? parent.width :
+                        min(parent.width - root.pane-gap - 404px, 492px + max(0px, parent.width - 968px) * 0.4);
+                    height: parent.height - self.y;
+                    visible: !root.single-pane || root.selected-view == 4;
+                    enabled: self.visible;
+                    content-height: tester.height;
+
+                    tester := TesterView {
+                        x: 0px;
+                        y: 0px;
+                        width: tester-scroll.visible-width - (tester-scroll.visible-height < root.tester-min-height ? 12px : 0px);
+                        height: clamp(tester-scroll.visible-height, root.tester-min-height, self.width * 0.7 + 212px);
+                        input-source: root.input-source;
+                        pad: root.live-pad;
+                    }
+                }
+
+                VerticalLayout {
+                    x: root.single-pane ? 0px : tester-scroll.width + root.pane-gap;
+                    width: parent.width - self.x;
+                    height: parent.height;
+                    spacing: 16px;
+                    tabs := M3PrimaryTabs {
+                        selected <=> root.selected-view;
+                        show-tester: root.single-pane;
+                        tester-key(key) => { return tester-scroll.page-scroll(key); }
+                    }
+
+                    Rectangle {
+                        vertical-stretch: 1;
+                        visible: root.selected-view != 4;
+                        settings := SettingsView {
+                            width: parent.width;
+                            height: parent.height;
+                            active: root.selected-view == 0;
+                            visible: self.active;
+                            opacity: self.active ? 1 : 0;
+                            animate opacity { duration: M3Motion.standard; easing: ease-out; }
+
+                            connected: root.connected;
+                            ble-busy: root.ble-busy;
+                            info: root.info-text;
+                            profiles: root.profiles;
+                            profile-details: root.profile-details;
+                            current-profile: root.current-profile;
+                            connect => { if (!root.ble-busy) { root.connect-clicked(); } }
+                            scan => { if (!root.ble-busy) { root.ble-connect-clicked(); } }
+                            choose-profile(i) => {
+                                if (root.device-ready && i >= 0 && i < root.profiles.length) {
+                                    root.profile-chosen(i);
+                                }
+                            }
+                            save => {
+                                if (root.device-ready) {
+                                    root.save-clicked();
+                                }
+                            }
+                            request-confirmation(action) => {
+                                if (root.device-ready && root.pending-action == DeviceAction.none) {
+                                    root.pending-action = action;
+                                    confirmation.show();
+                                }
+                            }
+                        }
+
+                        InputView {
+                            width: parent.width;
+                            height: parent.height;
+                            visible: root.selected-view == 1;
+                            enabled: self.visible;
+                            opacity: self.visible ? 1 : 0;
+                            animate opacity { duration: M3Motion.standard; easing: ease-out; }
+
+                            live: root.pad-connected;
+                            xinput: root.pad-kind == "Xbox (XUSB)";
+                            pressed: root.pad-pressed;
+                            values: root.pad-values;
+                            report: root.raw-report;
+                            lx: root.lx; ly: root.ly; rx: root.rx; ry: root.ry; lt: root.lt; rt: root.rt;
+                            preview-axes: root.preview-axes;
+                            preview-extent: root.preview-extent;
+                            preview-result: root.preview-result;
+                            preview-settings: root.preview-settings;
+                            preview-change-setting(key, value) => { root.preview-change-setting(key, value); }
+                            preview-reset => { root.preview-reset(); }
+                        }
+
+                        ToolsView {
+                            width: parent.width;
+                            height: parent.height;
+                            visible: root.selected-view == 3;
+                            enabled: self.visible;
+                            details: root.tools-details;
+                            detail-rows: root.tools-detail-rows;
+                            firmware: root.tools-firmware;
+                            firmware-summary: root.tools-firmware-summary;
+                            status: root.tools-status;
+                            settings: root.tools-settings;
+                            profile-index: root.current-profile;
+                            can-calibrate: root.tools-can-calibrate;
+                            can-rumble: root.tools-can-rumble;
+                            input-details: root.tools-input-details;
+                            input-sources: root.tools-input-sources;
+                            input-index: root.tools-input-index;
+                            config-sources: root.tools-config-sources;
+                            config-index: root.tools-config-index;
+                            images: root.tools-images;
+                            image-index: root.tools-image-index;
+                            refresh => { root.tools-refresh(); }
+                            change-setting(key, value) => { root.tools-change-setting(key, value); }
+                            calibrate => { root.tools-calibrate(); }
+                            rumble(motor) => { root.tools-rumble(motor); }
+                            input-chosen(index) => { root.tools-input-chosen(index); }
+                            config-chosen(index) => { root.tools-config-chosen(index); }
+                            image-chosen(index) => { root.tools-image-chosen(index); }
+                            save => { root.save-clicked(); }
+                        }
+
+                        LogView {
+                            width: parent.width;
+                            height: parent.height;
+                            x: 0;
+                            active: root.selected-view == 2;
+                            visible: self.active;
+                            opacity: self.active ? 1 : 0;
+                            animate opacity { duration: M3Motion.standard; easing: ease-out; }
+
+                            lines: root.log-lines;
+                            clear => {
+                                if (root.log-lines.length > 0) {
+                                    root.clear-log-clicked();
+                                    snackbar.show-message("Log cleared");
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    snackbar := M3Snackbar {
+        width: min(self.preferred-width, root.width - 2 * root.page-inset);
+        x: root.width - self.width - root.page-inset;
+        y: root.height - self.height - (self.showing ? root.page-inset : 8px);
+    }
+
+    confirmation := PopupWindow {
+        x: 0;
+        y: 0;
+        width: root.width;
+        height: root.height;
+        close-policy: no-auto-close;
+
+
+        M3Dialog {
+            width: parent.width;
+            height: parent.height;
+            heading: root.pending-action == DeviceAction.reset ? "Factory reset?" : "Reboot to SDP?";
+            detail: root.pending-action == DeviceAction.reset ?
+                "This restores the controller’s factory settings and replaces your saved configuration." :
+                "The controller will disconnect and enter Serial Download Protocol mode for firmware updates.";
+            confirm-label: root.pending-action == DeviceAction.reset ? "Factory reset" : "Reboot to SDP";
+            ready: root.device-ready;
+
+            cancelled => { root.finish-confirmation(false); }
+            confirmed => { root.finish-confirmation(true); }
+        }
+    }
+}

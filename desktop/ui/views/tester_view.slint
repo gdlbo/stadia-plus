@@ -1,0 +1,85 @@
+import { M3Shape, M3Title, M3Label } from "../theme.slint";
+import { M3Card } from "../components/m3_card.slint";
+import { M3ButtonChip } from "../components/m3_button_chip.slint";
+import { StadiaPad } from "../components/stadia_pad.slint";
+
+export struct PadInput {
+    lx: float, ly: float, rx: float, ry: float, lt: float, rt: float,
+    a: bool, b: bool, x: bool, y: bool, lb: bool, rb: bool, ls: bool, rs: bool,
+    start: bool, back: bool, guide: bool, up: bool, down: bool, left: bool, right: bool,
+    capture: bool, assistant: bool,
+}
+
+export component TesterView inherits M3Card {
+    in property <string> input-source;
+    in property <PadInput> pad;
+
+    border-radius: M3Shape.radius-pane;
+
+    VerticalLayout {
+        padding: 20px;
+        spacing: 12px;
+
+        HorizontalLayout {
+            spacing: 8px;
+            M3Title { text: "Input tester"; vertical-alignment: center; }
+            M3Label {
+                text: root.input-source;
+                horizontal-stretch: 1;
+                font-weight: 400;
+                horizontal-alignment: right;
+                vertical-alignment: center;
+                overflow: elide;
+            }
+        }
+
+        Rectangle {
+            vertical-stretch: 1;
+            min-height: 136px;
+            StadiaPad {
+                width: parent.width;
+                height: min(self.preferred-height, parent.height - 8px);
+                lx: root.pad.lx; ly: root.pad.ly; rx: root.pad.rx; ry: root.pad.ry;
+                lt: root.pad.lt; rt: root.pad.rt;
+                press-a: root.pad.a; press-b: root.pad.b; press-x: root.pad.x; press-y: root.pad.y;
+                press-lb: root.pad.lb; press-rb: root.pad.rb;
+                press-ls: root.pad.ls; press-rs: root.pad.rs;
+                press-start: root.pad.start; press-back: root.pad.back; press-guide: root.pad.guide;
+                press-up: root.pad.up; press-down: root.pad.down; press-left: root.pad.left; press-right: root.pad.right;
+                press-capture: root.pad.capture; press-assistant: root.pad.assistant;
+            }
+        }
+
+        VerticalLayout {
+            spacing: 8px;
+            M3Label { text: "Digital inputs"; }
+            GridLayout {
+                spacing: 6px;
+                Row {
+                    M3ButtonChip { label: "A"; active: root.pad.a; }
+                    M3ButtonChip { label: "B"; active: root.pad.b; }
+                    M3ButtonChip { label: "X"; active: root.pad.x; }
+                    M3ButtonChip { label: "Y"; active: root.pad.y; }
+                    M3ButtonChip { label: "LB"; active: root.pad.lb; }
+                    M3ButtonChip { label: "RB"; active: root.pad.rb; }
+                }
+                Row {
+                    M3ButtonChip { label: "LS"; active: root.pad.ls; }
+                    M3ButtonChip { label: "RS"; active: root.pad.rs; }
+                    M3ButtonChip { label: "Start"; active: root.pad.start; }
+                    M3ButtonChip { label: "Back"; active: root.pad.back; }
+                    M3ButtonChip { label: "Guide"; active: root.pad.guide; }
+                    M3ButtonChip { label: "Capture"; active: root.pad.capture; }
+                }
+                Row {
+                    M3ButtonChip { label: "Up"; active: root.pad.up; }
+                    M3ButtonChip { label: "Down"; active: root.pad.down; }
+                    M3ButtonChip { label: "Left"; active: root.pad.left; }
+                    M3ButtonChip { label: "Right"; active: root.pad.right; }
+                    M3ButtonChip { label: "Assistant"; active: root.pad.assistant; }
+                    Rectangle { horizontal-stretch: 1; preferred-width: 0px; }
+                }
+            }
+        }
+    }
+}

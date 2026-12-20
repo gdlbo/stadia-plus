@@ -1,0 +1,28 @@
+import { M3Theme, M3Shape, M3Label } from "../theme.slint";
+
+export component M3Status inherits Rectangle {
+    in property <string> label;
+    in property <bool> connected;
+    in property <length> width-limit: 416px;
+
+    height: 28px;
+    width: min(content.preferred-width, root.width-limit, 416px);
+
+    content := HorizontalLayout {
+        spacing: 8px;
+        Rectangle {
+            y: (parent.height - self.height) / 2;
+            width: 6px;
+            height: 6px;
+            border-radius: M3Shape.radius-full;
+            background: root.connected ? M3Theme.success : M3Theme.error;
+        }
+        M3Label {
+            text: root.label;
+            min-width: 0px;
+            font-weight: 400;
+            vertical-alignment: center;
+            overflow: elide;
+        }
+    }
+}

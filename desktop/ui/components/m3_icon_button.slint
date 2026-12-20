@@ -1,0 +1,16 @@
+import { M3Theme, M3Shape } from "../theme.slint";
+import { M3Control } from "m3_control.slint";
+import { Icon, M3Icon } from "m3_icon.slint";
+
+export component M3IconButton inherits M3Control {
+    in property <Icon> icon;
+    in property <string> label;
+
+    accessible-label: root.label;
+    width: 36px;
+    height: 36px;
+    border-radius: M3Shape.radius-full;
+    hover-layer: M3Theme.surface-container;
+    ink: M3Theme.on-surface;
+    M3Icon { width: 18px; height: 18px; icon: root.icon; ink: root.ink; }
+}
