@@ -212,6 +212,165 @@ const FILES: [(&str, &str, &str, bool); 3] = [
 ];
 pub const IMAGE_SIZE: u64 = 1_050_984;
 
+/// Known Google-signed stock images (hashes from StadiaToolBox's firmware list).
+pub const OFFICIAL_IMAGE_SHA256: [&str; 3] = [
+    "466ddd2dbcd8d1a66e2826f25849a6e5e45d9bb7e696e3fe0d500af56a5507a3", // PVT Bruce
+    "e0bbada02813b3bae8657261502bf36c6f93d1f46da3005b2bfae27a794bcaf0", // DVT stage
+    "2ba45219a35403c43a1a65130b278823b04f05635efe1c4a5a6989a0c78b7245", // DVT dev
+];
+
+#[derive(Clone, Debug)]
+pub struct FlashImage {
+    pub filename: String,
+    pub size: u64,
+    pub sha256: String,
+    pub partition: &'static str,
+    pub offset: u32,
+    pub slot: u8,
+    pub known: Option<&'static str>,
+    /// True only for known Google-signed stock images; they do not need HAB/fuse unlock.
+    pub official: bool,
+}
+
+impl FlashImage {
+    /// Short description for the confirmation dialog.
+    pub fn target(&self) -> String {
+        format!(
+            "{} → {} (slot {}, 0x{:08x})",
+            self.filename, self.partition, self.slot, self.offset
+        )
+    }
+
+    pub fn report(&self) -> String {
+        let label = self
+            .known
+            .unwrap_or("Custom image: not in the repository catalog");
+        format!(
+            "{}\n{} bytes\n{} (0x{:08x})\nSHA-256: {}",
+            label, self.size, self.partition, self.offset, self.sha256
+        )
+    }
+}
+
+fn image_from_bytes(bytes: &[u8], filename: String) -> io::Result<FlashImage> {
+    if bytes.len() as u64 != IMAGE_SIZE {
+        return Err(io::Error::new(
+            io::ErrorKind::InvalidData,
+            format!("Expected a {IMAGE_SIZE}-byte image"),
+        ));
+    }
+    let hash = format!("{:x}", Sha256::digest(bytes));
+    let bootable = u32::from_be_bytes(bytes[0..4].try_into().unwrap()) == 0xD100_2041;
+    if bootable {
+        return Err(io::Error::new(
+            io::ErrorKind::InvalidData,
+            "Bootloader images are not supported; choose an application image",
+        ));
+    }
+    let build_info = &bytes[0x400..0x500];
+    let header = u32::from_le_bytes(build_info[0..4].try_into().unwrap());
+    let footer = u32::from_le_bytes(build_info[0xFC..0x100].try_into().unwrap());
+    let build_size = u32::from_le_bytes(build_info[8..12].try_into().unwrap());
+    if header != 0x7473_15A2 || footer != 0x4786_CD88 || build_size != 0x100 {
+        return Err(io::Error::new(
+            io::ErrorKind::InvalidData,
+            "Not a Stadia Controller application image (invalid BuildInfo)",
+        ));
+    }
+    let reset_handler = u32::from_le_bytes(bytes[4..8].try_into().unwrap());
+    let (partition, offset, slot) = match reset_handler {
+        value if (0x6004_0000..=0x6080_0000).contains(&value) => ("Application A", 0x6004_0000, 1),
+        value if (0x6084_0000..=0x6100_0000).contains(&value) => ("Application B", 0x6084_0000, 2),
+        _ => {
+            return Err(io::Error::new(
+                io::ErrorKind::InvalidData,
+                format!(
+                    "Cannot determine target partition for reset handler 0x{reset_handler:08x}"
+                ),
+            ))
+        }
+    };
+    let known = match hash.as_str() {
+        "466ddd2dbcd8d1a66e2826f25849a6e5e45d9bb7e696e3fe0d500af56a5507a3" => {
+            Some("Official Google-signed stock image: Bruce PVT A")
+        }
+        _ => FILES.iter().find(|item| item.2 == hash).map(|item| item.1),
+    };
+    let official = OFFICIAL_IMAGE_SHA256.contains(&hash.as_str());
+    Ok(FlashImage {
+        filename,
+        size: bytes.len() as u64,
+        sha256: hash,
+        partition,
+        offset,
+        slot,
+        known,
+        official,
+    })
+}
+
+#[cfg(test)]
+fn identify_image(bytes: &[u8]) -> io::Result<String> {
+    let image = image_from_bytes(bytes, String::new())?;
+    let label = image
+        .known
+        .map_or("Unknown image: no catalog match", |label| label);
+    Ok(format!("{label}\nSHA-256: {}", image.sha256))
+}
+
+pub fn validate_flash_image(path: &Path) -> io::Result<FlashImage> {
+    let file = File::open(path)?;
+    if !file.metadata()?.is_file() {
+        return Err(io::Error::new(
+            io::ErrorKind::InvalidInput,
+            "Select a regular file",
+        ));
+    }
+    let mut bytes = Vec::new();
+    file.take(IMAGE_SIZE + 1).read_to_end(&mut bytes)?;
+    let filename = path
+        .file_name()
+        .unwrap_or_default()
+        .to_string_lossy()
+        .into_owned();
+    image_from_bytes(&bytes, filename)
+}
+
+#[test]
+fn image_identity_requires_exact_size_and_hash() {
+    let mut bytes = include_bytes!("../../firmware/base/bruce_pvt_a_prod_signed.bin").to_vec();
+    assert!(identify_image(&bytes).unwrap().contains("Bruce PVT A"));
+    bytes[0] ^= 1;
+    assert!(identify_image(&bytes).unwrap().contains("Unknown image"));
+    assert!(identify_image(&bytes[1..]).is_err());
+    bytes.push(0);
+    assert!(identify_image(&bytes).is_err());
+}
+
+#[test]
+fn flash_image_validation_detects_partition_and_corruption() {
+    let path = std::env::temp_dir().join(format!("stadia-flash-{}.bin", std::process::id()));
+    let mut bytes = include_bytes!("../../firmware/base/bruce_pvt_a_prod_signed.bin").to_vec();
+    std::fs::write(&path, &bytes).unwrap();
+    let image = validate_flash_image(&path).unwrap();
+    assert_eq!(image.partition, "Application A");
+    assert_eq!(image.offset, 0x6004_0000);
+    assert_eq!(image.slot, 1);
+    assert!(image.official);
+    assert!(image.target().contains("Application A"));
+    // A modified image with valid BuildInfo is accepted as a custom image,
+    // but it is no longer recognized as official signed stock.
+    bytes[0x200] ^= 0x01;
+    std::fs::write(&path, &bytes).unwrap();
+    let custom = validate_flash_image(&path).unwrap();
+    assert!(!custom.official);
+    assert!(custom.known.is_none());
+    bytes[0x400] ^= 1;
+    std::fs::write(&path, &bytes).unwrap();
+    assert!(validate_flash_image(&path).is_err());
+    let _ = std::fs::remove_file(path);
+}
+
 fn verify(path: &Path, expected: &str) -> io::Result<bool> {
     let mut file = File::open(path)?;
     if !file.metadata()?.is_file() {

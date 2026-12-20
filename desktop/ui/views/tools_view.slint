@@ -71,6 +71,17 @@ export component ToolsView inherits M3ScrollView {
     in property <string> details;
     in property <[ControllerDetail]> detail-rows;
     in property <string> firmware;
+    in property <string> installed;
+    in property <string> file-report;
+    in property <bool> checking-file;
+    in property <bool> image-ready;
+    in property <bool> image-official;
+    in property <bool> flash-busy;
+    in property <string> flash-status;
+    in property <string> firmware-mode: "none";
+    in property <bool> can-flash;
+    callback check-file();
+    callback install-firmware();
     in property <string> firmware-summary;
     in property <string> status;
     in property <[int]> settings;
@@ -85,6 +96,17 @@ export component ToolsView inherits M3ScrollView {
     in property <[string]> images;
     in property <int> image-index;
     private property <bool> controls-open;
+    private property <bool> mode-custom: root.firmware-mode == "custom_usb" || root.firmware-mode == "custom_ble";
+    private property <bool> mode-locked: root.firmware-mode == "sdp_locked";
+    private property <string> mode-label:
+        root.firmware-mode == "custom_usb" ? "Custom firmware · USB connected" :
+        root.firmware-mode == "custom_ble" ? "Custom firmware · Bluetooth (use USB to flash)" :
+        root.firmware-mode == "sdp_unlocked" ? "SDP mode · FR Blank — permanently unlocked" :
+        root.firmware-mode == "sdp_locked" ? "SDP mode · SP/SE Blank — locked (secure boot)" :
+        root.firmware-mode == "flashloader" ? "Flashloader ready (15A2:0073)" :
+        root.firmware-mode == "bootloader" ? "Bootloader mode (18D1:946B)" :
+        root.firmware-mode == "stock" ? "Stock or other firmware · update from SDP" :
+        "No controller detected";
 
     callback refresh();
     callback change-setting(int, int);
@@ -150,13 +172,78 @@ export component ToolsView inherits M3ScrollView {
                     wrap: word-wrap;
                 }
 
-                if root.firmware-summary != "" || root.status != "" : VerticalLayout {
+                if root.status != "" : VerticalLayout {
                     spacing: 5px;
                     Rectangle { height: 1px; background: M3Theme.outline-variant; }
                     DetailNote {
-                        text: root.firmware-summary + (root.firmware-summary != "" && root.status != "" ? " · " : "") + root.status;
+                        text: root.status;
                     }
                 }
+            }
+        }
+
+        M3Card {
+            preferred-height: fw-content.preferred-height;
+            fw-content := VerticalLayout {
+                padding: 16px;
+                spacing: 8px;
+                HorizontalLayout {
+                    M3Title { text: "Firmware"; font-size: 13px; vertical-alignment: center; horizontal-stretch: 1; }
+                    TextAction {
+                        label: root.checking-file ? "Checking…" : "Choose .bin file";
+                        enabled: !root.checking-file && !root.flash-busy;
+                        clicked => { if !root.checking-file && !root.flash-busy { root.check-file(); } }
+                    }
+                }
+                M3Body { text: root.installed; wrap: word-wrap; }
+                DetailNote { text: root.checking-file ? "Reading file and checking the image format…" : root.file-report != "" ? root.file-report : "Bundled release: " + root.firmware-summary; }
+                if root.flash-status != "" : DetailNote { text: root.flash-status; color: M3Theme.primary; }
+                HorizontalLayout {
+                    alignment: end;
+                    M3Button {
+                        label: root.flash-busy ? "Installing firmware…" : "Install firmware";
+                        variant: ButtonVariant.filled;
+                        enabled: root.image-ready && root.can-flash && !root.flash-busy && !root.checking-file;
+                        clicked => { root.install-firmware(); }
+                    }
+                }
+                Rectangle { height: 1px; background: M3Theme.outline-variant; }
+                DetailNote { text: root.flash-busy ? "Keep the USB cable connected until installation finishes." : root.firmware-mode == "custom_ble" ? "Bluetooth cannot be used for flashing. Connect the controller over USB." : root.firmware-mode == "sdp_locked" && root.image-ready && !root.image-official ? "This controller is locked (SP/SE Blank) and the image is unsigned/custom. Read the eFuse note below before installing." : "Install writes the selected image to the controller via USB (SDP → flashloader). On stock firmware, follow the SDP steps below; the app waits for the controller."; }
+            }
+        }
+
+        M3Card {
+            preferred-height: guide-content.preferred-height;
+            guide-content := VerticalLayout {
+                padding: 16px;
+                spacing: 8px;
+                HorizontalLayout {
+                    M3Title { text: "Stock firmware / SDP update mode"; font-size: 13px; vertical-alignment: center; horizontal-stretch: 1; }
+                }
+                M3Body { text: root.mode-label; color: M3Theme.primary; font-size: 12px; wrap: word-wrap; }
+
+                if !root.mode-custom : VerticalLayout {
+                    spacing: 6px;
+                    DetailNote { text: "If the controller is not running our custom firmware, the app cannot reboot it into update mode by itself. Put it into NXP SDP mode manually:"; }
+                    M3Body { text: "1. Unplug the USB cable. If the controller is on, hold the Stadia button (center) for about 4 seconds to power it off first."; font-size: 12px; wrap: word-wrap; }
+                    M3Body { text: "2. Hold Options (three dots, left of the pad) while plugging USB-C back in, then release Options. The status light should stay off."; font-size: 12px; wrap: word-wrap; }
+                    M3Body { text: "3. Press and hold Options + Assistant + A + Y together for about 1 second."; font-size: 12px; wrap: word-wrap; }
+                    DetailNote { text: "Windows should list the controller as SP Blank / SE Blank RT Family (locked) or FR Blank RT Family (unlocked) at 1FC9:0135. SDP stays active until power is removed; a USB replug alone does not exit it."; }
+                    DetailNote { text: "Stuck or the controller is not detected? Unplug it, hold the Stadia button for about 4 seconds to power it off, then repeat from step 1."; }
+                }
+
+                Rectangle { height: 1px; background: M3Theme.outline-variant; }
+                M3Body { text: "FIELD_RETURN eFuse"; font-size: 12px; font-weight: 600; }
+                if root.mode-locked && root.image-ready && !root.image-official : DetailNote {
+                    text: "This controller is locked (SP/SE Blank) and the selected image is unsigned/custom. Booting it requires the one-time, irreversible FIELD_RETURN eFuse unlock. This app detects the lock but does not burn fuses. Use a trusted fuse tool first (for example Stadia-CFW-Studio or stadia-hab-unlock), then return and install. Controllers already showing FR Blank need no unlock.";
+                    color: M3Theme.error;
+                }
+                if !(root.mode-locked && root.image-ready && !root.image-official) : DetailNote {
+                    text: root.image-ready && root.image-official ?
+                        "Official Google-signed stock image: no eFuse unlock is needed, even when the controller reports SP/SE Blank." :
+                        "Only needed to boot unsigned/custom firmware on a locked (SP/SE Blank) controller. The burn is permanent; FR Blank (FIELD_RETURN) controllers are already unlocked. Google-signed stock images do not require it. This app explains the step but does not burn eFuses itself.";
+                }
+                DetailNote { text: root.mode-custom ? "Custom firmware is connected: Install firmware reboots directly into SDP automatically. This guide is only needed when the app cannot enter update mode." : "When you click Install firmware, the app waits up to 120 seconds for the controller in SDP (or a running flashloader) mode. Do not unplug USB during writing."; }
             }
         }
 

@@ -470,7 +470,7 @@ fn publish_preview(
 
 fn show_catalog_entry(ui: &AppWindow, entry: &CatalogEntry, index: i32) {
     let verification = match entry.verification {
-        Verification::Verified => "Image verified",
+        Verification::Verified => "Catalog SHA-256 matches",
         Verification::Missing => "Image file unavailable",
         Verification::Corrupt => "Image does not match the packaged release",
         Verification::Unknown => "Image could not be verified",
@@ -566,6 +566,7 @@ pub fn run() -> Result<(), slint::PlatformError> {
     let weak = ui.as_weak();
     let feed = Arc::new(Mutex::new(PadFeed::default()));
     let catalog = Arc::new(Mutex::new(Vec::new()));
+    let selected_image: Arc<Mutex<Option<PathBuf>>> = Arc::new(Mutex::new(None));
     let preview = std::rc::Rc::new(std::cell::Cell::new(DEFAULT_TUNING));
     ui.set_profiles(strings(PROFILES.map(str::to_owned)));
     ui.set_profile_details(strings(PROFILE_DETAILS.map(str::to_owned)));
@@ -713,6 +714,74 @@ pub fn run() -> Result<(), slint::PlatformError> {
                 drop(feed);
                 ui.set_tools_input_index(index);
             }
+        }
+    });
+    ui.on_check_file({
+        let weak = weak.clone();
+        let selected_image = selected_image.clone();
+        move || {
+            let Some(ui) = weak.upgrade() else { return };
+            if ui.get_checking_file() || ui.get_flash_busy() {
+                return;
+            }
+            let Some(path) = rfd::FileDialog::new()
+                .add_filter("Firmware", &["bin"])
+                .pick_file()
+            else {
+                return;
+            };
+            ui.set_checking_file(true);
+            *selected_image.lock().unwrap() = None;
+            post(&weak, |ui| {
+                ui.set_image_ready(false);
+                ui.set_image_official(false);
+                ui.set_flash_target("".into());
+                ui.set_flash_status("".into());
+            });
+            let weak = weak.clone();
+            let selected_image = selected_image.clone();
+            std::thread::spawn(move || {
+                let (report, valid, target, official) =
+                    match tools_data::validate_flash_image(&path) {
+                        Ok(image) => (image.report(), true, image.target(), image.official),
+                        Err(err) => {
+                            let name = path.file_name().unwrap_or_default().to_string_lossy();
+                            (
+                                format!("{name}\nNot installable: {err}"),
+                                false,
+                                String::new(),
+                                false,
+                            )
+                        }
+                    };
+                if valid {
+                    *selected_image.lock().unwrap() = Some(path);
+                }
+                post(&weak, move |ui| {
+                    ui.set_file_report(report.into());
+                    ui.set_image_ready(valid);
+                    ui.set_image_official(official);
+                    ui.set_flash_target(target.into());
+                    ui.set_checking_file(false);
+                });
+            });
+        }
+    });
+    ui.on_flash_now({
+        let weak = weak.clone();
+        let selected_image = selected_image.clone();
+        let request = request.clone();
+        move || {
+            let Some(ui) = weak.upgrade() else { return };
+            if ui.get_flash_busy() || !ui.get_image_ready() {
+                return;
+            }
+            let Some(path) = selected_image.lock().unwrap().clone() else {
+                return;
+            };
+            ui.set_flash_busy(true);
+            ui.set_flash_status("Starting firmware install…".into());
+            let _ = request.send(Request::Flash(path));
         }
     });
     ui.on_tools_image_chosen({

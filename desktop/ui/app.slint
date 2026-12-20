@@ -36,6 +36,16 @@ export component AppWindow inherits Window {
     in property <string> tools-details: "";
     in property <[ControllerDetail]> tools-detail-rows;
     in property <string> tools-firmware: "";
+    in property <string> file-report;
+    in property <bool> checking-file;
+    in property <bool> image-ready;
+    in property <bool> image-official;
+    in property <bool> flash-busy;
+    in property <string> flash-status;
+    in property <string> flash-target;
+    in property <string> firmware-mode: "none";
+    callback check-file();
+    callback flash-now();
     in property <string> tools-firmware-summary: "";
     in property <string> tools-status: "";
     in property <[int]> tools-settings: [];
@@ -116,7 +126,7 @@ export component AppWindow inherits Window {
     private property <string> input-source: !root.pad-connected ? "No HID input" :
         root.pad-kind == "Xbox (XUSB)" ? "Xbox XInput" : root.pad-kind + " HID";
     private property <DeviceAction> pending-action: DeviceAction.none;
-    private property <bool> device-ready: root.connected && !root.ble-busy;
+    private property <bool> device-ready: root.connected && !root.ble-busy && !root.flash-busy;
     // The polling thread may retain its last report after unplugging the controller.
     private property <PadInput> live-pad: root.pad-connected ? {
         lx: root.lx, ly: root.ly, rx: root.rx, ry: root.ry, lt: root.lt, rt: root.rt,
@@ -288,6 +298,21 @@ export component AppWindow inherits Window {
                             details: root.tools-details;
                             detail-rows: root.tools-detail-rows;
                             firmware: root.tools-firmware;
+                            installed: root.connected ? root.info-text : "Connect a controller to read its version";
+                            file-report: root.file-report;
+                            checking-file: root.checking-file;
+                            image-ready: root.image-ready;
+                            image-official: root.image-official;
+                            flash-busy: root.flash-busy;
+                            flash-status: root.flash-status;
+                            firmware-mode: root.firmware-mode;
+                            can-flash: !root.ble-busy && root.firmware-mode != "custom_ble" && !(root.firmware-mode == "sdp_locked" && root.image-ready && !root.image-official);
+                            check-file => { root.check-file(); }
+                            install-firmware => {
+                                if (root.image-ready && !root.flash-busy && !root.ble-busy && root.firmware-mode != "custom_ble" && !(root.firmware-mode == "sdp_locked" && !root.image-official)) {
+                                    flash-confirmation.show();
+                                }
+                            }
                             firmware-summary: root.tools-firmware-summary;
                             status: root.tools-status;
                             settings: root.tools-settings;
@@ -360,6 +385,29 @@ export component AppWindow inherits Window {
 
             cancelled => { root.finish-confirmation(false); }
             confirmed => { root.finish-confirmation(true); }
+        }
+    }
+
+    flash-confirmation := PopupWindow {
+        x: 0;
+        y: 0;
+        width: root.width;
+        height: root.height;
+        close-policy: no-auto-close;
+
+        M3Dialog {
+            width: parent.width;
+            height: parent.height;
+            heading: "Install firmware?";
+            detail: "Write " + root.flash-target + "?\n\n" + (root.firmware-mode == "custom_usb" ? "The controller will restart into update mode automatically. " : "The app cannot reboot a stock controller by itself: follow the SDP steps in the guide now — it will wait for the controller. ") + "This erases the selected partition, writes the image and restarts the controller. Keep the USB cable connected until installation finishes.";
+            confirm-label: "Install firmware";
+            ready: root.image-ready && !root.flash-busy;
+
+            cancelled => { flash-confirmation.close(); }
+            confirmed => {
+                flash-confirmation.close();
+                root.flash-now();
+            }
         }
     }
 }

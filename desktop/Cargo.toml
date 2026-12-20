@@ -21,10 +21,11 @@ required-features = ["cli"]
 [features]
 default = ["cli"]
 cli = ["dep:hidapi", "ble"]
-gui = ["dep:hidapi", "dep:slint", "dep:sha2", "ble"]
+gui = ["dep:hidapi", "dep:slint", "dep:sha2", "dep:rfd", "ble"]
 ble = ["dep:btleplug", "dep:futures", "dep:uuid", "dep:windows"]
 
 [dependencies]
+rfd = { version = "0.15", optional = true }
 hidapi = { version = "2", optional = true }
 slint = { version = "1.8", optional = true, features = ["renderer-skia"] }
 btleplug = { version = "0.11", optional = true }
