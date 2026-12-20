@@ -1,6 +1,7 @@
 import { TabWidget, ListView, ScrollView, VerticalBox, HorizontalBox, SpinBox, Palette } from "std-widgets.slint";
 import { M3Theme, M3Shape, M3Type } from "theme.slint";
 import { M3Button, ButtonVariant } from "components/m3_button.slint";
+import { StadiaPad } from "components/stadia_pad.slint";
 
 component MobileActionButton inherits M3Button {
     in property <string> text;
@@ -37,6 +38,23 @@ export component AppWindow inherits Window {
     in-out property <float> pad-lt: 0;
     in-out property <float> pad-rt: 0;
     in-out property <string> pad-buttons: "";
+    in-out property <bool> pad-a: false;
+    in-out property <bool> pad-b: false;
+    in-out property <bool> pad-x: false;
+    in-out property <bool> pad-y: false;
+    in-out property <bool> pad-lb: false;
+    in-out property <bool> pad-rb: false;
+    in-out property <bool> pad-ls: false;
+    in-out property <bool> pad-rs: false;
+    in-out property <bool> pad-start: false;
+    in-out property <bool> pad-back: false;
+    in-out property <bool> pad-guide: false;
+    in-out property <bool> pad-up: false;
+    in-out property <bool> pad-down: false;
+    in-out property <bool> pad-left: false;
+    in-out property <bool> pad-right: false;
+    in-out property <bool> pad-capture: false;
+    in-out property <bool> pad-assistant: false;
     in-out property <bool> reset-armed: false;
     in-out property <bool> sdp-armed: false;
 
@@ -55,7 +73,26 @@ export component AppWindow inherits Window {
 
     private property <bool> ready: root.connected && !root.ble-busy;
 
+    function preview-axis(value: float) -> float {
+        if root.tuning-values.length != 25 { return value; }
+        let deadzone = min(root.tuning-values[1], 40) / 100;
+        let magnitude = clamp((abs(value) - deadzone) / (1 - deadzone), 0, 1);
+        let shaped = root.tuning-values[2] == 1 ? magnitude * magnitude :
+            root.tuning-values[2] == 2 ? 1 - (1 - magnitude) * (1 - magnitude) : magnitude;
+        return value < 0 ? -shaped : shaped;
+    }
+
+    function preview-trigger(value: float) -> float {
+        if root.tuning-values.length != 25 { return value; }
+        let minimum = root.tuning-values[3] / 100;
+        let maximum = root.tuning-values[4] / 100;
+        return clamp((value - minimum) / max(0.01, maximum - minimum), 0, 1);
+    }
+
     VerticalBox {
+        x: (root.width - self.width) / 2;
+        width: min(root.width - 24px, 720px);
+        height: root.height;
         padding-left: 16px;
         padding-right: 16px;
         padding-top: 28px;
@@ -216,8 +253,8 @@ export component AppWindow inherits Window {
                                         Text { text: label; color: M3Theme.on-surface; font-size: 12px; }
                                         SpinBox {
                                             property <int> setting-key: i == 0 ? 0 : i + 2;
-                                            minimum: 0;
-                                            maximum: setting-key == 0 ? 4 : setting-key >= 6 ? 60 : 100;
+                                            minimum: setting-key == 4 && root.tuning-values.length == 25 ? root.tuning-values[3] + 1 : 0;
+                                            maximum: setting-key == 0 ? 4 : setting-key == 3 && root.tuning-values.length == 25 ? max(0, root.tuning-values[4] - 1) : setting-key >= 6 ? 60 : 100;
                                             value: root.tuning-values.length == 25 ? root.tuning-values[setting-key] : 0;
                                             enabled: root.ready && root.tuning-values.length == 25;
                                             edited(value) => { root.tuning-changed(setting-key, value); }
@@ -318,6 +355,18 @@ export component AppWindow inherits Window {
                                         color: root.pad-connected ? M3Theme.success : M3Theme.on-surface-variant;
                                         wrap: word-wrap;
                                     }
+                                    StadiaPad {
+                                        width: parent.width;
+                                        height: self.preferred-height;
+                                        lx: root.pad-lx; ly: root.pad-ly; rx: root.pad-rx; ry: root.pad-ry;
+                                        lt: root.pad-lt; rt: root.pad-rt;
+                                        press-a: root.pad-a; press-b: root.pad-b; press-x: root.pad-x; press-y: root.pad-y;
+                                        press-lb: root.pad-lb; press-rb: root.pad-rb;
+                                        press-ls: root.pad-ls; press-rs: root.pad-rs;
+                                        press-start: root.pad-start; press-back: root.pad-back; press-guide: root.pad-guide;
+                                        press-up: root.pad-up; press-down: root.pad-down; press-left: root.pad-left; press-right: root.pad-right;
+                                        press-capture: root.pad-capture; press-assistant: root.pad-assistant;
+                                    }
                                     Text { text: "Left stick"; color: M3Theme.on-surface-variant; font-size: 12px; }
                                     HorizontalBox {
                                         spacing: 8px;
@@ -341,6 +390,26 @@ export component AppWindow inherits Window {
                                         text: root.pad-buttons == "" ? "—" : root.pad-buttons;
                                         color: M3Theme.on-surface;
                                         wrap: word-wrap;
+                                    }
+                                    Text { text: "Tuned preview"; color: M3Theme.on-surface; font-weight: 700; }
+                                    Text {
+                                        text: root.tuning-values.length == 25 ? "Preview applies the selected profile's deadzone, curve, and trigger range." : "Connect firmware with tuning support to preview adjustments.";
+                                        color: M3Theme.on-surface-variant;
+                                        font-size: 12px;
+                                        wrap: word-wrap;
+                                    }
+                                    StadiaPad {
+                                        width: parent.width;
+                                        height: self.preferred-height;
+                                        lx: root.preview-axis(root.pad-lx); ly: root.preview-axis(root.pad-ly);
+                                        rx: root.preview-axis(root.pad-rx); ry: root.preview-axis(root.pad-ry);
+                                        lt: root.preview-trigger(root.pad-lt); rt: root.preview-trigger(root.pad-rt);
+                                        press-a: root.pad-a; press-b: root.pad-b; press-x: root.pad-x; press-y: root.pad-y;
+                                        press-lb: root.pad-lb; press-rb: root.pad-rb;
+                                        press-ls: root.pad-ls; press-rs: root.pad-rs;
+                                        press-start: root.pad-start; press-back: root.pad-back; press-guide: root.pad-guide;
+                                        press-up: root.pad-up; press-down: root.pad-down; press-left: root.pad-left; press-right: root.pad-right;
+                                        press-capture: root.pad-capture; press-assistant: root.pad-assistant;
                                     }
                                 }
                             }

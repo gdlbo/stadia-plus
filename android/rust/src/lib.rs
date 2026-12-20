@@ -784,6 +784,23 @@ fn android_main(app: slint::android::AndroidApp) {
         ui.set_pad_ry(axes[3]);
         ui.set_pad_lt(axes[4]);
         ui.set_pad_rt(axes[5]);
+        ui.set_pad_a(buttons & (1 << 0) != 0);
+        ui.set_pad_b(buttons & (1 << 1) != 0);
+        ui.set_pad_x(buttons & (1 << 2) != 0);
+        ui.set_pad_y(buttons & (1 << 3) != 0);
+        ui.set_pad_lb(buttons & (1 << 4) != 0);
+        ui.set_pad_rb(buttons & (1 << 5) != 0);
+        ui.set_pad_ls(buttons & (1 << 6) != 0);
+        ui.set_pad_rs(buttons & (1 << 7) != 0);
+        ui.set_pad_start(buttons & (1 << 8) != 0);
+        ui.set_pad_back(buttons & (1 << 9) != 0);
+        ui.set_pad_guide(buttons & (1 << 10) != 0);
+        ui.set_pad_up(buttons & (1 << 11) != 0);
+        ui.set_pad_down(buttons & (1 << 12) != 0);
+        ui.set_pad_left(buttons & (1 << 13) != 0);
+        ui.set_pad_right(buttons & (1 << 14) != 0);
+        ui.set_pad_capture(buttons & (1 << 15) != 0);
+        ui.set_pad_assistant(buttons & (1 << 16) != 0);
         let names = ["A", "B", "X", "Y", "LB", "RB", "L3", "R3", "Start", "Back", "Guide", "Up", "Down", "Left", "Right", "Capture", "Assistant"];
         ui.set_pad_buttons(names.iter().enumerate().filter_map(|(index, name)| {
             (buttons & (1 << index) != 0).then_some(*name)

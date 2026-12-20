@@ -1,128 +1,68 @@
-# Stadia Controller — Android app (Slint)
+# Android app
 
-Rust `cdylib` with a phone-adapted Slint UI (`rust/ui/app.slint`) and USB HID
-and BLE transports (`btleplug`). The native Slint window provides controller
-connection, profile selection, firmware diagnostics, stick calibration,
-profile tuning, button remapping, maintenance actions, and an activity log.
-The layout uses vertically stacked, scrollable sections and touch-sized
-controls for phone screens.
+Native Android app built with Slint and Rust. The mobile UI carries the shared Material 3 Expressive theme and Stadia controller illustration components. Its compact layout uses scrollable sections, a 48 dp touch target for primary controls, and separate Controller, Input, and Activity views.
 
-## Layout
+## Features
 
-```
+- Connect to the controller over USB HID or Bluetooth Low Energy.
+- Select Switch Pro, Xbox, Stadia Classic, Stadia BLE, and DualSense profiles.
+- Read firmware, battery, stick calibration, tuning, and NVM diagnostics.
+- Calibrate sticks and run left/right rumble tests when supported by firmware.
+- Adjust LED brightness, stick deadzone and response curve, trigger range, rumble strength, and idle timers.
+- Edit all 17 physical button mappings for the selected profile and save settings to flash.
+- Preview live Android gamepad input on the controller illustration and compare raw input with tuned stick and trigger values.
+- Factory reset and enter NXP Serial Download Protocol mode with an inline confirmation step.
+
+Controller input testing uses Android gamepad motion and key events while the app is active. USB and BLE configuration use the controller's vendor settings protocol.
+
+## Project layout
+
+```text
 android/
-  rust/            # Rust cdylib: slint + btleplug + android-activity
-    src/lib.rs     # android_main, background BLE workers, protocol
-    ui/app.slint   # shared UI
-  app/             # Gradle app module (NativeActivity + Java helpers)
-    src/main/java/
-      dev/stadia/hidconfig/MainActivity.java   # lib load, initBle, permissions
-      com/nonpolynomial/btleplug/android/impl/ # btleplug Android helpers
-      io/github/gedgygedgy/rust/               # jni-utils Java helpers
+├── app/                 Android application and Java USB/gamepad event bridge
+└── rust/
+    ├── src/lib.rs       Rust BLE, protocol, and UI event handling
+    ├── ui/app.slint     Mobile application views
+    ├── ui/theme.slint   Shared Material 3 Expressive tokens
+    └── ui/components/   Shared controls and controller artwork
 ```
 
-## Prerequisites
+## Requirements
 
-* Android SDK with platform 34 and build-tools 34
-* Android NDK r27c — `ANDROID_NDK_HOME` or `<sdk>/ndk/<version>`
-* Rust (MSVC) + `cargo-ndk` and the `aarch64-linux-android` target:
-  ```
-  cargo install cargo-ndk
-  rustup target add aarch64-linux-android
-  ```
+- JDK 17
+- Android SDK platform 34 and Build Tools 34.0.0
+- Android NDK `27.2.12479018`
+- Rust with the `aarch64-linux-android` target and `cargo-ndk`
+- Gradle 8.7
+
+Install the Rust Android target and `cargo-ndk` once:
+
+```sh
+rustup target add aarch64-linux-android
+cargo install cargo-ndk --locked
+```
+
+Set `ANDROID_HOME` to the Android SDK directory. The Gradle build selects NDK `27.2.12479018` and builds the Rust library before packaging the APK.
 
 ## Build
 
-```
-cd apps/hid-config/android-slint
-gradlew assembleDebug        # or: gradle assembleDebug
-```
+From this directory:
 
-`app/build.gradle.kts` runs before packaging:
-
-```
-cargo ndk -t arm64-v8a -o app/src/main/jniLibs build --release
+```sh
+gradle --no-daemon assembleDebug
 ```
 
-The Gradle task passes `ANDROID_HOME`, `ANDROID_NDK_HOME` and `ANDROID_JAR` to
-Slint's build script. The result is `app/build/outputs/apk/debug/app-debug.apk`.
+The APK is written to `app/build/outputs/apk/debug/app-debug.apk`. The GitHub Actions workflow builds and uploads this APK for pushes and pull requests that change Android files.
 
-## Android runtime notes
+## Release build size
 
-* `MainActivity` loads the cdylib explicitly and calls the native `initBle()`
-  on the Java thread. That runs `jni_utils::init` + `btleplug::platform::init`,
-  so `FindClass` resolves the btleplug Java helpers through the app classloader.
-* All BLE operations run on worker threads and update the Slint UI through
-  `slint::invoke_from_event_loop` — the Android ANR watchdog is never triggered.
-* Skia's prebuilt libraries reference `std::__ndk1::__hash_memory`, which NDK
-  r27's libc++ does not export. The cdylib provides a compatible symbol
-  (`lib.rs`); no `libc++_shared.so` is packaged.
-* The manifest uses `sensor` orientation and the Slint window is `full-screen`;
-  the card width adapts (`root.width > 1000px ? 900px : root.width - 32px`), so
-  the app fills both tablets and phones instead of letterboxing.
-* Permissions: `BLUETOOTH_SCAN`/`BLUETOOTH_CONNECT` (requested at runtime on
-  12+), plus legacy `BLUETOOTH`/`BLUETOOTH_ADMIN`/location for Android 8–11.
+The Rust library uses Cargo's size-oriented release profile with `opt-level = "z"`, thin LTO, one codegen unit, symbol stripping, and abort-on-panic. The Android application remains an unsigned debug APK in CI. Production signing credentials are not part of this repository configuration.
 
-### Controller must be advertising
+## Android behavior
 
-The app connects as a GATT client to the vendor service `0xFF10`. If the
-controller is already connected to the phone as a **system BLE HID gamepad**
-(Bluetooth settings), Android's own HID client owns the GATT link and service
-discovery can fail with `no p_srcb`. The app first tries the **bonded address**
-(`BluetoothAdapter.getBondedDevices()` → native `setBleAddress`) and only then
-scans; all BLE work runs on a worker with a 30 s watchdog, so the UI never
-hangs. If discovery still fails, disconnect/forget the controller in Bluetooth
-settings and retry.
+- Android 12 and later request Bluetooth scan and connect permissions at runtime. Android 8–11 request fine location for BLE scanning.
+- USB configuration requires the Android USB permission prompt. If the first connection attempt requests permission, tap Connect over USB again after granting it.
+- A bonded controller address is tried before BLE scanning. If Android already owns the controller connection as a system HID gamepad, disconnect or forget that device in Bluetooth settings before retrying GATT configuration.
+- Gamepad input events are observed while the app is active. The input tester reports Android-delivered controls and does not read the desktop HID/XInput device catalog.
 
-### Verified on hardware (Pixel 9 Pro XL, Android 13)
-
-```
-connected (BLE)
-FW 2.0 · NVM ok · profile 3/5
-current: Stadia BLE
-```
-
-The phone bond is LE Secure Connections, encrypted (`le_linkkey_known:T`,
-`le_encrypted:T`). The controller must be in the **Stadia BLE** profile; the
-vendor service does not require bonding.
-
-### Bond persistence in firmware
-
-The NVM record stores BLE bonds (`ble_store[2].bonds[4]`, LTK/peer/EDIV),
-Classic link keys per profile (`g_profile_link_keys[profile][4]`) and the BT
-base address (`bt_base`, appended after the CRC so old blobs remain valid).
-`nvm_apply()` restores them at boot. Bond/key adds and removals set
-`g_ble_bond_dirty` / `g_bt_link_dirty`; `hid_cfg_poll()` calls `nvm_save()`.
-
-The repeated host pairing prompt is fixed by one shared identity: every mode
-uses the same `bt_base` address (the per-profile address masks were removed),
-and classic link keys (`g_profile_link_keys[0]`) and BLE bonds (`ble_store[0]`)
-use shared stores. The base and keys are persisted, so a power cycle or a mode
-switch no longer presents a new device or loses the bond. Production image:
-`stadia_profiles_a20_hidcfg_ble_prod.bin`,
-`sha256=be15211a…` (`bonds` CLI / HID 0x70 shows save/load rc and `bt_base`).
-
-
-
-## BLE protocol
-
-Same 64-byte frame as the USB HID channel, over a vendor GATT service:
-
-| element | UUID |
-|---|---|
-| Service | `0000FF10-0000-1000-8000-00805F9B34FB` |
-| Command (write) | `0000FF11-…` |
-| Reply (notify) | `0000FF12-…` |
-
-The app scans for a device named `Stadia*`/`Xbox*` (or advertising the service),
-waits for a live advert, subscribes to the reply characteristic, writes one
-64-byte frame and collects whole notification frames until the opcode matches.
-Stale notifications from a previous command are drained before each write.
-MTU must be >= 67; Android negotiates this automatically for requests this size
-(request MTU 247 on connect if needed).
-
-## Firmware
-
-The controller must expose the BLE service (see
-`stadia-dualmode/docs/hid-config-protocol.md`). USB HID and BLE share the same
-`hid_cfg_poll` handler in the firmware.
+Third-party Rust sources and license notices are kept in `rust/vendor/`.
