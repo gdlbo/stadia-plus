@@ -1,5 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024">
-  <rect x="32" y="32" width="960" height="960" rx="220" fill="#111318" stroke="#323846" stroke-width="6"/>
+  <rect x="32" y="32" width="960" height="960" rx="220" fill="#111318"/>
   <g transform="translate(512 512) scale(1.0) translate(-512 -512)">
     <g transform="translate(-10.8 80) scale(2.17822)">
   <!-- bumpers, flat -->
@@ -42,7 +42,7 @@
   </g>
 
     </g>
-    <circle cx="800" cy="798" r="108" fill="#F05A38" stroke="#111318" stroke-width="14"/>
+    <circle cx="800" cy="798" r="108" fill="#F05A38"/>
     <g fill="#FFFFFF"><rect x="782" y="735" width="36" height="126" rx="16"/><rect x="737" y="780" width="126" height="36" rx="16"/></g>
 
   </g>
