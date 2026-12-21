@@ -1,4 +1,8 @@
-# Stadia+
+<p align="center">
+  <img src="assets/logo.svg" width="160" alt="Stadia+ logo">
+</p>
+
+<h1 align="center">Stadia+</h1>
 
 [![Desktop](https://github.com/gdlbo/stadia-plus/actions/workflows/desktop.yml/badge.svg)](https://github.com/gdlbo/stadia-plus/actions/workflows/desktop.yml)
 [![Android](https://github.com/gdlbo/stadia-plus/actions/workflows/android.yml/badge.svg)](https://github.com/gdlbo/stadia-plus/actions/workflows/android.yml)

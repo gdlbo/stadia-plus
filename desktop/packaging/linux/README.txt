@@ -18,6 +18,7 @@ stadia-hid-config-cli  command-line tool
 
 3. Run ./stadia-hid-config
    Optional: copy stadia-controller.desktop to ~/.local/share/applications/
+   and stadia-controller.svg to ~/.local/share/icons/hicolor/scalable/apps/
    (put the binary on your PATH first).
 
 Settings and logs: ${XDG_DATA_HOME:-~/.local/share}/StadiaController/
