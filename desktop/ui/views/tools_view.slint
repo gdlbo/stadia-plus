@@ -1,6 +1,7 @@
 import { M3ScrollView } from "../components/m3_scroll_view.slint";
-import { SpinBox } from "std-widgets.slint";
 import { M3Theme, M3Body, M3Label, M3Title } from "../theme.slint";
+import { M3Slider } from "../components/m3_slider.slint";
+import { M3Segmented } from "../components/m3_segmented.slint";
 import { M3Select } from "../components/m3_select.slint";
 import { M3Card } from "../components/m3_card.slint";
 import { M3Button, ButtonVariant } from "../components/m3_button.slint";
@@ -10,31 +11,80 @@ export component TuningEditor inherits VerticalLayout {
     in property <int> profile-index: 2;
     callback change-setting(int, int);
     spacing: 8px;
-    property <[string]> names: [@tr("LED brightness"), @tr("Stick deadzone (%)"), @tr("Stick curve"), @tr("Trigger minimum (%)"), @tr("Trigger maximum (%)"), @tr("Rumble strength (%)"), @tr("Disconnected idle (minutes)"), @tr("Connected idle (minutes)")];
     property <[string]> buttons: ["A", "B", "X", "Y", "LB", "RB", "LS", "RS", "Start", "Back", "Guide", "Up", "Down", "Left", "Right", "Capture", "Assistant"];
-    for name[i] in (root.preview ? [@tr("Stick deadzone (%)"), @tr("Stick curve"), @tr("Trigger minimum (%)"), @tr("Trigger maximum (%)")] : root.names) : row := VerticalLayout {
-        property <int> key: root.preview ? i + 1 : i;
-        spacing: 3px;
-        M3Label { text: name; }
-        if row.key == 0 || row.key == 2 : M3Select {
-            label: name;
-            model: row.key == 0 ? [@tr("Off"), "10%", "25%", "50%", "100%"] : [@tr("Linear"), @tr("Precision"), @tr("Fast")];
-            current-index: root.settings.length == 25 ? root.settings[row.key] : 0;
-            enabled: root.settings.length == 25;
-            chosen(index) => { root.change-setting(row.key, index); }
+    private property <bool> ready: root.settings.length == 25;
+
+    if !root.preview : M3Slider {
+        label: @tr("LED brightness");
+        minimum: 0;
+        maximum: 4;
+        value: root.ready ? root.settings[0] : 0;
+        enabled: root.ready;
+        released(value) => { root.change-setting(0, value); }
+    }
+    M3Slider {
+        label: @tr("Stick deadzone");
+        unit: "%";
+        minimum: 0;
+        maximum: 40;
+        value: root.ready ? root.settings[1] : 0;
+        enabled: root.ready;
+        released(value) => { root.change-setting(1, value); }
+    }
+    VerticalLayout {
+        spacing: 6px;
+        M3Label { text: @tr("Stick curve"); }
+        M3Segmented {
+            options: [@tr("Linear"), @tr("Precision"), @tr("Fast")];
+            selected: root.ready ? root.settings[2] : -1;
+            enabled: root.ready;
+            chosen(index) => { root.change-setting(2, index); }
         }
-        if row.key != 0 && row.key != 2 : SpinBox {
-            property <[int]> confirmed-settings: root.settings;
-            accessible-label: name;
-            minimum: row.key == 4 ? (root.settings.length == 25 ? root.settings[3] + 1 : 1) : 0;
-            maximum: row.key == 1 ? 40 : row.key == 3 ? min(99, root.settings.length == 25 ? root.settings[4] - 1 : 99) : row.key >= 6 ? 60 : 100;
-            value: root.settings.length == 25 ? root.settings[row.key] : 0;
-            enabled: root.settings.length == 25;
-            changed confirmed-settings => {
-                self.value = self.confirmed-settings.length == 25 ? self.confirmed-settings[row.key] : 0;
-            }
-            edited(value) => { root.change-setting(row.key, value); }
-        }
+    }
+    M3Slider {
+        label: @tr("Trigger minimum");
+        unit: "%";
+        minimum: 0;
+        maximum: root.ready ? min(99, root.settings[4] - 1) : 99;
+        value: root.ready ? root.settings[3] : 0;
+        enabled: root.ready;
+        released(value) => { root.change-setting(3, value); }
+    }
+    M3Slider {
+        label: @tr("Trigger maximum");
+        unit: "%";
+        minimum: root.ready ? root.settings[3] + 1 : 1;
+        maximum: 100;
+        value: root.ready ? root.settings[4] : 100;
+        enabled: root.ready;
+        released(value) => { root.change-setting(4, value); }
+    }
+    if !root.preview : M3Slider {
+        label: @tr("Rumble strength");
+        unit: "%";
+        minimum: 0;
+        maximum: 100;
+        value: root.ready ? root.settings[5] : 0;
+        enabled: root.ready;
+        released(value) => { root.change-setting(5, value); }
+    }
+    if !root.preview : M3Slider {
+        label: @tr("Disconnected idle");
+        unit: " min";
+        minimum: 0;
+        maximum: 60;
+        value: root.ready ? root.settings[6] : 0;
+        enabled: root.ready;
+        released(value) => { root.change-setting(6, value); }
+    }
+    if !root.preview : M3Slider {
+        label: @tr("Connected idle");
+        unit: " min";
+        minimum: 0;
+        maximum: 60;
+        value: root.ready ? root.settings[7] : 0;
+        enabled: root.ready;
+        released(value) => { root.change-setting(7, value); }
     }
     M3Label { text: @tr("Button mapping"); }
     M3Body { text: @tr("Choose an output for each physical button. Targets may repeat; firmware control chords remain available."); wrap: word-wrap; }

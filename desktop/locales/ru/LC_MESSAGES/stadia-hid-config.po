@@ -1011,3 +1011,21 @@ msgstr "{}: {}"
 
 msgid "{}; Bluetooth scan: {}"
 msgstr "{}; сканирование Bluetooth: {}"
+
+msgid "Stick deadzone"
+msgstr "Мёртвая зона стиков"
+
+msgid "Trigger minimum"
+msgstr "Минимум триггера"
+
+msgid "Trigger maximum"
+msgstr "Максимум триггера"
+
+msgid "Rumble strength"
+msgstr "Сила вибрации"
+
+msgid "Disconnected idle"
+msgstr "Простой без подключения"
+
+msgid "Connected idle"
+msgstr "Простой при подключении"

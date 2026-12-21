@@ -15,6 +15,7 @@ component StickPlot inherits Rectangle {
     in property <float> preview-x; in property <float> preview-y;
     in property <float> min-x; in property <float> min-y;
     in property <float> max-x; in property <float> max-y;
+    in property <float> deadzone;
     private property <length> margin: 7px;
     private property <length> span: max(0px, min(root.width, root.height) - 2 * root.margin);
     background: M3Theme.surface-container;
@@ -26,6 +27,16 @@ component StickPlot inherits Rectangle {
 
     Rectangle { x: root.margin; y: root.height / 2; width: root.span; height: 1px; background: M3Theme.outline-variant; }
     Rectangle { x: root.width / 2; y: root.margin; width: 1px; height: root.span; background: M3Theme.outline-variant; }
+    if root.deadzone > 0.005 : Rectangle {
+        width: root.span * root.deadzone;
+        height: self.width;
+        x: (root.width - self.width) / 2;
+        y: (root.height - self.height) / 2;
+        border-radius: self.width / 2;
+        border-width: 1px;
+        border-color: M3Theme.primary.with-alpha(0.7);
+        background: M3Theme.primary.with-alpha(0.12);
+    }
     if root.live && root.has-extent : Rectangle {
         x: root.margin + (clamp(min(root.min-x, root.max-x), -1, 1) + 1) * root.span / 2;
         y: root.margin + (1 - clamp(max(root.min-y, root.max-y), -1, 1)) * root.span / 2;
@@ -167,6 +178,7 @@ export component InputView inherits M3ScrollView {
                             height: 88px;
                             label: title;
                             live: root.live;
+                            deadzone: root.preview-settings.length == 25 ? root.preview-settings[1] / 100 : 0;
                             has-preview: root.preview-axes.length == 6;
                             has-extent: root.preview-extent.length == 8;
                             raw-x: i == 0 ? root.lx : root.rx;

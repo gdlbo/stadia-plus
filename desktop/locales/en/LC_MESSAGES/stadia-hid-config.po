@@ -1010,3 +1010,21 @@ msgstr "{}: {}"
 
 msgid "{}; Bluetooth scan: {}"
 msgstr "{}; Bluetooth scan: {}"
+
+msgid "Stick deadzone"
+msgstr "Stick deadzone"
+
+msgid "Trigger minimum"
+msgstr "Trigger minimum"
+
+msgid "Trigger maximum"
+msgstr "Trigger maximum"
+
+msgid "Rumble strength"
+msgstr "Rumble strength"
+
+msgid "Disconnected idle"
+msgstr "Disconnected idle"
+
+msgid "Connected idle"
+msgstr "Connected idle"

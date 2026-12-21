@@ -1,6 +1,7 @@
 import { M3ScrollView } from "../components/m3_scroll_view.slint";
 import { M3Theme, M3Label } from "../theme.slint";
 import { M3Button, ButtonVariant, ButtonShape } from "../components/m3_button.slint";
+import { M3Segmented } from "../components/m3_segmented.slint";
 import { M3ModeItem } from "../components/m3_mode_item.slint";
 
 export enum DeviceAction { none, reset, reboot }
@@ -165,30 +166,11 @@ export component SettingsView inherits M3ScrollView {
             spacing: 8px;
             SectionDivider {}
             M3Label { text: @tr("Language"); }
-            language-buttons := HorizontalLayout {
-                spacing: 2px;
-                M3Button {
-                    width: (language-buttons.width - 2px) / 2;
-                    label: "English";
-                    variant: root.language-index == 0 ? ButtonVariant.filled : ButtonVariant.tonal;
-                    shape: ButtonShape.leading;
-                    enabled: root.active;
-                    changed has-focus => {
-                        if (self.has-focus) { root.reveal(language-section.y, language-section.y + language-section.height); }
-                    }
-                    clicked => { root.language-chosen(0); }
-                }
-                M3Button {
-                    width: (language-buttons.width - 2px) / 2;
-                    label: "Русский";
-                    variant: root.language-index == 1 ? ButtonVariant.filled : ButtonVariant.tonal;
-                    shape: ButtonShape.trailing;
-                    enabled: root.active;
-                    changed has-focus => {
-                        if (self.has-focus) { root.reveal(language-section.y, language-section.y + language-section.height); }
-                    }
-                    clicked => { root.language-chosen(1); }
-                }
+            M3Segmented {
+                options: ["English", "Русский"];
+                selected: root.language-index;
+                enabled: root.active;
+                chosen(index) => { root.language-chosen(index); }
             }
         }
     }

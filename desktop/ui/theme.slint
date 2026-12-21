@@ -5,9 +5,11 @@ export global M3Theme {
     changed is-dark => { Palette.color-scheme = self.is-dark ? ColorScheme.dark : ColorScheme.light; }
 
     out property <color> surface: is-dark ? #111318 : #F5F6FA;
+    out property <color> surface-container-lowest: is-dark ? #0C0E12 : #FFFFFF;
     out property <color> surface-container-low: is-dark ? #181B22 : #FFFFFF;
     out property <color> surface-container: is-dark ? #1F232C : #ECEFF5;
     out property <color> surface-container-high: is-dark ? #272C37 : #E2E6EF;
+    out property <color> surface-container-highest: is-dark ? #313745 : #D8DDE8;
     out property <color> secondary-container: is-dark ? #2B3240 : #DDE3F0;
     out property <color> on-secondary-container: is-dark ? #DCE2F0 : #1B2230;
     out property <color> outline-variant: is-dark ? #323846 : #CDD3DF;
@@ -16,12 +18,19 @@ export global M3Theme {
     out property <color> on-surface-variant: is-dark ? #929AA8 : #5B6372;
     out property <color> primary: is-dark ? #F05A38 : #D94426;
     out property <color> on-primary: #FFFFFF;
+    out property <color> primary-container: is-dark ? #3A2420 : #FFDBD1;
+    out property <color> on-primary-container: is-dark ? #FFC7B9 : #3A0A00;
+    out property <color> outline: is-dark ? #5C6575 : #7A8292;
+    out property <color> inverse-surface: is-dark ? #E6E8EE : #2D313A;
+    out property <color> inverse-primary: is-dark ? #D94426 : #FFB4A1;
+    out property <color> inverse-on-surface: is-dark ? #1F232C : #F0F1F6;
     out property <color> disabled-container: is-dark ? #1E222A : #E6E9F0;
     out property <color> disabled-content: is-dark ? #596170 : #949BA8;
     // Lift disabled label contrast while retaining the specified neutral base.
     out property <color> disabled-label: disabled-content.mix(on-surface, is-dark ? 0.61 : 0.55);
     out property <color> error-container: is-dark ? #2D1E20 : #FCE8E6;
     out property <color> on-error-container: is-dark ? #F7B4AE : #8C1D18;
+    out property <color> on-error: is-dark ? #3B0B0A : #FFFFFF;
     out property <color> error: is-dark ? #F28B82 : #B3261E;
     out property <color> success: is-dark ? #4ADE80 : #1E9E52;
     out property <color> scrim: #0000008C;
@@ -56,6 +65,12 @@ export global M3Type {
 export global M3Motion {
     out property <duration> standard: 150ms;
     out property <duration> input: 60ms;
+    // Effects (colour, opacity) stay quick; spatial changes (size, shape) get a soft overshoot.
+    out property <duration> effects: 150ms;
+    out property <duration> spatial-fast: 220ms;
+    out property <easing> spring: cubic-bezier(0.34, 1.45, 0.64, 1);
+    out property <easing> spring-soft: cubic-bezier(0.3, 1.2, 0.5, 1);
+    out property <easing> standard-ease: cubic-bezier(0.2, 0, 0, 1);
 }
 
 export component M3Title inherits Text {
