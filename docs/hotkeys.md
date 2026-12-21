@@ -1,0 +1,76 @@
+# Hotkeys
+
+Button names follow the labels printed on the controller:
+**Options** is the `···` button left of the D-pad, **Menu** is `≡`,
+**Assistant** and **Capture** are the two small buttons below the
+sticks, **Stadia** is the center button.
+
+## Switching profiles
+
+Stadia+ firmware only
+
+1. Double-tap **Assistant** — exactly two quick taps, one right after the
+   other. The LED blinks amber and input to the game is muted while
+   you choose
+2. Press one button:
+
+   | Button | Profile |
+   |---|---|
+   | **X** | Xbox |
+   | **Y** | Switch Pro |
+   | **B** | Stadia Classic |
+   | **A** | Stadia BLE |
+   | **D-pad Right + B** | DualSense |
+
+You have 15 seconds to choose; **Stadia** or **Capture** cancels.
+Choosing the profile you are already in reconnects Bluetooth to the
+known host instead of switching. The choice is stored on the
+controller and survives power-off, and each profile keeps its own
+tuning and pairing.
+
+Hold **Assistant** for 1 second — a single press and hold, no
+double-tap — to see the current profile as LED blinks:
+
+| Profile | LED |
+|---|---|
+| Switch Pro | 1 amber blink |
+| Xbox | 2 amber blinks |
+| Stadia Classic | 1 white blink |
+| Stadia BLE | 2 white blinks |
+| DualSense | 3 amber blinks |
+
+## Everyday combinations
+
+| Combination | Action | Firmware |
+|---|---|---|
+| Hold **Stadia** until it vibrates | Power on | Both |
+| Hold **Stadia** 4 seconds | Power off | Both |
+| **Stadia** | Wake from idle sleep | Stadia+ |
+| **Assistant** ×3 (quick taps) | Disconnect Bluetooth, pairing is kept | Stadia+ |
+| **Stadia + Y** | Forget the current profile's pairing, become discoverable for a new host | Stadia+ |
+| **Y + Stadia**, 2 seconds | Bluetooth pairing mode, LED blinks amber | Stock |
+| **Assistant + D-pad Up/Down** | LED brightness, 5 levels | Stadia+ |
+| **Assistant + Capture + Stadia**, 1 second | Calibrate stick centers | Stadia+ |
+| **Assistant + Capture**, 6 seconds | Factory reset — pairings are erased | Stock |
+| **Assistant + Options + Menu**, 5 seconds | Power off | Stadia+ |
+| Unplug USB, hold **Stadia** 10 seconds | Hard reset of a frozen controller | Stock |
+
+Watch the two look-alikes: **Stadia + Y** forgets the pairing on
+Stadia+ but only starts pairing on stock, and there is no
+factory-reset hotkey on Stadia+ — resetting is done from the apps.
+Remap and turbo are app-only too, and the Assistant and Stadia
+gestures keep working even if you remap those buttons.
+
+## Update mode (flashing and recovery)
+
+Works with any firmware installed, including stock and broken builds:
+
+1. Unplug USB. If the controller is on, hold **Stadia** about
+   4 seconds to power it off
+2. Hold **Options** (`···`) while plugging USB-C back in, then release.
+   The status light stays off
+3. Press **Options + Assistant + A + Y** together for about a second
+
+The controller appears as `SP Blank RT Family` (locked) or
+`FR Blank RT Family` (unlocked). Full guide:
+[Installing firmware](install-firmware.md).

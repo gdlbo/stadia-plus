@@ -1,22 +1,187 @@
-# Stadia Plus
+# Stadia+
 
-Open-source tools and firmware for configuring and using the Google Stadia Controller. The repository includes controller firmware, Android and desktop apps, and Python utilities for the HID configuration interface.
+[![Desktop](https://github.com/gdlbo/stadia-plus/actions/workflows/desktop.yml/badge.svg)](https://github.com/gdlbo/stadia-plus/actions/workflows/desktop.yml)
+[![Android](https://github.com/gdlbo/stadia-plus/actions/workflows/android.yml/badge.svg)](https://github.com/gdlbo/stadia-plus/actions/workflows/android.yml)
+[![Firmware](https://github.com/gdlbo/stadia-plus/actions/workflows/firmware.yml/badge.svg)](https://github.com/gdlbo/stadia-plus/actions/workflows/firmware.yml)
 
-## Repository contents
+Custom firmware and companion apps for the Google Stadia Controller.
+One controller, five profiles — Switch Pro, Xbox, Stadia Classic,
+Stadia BLE and DualSense — with per-profile tuning you can change from
+the desktop or Android app, or right on the controller with button
+hotkeys.
 
-- `firmware/` — firmware source, vendor components, build and image-validation scripts, and flashing tools. See [firmware/README.md](firmware/README.md).
-- `android/` — Android app with a Slint interface and Rust Bluetooth Low Energy support. See [android/README.md](android/README.md).
-- `desktop/` — Rust desktop app and command-line tool, with Slint UI components and controller input testing.
-- `python/` — Python HID protocol module, command-line interface, GUI, and protocol tests.
+> **Use at your own risk.** This is experimental, unofficial firmware.
+> Installing it requires a one-time, irreversible unlock of the
+> controller, and a failed install can brick it. Nobody is responsible
+> for damage to your controller — if you are not ready for that, do not
+> install it. Read [Installing firmware](docs/install-firmware.md)
+> before you start.
 
-## Requirements
+## Contents
 
-Requirements vary by component. Firmware builds require the ARM GNU toolchain and Python. Android builds require the Android SDK/NDK and Rust with `cargo-ndk`. Desktop builds use Rust and Cargo. The Python tools use Python 3, and controller access requires `hidapi`.
+- [Features](#features)
+- [Profiles](#profiles)
+- [Polling rates](#polling-rates)
+- [Tuning](#tuning)
+- [Apps](#apps)
+- [Installing firmware](#installing-firmware)
+- [Hotkeys](#hotkeys)
+- [Building from source](#building-from-source)
+- [Project layout](#project-layout)
+- [Credits](#credits)
+- [License and trademarks](#license-and-trademarks)
 
-## Getting started
+## Features
 
-Read the component README files for firmware and Android setup and build instructions. For the desktop Rust app, build from the `desktop` directory with Cargo. The Python GUI can be started from `python` with `python stadia_gui.py` after installing `hidapi`.
+| Area | What you get |
+|---|---|
+| Profiles | 5 switchable identities, each with its own tuning, remap and pairing |
+| Switch | Switch Pro profile tested on Nintendo Switch OLED — the console sees it as a genuine Pro Controller |
+| Polling | 1000 Hz over USB (250 Hz in Switch mode), paced Bluetooth reports |
+| Tuning | Per-stick deadzones and curves, trigger windows, hair trigger, turbo, LED brightness, rumble strength, idle timers |
+| Remap | All 17 physical buttons, per profile, duplicates allowed |
+| Calibration | Stick centers and range calibration |
+| Audio | Headset audio over USB in every profile except Switch Pro |
+| Apps | Desktop app (Windows, Linux) and Android app |
+| Flashing | Built-in installer in the desktop app — flashing itself needs no extra driver |
+| Diagnostics | Live input tester, observed report rate, battery and pairing diagnostics, activity log |
 
-## License
+## Profiles
 
-This repository includes third-party components with their own licenses. Check the license files in the relevant component directories before redistribution.
+Each profile is a complete identity the controller presents to the host,
+with its own tuning and Bluetooth pairing. Switching reconnects
+USB and Bluetooth, and the choice is stored on the controller.
+
+Every profile works both wired over USB and wirelessly — the table
+shows which kind of Bluetooth each one uses. Rumble works in all of
+them, wired and wireless. Settings can be changed wirelessly only in
+the Xbox and Stadia BLE profiles; in the other three, connect USB to
+change settings in the apps.
+
+| Profile | Wireless | Notes |
+|---|---|---|
+| Switch Pro | Bluetooth Classic | Tested on Nintendo Switch OLED, recognized as an original Pro Controller; 250 Hz over USB, no USB headset audio |
+| Xbox | Bluetooth LE | Xbox identity wired and wireless, headset audio over USB, settings over Bluetooth |
+| Stadia Classic | Bluetooth Classic | Shows up as "Stadia Controller" — for hosts that expect a classic Bluetooth gamepad |
+| Stadia BLE | Bluetooth LE | Shows up as "Stadia BLE" — for hosts that use low-energy Bluetooth, settings over Bluetooth |
+| DualSense | Bluetooth Classic | Shows up as "DualSense Wireless Controller", headset audio over USB; basic DualSense only — no gyro, touchpad or adaptive triggers, the Stadia hardware does not have them |
+
+**Stadia Classic or Stadia BLE?** Both are the same Stadia gamepad —
+same buttons, sticks, triggers and rumble, and over USB they are
+identical, including USB audio. The only difference is the wireless
+connection. Classic uses the older Bluetooth that many computers, TVs
+and adapters expect from a gamepad. BLE uses the newer low-energy
+Bluetooth, like the official Google Bluetooth mode; it uses less
+power, and the apps can change settings over it wirelessly, while
+Classic settings are changed over USB. Neither is noticeably faster —
+how quickly input arrives depends mostly on the host. If one profile
+will not pair, or a game does not see the controller, try the other.
+Each profile pairs separately, so pair again after switching.
+
+Switch profiles from either app, or on the controller itself:
+double-tap **Assistant** — two quick taps, one right after the other —
+wait for the LED to blink amber, then press **X** (Xbox),
+**Y** (Switch Pro), **B** (Stadia Classic), **A** (Stadia BLE) or
+**D-pad Right + B** (DualSense). Holding **Assistant** for 1 second
+shows the current profile as LED blinks. Full list:
+[Hotkeys](docs/hotkeys.md).
+
+## Polling rates
+
+Rates are fixed per profile — there is no setting to change, the
+values below are what each host accepts reliably.
+
+| Transport | Rate |
+|---|---|
+| USB, all profiles except Switch | 1000 Hz (1 ms) |
+| USB, Switch Pro | 250 Hz (4 ms) |
+| Bluetooth LE | At most every 7.5 ms (~133/s) |
+| Bluetooth Classic | At most every 8 ms (125/s); Switch mode every 15 ms (~67/s) |
+
+The desktop tester shows the observed input rate, so you can check
+what your host actually delivers.
+
+## Tuning
+
+Every profile stores its own settings on the controller. Changes apply
+immediately and are written to flash when you save.
+
+- **Sticks** — deadzone (0–40%) and response curve for each stick,
+  axis inversion, stick swap, and more fine-tuning options
+- **Triggers** — shorter pull range and hair trigger (fires with a
+  light touch)
+- **Buttons** — remap all 17 physical buttons per profile, turbo
+  2–30 presses/s per output button
+- **Controller** — LED brightness, rumble strength, idle power-off
+  timers, low-battery warning
+- **Sharing** — export a profile's settings as a code and import it on
+  another controller, or copy settings between profiles (desktop)
+
+The desktop app exposes the full set; the Android app covers the common
+settings (single deadzone and curve, trigger range, remap, LED, rumble,
+idle, calibration).
+
+## Apps
+
+**Desktop** (Windows and Linux) — switch profiles, tune the
+controller, test input and install firmware. See
+[desktop/README.md](desktop/README.md)
+
+**Android** — switch profiles, tune the controller and test input
+over USB or Bluetooth. See [android/README.md](android/README.md)
+
+## Installing firmware
+
+Short version:
+
+1. **Unlock once** — permanent, cannot be undone. Stadia+ does not
+   unlock controllers itself; use one of the tools linked in the guide.
+   On Windows that means either a one-time driver install or
+   VirtualBox, depending on the tool — WSL is not needed
+2. **Install from the desktop app** — Firmware tab, choose an image,
+   press **Install firmware**. Flashing itself needs no WSL and no
+   extra driver
+3. **Re-pair Bluetooth** — delete the old pairing on the host and pair
+   again, or buttons and rumble may behave like the old profile
+
+You can go back to the official Google firmware the same way; the
+unlock stays, stock still runs fine. Step by step, with risks and
+recovery: [docs/install-firmware.md](docs/install-firmware.md).
+
+## Hotkeys
+
+Profile switching, pairing, calibration, brightness, update mode:
+[docs/hotkeys.md](docs/hotkeys.md)
+
+## Building from source
+
+Desktop, Android and firmware: [docs/building.md](docs/building.md)
+
+## Project layout
+
+| Directory | Contents |
+|---|---|
+| [`firmware/`](firmware/README.md) | Controller firmware and flashing tools |
+| [`desktop/`](desktop/README.md) | Desktop app |
+| [`android/`](android/README.md) | Android app |
+| [`shared/`](shared/README.md) | Code shared by the desktop and Android apps |
+| [`python/`](python/README.md) | Small Python tools |
+| [`docs/`](docs/) | Guides: [installing firmware](docs/install-firmware.md), [hotkeys](docs/hotkeys.md), [building](docs/building.md) |
+
+## Credits
+
+- [GaryOderNichts](https://github.com/GaryOderNichts/StadiaController) —
+  `stadiatool`, included in `firmware/tools/` and used by the firmware
+  installer
+
+Other third-party components keep their own licenses; see the license
+files in the directories that include them.
+
+## License and trademarks
+
+This project is not affiliated with Google, Microsoft, Nintendo or
+Sony. Stadia, Xbox, Nintendo Switch and DualSense are trademarks of
+their owners; the controller identities are used for compatibility
+with hosts and games.
+
+Only do this to a controller you own, at your own risk.
