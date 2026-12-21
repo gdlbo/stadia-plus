@@ -1,0 +1,46 @@
+import { M3Theme, M3Shape, M3Type, M3Motion } from "../theme.slint";
+import { M3Control } from "m3_control.slint";
+import { Icon, M3Icon } from "m3_icon.slint";
+
+// M3 filter chip: outlined when off, tonal with a check mark when on.
+export component M3FilterChip inherits M3Control {
+    in property <string> label;
+    in property <bool> checked;
+    callback toggled(bool);
+
+    accessible-role: checkbox;
+    accessible-label: root.label;
+    accessible-checkable: true;
+    accessible-checked: root.checked;
+    height: 32px;
+    min-width: row.preferred-width + 24px;
+    preferred-width: self.min-width;
+    horizontal-stretch: 0;
+    border-radius: 8px;
+    outlined: !root.checked;
+    background: !root.enabled ? M3Theme.disabled-container :
+        root.checked ? M3Theme.secondary-container : transparent;
+    ink: !root.enabled ? M3Theme.disabled-label :
+        root.checked ? M3Theme.on-secondary-container : M3Theme.on-surface-variant;
+    clicked => { root.toggled(!root.checked); }
+
+    row := HorizontalLayout {
+        x: 12px;
+        width: parent.width - 24px;
+        spacing: 6px;
+        alignment: center;
+        Rectangle {
+            width: root.checked ? 16px : 0px;
+            clip: true;
+            animate width { duration: M3Motion.spatial-fast; easing: M3Motion.spring; }
+            M3Icon { x: 0; width: 16px; height: 16px; icon: Icon.check; ink: root.ink; }
+        }
+        Text {
+            text: root.label;
+            color: root.ink;
+            font-size: M3Type.label-large;
+            font-weight: M3Type.label-large-weight;
+            vertical-alignment: center;
+        }
+    }
+}

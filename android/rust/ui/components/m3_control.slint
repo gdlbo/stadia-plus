@@ -1,6 +1,7 @@
 import { M3Theme, M3Motion } from "../theme.slint";
 
 // Shared pointer, keyboard, accessibility and state-layer behavior.
+// Pressing gives a springy scale-down; subclasses morph their corner radii.
 export component M3Control inherits Rectangle {
     in property <bool> enabled: true;
     in property <color> ink: M3Theme.on-surface;
@@ -21,8 +22,8 @@ export component M3Control inherits Rectangle {
     accessible-enabled: root.enabled;
     accessible-action-default => { if (root.enabled) { root.clicked(); } }
     border-width: root.keyboard-focus ? 2px : root.outlined && root.enabled ? 1px : 0px;
-    border-color: root.keyboard-focus ? M3Theme.focus-indicator : M3Theme.outline-variant;
-    animate background { duration: M3Motion.standard; easing: ease-out; }
+    border-color: root.keyboard-focus ? M3Theme.focus-indicator : M3Theme.outline;
+    animate background { duration: M3Motion.effects; easing: M3Motion.standard-ease; }
 
     Rectangle {
         width: parent.width;
@@ -32,8 +33,8 @@ export component M3Control inherits Rectangle {
         border-bottom-left-radius: root.border-bottom-left-radius;
         border-bottom-right-radius: root.border-bottom-right-radius;
         background: !root.enabled ? transparent : root.is-pressed ?
-            root.ink.with-alpha(0.12) : pointer.has-hover ? root.hover-layer : transparent;
-        animate background { duration: M3Motion.standard; easing: ease-out; }
+            root.ink.with-alpha(0.14) : pointer.has-hover ? root.hover-layer : transparent;
+        animate background { duration: M3Motion.effects; easing: M3Motion.standard-ease; }
     }
 
     @children

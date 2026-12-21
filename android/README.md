@@ -1,6 +1,8 @@
 # Android app
 
-Native Android app built with Slint and Rust. The mobile UI carries the shared Material 3 Expressive theme and Stadia controller illustration components. Its compact layout uses scrollable sections, a 48 dp touch target for primary controls, and separate Controller, Input, and Activity views.
+Native Android app built with Slint and Rust. The mobile UI follows Material 3 Expressive with the neutral palette shared with the desktop app: solid tonal surfaces, a docked navigation bar with three destinations (Controller, Tuning, Test), expressive shape morphing on buttons and selection, and calm standard layouts elsewhere. The app bar carries a connection pill and a settings button; settings (theme, language, activity log, about) open in a bottom sheet.
+
+The interface is localized in English and Russian. The language follows the Android per-app or system locale and can be switched in settings. UI strings use Slint `@tr` with bundled catalogs in `rust/locales/`; Rust-side messages go through `src/i18n.rs`. The theme follows the system night mode unless set to Light or Dark. On Android 12+ the settings sheet can switch the accent between the Stadia coral and the Material You system accent (`MainActivity.publishDynamicColors` pushes the palette to `M3Theme.system-accents`). Discrete sliders show stop indicators and a value bubble, and sliders, segmented groups and the navigation bar play haptic ticks through `MainActivity.haptic` (`M3Haptics` global). A morphing loading indicator appears in the app bar while a BLE operation runs.
 
 ## Features
 
@@ -9,9 +11,9 @@ Native Android app built with Slint and Rust. The mobile UI carries the shared M
 - Read firmware, battery, stick calibration, tuning, and NVM diagnostics.
 - Calibrate sticks and run left/right rumble tests when supported by firmware.
 - Adjust LED brightness, stick deadzone and response curve, trigger range, rumble strength, and idle timers.
-- Edit all 17 physical button mappings for the selected profile and save settings to flash.
+- Edit all 17 physical button mappings for the selected profile; a save bar appears while changes are not yet written to flash.
 - Preview live Android gamepad input on the controller illustration and compare raw input with tuned stick and trigger values.
-- Factory reset and enter NXP Serial Download Protocol mode with an inline confirmation step.
+- Factory reset and enter NXP Serial Download Protocol mode, each behind a confirmation dialog.
 
 Controller input testing uses Android gamepad motion and key events while the app is active. USB and BLE configuration use the controller's vendor settings protocol.
 
@@ -22,9 +24,11 @@ android/
 ├── app/                 Android application and Java USB/gamepad event bridge
 └── rust/
     ├── src/lib.rs       Rust BLE, protocol, and UI event handling
+    ├── src/i18n.rs      Runtime translations for Rust-side messages
+    ├── locales/         English and Russian gettext catalogs
     ├── ui/app.slint     Mobile application views
-    ├── ui/theme.slint   Shared Material 3 Expressive tokens
-    └── ui/components/   Shared controls and controller artwork
+    ├── ui/theme.slint   Material 3 Expressive tokens
+    └── ui/components/   Navigation bar, buttons, sliders, dialogs, controller artwork
 ```
 
 ## Requirements
@@ -66,3 +70,8 @@ The Rust library uses Cargo's size-oriented release profile with `opt-level = "z
 - Gamepad input events are observed while the app is active. The input tester reports Android-delivered controls and does not read the desktop HID/XInput device catalog.
 
 Third-party Rust sources and license notices are kept in `rust/vendor/`.
+
+
+## Robustness
+
+Before any Bluetooth call Rust asks `MainActivity.blePreflight`, which checks the BLE feature, the runtime permissions for the running Android version (`BLUETOOTH_SCAN`/`BLUETOOTH_CONNECT` on 12+, location on 8–11), the radio state and, on 8–11 without a bonded controller, location services. Each failure becomes a translated message and opens the matching system prompt or settings page. USB access never throws into native code (`UsbHid.open`/`command` catch everything), pending JNI exceptions are cleared, and the release profile unwinds so a panic on the BLE worker thread becomes an error instead of closing the app.

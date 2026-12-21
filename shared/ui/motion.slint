@@ -1,0 +1,50 @@
+// Motion shared by the desktop and Android apps.
+//
+// Timings follow Material 3 Expressive: effects (colour, opacity) are quick and
+// do not overshoot, spatial changes (position, size, shape) are longer and may
+// spring. Live input (sticks, triggers, bars) is smoothed with the Smooth*
+// helpers below so values sampled at 30-60 Hz glide instead of stepping.
+
+export global M3Motion {
+    out property <duration> effects: 150ms;
+    out property <duration> standard: 150ms;
+    out property <duration> spatial: 420ms;
+    out property <duration> spatial-fast: 220ms;
+    /// Discrete input state (a button going down) reacts almost instantly...
+    out property <duration> press: 45ms;
+    /// ...and eases back out a little slower, so a tap is still visible.
+    out property <duration> release: 150ms;
+    /// Legacy alias for `press`.
+    out property <duration> input: 60ms;
+    /// Analog input: follow the sample, then settle.
+    out property <duration> follow: 90ms;
+    out property <duration> settle: 170ms;
+    out property <easing> spring: cubic-bezier(0.34, 1.45, 0.64, 1);
+    out property <easing> spring-soft: cubic-bezier(0.3, 1.2, 0.5, 1);
+    out property <easing> emphasized: cubic-bezier(0.05, 0.7, 0.1, 1);
+    out property <easing> standard-ease: cubic-bezier(0.2, 0, 0, 1);
+}
+
+/// A stick axis (-1..1) that glides to each new sample. Samples arrive in
+/// steps; every new target restarts a short ease-out from the current value, so
+/// motion stays continuous. Returning to centre takes longer (`settle`), like a
+/// spring-loaded stick.
+export component SmoothAxis {
+    in property <float> target;
+    out property <float> value: clamp(root.target, -1, 1);
+    animate value {
+        duration: abs(root.target) < 0.04 ? M3Motion.settle : M3Motion.follow;
+        easing: ease-out;
+    }
+}
+
+/// An analog level (0..1), for example a trigger. Presses follow quickly,
+/// releases settle back more slowly.
+export component SmoothLevel {
+    in property <float> target;
+    out property <float> value: clamp(root.target, 0, 1);
+    animate value {
+        duration: root.target < 0.04 ? M3Motion.settle : M3Motion.follow;
+        easing: ease-out;
+    }
+}

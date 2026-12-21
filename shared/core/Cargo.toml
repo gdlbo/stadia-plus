@@ -1,0 +1,8 @@
+[package]
+name = "stadia-core"
+version = "0.1.0"
+edition = "2021"
+description = "Protocol and localization shared by the Stadia Controller apps"
+license = "MIT"
+
+[dependencies]

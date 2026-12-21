@@ -331,26 +331,16 @@ msgstr "Телеметрия ввода"
 msgid "Input tester"
 msgstr "Тестер ввода"
 
-msgid "Install failed while waiting for the helper: {}"
-msgstr "Установка не удалась во время ожидания помощника: {}"
 
 msgid "Install failed. Reconnect the controller over USB and retry. {}"
 msgstr "Установка не удалась. Подключите контроллер по USB и повторите. {}"
 
-msgid "Install failed: Python could not be started ({}). Install Python 3 with pyusb and hidapi."
-msgstr "Установка не удалась: не удалось запустить Python ({}). Установите Python 3 с pyusb и hidapi."
 
 msgid "Install failed: USB connection required. Bluetooth cannot be used for flashing."
 msgstr "Установка не удалась: требуется подключение по USB. Bluetooth нельзя использовать для прошивки."
 
-msgid "Install failed: Windows flash dependencies are unavailable. {}"
-msgstr "Установка не удалась: зависимости прошивки для Windows недоступны. {}"
 
-msgid "Install failed: could not start the flash helper: {}"
-msgstr "Установка не удалась: не удалось запустить помощник прошивки: {}"
 
-msgid "Install failed: firmware helper was not found. Build the app inside the repository (firmware/tools/flash_win.py is required)."
-msgstr "Установка не удалась: помощник прошивки не найден. Соберите приложение внутри репозитория (нужен firmware/tools/flash_win.py)."
 
 msgid "Install failed: {}"
 msgstr "Установка не удалась: {}"
@@ -1011,3 +1001,528 @@ msgstr "{}: {}"
 
 msgid "{}; Bluetooth scan: {}"
 msgstr "{}; сканирование Bluetooth: {}"
+
+msgid "Stick deadzone"
+msgstr "Мёртвая зона стиков"
+
+msgid "Trigger minimum"
+msgstr "Минимум триггера"
+
+msgid "Trigger maximum"
+msgstr "Максимум триггера"
+
+msgid "Rumble strength"
+msgstr "Сила вибрации"
+
+msgid "Disconnected idle"
+msgstr "Простой без подключения"
+
+msgid "Connected idle"
+msgstr "Простой при подключении"
+
+msgid "Save failed"
+msgstr "Не удалось сохранить"
+
+msgid "Could not connect to the controller"
+msgstr "Не удалось подключиться к контроллеру"
+
+msgid "Firmware build"
+msgstr "Сборка прошивки"
+
+msgid "Built"
+msgstr "Собрано"
+
+msgid "Build {} · {} · {}"
+msgstr "Сборка {} · {} · {}"
+
+msgid "Waiting for the controller in update mode…"
+msgstr "Ожидание контроллера в режиме обновления…"
+
+msgid "Update mode: unlocked controller (FR Blank)."
+msgstr "Режим обновления: контроллер разблокирован (FR Blank)."
+
+msgid "Update mode: locked controller, official image · no unlock needed."
+msgstr "Режим обновления: контроллер заблокирован, официальный образ · разблокировка не нужна."
+
+msgid "Loading the flashloader…"
+msgstr "Загрузка флэшлоадера…"
+
+msgid "Flashloader ready."
+msgstr "Флэшлоадер готов."
+
+msgid "Target {} at {} · {} bytes"
+msgstr "Цель: {} по адресу {} · {} байт"
+
+msgid "Detecting the processor…"
+msgstr "Определение процессора…"
+
+msgid "Detecting the flash chip…"
+msgstr "Определение флеш-памяти…"
+
+msgid "Writing the bootloader region…"
+msgstr "Запись области загрузчика…"
+
+msgid "Erased {} of {} bytes"
+msgstr "Стёрто {} из {} байт"
+
+msgid "Wrote {} of {} bytes"
+msgstr "Записано {} из {} байт"
+
+msgid "Restarting the controller…"
+msgstr "Перезапуск контроллера…"
+
+msgid "The controller did not enter update mode. Keep it connected over USB and retry."
+msgstr "Контроллер не перешёл в режим обновления. Оставьте его подключённым по USB и повторите."
+
+msgid "Controller is locked (SP/SE Blank). Unsigned or custom firmware needs the one-time, permanent FIELD_RETURN eFuse unlock first."
+msgstr "Контроллер заблокирован (SP/SE Blank). Для неподписанной или своей прошивки сначала нужна одноразовая необратимая разблокировка eFuse FIELD_RETURN."
+
+msgid "The flashloader did not appear after loading it."
+msgstr "Флэшлоадер не появился после загрузки."
+
+msgid "Undo changes"
+msgstr "Отменить правки"
+
+msgid "Reset to defaults"
+msgstr "Сбросить настройки"
+
+msgid "Reset tuning?"
+msgstr "Сбросить тюнинг?"
+
+msgid "Reset tuning"
+msgstr "Сбросить тюнинг"
+
+msgid "Every tuning value and button mapping returns to its default. Nothing is saved to the controller until you save."
+msgstr "Все значения и раскладка кнопок вернутся к стандартным. Пока вы не сохраните, контроллер не изменится."
+
+msgid "Nothing to undo"
+msgstr "Нечего отменять"
+
+msgid "Tuning reset to defaults"
+msgstr "Тюнинг сброшен"
+
+msgid "Changes undone"
+msgstr "Правки отменены"
+
+msgid "Copy"
+msgstr "Копировать"
+
+msgid "Log copied"
+msgstr "Журнал скопирован"
+
+msgid "Tuning"
+msgstr "Настройка"
+
+msgid "No settings connection (for example Xbox over USB on Windows)? Change the mode on the controller itself: tap Assistant, then hold it 3 s. See Controller gestures below."
+msgstr "Нет связи с настройками (например, Xbox по USB в Windows)? Смените режим на самом контроллере: нажмите Assistant, затем удерживайте его 3 с. Подробнее — в «Жестах контроллера» ниже."
+
+msgid "Controller options"
+msgstr "Параметры контроллера"
+
+msgid "Low battery warning"
+msgstr "Предупреждение о разряде"
+
+msgid "Short vibrations and amber flashes at 15% and 5%."
+msgstr "Короткая вибрация и жёлтые вспышки при 15% и 5%."
+
+msgid "Debug mode"
+msgstr "Режим отладки"
+
+msgid "A USB serial console (COM port) with logs is active. Turn off for everyday play."
+msgstr "Активна USB-консоль (COM-порт) с логами. Для обычной игры выключите."
+
+msgid "Adds a USB serial console with logs for troubleshooting. The controller reconnects when you switch it."
+msgstr "Добавляет USB-консоль с логами для диагностики. При переключении контроллер переподключится."
+
+msgid "Controller gestures"
+msgstr "Жесты контроллера"
+
+msgid "In mode selection press:"
+msgstr "В выборе режима нажмите:"
+
+msgid "Update mode"
+msgstr "Режим обновления"
+
+msgid "Deadzone shape"
+msgstr "Форма мёртвой зоны"
+
+msgid "Round"
+msgstr "Круглая"
+
+msgid "Per axis"
+msgstr "По осям"
+
+msgid "Round keeps diagonals smooth; best for most games."
+msgstr "Круглая сохраняет плавные диагонали — лучше для большинства игр."
+
+msgid "Per axis makes straight lines easier to hold, at the cost of diagonals."
+msgstr "По осям проще держать прямые направления, но страдают диагонали."
+
+msgid "Left stick deadzone"
+msgstr "Мёртвая зона левого стика"
+
+msgid "Right stick deadzone"
+msgstr "Мёртвая зона правого стика"
+
+msgid "Left stick curve"
+msgstr "Кривая левого стика"
+
+msgid "Right stick curve"
+msgstr "Кривая правого стика"
+
+msgid "Edge zone"
+msgstr "Зона края"
+
+msgid "Full deflection is reached this much before the physical edge."
+msgstr "Полное отклонение достигается на столько раньше физического края."
+
+msgid "Anti-deadzone"
+msgstr "Анти-мёртвая зона"
+
+msgid "Skips a game's own deadzone so small movements register."
+msgstr "Перекрывает мёртвую зону игры, чтобы засчитывались малые движения."
+
+msgid "Invert and swap"
+msgstr "Инверсия и обмен"
+
+msgid "Left X"
+msgstr "Левый X"
+
+msgid "Left Y"
+msgstr "Левый Y"
+
+msgid "Right X"
+msgstr "Правый X"
+
+msgid "Right Y"
+msgstr "Правый Y"
+
+msgid "Swap sticks"
+msgstr "Поменять стики"
+
+msgid "Trigger start"
+msgstr "Начало курка"
+
+msgid "Pull ignored before the trigger starts to register."
+msgstr "Сколько хода игнорируется, прежде чем курок начнёт срабатывать."
+
+msgid "Trigger full press"
+msgstr "Полное нажатие курка"
+
+msgid "Lower it for a hair trigger: full output before the end of travel."
+msgstr "Уменьшите для «чуткого» курка: полный сигнал раньше конца хода."
+
+msgid "Click point"
+msgstr "Точка срабатывания"
+
+msgid "Where LT and RT count as pressed for games that read them as buttons."
+msgstr "Где LT и RT считаются нажатыми для игр, читающих их как кнопки."
+
+msgid "{} sends"
+msgstr "{} отправляет"
+
+msgid "Nothing"
+msgstr "Ничего"
+
+msgid "Reset"
+msgstr "Сбросить"
+
+msgid "Tuning · {}"
+msgstr "Настройка · {}"
+
+msgid "Connect the controller in the Controller tab to change its settings."
+msgstr "Подключите контроллер на вкладке «Контроллер», чтобы менять настройки."
+
+msgid "This firmware has no tuning. Install the latest firmware from the Firmware tab."
+msgstr "В этой прошивке нет настроек. Установите свежую прошивку на вкладке «Прошивка»."
+
+msgid "Each mode keeps its own settings. Changes apply at once; Save keeps them after power off."
+msgstr "У каждого режима свои настройки. Изменения применяются сразу; «Сохранить» оставляет их после выключения."
+
+msgid "Save"
+msgstr "Сохранить"
+
+msgid "Undo"
+msgstr "Отменить"
+
+msgid "Defaults"
+msgstr "По умолчанию"
+
+msgid "Export"
+msgstr "Экспорт"
+
+msgid "Import"
+msgstr "Импорт"
+
+msgid "Copy these settings to another mode"
+msgstr "Скопировать эти настройки в другой режим"
+
+msgid "Copy to…"
+msgstr "Выбрать режим…"
+
+msgid "Share this code or keep it as a backup. Import it on any controller to get the same settings."
+msgstr "Поделитесь кодом или сохраните как резервную копию. Импорт на любом контроллере даст те же настройки."
+
+msgid "That code is not valid. Paste the whole code, starting with STADIA1-."
+msgstr "Код неверный. Вставьте код целиком, начиная с STADIA1-."
+
+msgid "Paste a settings code. It replaces this mode's settings except light brightness."
+msgstr "Вставьте код настроек. Он заменит настройки этого режима, кроме яркости индикатора."
+
+msgid "Settings code"
+msgstr "Код настроек"
+
+msgid "Copy code"
+msgstr "Копировать код"
+
+msgid "Settings code copied"
+msgstr "Код настроек скопирован"
+
+msgid "Paste"
+msgstr "Вставить"
+
+msgid "Apply"
+msgstr "Применить"
+
+msgid "Per-stick settings, click point, turbo, import and copy need the latest firmware."
+msgstr "Раздельные стики, точка срабатывания, турбо, импорт и копирование требуют свежей прошивки."
+
+msgid "Sticks"
+msgstr "Стики"
+
+msgid "Calibration"
+msgstr "Калибровка"
+
+msgid "Center: let go of both sticks, then press Center. Range: press Start, roll both sticks around their edges a few times, then Finish. Save to keep the result."
+msgstr "Центр: отпустите оба стика и нажмите «Центр». Диапазон: нажмите «Старт», несколько раз прокрутите оба стика по краю, затем «Готово». Сохраните результат."
+
+msgid "Center"
+msgstr "Центр"
+
+msgid "Range: Start"
+msgstr "Диапазон: старт"
+
+msgid "Finish"
+msgstr "Готово"
+
+msgid "Forget range"
+msgstr "Сбросить диапазон"
+
+msgid "Recording… the light alternates amber and white"
+msgstr "Запись… индикатор мигает жёлтым и белым"
+
+msgid "Range calibrated"
+msgstr "Диапазон откалиброван"
+
+msgid "Factory range"
+msgstr "Заводской диапазон"
+
+msgid "Triggers"
+msgstr "Курки"
+
+msgid "Buttons"
+msgstr "Кнопки"
+
+msgid "Names follow the {} mode"
+msgstr "Названия как в режиме {}"
+
+msgid "Pick what each Stadia button sends. Two buttons may send the same output. Controller gestures (Assistant, Stadia chords) keep working."
+msgstr "Выберите, что отправляет каждая кнопка Stadia. Две кнопки могут отправлять одно и то же. Жесты контроллера (Assistant, сочетания со Stadia) продолжают работать."
+
+msgid "Swap A / B"
+msgstr "Поменять A / B"
+
+msgid "Swap X / Y"
+msgstr "Поменять X / Y"
+
+msgid "Reset buttons"
+msgstr "Сбросить кнопки"
+
+msgid "Turbo"
+msgstr "Турбо"
+
+msgid "Held turbo buttons repeat on their own. Chosen by output, so a remapped button keeps its turbo."
+msgstr "Удерживаемые турбо-кнопки повторяются сами. Выбор по выходу, поэтому переназначенная кнопка сохраняет турбо."
+
+msgid "Turbo speed"
+msgstr "Скорость турбо"
+
+msgid " per s"
+msgstr " в с"
+
+msgid "Light, vibration and sleep"
+msgstr "Индикатор, вибрация и сон"
+
+msgid "Light brightness"
+msgstr "Яркость индикатора"
+
+msgid "Shared by all modes. Also Assistant + D-pad up/down on the controller."
+msgstr "Общая для всех режимов. Также Assistant + крестовина вверх/вниз на контроллере."
+
+msgid "Vibration strength"
+msgstr "Сила вибрации"
+
+msgid "Test left motor"
+msgstr "Проверить левый мотор"
+
+msgid "Test right motor"
+msgstr "Проверить правый мотор"
+
+msgid "Sleep when not connected"
+msgstr "Сон без подключения"
+
+msgid "0 never sleeps."
+msgstr "0 — не засыпать."
+
+msgid " min"
+msgstr " мин"
+
+msgid "Sleep when idle while connected"
+msgstr "Сон при бездействии с подключением"
+
+msgid "No buttons or sticks touched for this long. 0 never sleeps."
+msgstr "Столько времени без нажатий и движения стиков. 0 — не засыпать."
+
+msgid "Menu"
+msgstr "Menu"
+
+msgid "Options"
+msgstr "Options"
+
+msgid "D-pad up"
+msgstr "Крестовина вверх"
+
+msgid "D-pad down"
+msgstr "Крестовина вниз"
+
+msgid "D-pad left"
+msgstr "Крестовина влево"
+
+msgid "D-pad right"
+msgstr "Крестовина вправо"
+
+msgid "Capture"
+msgstr "Capture"
+
+msgid "L stick"
+msgstr "Левый стик"
+
+msgid "R stick"
+msgstr "Правый стик"
+
+msgid "View"
+msgstr "View"
+
+msgid "Share"
+msgstr "Share"
+
+msgid "Cross"
+msgstr "Крест"
+
+msgid "Circle"
+msgstr "Круг"
+
+msgid "Square"
+msgstr "Квадрат"
+
+msgid "Triangle"
+msgstr "Треугольник"
+
+msgid "Create"
+msgstr "Create"
+
+msgid "Touchpad"
+msgstr "Тачпад"
+
+msgid "Hold Assistant 1 s"
+msgstr "Удерживать Assistant 1 с"
+
+msgid "Show the current mode on the light: 1 pulse Stadia Classic or Switch, 2 Xbox or Stadia BLE, 3 DualSense"
+msgstr "Показать текущий режим индикатором: 1 вспышка — Stadia Classic или Switch, 2 — Xbox или Stadia BLE, 3 — DualSense"
+
+msgid "Tap Assistant, then hold it 3 s"
+msgstr "Нажать Assistant, затем удерживать 3 с"
+
+msgid "Choose a mode: the light blinks amber, then press a face button (list below). Stadia or Capture cancels; it times out after 15 s"
+msgstr "Выбор режима: индикатор мигает жёлтым, нажмите кнопку A/B/X/Y (список ниже). Stadia или Capture — отмена; через 15 с выбор закрывается"
+
+msgid "Assistant three times"
+msgstr "Assistant три раза"
+
+msgid "Disconnect from the current host (the pairing is kept)"
+msgstr "Отключиться от текущего устройства (сопряжение сохраняется)"
+
+msgid "Stadia + Y"
+msgstr "Stadia + Y"
+
+msgid "Forget the pairing of this mode and pair again"
+msgstr "Забыть сопряжение этого режима и выполнить его заново"
+
+msgid "Assistant + D-pad up / down"
+msgstr "Assistant + крестовина вверх / вниз"
+
+msgid "Assistant + Capture + Stadia 1 s"
+msgstr "Assistant + Capture + Stadia 1 с"
+
+msgid "Calibrate stick centers: let go of the sticks. Save in the app to keep it"
+msgstr "Калибровка центров стиков: отпустите стики. Сохраните в приложении, чтобы оставить"
+
+msgid "Assistant + Options + Menu 5 s"
+msgstr "Assistant + Options + Menu 5 с"
+
+msgid "Power off"
+msgstr "Выключить"
+
+msgid "Assistant alone"
+msgstr "Только Assistant"
+
+msgid "Sends Assistant in Stadia modes; in other modes remap it to any button in the app"
+msgstr "В режимах Stadia отправляет Assistant; в других режимах её можно назначить на любую кнопку в приложении"
+
+msgid "D-pad right + B"
+msgstr "Крестовина вправо + B"
+
+msgid "Hold Options while plugging in USB, then hold Options + Assistant + A + Y about 1 s. The light stays off; the update tool finds the controller."
+msgstr "Удерживая Options, подключите USB, затем зажмите Options + Assistant + A + Y примерно на 1 с. Индикатор не горит; программа обновления найдёт контроллер."
+
+msgid "Stick range"
+msgstr "Диапазон стиков"
+
+msgid "Recording · move both sticks around"
+msgstr "Запись · вращайте оба стика"
+
+msgid "Calibrated"
+msgstr "Откалиброван"
+
+msgid "Update the controller firmware to use this setting"
+msgstr "Обновите прошивку контроллера, чтобы использовать эту настройку"
+
+msgid "These settings are already applied"
+msgstr "Эти настройки уже применены"
+
+msgid "Settings applied · Save to keep them"
+msgstr "Настройки применены · сохраните, чтобы оставить"
+
+msgid "Move both sticks around their full circle a few times, then press Finish"
+msgstr "Несколько раз прокрутите оба стика по полному кругу, затем нажмите «Готово»"
+
+msgid "Stick range calibrated · Save to keep it"
+msgstr "Диапазон стиков откалиброван · сохраните, чтобы оставить"
+
+msgid "Stick range calibration removed · Save to keep it"
+msgstr "Калибровка диапазона удалена · сохраните, чтобы применить"
+
+msgid "Stick range calibration cancelled"
+msgstr "Калибровка диапазона отменена"
+
+msgid "Not enough stick movement recorded. Move both sticks to every edge and try again"
+msgstr "Записано слишком мало движения. Доведите оба стика до всех краёв и повторите"
+
+msgid "Debug mode on · the controller reconnects with a serial console"
+msgstr "Режим отладки включён · контроллер переподключится с консолью"
+
+msgid "Debug mode off · the controller reconnects"
+msgstr "Режим отладки выключен · контроллер переподключится"
+
+msgid "Copied to {} · Save to keep it"
+msgstr "Скопировано в {} · сохраните, чтобы оставить"

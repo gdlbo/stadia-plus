@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Stadia Controller
+Comment=Settings, input tester and firmware installer for the Stadia Controller
+Exec=stadia-hid-config
+Icon=input-gaming
+Categories=Utility;Settings;HardwareSettings;
+Terminal=false

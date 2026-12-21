@@ -1,0 +1,152 @@
+import { M3Theme, M3Haptics, M3Shape, M3Type, M3Motion, M3Label, M3Code } from "../theme.slint";
+
+// Expressive slider with a thick track and a bar handle. Emits `released`
+// once when the finger lifts, so each gesture sends a single controller write.
+export component M3Slider inherits Rectangle {
+    in property <string> label;
+    in property <string> unit: "";
+    in property <int> minimum: 0;
+    in property <int> maximum: 100;
+    in property <int> value;
+    in property <bool> enabled: true;
+    callback released(int);
+
+    private property <bool> dragging;
+    private property <bool> holding;
+    private property <float> drag-ratio;
+    private property <float> span: max(1, root.maximum - root.minimum);
+    private property <float> ratio: root.dragging || root.holding ? root.drag-ratio :
+        clamp((root.value - root.minimum) / root.span, 0, 1);
+    private property <int> shown: root.minimum + round(root.ratio * root.span);
+    private property <length> track-height: touch.pressed ? 20px : 16px;
+    private property <length> usable: track.width - 6px;
+    // Discrete sliders show a stop indicator per value and tick while dragging.
+    private property <int> stops: root.maximum - root.minimum <= 10 ? root.maximum - root.minimum + 1 : 0;
+    private property <bool> ticks: root.maximum - root.minimum <= 60;
+
+    changed shown => {
+        if (root.dragging && root.ticks) { M3Haptics.perform(0); }
+    }
+
+    changed value => { root.holding = false; }
+    changed enabled => { root.holding = false; }
+
+    function ratio-at(x: length) -> float {
+        return clamp((x - 3px) / max(1px, root.usable), 0, 1);
+    }
+
+    height: 62px;
+    accessible-role: slider;
+    accessible-label: root.label;
+    accessible-value: root.shown;
+    accessible-value-minimum: root.minimum;
+    accessible-value-maximum: root.maximum;
+    accessible-enabled: root.enabled;
+
+    release-hold := Timer {
+        interval: 2500ms;
+        running: root.holding;
+        triggered => { root.holding = false; }
+    }
+
+    VerticalLayout {
+        spacing: 10px;
+        HorizontalLayout {
+            height: 20px;
+            M3Label {
+                text: root.label;
+                color: root.enabled ? M3Theme.on-surface : M3Theme.disabled-label;
+                font-size: M3Type.label-large;
+                vertical-alignment: center;
+                horizontal-stretch: 1;
+                overflow: elide;
+            }
+            Text {
+                text: root.shown + root.unit;
+                color: root.enabled ? M3Theme.primary : M3Theme.disabled-label;
+                font-size: M3Type.label-large;
+                font-weight: 700;
+                font-family: M3Type.code-family;
+                vertical-alignment: center;
+            }
+        }
+        track := Rectangle {
+            height: 28px;
+            Rectangle {
+                y: (parent.height - root.track-height) / 2;
+                height: root.track-height;
+                border-radius: self.height / 2;
+                background: root.enabled ? M3Theme.surface-container-high : M3Theme.disabled-container;
+                animate height { duration: M3Motion.spatial-fast; easing: M3Motion.spring; }
+                clip: true;
+                Rectangle {
+                    x: 0px;
+                    width: 3px + root.ratio * root.usable;
+                    background: root.enabled ? M3Theme.primary : M3Theme.disabled-content;
+                    animate width { duration: root.dragging ? 0ms : M3Motion.spatial-fast; easing: M3Motion.spring-soft; }
+                }
+                for stop[i] in root.stops : Rectangle {
+                    width: 4px;
+                    height: 4px;
+                    border-radius: 2px;
+                    x: 3px + i / max(1, root.stops - 1) * root.usable - self.width / 2;
+                    y: (parent.height - self.height) / 2;
+                    background: !root.enabled ? M3Theme.disabled-content :
+                        i <= root.shown - root.minimum ? M3Theme.on-primary.with-alpha(0.7) : M3Theme.on-surface-variant.with-alpha(0.6);
+                }
+            }
+            Rectangle {
+                x: 3px + root.ratio * root.usable - self.width / 2;
+                y: (parent.height - self.height) / 2;
+                width: touch.pressed ? 3px : 5px;
+                height: touch.pressed ? 28px : 26px;
+                border-radius: M3Shape.radius-full;
+                background: root.enabled ? M3Theme.primary : M3Theme.disabled-content;
+                border-width: 2px;
+                border-color: M3Theme.surface-container-low;
+                animate x { duration: root.dragging ? 0ms : M3Motion.spatial-fast; easing: M3Motion.spring-soft; }
+                animate width, height { duration: M3Motion.spatial-fast; easing: M3Motion.spring; }
+            }
+            // Value indicator while the thumb is held.
+            Rectangle {
+                width: max(44px, bubble-text.preferred-width + 20px);
+                height: 32px;
+                x: clamp(3px + root.ratio * root.usable - self.width / 2, 0px, parent.width - self.width);
+                y: -40px;
+                border-radius: 16px;
+                background: M3Theme.inverse-surface;
+                opacity: root.dragging ? 1 : 0;
+                animate opacity { duration: M3Motion.effects; easing: M3Motion.standard-ease; }
+                bubble-text := Text {
+                    text: root.shown + root.unit;
+                    color: M3Theme.inverse-on-surface;
+                    font-size: M3Type.label-large;
+                    font-weight: 700;
+                    font-family: M3Type.code-family;
+                    horizontal-alignment: center;
+                    vertical-alignment: center;
+                }
+            }
+            touch := TouchArea {
+                enabled: root.enabled;
+                pointer-event(event) => {
+                    if (event.kind == PointerEventKind.down) {
+                        root.dragging = true;
+                        root.drag-ratio = root.ratio-at(self.mouse-x);
+                    } else if (event.kind == PointerEventKind.up || event.kind == PointerEventKind.cancel) {
+                        if (root.dragging) {
+                            root.dragging = false;
+                            if (event.kind == PointerEventKind.up) {
+                                root.holding = true;
+                                root.released(root.shown);
+                            }
+                        }
+                    }
+                }
+                moved => {
+                    if (root.dragging) { root.drag-ratio = root.ratio-at(self.mouse-x); }
+                }
+            }
+        }
+    }
+}

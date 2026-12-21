@@ -1,0 +1,488 @@
+msgid ""
+msgstr ""
+"Content-Type: text/plain; charset=UTF-8\n"
+"Language: ru\n"
+"Plural-Forms: nplurals=3; plural=(n%10==1 && n%100!=11 ? 0 : n%10>=2 && n%10<=4 && (n%100<10 || n%100>=20) ? 1 : 2);\n"
+
+msgid " · USB power"
+msgstr " · питание по USB"
+
+msgid " · charging"
+msgstr " · зарядка"
+
+msgid "1. Release both sticks so they rest in the centre."
+msgstr "1. Отпустите оба стика, чтобы они встали в центр."
+
+msgid "2. Tap Start and keep them still until calibration completes."
+msgstr "2. Нажмите «Начать» и не трогайте стики, пока калибровка не завершится."
+
+msgid "Activity log"
+msgstr "Журнал событий"
+
+msgid "After connecting"
+msgstr "После подключения"
+
+msgid "Applies deadzone, curve and trigger range"
+msgstr "Применяются мёртвая зона, кривая и диапазон триггеров"
+
+msgid "Auto"
+msgstr "Авто"
+
+msgid "Axes and triggers"
+msgstr "Оси и триггеры"
+
+msgid "Back"
+msgstr "Назад"
+
+msgid "Battery current {} mA"
+msgstr "Ток батареи {} мА"
+
+msgid "Battery level unavailable{}"
+msgstr "Уровень батареи недоступен{}"
+
+msgid "Battery voltage {} mV"
+msgstr "Напряжение батареи {} мВ"
+
+msgid "Battery {}%{}"
+msgstr "Батарея {}%{}"
+
+msgid "Bluetooth"
+msgstr "Bluetooth"
+
+msgid "Button remapping"
+msgstr "Переназначение кнопок"
+
+msgid "By USB-C cable or Bluetooth LE"
+msgstr "По кабелю USB-C или через Bluetooth LE"
+
+msgid "Calibrate sticks"
+msgstr "Калибровка стиков"
+
+msgid "Calibrate sticks and test input"
+msgstr "Откалибруйте стики и проверьте ввод"
+
+msgid "Cancel"
+msgstr "Отмена"
+
+msgid "Choose the emulation mode"
+msgstr "Выберите режим эмуляции"
+
+msgid "Clear"
+msgstr "Очистить"
+
+msgid "Connect to read tuning for the selected profile."
+msgstr "Подключитесь, чтобы прочитать настройки выбранного профиля."
+
+msgid "Connect to view controller health, battery, and firmware capabilities."
+msgstr "Подключитесь, чтобы увидеть состояние контроллера, батарею и возможности прошивки."
+
+msgid "Connect your controller"
+msgstr "Подключите контроллер"
+
+msgid "Connect your controller to change settings"
+msgstr "Подключите контроллер, чтобы менять настройки"
+
+msgid "Connected idle (minutes)"
+msgstr "Простой при подключении (мин)"
+
+msgid "Connecting…"
+msgstr "Подключение…"
+
+msgid "Connection"
+msgstr "Подключение"
+
+msgid "Controller"
+msgstr "Контроллер"
+
+msgid "Dark"
+msgstr "Тёмная"
+
+msgid "Deadzone"
+msgstr "Мёртвая зона"
+
+msgid "Device and service"
+msgstr "Устройство и сервис"
+
+msgid "Device information"
+msgstr "Сведения об устройстве"
+
+msgid "Diagnostics unavailable: {}"
+msgstr "Диагностика недоступна: {}"
+
+msgid "Disconnected idle (minutes)"
+msgstr "Простой без подключения (мин)"
+
+msgid "Emulation mode"
+msgstr "Режим эмуляции"
+
+msgid "FW {}.{} · NVM {} · profile {}/{}{}"
+msgstr "Прошивка {}.{} · NVM {} · профиль {}/{}{}"
+
+msgid "Factory reset"
+msgstr "Сброс к заводским"
+
+msgid "Factory reset?"
+msgstr "Сбросить к заводским?"
+
+msgid "Fast"
+msgstr "Быстрая"
+
+msgid "Feedback and power"
+msgstr "Отклик и питание"
+
+msgid "Firmware does not advertise telemetry"
+msgstr "Прошивка не сообщает о поддержке телеметрии"
+
+msgid "Firmware does not support rumble tests"
+msgstr "Прошивка не поддерживает проверку вибрации"
+
+msgid "Firmware does not support tuning"
+msgstr "Прошивка не поддерживает настройку"
+
+msgid "Firmware {}.{} · capabilities 0x{}"
+msgstr "Прошивка {}.{} · возможности 0x{}"
+
+msgid "LED brightness"
+msgstr "Яркость светодиода"
+
+msgid "Language"
+msgstr "Язык"
+
+msgid "Left stick"
+msgstr "Левый стик"
+
+msgid "Light"
+msgstr "Светлая"
+
+msgid "Linear"
+msgstr "Линейная"
+
+msgid "Live tuning is not supported by this firmware"
+msgstr "Прошивка не поддерживает настройку на лету"
+
+msgid "NVM diagnostics unavailable"
+msgstr "Диагностика NVM недоступна"
+
+msgid "NVM · load {} · save {} · BLE bonds {} · link keys {}"
+msgstr "NVM · загрузок {} · сохранений {} · BLE-привязок {} · ключей связи {}"
+
+msgid "Next output"
+msgstr "Следующее значение"
+
+msgid "Not connected"
+msgstr "Не подключён"
+
+msgid "Not saved to flash"
+msgstr "Не сохранено во флеш"
+
+msgid "Nothing yet. Actions and results will appear here."
+msgstr "Пока пусто. Здесь появятся действия и результаты."
+
+msgid "Output {}"
+msgstr "Значение {}"
+
+msgid "Physical button"
+msgstr "Физическая кнопка"
+
+msgid "Precision"
+msgstr "Точная"
+
+msgid "Press a controller button or move a stick while this screen is open."
+msgstr "Нажмите кнопку или подвигайте стик контроллера, пока открыт этот экран."
+
+msgid "Pressed buttons"
+msgstr "Нажатые кнопки"
+
+msgid "Previous output"
+msgstr "Предыдущее значение"
+
+msgid "Profile: {}"
+msgstr "Профиль: {}"
+
+msgid "Raw"
+msgstr "Сырой"
+
+msgid "Raw report"
+msgstr "Сырые данные"
+
+msgid "Reboot"
+msgstr "Перезагрузить"
+
+msgid "Reboot into firmware update mode"
+msgstr "Перезагрузите в режим обновления прошивки"
+
+msgid "Reboot to update mode"
+msgstr "Перезагрузить в режим обновления"
+
+msgid "Reboot to update mode?"
+msgstr "Перезагрузить в режим обновления?"
+
+msgid "Reconnect"
+msgstr "Подключение"
+
+msgid "Refresh"
+msgstr "Обновить"
+
+msgid "Reset"
+msgstr "Сбросить"
+
+msgid "Response curve"
+msgstr "Кривая отклика"
+
+msgid "Right stick"
+msgstr "Правый стик"
+
+msgid "Rumble strength"
+msgstr "Сила вибрации"
+
+msgid "Save"
+msgstr "Сохранить"
+
+msgid "Sections"
+msgstr "Разделы"
+
+msgid "Sends output"
+msgstr "Передаёт значение"
+
+msgid "Settings"
+msgstr "Настройки"
+
+msgid "Stadia Controller"
+msgstr "Контроллер Stadia"
+
+msgid "Stadia Plus {} · github.com/gdlbo/stadia-plus"
+msgstr "Stadia Plus {} · github.com/gdlbo/stadia-plus"
+
+msgid "Stadia controller not found over BLE"
+msgstr "Контроллер Stadia не найден по BLE"
+
+msgid "Start"
+msgstr "Начать"
+
+msgid "Step-by-step guide"
+msgstr "Пошаговая инструкция"
+
+msgid "Stick calibration is not supported by this firmware"
+msgstr "Прошивка не поддерживает калибровку стиков"
+
+msgid "Stick centers L({},{}) R({},{}) · offsets from 2048 L({},{}) R({},{}) · calibration state {}"
+msgstr "Центры стиков L({},{}) R({},{}) · смещения от 2048 L({},{}) R({},{}) · состояние калибровки {}"
+
+msgid "Sticks"
+msgstr "Стики"
+
+msgid "Telemetry unavailable"
+msgstr "Телеметрия недоступна"
+
+msgid "Test"
+msgstr "Тест"
+
+msgid "Test left"
+msgstr "Тест слева"
+
+msgid "Test right"
+msgstr "Тест справа"
+
+msgid "The controller disconnects and enters Serial Download Protocol mode."
+msgstr "Контроллер отключится и перейдёт в режим Serial Download Protocol."
+
+msgid "Theme"
+msgstr "Тема"
+
+msgid "This clears saved controller settings. This cannot be undone."
+msgstr "Сохранённые настройки контроллера будут стёрты. Это нельзя отменить."
+
+msgid "Triggers"
+msgstr "Триггеры"
+
+msgid "Tune sticks, triggers and vibration"
+msgstr "Настройте стики, триггеры и вибрацию"
+
+msgid "Tuned"
+msgstr "С настройками"
+
+msgid "Tuning"
+msgstr "Тюнинг"
+
+msgid "Tuning unavailable · {}"
+msgstr "Настройка недоступна · {}"
+
+msgid "Tuning unavailable: {}"
+msgstr "Настройка недоступна: {}"
+
+msgid "USB"
+msgstr "USB"
+
+msgid "USB not connected"
+msgstr "USB не подключён"
+
+msgid "Working range"
+msgstr "Рабочий диапазон"
+
+msgid "Working…"
+msgstr "Выполняется…"
+
+msgid "bad USB reply"
+msgstr "неверный ответ по USB"
+
+msgid "calibration status {}"
+msgstr "статус калибровки {}"
+
+msgid "connected ({})"
+msgstr "подключён ({})"
+
+msgid "empty"
+msgstr "пусто"
+
+msgid "error: {}"
+msgstr "ошибка: {}"
+
+msgid "firmware INFO unavailable"
+msgstr "INFO прошивки недоступен"
+
+msgid "invalid INFO (proto {}, profile {}/{})"
+msgstr "неверный INFO (протокол {}, профиль {}/{})"
+
+msgid "invalid profile tuning confirmation"
+msgstr "неверное подтверждение настроек профиля"
+
+msgid "invalid profile tuning response"
+msgstr "неверный ответ с настройками профиля"
+
+msgid "left rumble test sent"
+msgstr "проверка левой вибрации отправлена"
+
+msgid "mode -> {}"
+msgstr "режим → {}"
+
+msgid "notification timeout"
+msgstr "тайм-аут уведомления"
+
+msgid "ok"
+msgstr "ок"
+
+msgid "read failed"
+msgstr "ошибка чтения"
+
+msgid "reboot to SDP"
+msgstr "перезагрузка в SDP"
+
+msgid "reset: OK"
+msgstr "Контроллер сброшен"
+
+msgid "right rumble test sent"
+msgstr "проверка правой вибрации отправлена"
+
+msgid "rumble status {}"
+msgstr "статус вибрации {}"
+
+msgid "save: OK"
+msgstr "Настройки сохранены"
+
+msgid "stick calibration completed; keep sticks centered during the operation"
+msgstr "калибровка стиков завершена; во время операции держите стики в центре"
+
+msgid "timeout (controller busy / connected as gamepad?)"
+msgstr "тайм-аут (контроллер занят или подключён как геймпад?)"
+
+msgid "tuning read status {}"
+msgstr "статус чтения настроек {}"
+
+msgid "tuning write status {}"
+msgstr "статус записи настроек {}"
+
+msgid "{} entries"
+msgstr "Записей: {}"
+
+msgid "{} tuning · deadzone {}% · curve {}"
+msgstr "Настройки {} · мёртвая зона {}% · кривая {}"
+
+msgid "{} · button {} → target {} · use Save to persist"
+msgstr "{} · кнопка {} → значение {} · нажмите «Сохранить», чтобы закрепить"
+
+msgid "{} · deadzone {}% · curve {} · trigger range {}–{}"
+msgstr "{} · мёртвая зона {}% · кривая {} · диапазон триггеров {}–{}"
+
+msgid "{} · use Save to persist"
+msgstr "{} · нажмите «Сохранить», чтобы закрепить"
+
+msgid "Reset to defaults"
+msgstr "Сбросить"
+
+msgid "rumble test sent"
+msgstr "тест вибрации отправлен"
+
+msgid "Connect"
+msgstr "Подключить"
+
+msgid "Accent colors"
+msgstr "Цвет акцента"
+
+msgid "Stadia"
+msgstr "Stadia"
+
+msgid "System"
+msgstr "Система"
+
+msgid "Stadia Plus {}"
+msgstr "Stadia Plus {}"
+
+msgid "Open on GitHub"
+msgstr "Открыть на GitHub"
+
+msgid "Bluetooth permission is required. Allow it in the system dialog or in the app settings."
+msgstr "Нужно разрешение Bluetooth. Разрешите его в системном окне или в настройках приложения."
+
+msgid "Bluetooth is turned off. Turn it on and try again."
+msgstr "Bluetooth выключен. Включите его и повторите."
+
+msgid "This device does not support Bluetooth LE."
+msgstr "Это устройство не поддерживает Bluetooth LE."
+
+msgid "Turn on location services so Android can scan for the controller."
+msgstr "Включите геолокацию, чтобы Android мог искать контроллер."
+
+msgid "USB access failed"
+msgstr "Не удалось получить доступ к USB"
+
+msgid "USB connection lost. Reconnect the controller."
+msgstr "USB-соединение потеряно. Подключите контроллер заново."
+
+msgid "Unexpected error while talking to the controller."
+msgstr "Непредвиденная ошибка при обмене с контроллером."
+
+msgid "USB host not initialized"
+msgstr "USB-хост не инициализирован"
+
+msgid "USB host mode is not supported on this device"
+msgstr "Это устройство не поддерживает режим USB-хоста"
+
+msgid "Stadia controller not found on USB"
+msgstr "Контроллер Stadia не найден по USB"
+
+msgid "USB permission requested. Tap USB again after allowing it"
+msgstr "Запрошено разрешение USB. Разрешите и нажмите USB ещё раз"
+
+msgid "configuration HID interface not found"
+msgstr "Конфигурационный HID-интерфейс не найден"
+
+msgid "Undo"
+msgstr "Отменить"
+
+msgid "Log"
+msgstr "Журнал"
+
+msgid "Copy"
+msgstr "Копировать"
+
+msgid "Reset to defaults?"
+msgstr "Сбросить настройки?"
+
+msgid "Sticks, triggers, vibration and button remapping of this profile return to firmware defaults. Press Save to keep them."
+msgstr "Стики, триггеры, вибрация и переназначение кнопок этого профиля вернутся к значениям прошивки. Чтобы оставить их, нажмите «Сохранить»."
+
+msgid "Changes undone"
+msgstr "Изменения отменены"
+
+msgid "Log copied"
+msgstr "Журнал скопирован"

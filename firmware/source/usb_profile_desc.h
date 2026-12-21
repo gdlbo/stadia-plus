@@ -30,6 +30,42 @@ static const uint8_t k_xbox_cfg_desc[115] = {
     7,5,0x83,3,32,0,6, 7,5,3,3,32,0,6
 };
 
+/* Wired Xbox identity. The retail 045E:028E is matched by xusb22.inf as a
+ * whole device, which hides every other interface (configuration HID, audio)
+ * on Windows and leaves no way to change the mode from an app. Keeping the
+ * Microsoft vendor ID (Linux xpad matches Xbox 360 interfaces by vendor) with
+ * a product ID no inbox driver lists makes Windows load the composite driver;
+ * the MS OS 1.0 Extended Compat ID "XUSB10" then binds xusb22 to the gamepad
+ * interface alone (MS-XUSBI, "Microsoft OS Descriptor"). */
+#ifndef STADIA_XUSB_PID
+#define STADIA_XUSB_PID 0x5D10u
+#endif
+#define STADIA_MSOS_VENDOR_CODE 0x5Du
+
+/* Gamepad interrupt cadence in USB (micro)frames. Polling at 1 ms gives the
+ * host the newest sample instead of one up to 4 ms old; the Switch identity
+ * keeps 4 ms, which is what consoles are known to accept. */
+static int usb_in_slow(void) { return g_controller_profile == PROFILE_SWITCH; }
+static uint8_t usb_in_interval(int high_speed) {
+    if (usb_in_slow()) return high_speed ? 6u : 4u;
+    return high_speed ? 4u : 1u;
+}
+/* FRINDEX ticks (125 us microframes) between two IN reports. */
+static unsigned usb_in_period(void) { return usb_in_slow() ? 32u : 8u; }
+
+/* Extended Compat ID feature descriptor (wIndex 4) for one XUSB function. */
+static unsigned usb_xusb_compat(uint8_t *out, unsigned interface_number) {
+    static const uint8_t head[16] = {40,0,0,0, 0,1, 4,0, 1, 0,0,0,0,0,0,0};
+    static const uint8_t id[8] = {'X','U','S','B','1','0',0,0};
+    unsigned p = 0u;
+    for (unsigned i = 0u; i < 16u; ++i) out[p++] = head[i];
+    out[p++] = (uint8_t)interface_number;
+    out[p++] = 1u;
+    for (unsigned i = 0u; i < 8u; ++i) out[p++] = id[i];
+    for (unsigned i = 0u; i < 14u; ++i) out[p++] = 0u; /* subCompatibleID + reserved */
+    return p;
+}
+
 static int usb_has_xusb(uint8_t profile){return STADIA_DS_PC || profile==1u;}
 static uint16_t usb_profile_config(uint8_t *out, uint16_t capacity,
                                    uint8_t profile, int high_speed, int other_speed) {
@@ -47,7 +83,7 @@ static uint16_t usb_profile_config(uint8_t *out, uint16_t capacity,
                 out[p + 4u] = (uint8_t)mps;
                 out[p + 5u] = (uint8_t)(mps >> 8);
             } else if (ep == 3u || ep == 0x83u) {
-                out[p + 6u] = high_speed ? 6u : 4u; /* 4 ms */
+                out[p + 6u] = usb_in_interval(high_speed);
             }
         }
     }

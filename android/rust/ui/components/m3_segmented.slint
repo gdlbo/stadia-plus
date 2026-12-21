@@ -1,0 +1,84 @@
+import { M3Theme, M3Haptics, M3Shape, M3Type, M3Motion } from "../theme.slint";
+import { M3Control } from "m3_control.slint";
+import { Icon, M3Icon } from "m3_icon.slint";
+
+component M3Segment inherits M3Control {
+    in property <string> label;
+    in property <bool> selected;
+    in property <bool> first;
+    in property <bool> last;
+    horizontal-stretch: 1;
+    preferred-width: 0px;
+    min-width: 40px;
+    private property <length> outer: 24px;
+    private property <length> inner: root.is-pressed ? M3Shape.radius-xs : M3Shape.radius-sm;
+
+    border-top-left-radius: root.selected || root.first ? root.outer : root.inner;
+    border-bottom-left-radius: root.selected || root.first ? root.outer : root.inner;
+    border-top-right-radius: root.selected || root.last ? root.outer : root.inner;
+    border-bottom-right-radius: root.selected || root.last ? root.outer : root.inner;
+    animate border-top-left-radius, border-bottom-left-radius, border-top-right-radius, border-bottom-right-radius {
+        duration: M3Motion.spatial-fast;
+        easing: M3Motion.spring;
+    }
+    background: !root.enabled ? M3Theme.disabled-container :
+        root.selected ? M3Theme.secondary-container : M3Theme.surface-container-high;
+    ink: !root.enabled ? M3Theme.disabled-label :
+        root.selected ? M3Theme.on-secondary-container : M3Theme.on-surface;
+    accessible-role: radio-button;
+    accessible-label: root.label;
+    accessible-checkable: true;
+    accessible-checked: root.selected;
+
+    HorizontalLayout {
+        alignment: center;
+        spacing: 6px;
+        Rectangle {
+            width: root.selected ? 18px : 0px;
+            animate width { duration: M3Motion.spatial-fast; easing: M3Motion.spring; }
+            clip: true;
+            M3Icon {
+                x: 0px;
+                y: (parent.height - self.height) / 2;
+                width: 18px;
+                height: 18px;
+                icon: Icon.check;
+                ink: root.ink;
+            }
+        }
+        Text {
+            text: root.label;
+            color: root.ink;
+            font-size: M3Type.label-large;
+            font-weight: 700;
+            vertical-alignment: center;
+            overflow: elide;
+        }
+    }
+}
+
+// Connected button group: one selected segment, which becomes fully round.
+export component M3Segmented inherits Rectangle {
+    in property <[string]> options;
+    in property <int> selected: -1;
+    in property <bool> enabled: true;
+    callback chosen(int);
+
+    height: 48px;
+    accessible-role: tab-list;
+
+    HorizontalLayout {
+        spacing: 3px;
+        for option[i] in root.options : M3Segment {
+            label: option;
+            selected: i == root.selected;
+            first: i == 0;
+            last: i == root.options.length - 1;
+            enabled: root.enabled;
+            clicked => {
+                if (i != root.selected) { M3Haptics.perform(2); }
+                root.chosen(i);
+            }
+        }
+    }
+}

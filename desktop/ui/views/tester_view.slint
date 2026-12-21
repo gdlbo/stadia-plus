@@ -1,7 +1,7 @@
-import { M3Shape, M3Title, M3Label } from "../theme.slint";
+import { M3Theme, M3Shape, M3Title, M3Label } from "../theme.slint";
 import { M3Card } from "../components/m3_card.slint";
 import { M3ButtonChip } from "../components/m3_button_chip.slint";
-import { StadiaPad } from "../components/stadia_pad.slint";
+import { StadiaPad } from "../../../shared/ui/stadia_pad.slint";
 
 export struct PadInput {
     lx: float, ly: float, rx: float, ry: float, lt: float, rt: float,
@@ -47,6 +47,7 @@ export component TesterView inherits M3Card {
                 press-start: root.pad.start; press-back: root.pad.back; press-guide: root.pad.guide;
                 press-up: root.pad.up; press-down: root.pad.down; press-left: root.pad.left; press-right: root.pad.right;
                 press-capture: root.pad.capture; press-assistant: root.pad.assistant;
+                label-ink: M3Theme.on-surface-variant;
             }
         }
 

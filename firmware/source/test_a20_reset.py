@@ -13,10 +13,13 @@ test = r'''
 #include <stdint.h>
 #include <assert.h>
 #define STADIA_A20 1
-#define PROFILE_SWITCH 0
-#define PROFILE_STADIA 2
-typedef struct { uint8_t btn_right,btn_shared,btn_left; uint16_t lx,ly,rx,ry,lt,rt; } pro_input_t;
+#define STADIA_BLE_PROFILE 1
+#define STADIA_DS_PC 1
+#define STADIA_XBOX_BLE 1
+#define STADIA_A15 1
+#include "controller_profile.h"
 #include "a20_tuning.h"
+static uint8_t a20_tuning_profile(uint8_t p,uint8_t x){(void)p;(void)x;return 0;}
 static uint8_t g_led_level=4,g_req_led_level,g_stick_center_calibrated;
 static uint8_t g_stick_calibrating,g_a20_cal_request,g_a20_reset_centers;
 static uint16_t g_stick_center_cal[4],g_a20_adc_baseline[4];
@@ -56,6 +59,6 @@ int main(void){
 with tempfile.TemporaryDirectory() as d:
     c, exe = Path(d) / "reset.c", Path(d) / "reset"
     c.write_text(test, encoding="utf-8")
-    subprocess.run(["cc", "-std=c11", "-Wall", "-Wextra", "-Wno-unused-function", "-I", str(here), str(c), "-o", str(exe)], check=True)
+    subprocess.run(["cc", "-std=c11", "-Wall", "-Wextra", "-Wno-unused-function", "-Wno-unused-variable", "-I", str(here), str(c), "-o", str(exe)], check=True)
     subprocess.run([str(exe)], check=True)
 print("A20 factory reset baseline restoration passed")

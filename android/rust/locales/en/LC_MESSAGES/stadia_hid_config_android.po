@@ -1,0 +1,487 @@
+msgid ""
+msgstr ""
+"Content-Type: text/plain; charset=UTF-8\n"
+"Language: en\n"
+
+msgid " · USB power"
+msgstr " · USB power"
+
+msgid " · charging"
+msgstr " · charging"
+
+msgid "1. Release both sticks so they rest in the centre."
+msgstr "1. Release both sticks so they rest in the centre."
+
+msgid "2. Tap Start and keep them still until calibration completes."
+msgstr "2. Tap Start and keep them still until calibration completes."
+
+msgid "Activity log"
+msgstr "Activity log"
+
+msgid "After connecting"
+msgstr "After connecting"
+
+msgid "Applies deadzone, curve and trigger range"
+msgstr "Applies deadzone, curve and trigger range"
+
+msgid "Auto"
+msgstr "Auto"
+
+msgid "Axes and triggers"
+msgstr "Axes and triggers"
+
+msgid "Back"
+msgstr "Back"
+
+msgid "Battery current {} mA"
+msgstr "Battery current {} mA"
+
+msgid "Battery level unavailable{}"
+msgstr "Battery level unavailable{}"
+
+msgid "Battery voltage {} mV"
+msgstr "Battery voltage {} mV"
+
+msgid "Battery {}%{}"
+msgstr "Battery {}%{}"
+
+msgid "Bluetooth"
+msgstr "Bluetooth"
+
+msgid "Button remapping"
+msgstr "Button remapping"
+
+msgid "By USB-C cable or Bluetooth LE"
+msgstr "By USB-C cable or Bluetooth LE"
+
+msgid "Calibrate sticks"
+msgstr "Calibrate sticks"
+
+msgid "Calibrate sticks and test input"
+msgstr "Calibrate sticks and test input"
+
+msgid "Cancel"
+msgstr "Cancel"
+
+msgid "Choose the emulation mode"
+msgstr "Choose the emulation mode"
+
+msgid "Clear"
+msgstr "Clear"
+
+msgid "Connect to read tuning for the selected profile."
+msgstr "Connect to read tuning for the selected profile."
+
+msgid "Connect to view controller health, battery, and firmware capabilities."
+msgstr "Connect to view controller health, battery, and firmware capabilities."
+
+msgid "Connect your controller"
+msgstr "Connect your controller"
+
+msgid "Connect your controller to change settings"
+msgstr "Connect your controller to change settings"
+
+msgid "Connected idle (minutes)"
+msgstr "Connected idle (minutes)"
+
+msgid "Connecting…"
+msgstr "Connecting…"
+
+msgid "Connection"
+msgstr "Connection"
+
+msgid "Controller"
+msgstr "Controller"
+
+msgid "Dark"
+msgstr "Dark"
+
+msgid "Deadzone"
+msgstr "Deadzone"
+
+msgid "Device and service"
+msgstr "Device and service"
+
+msgid "Device information"
+msgstr "Device information"
+
+msgid "Diagnostics unavailable: {}"
+msgstr "Diagnostics unavailable: {}"
+
+msgid "Disconnected idle (minutes)"
+msgstr "Disconnected idle (minutes)"
+
+msgid "Emulation mode"
+msgstr "Emulation mode"
+
+msgid "FW {}.{} · NVM {} · profile {}/{}{}"
+msgstr "FW {}.{} · NVM {} · profile {}/{}{}"
+
+msgid "Factory reset"
+msgstr "Factory reset"
+
+msgid "Factory reset?"
+msgstr "Factory reset?"
+
+msgid "Fast"
+msgstr "Fast"
+
+msgid "Feedback and power"
+msgstr "Feedback and power"
+
+msgid "Firmware does not advertise telemetry"
+msgstr "Firmware does not advertise telemetry"
+
+msgid "Firmware does not support rumble tests"
+msgstr "Firmware does not support rumble tests"
+
+msgid "Firmware does not support tuning"
+msgstr "Firmware does not support tuning"
+
+msgid "Firmware {}.{} · capabilities 0x{}"
+msgstr "Firmware {}.{} · capabilities 0x{}"
+
+msgid "LED brightness"
+msgstr "LED brightness"
+
+msgid "Language"
+msgstr "Language"
+
+msgid "Left stick"
+msgstr "Left stick"
+
+msgid "Light"
+msgstr "Light"
+
+msgid "Linear"
+msgstr "Linear"
+
+msgid "Live tuning is not supported by this firmware"
+msgstr "Live tuning is not supported by this firmware"
+
+msgid "NVM diagnostics unavailable"
+msgstr "NVM diagnostics unavailable"
+
+msgid "NVM · load {} · save {} · BLE bonds {} · link keys {}"
+msgstr "NVM · load {} · save {} · BLE bonds {} · link keys {}"
+
+msgid "Next output"
+msgstr "Next output"
+
+msgid "Not connected"
+msgstr "Not connected"
+
+msgid "Not saved to flash"
+msgstr "Not saved to flash"
+
+msgid "Nothing yet. Actions and results will appear here."
+msgstr "Nothing yet. Actions and results will appear here."
+
+msgid "Output {}"
+msgstr "Output {}"
+
+msgid "Physical button"
+msgstr "Physical button"
+
+msgid "Precision"
+msgstr "Precision"
+
+msgid "Press a controller button or move a stick while this screen is open."
+msgstr "Press a controller button or move a stick while this screen is open."
+
+msgid "Pressed buttons"
+msgstr "Pressed buttons"
+
+msgid "Previous output"
+msgstr "Previous output"
+
+msgid "Profile: {}"
+msgstr "Profile: {}"
+
+msgid "Raw"
+msgstr "Raw"
+
+msgid "Raw report"
+msgstr "Raw report"
+
+msgid "Reboot"
+msgstr "Reboot"
+
+msgid "Reboot into firmware update mode"
+msgstr "Reboot into firmware update mode"
+
+msgid "Reboot to update mode"
+msgstr "Reboot to update mode"
+
+msgid "Reboot to update mode?"
+msgstr "Reboot to update mode?"
+
+msgid "Reconnect"
+msgstr "Reconnect"
+
+msgid "Refresh"
+msgstr "Refresh"
+
+msgid "Reset"
+msgstr "Reset"
+
+msgid "Response curve"
+msgstr "Response curve"
+
+msgid "Right stick"
+msgstr "Right stick"
+
+msgid "Rumble strength"
+msgstr "Rumble strength"
+
+msgid "Save"
+msgstr "Save"
+
+msgid "Sections"
+msgstr "Sections"
+
+msgid "Sends output"
+msgstr "Sends output"
+
+msgid "Settings"
+msgstr "Settings"
+
+msgid "Stadia Controller"
+msgstr "Stadia Controller"
+
+msgid "Stadia Plus {} · github.com/gdlbo/stadia-plus"
+msgstr "Stadia Plus {} · github.com/gdlbo/stadia-plus"
+
+msgid "Stadia controller not found over BLE"
+msgstr "Stadia controller not found over BLE"
+
+msgid "Start"
+msgstr "Start"
+
+msgid "Step-by-step guide"
+msgstr "Step-by-step guide"
+
+msgid "Stick calibration is not supported by this firmware"
+msgstr "Stick calibration is not supported by this firmware"
+
+msgid "Stick centers L({},{}) R({},{}) · offsets from 2048 L({},{}) R({},{}) · calibration state {}"
+msgstr "Stick centers L({},{}) R({},{}) · offsets from 2048 L({},{}) R({},{}) · calibration state {}"
+
+msgid "Sticks"
+msgstr "Sticks"
+
+msgid "Telemetry unavailable"
+msgstr "Telemetry unavailable"
+
+msgid "Test"
+msgstr "Test"
+
+msgid "Test left"
+msgstr "Test left"
+
+msgid "Test right"
+msgstr "Test right"
+
+msgid "The controller disconnects and enters Serial Download Protocol mode."
+msgstr "The controller disconnects and enters Serial Download Protocol mode."
+
+msgid "Theme"
+msgstr "Theme"
+
+msgid "This clears saved controller settings. This cannot be undone."
+msgstr "This clears saved controller settings. This cannot be undone."
+
+msgid "Triggers"
+msgstr "Triggers"
+
+msgid "Tune sticks, triggers and vibration"
+msgstr "Tune sticks, triggers and vibration"
+
+msgid "Tuned"
+msgstr "Tuned"
+
+msgid "Tuning"
+msgstr "Tuning"
+
+msgid "Tuning unavailable · {}"
+msgstr "Tuning unavailable · {}"
+
+msgid "Tuning unavailable: {}"
+msgstr "Tuning unavailable: {}"
+
+msgid "USB"
+msgstr "USB"
+
+msgid "USB not connected"
+msgstr "USB not connected"
+
+msgid "Working range"
+msgstr "Working range"
+
+msgid "Working…"
+msgstr "Working…"
+
+msgid "bad USB reply"
+msgstr "bad USB reply"
+
+msgid "calibration status {}"
+msgstr "calibration status {}"
+
+msgid "connected ({})"
+msgstr "connected ({})"
+
+msgid "empty"
+msgstr "empty"
+
+msgid "error: {}"
+msgstr "error: {}"
+
+msgid "firmware INFO unavailable"
+msgstr "firmware INFO unavailable"
+
+msgid "invalid INFO (proto {}, profile {}/{})"
+msgstr "invalid INFO (proto {}, profile {}/{})"
+
+msgid "invalid profile tuning confirmation"
+msgstr "invalid profile tuning confirmation"
+
+msgid "invalid profile tuning response"
+msgstr "invalid profile tuning response"
+
+msgid "left rumble test sent"
+msgstr "left rumble test sent"
+
+msgid "mode -> {}"
+msgstr "mode -> {}"
+
+msgid "notification timeout"
+msgstr "notification timeout"
+
+msgid "ok"
+msgstr "ok"
+
+msgid "read failed"
+msgstr "read failed"
+
+msgid "reboot to SDP"
+msgstr "reboot to SDP"
+
+msgid "reset: OK"
+msgstr "Controller reset"
+
+msgid "right rumble test sent"
+msgstr "right rumble test sent"
+
+msgid "rumble status {}"
+msgstr "rumble status {}"
+
+msgid "save: OK"
+msgstr "Settings saved"
+
+msgid "stick calibration completed; keep sticks centered during the operation"
+msgstr "stick calibration completed; keep sticks centered during the operation"
+
+msgid "timeout (controller busy / connected as gamepad?)"
+msgstr "timeout (controller busy / connected as gamepad?)"
+
+msgid "tuning read status {}"
+msgstr "tuning read status {}"
+
+msgid "tuning write status {}"
+msgstr "tuning write status {}"
+
+msgid "{} entries"
+msgstr "{} entries"
+
+msgid "{} tuning · deadzone {}% · curve {}"
+msgstr "{} tuning · deadzone {}% · curve {}"
+
+msgid "{} · button {} → target {} · use Save to persist"
+msgstr "{} · button {} → target {} · use Save to persist"
+
+msgid "{} · deadzone {}% · curve {} · trigger range {}–{}"
+msgstr "{} · deadzone {}% · curve {} · trigger range {}–{}"
+
+msgid "{} · use Save to persist"
+msgstr "{} · use Save to persist"
+
+msgid "Reset to defaults"
+msgstr "Reset to defaults"
+
+msgid "rumble test sent"
+msgstr "rumble test sent"
+
+msgid "Connect"
+msgstr "Connect"
+
+msgid "Accent colors"
+msgstr "Accent colors"
+
+msgid "Stadia"
+msgstr "Stadia"
+
+msgid "System"
+msgstr "System"
+
+msgid "Stadia Plus {}"
+msgstr "Stadia Plus {}"
+
+msgid "Open on GitHub"
+msgstr "Open on GitHub"
+
+msgid "Bluetooth permission is required. Allow it in the system dialog or in the app settings."
+msgstr "Bluetooth permission is required. Allow it in the system dialog or in the app settings."
+
+msgid "Bluetooth is turned off. Turn it on and try again."
+msgstr "Bluetooth is turned off. Turn it on and try again."
+
+msgid "This device does not support Bluetooth LE."
+msgstr "This device does not support Bluetooth LE."
+
+msgid "Turn on location services so Android can scan for the controller."
+msgstr "Turn on location services so Android can scan for the controller."
+
+msgid "USB access failed"
+msgstr "USB access failed"
+
+msgid "USB connection lost. Reconnect the controller."
+msgstr "USB connection lost. Reconnect the controller."
+
+msgid "Unexpected error while talking to the controller."
+msgstr "Unexpected error while talking to the controller."
+
+msgid "USB host not initialized"
+msgstr "USB host not initialized"
+
+msgid "USB host mode is not supported on this device"
+msgstr "USB host mode is not supported on this device"
+
+msgid "Stadia controller not found on USB"
+msgstr "Stadia controller not found on USB"
+
+msgid "USB permission requested. Tap USB again after allowing it"
+msgstr "USB permission requested. Tap USB again after allowing it"
+
+msgid "configuration HID interface not found"
+msgstr "configuration HID interface not found"
+
+msgid "Undo"
+msgstr "Undo"
+
+msgid "Log"
+msgstr "Log"
+
+msgid "Copy"
+msgstr "Copy"
+
+msgid "Reset to defaults?"
+msgstr "Reset to defaults?"
+
+msgid "Sticks, triggers, vibration and button remapping of this profile return to firmware defaults. Press Save to keep them."
+msgstr "Sticks, triggers, vibration and button remapping of this profile return to firmware defaults. Press Save to keep them."
+
+msgid "Changes undone"
+msgstr "Changes undone"
+
+msgid "Log copied"
+msgstr "Log copied"

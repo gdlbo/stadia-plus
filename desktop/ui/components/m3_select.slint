@@ -6,6 +6,9 @@ export component M3Select inherits M3Control {
     in property <string> label;
     in property <[string]> model;
     in property <int> current-index;
+    // Shown when current-index is outside the model (an action menu, or a
+    // value the model cannot name).
+    in property <string> placeholder: "—";
     callback chosen(int);
 
     private property <int> highlighted-index;
@@ -62,7 +65,7 @@ export component M3Select inherits M3Control {
 
         value := Text {
             text: root.current-index >= 0 && root.current-index < root.model.length ?
-                root.model[root.current-index] : "—";
+                root.model[root.current-index] : root.placeholder;
             font-size: 12px;
             color: root.enabled ? M3Theme.on-surface : M3Theme.disabled-label;
             vertical-alignment: center;

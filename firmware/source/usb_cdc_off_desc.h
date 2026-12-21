@@ -13,6 +13,10 @@
 static unsigned usb_cdc_off_config(uint8_t *out, unsigned cap, int xbox,
                                    unsigned channels, const uint8_t *gamepad_hid,
                                    const uint8_t *cfg_hid, int hs, int other) {
+    /* Gamepad endpoints are polled every 1 ms (high speed bInterval 4 = 8
+     * microframes, full speed 1 frame); usb_in_interval() keeps the slower
+     * cadence for the Switch identity, which real hosts expect. */
+    uint8_t gp_interval = usb_in_interval(hs != other);
     unsigned total = 9u + (xbox ? 40u : 32u) + (channels ? 99u : 0u) + 25u;
     if (cap < total) return 0u;
 
@@ -23,16 +27,16 @@ static unsigned usb_cdc_off_config(uint8_t *out, unsigned cap, int xbox,
         static const uint8_t ifd[9] = {9, 4, 0, 0, 2, 0xff, 0x5d, 1, 0};
         static const uint8_t hid[17] = {17, 0x21, 0, 1, 1, 0x25, 0x83, 20, 0,
                                         0, 0, 0, 0x13, 3, 8, 0, 0};
-        static const uint8_t epi[7] = {7, 5, 0x83, 3, 32, 0, 6};
-        static const uint8_t epo[7] = {7, 5, 0x03, 3, 32, 0, 6};
+        const uint8_t epi[7] = {7, 5, 0x83, 3, 32, 0, gp_interval};
+        const uint8_t epo[7] = {7, 5, 0x03, 3, 32, 0, gp_interval};
         for (unsigned i = 0; i < 9; ++i) out[p++] = ifd[i];
         for (unsigned i = 0; i < 17; ++i) out[p++] = hid[i];
         for (unsigned i = 0; i < 7; ++i) out[p++] = epi[i];
         for (unsigned i = 0; i < 7; ++i) out[p++] = epo[i];
     } else {
         static const uint8_t ifd[9] = {9, 4, 0, 0, 2, 3, 0, 0, 0};
-        uint8_t epi[7] = {7, 5, 0x83, 3, 64, 0, (uint8_t)(hs != other ? 6 : 4)};
-        uint8_t epo[7] = {7, 5, 0x03, 3, 64, 0, (uint8_t)(hs != other ? 6 : 4)};
+        uint8_t epi[7] = {7, 5, 0x83, 3, 64, 0, gp_interval};
+        uint8_t epo[7] = {7, 5, 0x03, 3, 64, 0, gp_interval};
         for (unsigned i = 0; i < 9; ++i) out[p++] = ifd[i];
         for (unsigned i = 0; i < 9; ++i) out[p++] = gamepad_hid[i];
         for (unsigned i = 0; i < 7; ++i) out[p++] = epi[i];
