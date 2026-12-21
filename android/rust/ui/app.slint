@@ -236,7 +236,9 @@ export component AppWindow inherits Window {
             VerticalLayout {
                 alignment: center;
                 M3StatusPill {
-                    label: root.connected && root.battery-percent >= 0 ? root.link-name + " · " + root.battery-percent + "%" : root.link-name;
+                    // The Controller page already shows the charge on the device card,
+                    // so the pill repeats it only where that card is not visible.
+                    label: root.connected && root.battery-percent >= 0 && root.page != 0 ? root.link-name + " · " + root.battery-percent + "%" : root.link-name;
                     connected: root.connected;
                     clicked => { root.connect-open = true; }
                 }
