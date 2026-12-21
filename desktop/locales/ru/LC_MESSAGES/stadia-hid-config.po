@@ -4,14 +4,14 @@ msgstr ""
 "Language: ru\n"
 "Plural-Forms: nplurals=3; plural=(n%10==1 && n%100!=11 ? 0 : n%10>=2 && n%10<=4 && (n%100<10 || n%100>=20) ? 1 : 2);\n"
 
-msgid "1. Unplug the USB cable. If the controller is on, hold the Stadia button (center) for about 4 seconds to power it off first."
-msgstr "1. Отключите USB-кабель. Если контроллер включён, сначала удерживайте кнопку Stadia (в центре) около 4 секунд, чтобы выключить его."
+msgid "1. Unplug the USB cable. If the controller is on, hold the Stadia button (center) for about 4 seconds to power it off first"
+msgstr "1. Отключите USB-кабель. Если контроллер включён, сначала удерживайте кнопку Stadia (в центре) около 4 секунд, чтобы выключить его"
 
-msgid "2. Hold Options (three dots, left of the pad) while plugging USB-C back in, then release Options. The status light should stay off."
-msgstr "2. Удерживая Options (три точки слева от крестовины), подключите USB-C обратно, затем отпустите Options. Индикатор состояния должен остаться выключенным."
+msgid "2. Hold Options (three dots, left of the pad) while plugging USB-C back in, then release Options. The status light should stay off"
+msgstr "2. Удерживая Options (три точки слева от крестовины), подключите USB-C обратно, затем отпустите Options. Индикатор состояния должен остаться выключенным"
 
-msgid "3. Press and hold Options + Assistant + A + Y together for about 1 second."
-msgstr "3. Нажмите и удерживайте Options + Assistant + A + Y вместе около 1 секунды."
+msgid "3. Press and hold Options + Assistant + A + Y together for about 1 second"
+msgstr "3. Нажмите и удерживайте Options + Assistant + A + Y вместе около 1 секунды"
 
 msgid "Activity log"
 msgstr "Журнал активности"
@@ -37,8 +37,8 @@ msgstr "Батарея"
 msgid "Bluetooth"
 msgstr "Bluetooth"
 
-msgid "Bluetooth cannot be used for flashing. Connect the controller over USB."
-msgstr "Bluetooth нельзя использовать для прошивки. Подключите контроллер по USB."
+msgid "Bluetooth cannot be used for flashing. Connect the controller over USB"
+msgstr "Bluetooth нельзя использовать для прошивки. Подключите контроллер по USB"
 
 msgid "Bluetooth response timed out"
 msgstr "Истекло время ожидания ответа по Bluetooth"
@@ -85,11 +85,11 @@ msgstr "Не удаётся определить целевой раздел д�
 msgid "Catalog SHA-256 matches"
 msgstr "SHA-256 совпадает с каталогом"
 
-msgid "Changes applied. Save settings to keep them."
-msgstr "Изменения применены. Сохраните настройки, чтобы они сохранились."
+msgid "Changes applied. Save settings to keep them"
+msgstr "Изменения применены. Сохраните настройки, чтобы они сохранились"
 
-msgid "Changes apply to the active controller tuning block. Per-profile tuning is available only when the connected firmware advertises and supports it."
-msgstr "Изменения применяются к активному блоку настроек контроллера. Настройки по профилям доступны, только когда подключённая прошивка заявляет и поддерживает их."
+msgid "Changes apply to the active controller tuning block. Per-profile tuning is available only when the connected firmware advertises and supports it"
+msgstr "Изменения применяются к активному блоку настроек контроллера. Настройки по профилям доступны, только когда подключённая прошивка заявляет и поддерживает их"
 
 msgid "Charging"
 msgstr "Заряжается"
@@ -109,8 +109,8 @@ msgstr "Выберите цель настроек BLE в «Инструмент
 msgid "Choose a USB settings target in Tools"
 msgstr "Выберите цель настроек USB в «Инструментах»"
 
-msgid "Choose an output for each physical button. Targets may repeat; firmware control chords remain available."
-msgstr "Выберите выход для каждой физической кнопки. Назначения могут повторяться; управляющие сочетания прошивки останутся доступны."
+msgid "Choose an output for each physical button. Targets may repeat; firmware control chords remain available"
+msgstr "Выберите выход для каждой физической кнопки. Назначения могут повторяться; управляющие сочетания прошивки останутся доступны"
 
 msgid "Clear"
 msgstr "Очистить"
@@ -133,14 +133,14 @@ msgstr "Сначала подключите контроллер"
 msgid "Connect a controller to read its version"
 msgstr "Подключите контроллер, чтобы прочитать его версию"
 
-msgid "Connect a controller to see its details."
-msgstr "Подключите контроллер, чтобы увидеть его детали."
+msgid "Connect a controller to see its details"
+msgstr "Подключите контроллер, чтобы увидеть его детали"
 
-msgid "Connect a controller to test its buttons and sticks."
-msgstr "Подключите контроллер, чтобы проверить его кнопки и стики."
+msgid "Connect a controller to test its buttons and sticks"
+msgstr "Подключите контроллер, чтобы проверить его кнопки и стики"
 
-msgid "Connect an input device to compare raw and preview values."
-msgstr "Подключите устройство ввода, чтобы сравнить исходные значения и предпросмотр."
+msgid "Connect an input device to compare raw and preview values"
+msgstr "Подключите устройство ввода, чтобы сравнить исходные значения и предпросмотр"
 
 msgid "Connect controller to load modes"
 msgstr "Подключите контроллер, чтобы загрузить режимы"
@@ -175,8 +175,8 @@ msgstr "Детали контроллера обновлены"
 msgid "Controller image"
 msgstr "Образ контроллера"
 
-msgid "Controller is paired, but its Bluetooth settings link is offline. Reconnect it in Windows Bluetooth and retry."
-msgstr "Контроллер сопряжён, но его канал настроек по Bluetooth офлайн. Переподключите его в Bluetooth Windows и повторите."
+msgid "Controller is paired, but its Bluetooth settings link is offline. Reconnect it in Windows Bluetooth and retry"
+msgstr "Контроллер сопряжён, но его канал настроек по Bluetooth офлайн. Переподключите его в Bluetooth Windows и повторите"
 
 msgid "Controller is restarting into update mode…"
 msgstr "Контроллер перезагружается в режим обновления…"
@@ -190,8 +190,8 @@ msgstr "Контроллер сообщил другое значение"
 msgid "Controller reset · reconnect to refresh settings"
 msgstr "Контроллер сброшен · переподключитесь, чтобы обновить настройки"
 
-msgid "Controller settings are ready."
-msgstr "Настройки контроллера готовы."
+msgid "Controller settings are ready"
+msgstr "Настройки контроллера готовы"
 
 msgid "Controller settings notification characteristic is missing"
 msgstr "Отсутствует характеристика уведомлений настроек контроллера"
@@ -205,8 +205,8 @@ msgstr "Настройка контроллера"
 msgid "Controller views"
 msgstr "Разделы контроллера"
 
-msgid "Could not enter update mode. Keep the controller connected over USB and retry."
-msgstr "Не удалось войти в режим обновления. Оставьте контроллер подключённым по USB и повторите."
+msgid "Could not enter update mode. Keep the controller connected over USB and retry"
+msgstr "Не удалось войти в режим обновления. Оставьте контроллер подключённым по USB и повторите"
 
 msgid "Could not enumerate controller settings characteristics"
 msgstr "Не удалось перечислить характеристики настроек контроллера"
@@ -214,8 +214,8 @@ msgstr "Не удалось перечислить характеристики 
 msgid "Could not subscribe to controller replies: {}"
 msgstr "Не удалось подписаться на ответы контроллера: {}"
 
-msgid "Custom firmware is connected: Install firmware reboots directly into SDP automatically. This guide is only needed when the app cannot enter update mode."
-msgstr "Подключена кастомная прошивка: «Установить прошивку» автоматически перезагружает прямо в SDP. Эта инструкция нужна, только когда приложение не может войти в режим обновления."
+msgid "Custom firmware is connected: Install firmware reboots directly into SDP automatically. This guide is only needed when the app cannot enter update mode"
+msgstr "Подключена кастомная прошивка: «Установить прошивку» автоматически перезагружает прямо в SDP. Эта инструкция нужна, только когда приложение не может войти в режим обновления"
 
 msgid "Custom firmware · Bluetooth (use USB to flash)"
 msgstr "Кастомная прошивка · Bluetooth (для прошивки используйте USB)"
@@ -274,8 +274,8 @@ msgstr "Установка прошивки не удалась"
 msgid "Firmware installed"
 msgstr "Прошивка установлена"
 
-msgid "Firmware installed successfully. Controller restarted and connected."
-msgstr "Прошивка успешно установлена. Контроллер перезагрузился и подключился."
+msgid "Firmware installed successfully. Controller restarted and connected"
+msgstr "Прошивка успешно установлена. Контроллер перезагрузился и подключился"
 
 msgid "Firmware installed · reconnecting"
 msgstr "Прошивка установлена · переподключение"
@@ -283,8 +283,8 @@ msgstr "Прошивка установлена · переподключени�
 msgid "Firmware written · reconnect controller"
 msgstr "Прошивка записана · переподключите контроллер"
 
-msgid "Firmware written. Reconnect the controller over USB and click Connect to verify."
-msgstr "Прошивка записана. Подключите контроллер по USB и нажмите «Подключить» для проверки."
+msgid "Firmware written. Reconnect the controller over USB and click Connect to verify"
+msgstr "Прошивка записана. Подключите контроллер по USB и нажмите «Подключить» для проверки"
 
 msgid "Firmware written. Waiting for the controller to restart…"
 msgstr "Прошивка записана. Ожидание перезагрузки контроллера…"
@@ -336,8 +336,8 @@ msgid "Install failed. Reconnect the controller over USB and retry. {}"
 msgstr "Установка не удалась. Подключите контроллер по USB и повторите. {}"
 
 
-msgid "Install failed: USB connection required. Bluetooth cannot be used for flashing."
-msgstr "Установка не удалась: требуется подключение по USB. Bluetooth нельзя использовать для прошивки."
+msgid "Install failed: USB connection required. Bluetooth cannot be used for flashing"
+msgstr "Установка не удалась: требуется подключение по USB. Bluetooth нельзя использовать для прошивки"
 
 
 
@@ -351,8 +351,8 @@ msgstr "Установить прошивку"
 msgid "Install firmware?"
 msgstr "Установить прошивку?"
 
-msgid "Install writes the selected image to the controller via USB (SDP → flashloader). On stock firmware, follow the SDP steps below; the app waits for the controller."
-msgstr "Установка записывает выбранный образ в контроллер по USB (SDP → flashloader). На стоковой прошивке выполните шаги SDP ниже; приложение будет ждать контроллер."
+msgid "Install writes the selected image to the controller via USB (SDP → flashloader). On stock firmware, follow the SDP steps below; the app waits for the controller"
+msgstr "Установка записывает выбранный образ в контроллер по USB (SDP → flashloader). На стоковой прошивке выполните шаги SDP ниже; приложение будет ждать контроллер"
 
 msgid "Installing firmware…"
 msgstr "Установка прошивки…"
@@ -360,8 +360,8 @@ msgstr "Установка прошивки…"
 msgid "Invalid settings readback"
 msgstr "Недопустимое обратное чтение настроек"
 
-msgid "Keep the USB cable connected until installation finishes."
-msgstr "Не отключайте USB-кабель до завершения установки."
+msgid "Keep the USB cable connected until installation finishes"
+msgstr "Не отключайте USB-кабель до завершения установки"
 
 msgid "LED brightness"
 msgstr "Яркость светодиода"
@@ -387,8 +387,8 @@ msgstr "Живые настройки недоступны"
 msgid "Loaded from controller"
 msgstr "Загружено из контроллера"
 
-msgid "Locked controller (SP/SE Blank): unsigned/custom firmware needs a one-time permanent FIELD_RETURN eFuse unlock. This app does not burn fuses — use a trusted fuse tool first, then return here. FR Blank controllers need no unlock, and official signed stock images can be flashed without unlocking."
-msgstr "Заблокированный контроллер (SP/SE Blank): неподписанной/пользовательской прошивке нужна одноразовая постоянная разблокировка eFuse FIELD_RETURN. Это приложение не прожигает предохранители — сначала используйте доверенный инструмент для предохранителей, затем вернитесь сюда. Контроллерам FR Blank разблокировка не нужна, а официальные подписанные стоковые образы можно прошивать без разблокировки."
+msgid "Locked controller (SP/SE Blank): unsigned/custom firmware needs a one-time permanent FIELD_RETURN eFuse unlock. This app does not burn fuses — use a trusted fuse tool first, then return here. FR Blank controllers need no unlock, and official signed stock images can be flashed without unlocking"
+msgstr "Заблокированный контроллер (SP/SE Blank): неподписанной/пользовательской прошивке нужна одноразовая постоянная разблокировка eFuse FIELD_RETURN. Это приложение не прожигает предохранители — сначала используйте доверенный инструмент для предохранителей, затем вернитесь сюда. Контроллерам FR Blank разблокировка не нужна, а официальные подписанные стоковые образы можно прошивать без разблокировки"
 
 msgid "Log"
 msgstr "Журнал"
@@ -396,8 +396,8 @@ msgstr "Журнал"
 msgid "Log cleared"
 msgstr "Журнал очищен"
 
-msgid "Move either stick to see how it responds."
-msgstr "Двигайте любой стик, чтобы увидеть его отклик."
+msgid "Move either stick to see how it responds"
+msgstr "Двигайте любой стик, чтобы увидеть его отклик"
 
 msgid "NVM/bond diagnostics (0x7F)"
 msgstr "диагностика NVM/сопряжений (0x7F)"
@@ -411,11 +411,11 @@ msgstr "Сведения о контроллере недоступны"
 msgid "No controller detected"
 msgstr "Контроллер не обнаружен"
 
-msgid "No controller found over Bluetooth."
-msgstr "Контроллер по Bluetooth не найден."
+msgid "No controller found over Bluetooth"
+msgstr "Контроллер по Bluetooth не найден"
 
-msgid "No controller settings connection over USB."
-msgstr "Нет подключения к настройкам контроллера по USB."
+msgid "No controller settings connection over USB"
+msgstr "Нет подключения к настройкам контроллера по USB"
 
 msgid "No log entries yet"
 msgstr "Записей в журнале пока нет"
@@ -432,8 +432,8 @@ msgstr "Не образ приложения Stadia Controller (недопуст
 msgid "Not calibrated · center readings L({},{}) R({},{})"
 msgstr "Не откалибровано · показания центра L({},{}) R({},{})"
 
-msgid "Observed input benchmark · {} reports/s · {} samples · interval median {} ms · p95 {} ms · p99 {} ms · min/max {}/{} ms\n{}. Measures report arrival at this app. Host, transport, and controller scheduling all affect it, so compare the same controller and connection across runs."
-msgstr "Бенчмарк наблюдаемого ввода · {} отчётов/с · выборок: {} · медиана интервала {} мс · p95 {} мс · p99 {} мс · мин/макс {}/{} мс\n{}. Измеряется прибытие отчётов в это приложение. На результат влияют хост, транспорт и планировщик контроллера, поэтому сравнивайте один и тот же контроллер и подключение между запусками."
+msgid "Observed input benchmark · {} reports/s · {} samples · interval median {} ms · p95 {} ms · p99 {} ms · min/max {}/{} ms\n{}. Measures report arrival at this app. Host, transport, and controller scheduling all affect it, so compare the same controller and connection across runs"
+msgstr "Бенчмарк наблюдаемого ввода · {} отчётов/с · выборок: {} · медиана интервала {} мс · p95 {} мс · p99 {} мс · мин/макс {}/{} мс\n{}. Измеряется прибытие отчётов в это приложение. На результат влияют хост, транспорт и планировщик контроллера, поэтому сравнивайте один и тот же контроллер и подключение между запусками"
 
 msgid "Observed input rate: measuring…"
 msgstr "Наблюдаемая частота ввода: измерение…"
@@ -442,19 +442,19 @@ msgid "Observed input rate: {} reports/s"
 msgstr "Наблюдаемая частота ввода: {} отчётов/с"
 
 msgid "Off"
-msgstr "Выкл."
+msgstr "Выкл"
 
 msgid "Official Google-signed stock image: Bruce PVT A"
 msgstr "Официальный стоковый образ, подписанный Google: Bruce PVT A"
 
-msgid "Official Google-signed stock image: no eFuse unlock is needed, even when the controller reports SP/SE Blank."
-msgstr "Официальный стоковый образ, подписанный Google: разблокировка eFuse не нужна, даже если контроллер сообщает SP/SE Blank."
+msgid "Official Google-signed stock image: no eFuse unlock is needed, even when the controller reports SP/SE Blank"
+msgstr "Официальный стоковый образ, подписанный Google: разблокировка eFuse не нужна, даже если контроллер сообщает SP/SE Blank"
 
-msgid "Only needed to boot unsigned/custom firmware on a locked (SP/SE Blank) controller. The burn is permanent; FR Blank (FIELD_RETURN) controllers are already unlocked. Google-signed stock images do not require it. This app explains the step but does not burn eFuses itself."
-msgstr "Нужно только для загрузки неподписанной/кастомной прошивки на заблокированном (SP/SE Blank) контроллере. Прожиг необратим; контроллеры FR Blank (FIELD_RETURN) уже разблокированы. Стоковым образам, подписанным Google, это не требуется. Это приложение объясняет шаг, но само eFuse не прожигает."
+msgid "Only needed to boot unsigned/custom firmware on a locked (SP/SE Blank) controller. The burn is permanent; FR Blank (FIELD_RETURN) controllers are already unlocked. Google-signed stock images do not require it. This app explains the step but does not burn eFuses itself"
+msgstr "Нужно только для загрузки неподписанной/кастомной прошивки на заблокированном (SP/SE Blank) контроллере. Прожиг необратим; контроллеры FR Blank (FIELD_RETURN) уже разблокированы. Стоковым образам, подписанным Google, это не требуется. Это приложение объясняет шаг, но само eFuse не прожигает"
 
-msgid "Only profile settings could be read."
-msgstr "Удалось прочитать только настройки профиля."
+msgid "Only profile settings could be read"
+msgstr "Удалось прочитать только настройки профиля"
 
 msgid "Opening USB"
 msgstr "Открытие USB"
@@ -585,8 +585,8 @@ msgstr "Настройки"
 msgid "Settings disconnected"
 msgstr "Настройки отключены"
 
-msgid "Settings saved to the controller."
-msgstr "Настройки сохранены в контроллер."
+msgid "Settings saved to the controller"
+msgstr "Настройки сохранены в контроллер"
 
 msgid "Settings target changed"
 msgstr "Цель настроек изменена"
@@ -636,8 +636,8 @@ msgstr "Мёртвая зона стиков (%)"
 msgid "Stick health"
 msgstr "Состояние стиков"
 
-msgid "Stick movement will appear here when a controller is connected."
-msgstr "Движение стиков появится здесь, когда контроллер будет подключён."
+msgid "Stick movement will appear here when a controller is connected"
+msgstr "Движение стиков появится здесь, когда контроллер будет подключён"
 
 msgid "Stick response"
 msgstr "Отклик стиков"
@@ -651,8 +651,8 @@ msgstr "Стоковая прошивка / режим обновления SDP"
 msgid "Stock or other firmware · update from SDP"
 msgstr "Стоковая или другая прошивка · обновление из SDP"
 
-msgid "Stuck or the controller is not detected? Unplug it, hold the Stadia button for about 4 seconds to power it off, then repeat from step 1."
-msgstr "Зависло или контроллер не обнаруживается? Отключите его, удерживайте кнопку Stadia около 4 секунд, чтобы выключить, затем повторите с шага 1."
+msgid "Stuck or the controller is not detected? Unplug it, hold the Stadia button for about 4 seconds to power it off, then repeat from step 1"
+msgstr "Зависло или контроллер не обнаруживается? Отключите его, удерживайте кнопку Stadia около 4 секунд, чтобы выключить, затем повторите с шага 1"
 
 msgid "Switch Pro layout · classic Bluetooth · no USB audio"
 msgstr "Раскладка Switch Pro · классический Bluetooth · без USB-аудио"
@@ -666,29 +666,29 @@ msgstr "Включить светлую тему"
 msgid "Tester"
 msgstr "Тестер"
 
-msgid "The app cannot reboot a stock controller by itself: follow the SDP steps in the guide now — it will wait for the controller."
-msgstr "Приложение не может само перезагрузить контроллер со стоковой прошивкой: выполните сейчас шаги SDP из инструкции — приложение будет ждать контроллер."
+msgid "The app cannot reboot a stock controller by itself: follow the SDP steps in the guide now — it will wait for the controller"
+msgstr "Приложение не может само перезагрузить контроллер со стоковой прошивкой: выполните сейчас шаги SDP из инструкции — приложение будет ждать контроллер"
 
-msgid "The controller will disconnect and enter Serial Download Protocol mode for firmware updates."
-msgstr "Контроллер отключится и перейдёт в режим Serial Download Protocol для обновления прошивки."
+msgid "The controller will disconnect and enter Serial Download Protocol mode for firmware updates"
+msgstr "Контроллер отключится и перейдёт в режим Serial Download Protocol для обновления прошивки"
 
-msgid "The controller will restart into update mode automatically."
-msgstr "Контроллер автоматически перезапустится в режим обновления."
+msgid "The controller will restart into update mode automatically"
+msgstr "Контроллер автоматически перезапустится в режим обновления"
 
-msgid "This controller is locked (SP/SE Blank) and the image is unsigned/custom. Read the eFuse note below before installing."
-msgstr "Этот контроллер заблокирован (SP/SE Blank), а образ неподписанный/кастомный. Перед установкой прочитайте примечание об eFuse ниже."
+msgid "This controller is locked (SP/SE Blank) and the image is unsigned/custom. Read the eFuse note below before installing"
+msgstr "Этот контроллер заблокирован (SP/SE Blank), а образ неподписанный/кастомный. Перед установкой прочитайте примечание об eFuse ниже"
 
-msgid "This controller is locked (SP/SE Blank) and the selected image is unsigned/custom. Booting it requires the one-time, irreversible FIELD_RETURN eFuse unlock. This app detects the lock but does not burn fuses. Use a trusted fuse tool first (for example Stadia-CFW-Studio or stadia-hab-unlock), then return and install. Controllers already showing FR Blank need no unlock."
-msgstr "Этот контроллер заблокирован (SP/SE Blank), а выбранный образ неподписанный/кастомный. Для его загрузки нужна одноразовая необратимая разблокировка eFuse FIELD_RETURN. Это приложение обнаруживает блокировку, но не прожигает предохранители. Сначала воспользуйтесь проверенным инструментом для предохранителей (например, Stadia-CFW-Studio или stadia-hab-unlock), затем вернитесь и установите. Контроллерам, уже показывающим FR Blank, разблокировка не нужна."
+msgid "This controller is locked (SP/SE Blank) and the selected image is unsigned/custom. Booting it requires the one-time, irreversible FIELD_RETURN eFuse unlock. This app detects the lock but does not burn fuses. Use a trusted fuse tool first (for example Stadia-CFW-Studio or stadia-hab-unlock), then return and install. Controllers already showing FR Blank need no unlock"
+msgstr "Этот контроллер заблокирован (SP/SE Blank), а выбранный образ неподписанный/кастомный. Для его загрузки нужна одноразовая необратимая разблокировка eFuse FIELD_RETURN. Это приложение обнаруживает блокировку, но не прожигает предохранители. Сначала воспользуйтесь проверенным инструментом для предохранителей (например, Stadia-CFW-Studio или stadia-hab-unlock), затем вернитесь и установите. Контроллерам, уже показывающим FR Blank, разблокировка не нужна"
 
-msgid "This controller supports profile changes."
-msgstr "Этот контроллер поддерживает смену профилей."
+msgid "This controller supports profile changes"
+msgstr "Этот контроллер поддерживает смену профилей"
 
 msgid "This firmware does not support the action"
 msgstr "Эта прошивка не поддерживает действие"
 
-msgid "This restores the controller’s factory settings and replaces your saved configuration."
-msgstr "Это восстановит заводские настройки контроллера и заменит вашу сохранённую конфигурацию."
+msgid "This restores the controller’s factory settings and replaces your saved configuration"
+msgstr "Это восстановит заводские настройки контроллера и заменит вашу сохранённую конфигурацию"
 
 msgid "Tools"
 msgstr "Инструменты"
@@ -699,11 +699,11 @@ msgstr "Максимум триггеров (%)"
 msgid "Trigger minimum (%)"
 msgstr "Минимум триггеров (%)"
 
-msgid "Try adjustments here before changing your controller settings."
-msgstr "Попробуйте настройки здесь, прежде чем менять настройки контроллера."
+msgid "Try adjustments here before changing your controller settings"
+msgstr "Попробуйте настройки здесь, прежде чем менять настройки контроллера"
 
-msgid "Tuning is unavailable for this controller or connection."
-msgstr "Настройка недоступна для этого контроллера или подключения."
+msgid "Tuning is unavailable for this controller or connection"
+msgstr "Настройка недоступна для этого контроллера или подключения"
 
 msgid "USB"
 msgstr "USB"
@@ -738,8 +738,8 @@ msgstr "Вибрация слева"
 msgid "Vibrate right"
 msgstr "Вибрация справа"
 
-msgid "Vibration test sent."
-msgstr "Тест вибрации отправлен."
+msgid "Vibration test sent"
+msgstr "Тест вибрации отправлен"
 
 msgid "Waiting for SDP mode. Follow the update-mode steps while the app watches for the controller…"
 msgstr "Ожидание режима SDP. Выполните шаги режима обновления, пока приложение следит за контроллером…"
@@ -747,17 +747,17 @@ msgstr "Ожидание режима SDP. Выполните шаги режи�
 msgid "Waiting for a controller"
 msgstr "Ожидание контроллера"
 
-msgid "When you click Install firmware, the app waits up to 120 seconds for the controller in SDP (or a running flashloader) mode. Do not unplug USB during writing."
-msgstr "Когда вы нажимаете «Установить прошивку», приложение ждёт до 120 секунд контроллер в режиме SDP (или запущенный flashloader). Не отключайте USB во время записи."
+msgid "When you click Install firmware, the app waits up to 120 seconds for the controller in SDP (or a running flashloader) mode. Do not unplug USB during writing"
+msgstr "Когда вы нажимаете «Установить прошивку», приложение ждёт до 120 секунд контроллер в режиме SDP (или запущенный flashloader). Не отключайте USB во время записи"
 
 msgid "Windows could not establish a Bluetooth settings connection"
 msgstr "Windows не удалось установить подключение к настройкам по Bluetooth"
 
-msgid "Windows should list the controller as SP Blank / SE Blank RT Family (locked) or FR Blank RT Family (unlocked) at 1FC9:0135. SDP stays active until power is removed; a USB replug alone does not exit it."
-msgstr "Windows должна показать контроллер как SP Blank / SE Blank RT Family (заблокирован) или FR Blank RT Family (разблокирован) с ID 1FC9:0135. SDP остаётся активным, пока не будет отключено питание; одно переподключение USB из него не выводит."
+msgid "Windows should list the controller as SP Blank / SE Blank RT Family (locked) or FR Blank RT Family (unlocked) at 1FC9:0135. SDP stays active until power is removed; a USB replug alone does not exit it"
+msgstr "Windows должна показать контроллер как SP Blank / SE Blank RT Family (заблокирован) или FR Blank RT Family (разблокирован) с ID 1FC9:0135. SDP остаётся активным, пока не будет отключено питание; одно переподключение USB из него не выводит"
 
-msgid "Write {}?\n\n{} This erases the selected partition, writes the image and restarts the controller. Keep the USB cable connected until installation finishes."
-msgstr "Записать {}?\n\n{} Выбранный раздел будет стёрт, образ записан, а контроллер перезапущен. Не отключайте USB-кабель до завершения установки."
+msgid "Write {}?\n\n{}. This erases the selected partition, writes the image and restarts the controller. Keep the USB cable connected until installation finishes"
+msgstr "Записать {}?\n\n{}. Выбранный раздел будет стёрт, образ записан, а контроллер перезапущен. Не отключайте USB-кабель до завершения установки"
 
 msgid "Xbox BLE identity · XUSB input · BLE settings"
 msgstr "Идентичность Xbox BLE · ввод XUSB · настройки по BLE"
@@ -768,8 +768,8 @@ msgstr "Xbox Bluetooth"
 msgid "Xbox USB detected · opening controller settings"
 msgstr "Обнаружен Xbox по USB · открытие настроек контроллера"
 
-msgid "Xbox USB input is available. Connect Bluetooth to change profiles or settings."
-msgstr "Ввод Xbox по USB доступен. Подключите Bluetooth, чтобы менять профили или настройки."
+msgid "Xbox USB input is available. Connect Bluetooth to change profiles or settings"
+msgstr "Ввод Xbox по USB доступен. Подключите Bluetooth, чтобы менять профили или настройки"
 
 msgid "Xbox USB · settings unavailable"
 msgstr "Xbox по USB · настройки недоступны"
@@ -954,8 +954,8 @@ msgstr "использование: ble-set-profile <0..4>"
 msgid "usage: set-profile <0..4>"
 msgstr "использование: set-profile <0..4>"
 
-msgid "{}\nCenter estimates include the sampled motion. Release sticks to check drift."
-msgstr "{}\nОценки центра учитывают движение во время выборки. Отпустите стики, чтобы проверить дрейф."
+msgid "{}\nCenter estimates include the sampled motion. Release sticks to check drift"
+msgstr "{}\nОценки центра учитывают движение во время выборки. Отпустите стики, чтобы проверить дрейф"
 
 msgid "{}\nNot installable: {}"
 msgstr "{}\nНельзя установить: {}"
@@ -993,8 +993,8 @@ msgstr "{} · {} · ревизия HID {}{}"
 msgid "{} → {} (slot {}, {})"
 msgstr "{} → {} (слот {}, {})"
 
-msgid "{}. Hollow dot is the controller. Solid dot is the preview. The outline shows the movement range."
-msgstr "{}. Пустая точка — контроллер. Сплошная точка — предпросмотр. Контур показывает диапазон движения."
+msgid "{}. Hollow dot is the controller. Solid dot is the preview. The outline shows the movement range"
+msgstr "{}. Пустая точка — контроллер. Сплошная точка — предпросмотр. Контур показывает диапазон движения"
 
 msgid "{}: {}"
 msgstr "{}: {}"
@@ -1038,17 +1038,17 @@ msgstr "Сборка {} · {} · {}"
 msgid "Waiting for the controller in update mode…"
 msgstr "Ожидание контроллера в режиме обновления…"
 
-msgid "Update mode: unlocked controller (FR Blank)."
-msgstr "Режим обновления: контроллер разблокирован (FR Blank)."
+msgid "Update mode: unlocked controller (FR Blank)"
+msgstr "Режим обновления: контроллер разблокирован (FR Blank)"
 
-msgid "Update mode: locked controller, official image · no unlock needed."
-msgstr "Режим обновления: контроллер заблокирован, официальный образ · разблокировка не нужна."
+msgid "Update mode: locked controller, official image · no unlock needed"
+msgstr "Режим обновления: контроллер заблокирован, официальный образ · разблокировка не нужна"
 
 msgid "Loading the flashloader…"
 msgstr "Загрузка флэшлоадера…"
 
-msgid "Flashloader ready."
-msgstr "Флэшлоадер готов."
+msgid "Flashloader ready"
+msgstr "Флэшлоадер готов"
 
 msgid "Target {} at {} · {} bytes"
 msgstr "Цель: {} по адресу {} · {} байт"
@@ -1071,14 +1071,14 @@ msgstr "Записано {} из {} байт"
 msgid "Restarting the controller…"
 msgstr "Перезапуск контроллера…"
 
-msgid "The controller did not enter update mode. Keep it connected over USB and retry."
-msgstr "Контроллер не перешёл в режим обновления. Оставьте его подключённым по USB и повторите."
+msgid "The controller did not enter update mode. Keep it connected over USB and retry"
+msgstr "Контроллер не перешёл в режим обновления. Оставьте его подключённым по USB и повторите"
 
-msgid "Controller is locked (SP/SE Blank). Unsigned or custom firmware needs the one-time, permanent FIELD_RETURN eFuse unlock first."
-msgstr "Контроллер заблокирован (SP/SE Blank). Для неподписанной или своей прошивки сначала нужна одноразовая необратимая разблокировка eFuse FIELD_RETURN."
+msgid "Controller is locked (SP/SE Blank). Unsigned or custom firmware needs the one-time, permanent FIELD_RETURN eFuse unlock first"
+msgstr "Контроллер заблокирован (SP/SE Blank). Для неподписанной или своей прошивки сначала нужна одноразовая необратимая разблокировка eFuse FIELD_RETURN"
 
-msgid "The flashloader did not appear after loading it."
-msgstr "Флэшлоадер не появился после загрузки."
+msgid "The flashloader did not appear after loading it"
+msgstr "Флэшлоадер не появился после загрузки"
 
 msgid "Undo changes"
 msgstr "Отменить правки"
@@ -1092,8 +1092,8 @@ msgstr "Сбросить тюнинг?"
 msgid "Reset tuning"
 msgstr "Сбросить тюнинг"
 
-msgid "Every tuning value and button mapping returns to its default. Nothing is saved to the controller until you save."
-msgstr "Все значения и раскладка кнопок вернутся к стандартным. Пока вы не сохраните, контроллер не изменится."
+msgid "Every tuning value and button mapping returns to its default. Nothing is saved to the controller until you save"
+msgstr "Все значения и раскладка кнопок вернутся к стандартным. Пока вы не сохраните, контроллер не изменится"
 
 msgid "Nothing to undo"
 msgstr "Нечего отменять"
@@ -1113,8 +1113,8 @@ msgstr "Журнал скопирован"
 msgid "Tuning"
 msgstr "Настройка"
 
-msgid "No settings connection (for example Xbox over USB on Windows)? Change the mode on the controller itself: tap Assistant, then hold it 3 s. See Controller gestures below."
-msgstr "Нет связи с настройками (например, Xbox по USB в Windows)? Смените режим на самом контроллере: нажмите Assistant, затем удерживайте его 3 с. Подробнее — в «Жестах контроллера» ниже."
+msgid "No settings connection (for example Xbox over USB on Windows)? Change the mode on the controller itself: tap Assistant, then hold it 3 s. See Controller gestures below"
+msgstr "Нет связи с настройками (например, Xbox по USB в Windows)? Смените режим на самом контроллере: нажмите Assistant, затем удерживайте его 3 с. Подробнее — в «Жестах контроллера» ниже"
 
 msgid "Controller options"
 msgstr "Параметры контроллера"
@@ -1122,17 +1122,17 @@ msgstr "Параметры контроллера"
 msgid "Low battery warning"
 msgstr "Предупреждение о разряде"
 
-msgid "Short vibrations and amber flashes at 15% and 5%."
-msgstr "Короткая вибрация и жёлтые вспышки при 15% и 5%."
+msgid "Short vibrations and amber flashes at 15% and 5%"
+msgstr "Короткая вибрация и жёлтые вспышки при 15% и 5%"
 
 msgid "Debug mode"
 msgstr "Режим отладки"
 
-msgid "A USB serial console (COM port) with logs is active. Turn off for everyday play."
-msgstr "Активна USB-консоль (COM-порт) с логами. Для обычной игры выключите."
+msgid "A USB serial console (COM port) with logs is active. Turn off for everyday play"
+msgstr "Активна USB-консоль (COM-порт) с логами. Для обычной игры выключите"
 
-msgid "Adds a USB serial console with logs for troubleshooting. The controller reconnects when you switch it."
-msgstr "Добавляет USB-консоль с логами для диагностики. При переключении контроллер переподключится."
+msgid "Adds a USB serial console with logs for troubleshooting. The controller reconnects when you switch it"
+msgstr "Добавляет USB-консоль с логами для диагностики. При переключении контроллер переподключится"
 
 msgid "Controller gestures"
 msgstr "Жесты контроллера"
@@ -1152,11 +1152,11 @@ msgstr "Круглая"
 msgid "Per axis"
 msgstr "По осям"
 
-msgid "Round keeps diagonals smooth; best for most games."
-msgstr "Круглая сохраняет плавные диагонали — лучше для большинства игр."
+msgid "Round keeps diagonals smooth; best for most games"
+msgstr "Круглая сохраняет плавные диагонали — лучше для большинства игр"
 
-msgid "Per axis makes straight lines easier to hold, at the cost of diagonals."
-msgstr "По осям проще держать прямые направления, но страдают диагонали."
+msgid "Per axis makes straight lines easier to hold, at the cost of diagonals"
+msgstr "По осям проще держать прямые направления, но страдают диагонали"
 
 msgid "Left stick deadzone"
 msgstr "Мёртвая зона левого стика"
@@ -1173,14 +1173,14 @@ msgstr "Кривая правого стика"
 msgid "Edge zone"
 msgstr "Зона края"
 
-msgid "Full deflection is reached this much before the physical edge."
-msgstr "Полное отклонение достигается на столько раньше физического края."
+msgid "Full deflection is reached this much before the physical edge"
+msgstr "Полное отклонение достигается на столько раньше физического края"
 
 msgid "Anti-deadzone"
 msgstr "Анти-мёртвая зона"
 
-msgid "Skips a game's own deadzone so small movements register."
-msgstr "Перекрывает мёртвую зону игры, чтобы засчитывались малые движения."
+msgid "Skips a game's own deadzone so small movements register"
+msgstr "Перекрывает мёртвую зону игры, чтобы засчитывались малые движения"
 
 msgid "Invert and swap"
 msgstr "Инверсия и обмен"
@@ -1203,20 +1203,20 @@ msgstr "Поменять стики"
 msgid "Trigger start"
 msgstr "Начало курка"
 
-msgid "Pull ignored before the trigger starts to register."
-msgstr "Сколько хода игнорируется, прежде чем курок начнёт срабатывать."
+msgid "Pull ignored before the trigger starts to register"
+msgstr "Сколько хода игнорируется, прежде чем курок начнёт срабатывать"
 
 msgid "Trigger full press"
 msgstr "Полное нажатие курка"
 
-msgid "Lower it for a hair trigger: full output before the end of travel."
-msgstr "Уменьшите для «чуткого» курка: полный сигнал раньше конца хода."
+msgid "Lower it for a hair trigger: full output before the end of travel"
+msgstr "Уменьшите для «чуткого» курка: полный сигнал раньше конца хода"
 
 msgid "Click point"
 msgstr "Точка срабатывания"
 
-msgid "Where LT and RT count as pressed for games that read them as buttons."
-msgstr "Где LT и RT считаются нажатыми для игр, читающих их как кнопки."
+msgid "Where LT and RT count as pressed for games that read them as buttons"
+msgstr "Где LT и RT считаются нажатыми для игр, читающих их как кнопки"
 
 msgid "{} sends"
 msgstr "{} отправляет"
@@ -1230,14 +1230,14 @@ msgstr "Сбросить"
 msgid "Tuning · {}"
 msgstr "Настройка · {}"
 
-msgid "Connect the controller in the Controller tab to change its settings."
-msgstr "Подключите контроллер на вкладке «Контроллер», чтобы менять настройки."
+msgid "Connect the controller in the Controller tab to change its settings"
+msgstr "Подключите контроллер на вкладке «Контроллер», чтобы менять настройки"
 
-msgid "This firmware has no tuning. Install the latest firmware from the Firmware tab."
-msgstr "В этой прошивке нет настроек. Установите свежую прошивку на вкладке «Прошивка»."
+msgid "This firmware has no tuning. Install the latest firmware from the Firmware tab"
+msgstr "В этой прошивке нет настроек. Установите свежую прошивку на вкладке «Прошивка»"
 
-msgid "Each mode keeps its own settings. Changes apply at once; Save keeps them after power off."
-msgstr "У каждого режима свои настройки. Изменения применяются сразу; «Сохранить» оставляет их после выключения."
+msgid "Each mode keeps its own settings. Changes apply at once; Save keeps them after power off"
+msgstr "У каждого режима свои настройки. Изменения применяются сразу; «Сохранить» оставляет их после выключения"
 
 msgid "Save"
 msgstr "Сохранить"
@@ -1260,14 +1260,14 @@ msgstr "Скопировать эти настройки в другой реж�
 msgid "Copy to…"
 msgstr "Выбрать режим…"
 
-msgid "Share this code or keep it as a backup. Import it on any controller to get the same settings."
-msgstr "Поделитесь кодом или сохраните как резервную копию. Импорт на любом контроллере даст те же настройки."
+msgid "Share this code or keep it as a backup. Import it on any controller to get the same settings"
+msgstr "Поделитесь кодом или сохраните как резервную копию. Импорт на любом контроллере даст те же настройки"
 
-msgid "That code is not valid. Paste the whole code, starting with STADIA1-."
-msgstr "Код неверный. Вставьте код целиком, начиная с STADIA1-."
+msgid "That code is not valid. Paste the whole code, starting with STADIA1-"
+msgstr "Код неверный. Вставьте код целиком, начиная с STADIA1-"
 
-msgid "Paste a settings code. It replaces this mode's settings except light brightness."
-msgstr "Вставьте код настроек. Он заменит настройки этого режима, кроме яркости индикатора."
+msgid "Paste a settings code. It replaces this mode's settings except light brightness"
+msgstr "Вставьте код настроек. Он заменит настройки этого режима, кроме яркости индикатора"
 
 msgid "Settings code"
 msgstr "Код настроек"
@@ -1284,8 +1284,8 @@ msgstr "Вставить"
 msgid "Apply"
 msgstr "Применить"
 
-msgid "Per-stick settings, click point, turbo, import and copy need the latest firmware."
-msgstr "Раздельные стики, точка срабатывания, турбо, импорт и копирование требуют свежей прошивки."
+msgid "Per-stick settings, click point, turbo, import and copy need the latest firmware"
+msgstr "Раздельные стики, точка срабатывания, турбо, импорт и копирование требуют свежей прошивки"
 
 msgid "Sticks"
 msgstr "Стики"
@@ -1293,8 +1293,8 @@ msgstr "Стики"
 msgid "Calibration"
 msgstr "Калибровка"
 
-msgid "Center: let go of both sticks, then press Center. Range: press Start, roll both sticks around their edges a few times, then Finish. Save to keep the result."
-msgstr "Центр: отпустите оба стика и нажмите «Центр». Диапазон: нажмите «Старт», несколько раз прокрутите оба стика по краю, затем «Готово». Сохраните результат."
+msgid "Center: let go of both sticks, then press Center. Range: press Start, roll both sticks around their edges a few times, then Finish. Save to keep the result"
+msgstr "Центр: отпустите оба стика и нажмите «Центр». Диапазон: нажмите «Старт», несколько раз прокрутите оба стика по краю, затем «Готово». Сохраните результат"
 
 msgid "Center"
 msgstr "Центр"
@@ -1326,8 +1326,8 @@ msgstr "Кнопки"
 msgid "Names follow the {} mode"
 msgstr "Названия как в режиме {}"
 
-msgid "Pick what each Stadia button sends. Two buttons may send the same output. Controller gestures (Assistant, Stadia chords) keep working."
-msgstr "Выберите, что отправляет каждая кнопка Stadia. Две кнопки могут отправлять одно и то же. Жесты контроллера (Assistant, сочетания со Stadia) продолжают работать."
+msgid "Pick what each Stadia button sends. Two buttons may send the same output. Controller gestures (Assistant, Stadia chords) keep working"
+msgstr "Выберите, что отправляет каждая кнопка Stadia. Две кнопки могут отправлять одно и то же. Жесты контроллера (Assistant, сочетания со Stadia) продолжают работать"
 
 msgid "Swap A / B"
 msgstr "Поменять A / B"
@@ -1341,8 +1341,8 @@ msgstr "Сбросить кнопки"
 msgid "Turbo"
 msgstr "Турбо"
 
-msgid "Held turbo buttons repeat on their own. Chosen by output, so a remapped button keeps its turbo."
-msgstr "Удерживаемые турбо-кнопки повторяются сами. Выбор по выходу, поэтому переназначенная кнопка сохраняет турбо."
+msgid "Held turbo buttons repeat on their own. Chosen by output, so a remapped button keeps its turbo"
+msgstr "Удерживаемые турбо-кнопки повторяются сами. Выбор по выходу, поэтому переназначенная кнопка сохраняет турбо"
 
 msgid "Turbo speed"
 msgstr "Скорость турбо"
@@ -1356,8 +1356,8 @@ msgstr "Индикатор, вибрация и сон"
 msgid "Light brightness"
 msgstr "Яркость индикатора"
 
-msgid "Shared by all modes. Also Assistant + D-pad up/down on the controller."
-msgstr "Общая для всех режимов. Также Assistant + крестовина вверх/вниз на контроллере."
+msgid "Shared by all modes. Also Assistant + D-pad up/down on the controller"
+msgstr "Общая для всех режимов. Также Assistant + крестовина вверх/вниз на контроллере"
 
 msgid "Vibration strength"
 msgstr "Сила вибрации"
@@ -1371,8 +1371,8 @@ msgstr "Проверить правый мотор"
 msgid "Sleep when not connected"
 msgstr "Сон без подключения"
 
-msgid "0 never sleeps."
-msgstr "0 — не засыпать."
+msgid "0 never sleeps"
+msgstr "0 — не засыпать"
 
 msgid " min"
 msgstr " мин"
@@ -1380,8 +1380,8 @@ msgstr " мин"
 msgid "Sleep when idle while connected"
 msgstr "Сон при бездействии с подключением"
 
-msgid "No buttons or sticks touched for this long. 0 never sleeps."
-msgstr "Столько времени без нажатий и движения стиков. 0 — не засыпать."
+msgid "No buttons or sticks touched for this long. 0 never sleeps"
+msgstr "Столько времени без нажатий и движения стиков. 0 — не засыпать"
 
 msgid "Menu"
 msgstr "Menu"
@@ -1482,8 +1482,8 @@ msgstr "В режимах Stadia отправляет Assistant; в других
 msgid "D-pad right + B"
 msgstr "Крестовина вправо + B"
 
-msgid "Hold Options while plugging in USB, then hold Options + Assistant + A + Y about 1 s. The light stays off; the update tool finds the controller."
-msgstr "Удерживая Options, подключите USB, затем зажмите Options + Assistant + A + Y примерно на 1 с. Индикатор не горит; программа обновления найдёт контроллер."
+msgid "Hold Options while plugging in USB, then hold Options + Assistant + A + Y about 1 s. The light stays off; the update tool finds the controller"
+msgstr "Удерживая Options, подключите USB, затем зажмите Options + Assistant + A + Y примерно на 1 с. Индикатор не горит; программа обновления найдёт контроллер"
 
 msgid "Stick range"
 msgstr "Диапазон стиков"
@@ -1526,3 +1526,24 @@ msgstr "Режим отладки выключен · контроллер пе�
 
 msgid "Copied to {} · Save to keep it"
 msgstr "Скопировано в {} · сохраните, чтобы оставить"
+
+msgid "Windows Bluetooth request could not be opened"
+msgstr "Не удалось открыть запрос доступа к Bluetooth в Windows"
+
+msgid "Bluetooth permission request timed out"
+msgstr "Время ожидания разрешения на Bluetooth истекло"
+
+msgid "Bluetooth access was denied. Allow it in Windows Bluetooth settings and retry"
+msgstr "Доступ к Bluetooth отклонён. Разрешите его в настройках Bluetooth Windows и повторите попытку"
+
+msgid "Windows blocked Bluetooth access. Check the Bluetooth and device privacy settings"
+msgstr "Windows заблокировала доступ к Bluetooth. Проверьте настройки Bluetooth и конфиденциальности устройств"
+
+msgid "Windows could not determine Bluetooth access"
+msgstr "Windows не удалось определить статус доступа к Bluetooth"
+
+msgid "USB access was denied. Check system permissions for the controller"
+msgstr "Доступ к USB отклонён. Проверьте системные разрешения для контроллера"
+
+msgid "Bluetooth access was denied. Check system Bluetooth permissions and retry"
+msgstr "Доступ к Bluetooth отклонён. Проверьте системные разрешения Bluetooth и повторите попытку"

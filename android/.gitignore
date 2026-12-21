@@ -1,5 +1,6 @@
 # Gradle output and local SDK configuration
 /.gradle/
+/.kotlin/
 /build/
 /local.properties
 /app/build/

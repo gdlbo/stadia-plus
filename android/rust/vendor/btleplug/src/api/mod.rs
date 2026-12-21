@@ -16,10 +16,7 @@
 //! on any given platform. These implementations are in the [`platform`](crate::platform) module.
 //!
 //! You will may want to import both the traits and their implementations, like:
-//! ```
-//! use btleplug::api::{Central, Manager as _, Peripheral as _};
-//! use btleplug::platform::{Adapter, Manager, Peripheral};
-//! ```
+#![doc = include_str!("../../tests/doc/api_imports.md")]
 
 pub(crate) mod bdaddr;
 pub mod bleuuid;
@@ -383,20 +380,7 @@ pub trait Central: Send + Sync + Clone {
 /// the system. You can obtain an instance from [`platform::Manager::new()`](crate::platform::Manager::new).
 ///
 /// ## Usage
-/// ```
-/// use btleplug::api::Manager as _;
-/// use btleplug::platform::Manager;
-/// # use std::error::Error;
-///
-/// # async fn example() -> Result<(), Box<dyn Error>> {
-/// let manager = Manager::new().await?;
-/// let adapter_list = manager.adapters().await?;
-/// if adapter_list.is_empty() {
-///    eprintln!("No Bluetooth adapters");
-/// }
-/// # Ok(())
-/// # }
-/// ```
+#[doc = include_str!("../../tests/doc/manager.md")]
 #[async_trait]
 pub trait Manager {
     /// The concrete type of the [`Central`] implementation.

@@ -13,6 +13,8 @@ use windows::Devices::Bluetooth::GenericAttributeProfile::{
     GattCharacteristic, GattClientCharacteristicConfigurationDescriptorValue as Cccd,
     GattCommunicationStatus, GattSession, GattSessionStatus, GattValueChangedEventArgs,
 };
+#[cfg(feature = "gui")]
+use windows::Devices::Enumeration::DeviceAccessStatus;
 use windows::Devices::Enumeration::DeviceInformation;
 use windows::Foundation::TypedEventHandler;
 use windows::Storage::Streams::{DataReader, DataWriter};
@@ -30,6 +32,8 @@ pub enum OpenPairedError {
     NotFound(String),
     /// A paired controller exists, but its settings link is unavailable.
     Unavailable(String),
+    #[cfg(feature = "gui")]
+    AccessDenied(&'static str),
 }
 
 impl From<String> for OpenPairedError {
@@ -40,9 +44,11 @@ impl From<String> for OpenPairedError {
 }
 
 impl OpenPairedError {
-    pub fn message(&self) -> &str {
+    pub fn message(&self) -> String {
         match self {
-            Self::NotFound(message) | Self::Unavailable(message) => message,
+            Self::NotFound(message) | Self::Unavailable(message) => message.clone(),
+            #[cfg(feature = "gui")]
+            Self::AccessDenied(msgid) => t(msgid),
         }
     }
 }
@@ -76,9 +82,14 @@ impl WinRtController {
                 continue;
             }
             let id = info.Id().map_err(win_error)?;
-            match Self::open_id(&id, name.clone()) {
-                Ok(controller) => return Ok(controller),
-                Err(error) => errors.push(format!("{name}: {error}")),
+            match request_device(id) {
+                Ok(device) => match Self::open_device(device, name.clone()) {
+                    Ok(controller) => return Ok(controller),
+                    Err(error) => errors.push(format!("{name}: {error}")),
+                },
+                #[cfg(feature = "gui")]
+                Err(error @ OpenPairedError::AccessDenied(_)) => return Err(error),
+                Err(error) => errors.push(format!("{name}: {}", error.message())),
             }
         }
 
@@ -94,9 +105,7 @@ impl WinRtController {
         }
     }
 
-    fn open_id(id: &windows::core::HSTRING, name: String) -> Result<Self, String> {
-        let operation = BluetoothLEDevice::FromIdAsync(id).map_err(win_error)?;
-        let device = wait(operation).map_err(win_error)?;
+    fn open_device(device: BluetoothLEDevice, name: String) -> Result<Self, String> {
         let operation = device
             .GetGattServicesForUuidAsync(CONFIG_SERVICE)
             .map_err(win_error)?;
@@ -141,8 +150,8 @@ impl WinRtController {
             }
         }
         let rx = rx.ok_or_else(|| t("Controller settings write characteristic is missing"))?;
-        let tx = tx
-            .ok_or_else(|| t("Controller settings notification characteristic is missing"))?;
+        let tx =
+            tx.ok_or_else(|| t("Controller settings notification characteristic is missing"))?;
 
         let (notification_tx, notification_rx) = mpsc::channel();
         let handler = TypedEventHandler::<GattCharacteristic, GattValueChangedEventArgs>::new(
@@ -256,6 +265,76 @@ impl WinRtController {
         response.checked_payload()?;
         BuildInfo::parse(&response.payload).ok_or_else(|| t("invalid BUILD reply"))
     }
+}
+
+#[cfg(feature = "gui")]
+fn request_device(id: windows::core::HSTRING) -> Result<BluetoothLEDevice, OpenPairedError> {
+    let (sender, result) = mpsc::sync_channel(1);
+    // FromIdAsync can show consent. Start and await it on the Slint UI thread
+    // while the connection worker waits without blocking the window.
+    slint::invoke_from_event_loop(move || {
+        let _ = slint::spawn_local(async move {
+            let _ = sender.send(request_device_on_ui(&id).await);
+        });
+    })
+    .map_err(|_| {
+        OpenPairedError::Unavailable(t("Windows Bluetooth request could not be opened"))
+    })?;
+    result
+        .recv_timeout(Duration::from_secs(120))
+        .map_err(|error| {
+            OpenPairedError::Unavailable(t(match error {
+                mpsc::RecvTimeoutError::Timeout => "Bluetooth permission request timed out",
+                mpsc::RecvTimeoutError::Disconnected => {
+                    "Windows Bluetooth request could not be opened"
+                }
+            }))
+        })?
+}
+
+#[cfg(feature = "gui")]
+async fn request_device_on_ui(
+    id: &windows::core::HSTRING,
+) -> Result<BluetoothLEDevice, OpenPairedError> {
+    let device = BluetoothLEDevice::FromIdAsync(id)
+        .map_err(access_error)?
+        .await
+        .map_err(access_error)?;
+    let operation = match device.RequestAccessAsync() {
+        Ok(operation) => operation,
+        // Windows versions without RequestAccessAsync already use the FromIdAsync consent flow.
+        Err(error) if error.code().0 as u32 == 0x8000_4002 => return Ok(device),
+        Err(error) => return Err(access_error(error)),
+    };
+    match operation.await.map_err(access_error)? {
+        DeviceAccessStatus::Allowed => Ok(device),
+        DeviceAccessStatus::DeniedByUser => Err(OpenPairedError::AccessDenied(
+            "Bluetooth access was denied. Allow it in Windows Bluetooth settings and retry",
+        )),
+        DeviceAccessStatus::DeniedBySystem => Err(OpenPairedError::AccessDenied(
+            "Windows blocked Bluetooth access. Check the Bluetooth and device privacy settings",
+        )),
+        _ => Err(OpenPairedError::Unavailable(t(
+            "Windows could not determine Bluetooth access",
+        ))),
+    }
+}
+
+#[cfg(feature = "gui")]
+fn access_error(error: windows::core::Error) -> OpenPairedError {
+    if error.code().0 as u32 == 0x8007_0005 {
+        OpenPairedError::AccessDenied(
+            "Windows blocked Bluetooth access. Check the Bluetooth and device privacy settings",
+        )
+    } else {
+        OpenPairedError::Unavailable(error.to_string())
+    }
+}
+
+#[cfg(not(feature = "gui"))]
+fn request_device(id: windows::core::HSTRING) -> Result<BluetoothLEDevice, OpenPairedError> {
+    let operation = BluetoothLEDevice::FromIdAsync(&id).map_err(win_error)?;
+    wait(operation).map_err(|error| OpenPairedError::Unavailable(error.to_string()))
 }
 
 impl Drop for WinRtController {

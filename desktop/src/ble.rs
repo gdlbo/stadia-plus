@@ -86,7 +86,7 @@ pub fn config_targets() -> Result<Vec<ConfigTarget>, String> {
 }
 
 fn matching_peripherals(central: &btleplug::platform::Adapter) -> Result<Vec<Peripheral>, String> {
-    block_on(central.start_scan(ScanFilter::default())).map_err(|e| format!("scan: {e}"))?;
+    block_on(central.start_scan(ScanFilter::default())).map_err(|e| access_error("scan", e))?;
     let mut found = Vec::new();
     for _ in 0..60 {
         std::thread::sleep(Duration::from_millis(250));
@@ -119,6 +119,15 @@ fn matching_peripherals(central: &btleplug::platform::Adapter) -> Result<Vec<Per
     Ok(found.into_iter().map(|(p, _, _)| p).collect())
 }
 
+fn access_error(operation: &str, error: btleplug::Error) -> String {
+    match error {
+        btleplug::Error::PermissionDenied => {
+            t("Bluetooth access was denied. Check system Bluetooth permissions and retry")
+        }
+        _ => format!("{operation}: {error}"),
+    }
+}
+
 pub fn scan_list() -> Result<Vec<String>, String> {
     let manager = block_on(Manager::new()).map_err(|e| format!("ble manager: {e}"))?;
     let adapters = block_on(manager.adapters()).map_err(|e| format!("ble adapters: {e}"))?;
@@ -128,7 +137,7 @@ pub fn scan_list() -> Result<Vec<String>, String> {
     let mut out = Vec::new();
     for (adapter_index, central) in adapters.iter().enumerate() {
         block_on(central.start_scan(ScanFilter::default()))
-            .map_err(|e| format!("scan adapter {adapter_index}: {e}"))?;
+            .map_err(|e| access_error(&format!("scan adapter {adapter_index}"), e))?;
     }
     std::thread::sleep(Duration::from_secs(5));
     for (adapter_index, central) in adapters.iter().enumerate() {
@@ -187,9 +196,9 @@ impl BleController {
     pub fn open_target(target: &ConfigTarget) -> Result<Self, String> {
         let peripheral = target.peripheral.clone();
         if !block_on(peripheral.is_connected()).unwrap_or(false) {
-            block_on(peripheral.connect()).map_err(|e| format!("connect: {e}"))?;
+            block_on(peripheral.connect()).map_err(|e| access_error("connect", e))?;
         }
-        block_on(peripheral.discover_services()).map_err(|e| format!("discover: {e}"))?;
+        block_on(peripheral.discover_services()).map_err(|e| access_error("discover", e))?;
         let chars = peripheral.characteristics();
         let rx = chars
             .iter()

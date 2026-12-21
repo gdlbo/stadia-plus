@@ -59,18 +59,6 @@ pub fn init() {
     LANGUAGE.store(EN, Ordering::Relaxed);
 }
 
-/// Serialize tests that depend on the process-global language: they run
-/// in parallel by default and would otherwise flip each other's strings.
-/// The guard resets to English so language-sensitive assertions elsewhere
-/// see the source strings.
-#[doc(hidden)]
-pub fn test_language_guard() -> std::sync::MutexGuard<'static, ()> {
-    static LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
-    let guard = LOCK.lock().unwrap_or_else(|e| e.into_inner());
-    set_language("en");
-    guard
-}
-
 /// Switch the language by code (`"ru"`, `"ru_RU"`, `"en"`, ...). Unknown
 /// codes fall back to English.
 pub fn set_language(code: &str) {
@@ -101,7 +89,8 @@ pub fn t(msgid: &str) -> String {
     if LANGUAGE.load(Ordering::Relaxed) != RU {
         return msgid.to_owned();
     }
-    let catalog = RU_CATALOG.get_or_init(|| parse_po(RU_CATALOG_PO.get().copied().unwrap_or_default()));
+    let catalog =
+        RU_CATALOG.get_or_init(|| parse_po(RU_CATALOG_PO.get().copied().unwrap_or_default()));
     catalog
         .get(msgid)
         .filter(|translation| !translation.is_empty())
@@ -240,86 +229,5 @@ fn parse_po_string(literal: &str) -> String {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn parse_po_reads_simple_and_multiline_entries() {
-        let po = "\
-# comment
-msgid \"\"
-msgstr \"Content-Type: text/plain; charset=UTF-8\\n\"
-
-msgid \"Connected\"
-msgstr \"Подключено\"
-
-msgid \"First line\\n\"
-\"second line\"
-msgstr \"Первая строка\\n\"
-\"вторая строка\"
-
-msgid \"Quote \\\" and tab\\t here\"
-msgstr \"Кавычка \\\" и табуляция\\t здесь\"
-";
-        let catalog = parse_po(po);
-        assert_eq!(catalog.len(), 3);
-        assert_eq!(catalog["Connected"], "Подключено");
-        assert_eq!(
-            catalog["First line\nsecond line"],
-            "Первая строка\nвторая строка"
-        );
-        assert_eq!(
-            catalog["Quote \" and tab\t here"],
-            "Кавычка \" и табуляция\t здесь"
-        );
-    }
-
-    #[test]
-    fn parse_po_skips_untranslated_plural_and_obsolete_entries() {
-        let po = "\
-msgid \"Untranslated\"
-msgstr \"\"
-
-msgid \"One thing\"
-msgid_plural \"Many things\"
-msgstr[0] \"Одна вещь\"
-msgstr[1] \"Много вещей\"
-
-#~ msgid \"Old string\"
-#~ msgstr \"Старая строка\"
-
-msgid \"Kept\"
-msgstr \"Сохранено\"
-";
-        let catalog = parse_po(po);
-        assert_eq!(catalog.len(), 1);
-        assert_eq!(catalog["Kept"], "Сохранено");
-    }
-
-    #[test]
-    fn tf_substitutes_placeholders_in_order() {
-        let _guard = test_language_guard();
-        assert_eq!(tf("Profile {} of {}", &[&2, &5]), "Profile 2 of 5");
-        assert_eq!(tf("No placeholders", &[&1]), "No placeholders");
-        // Missing arguments leave the placeholder visible instead of panicking.
-        assert_eq!(tf("{} and {}", &[&"only"]), "only and {}");
-        // Substituted values are not rescanned for placeholders.
-        assert_eq!(tf("Value: {}", &[&"{}"]), "Value: {}");
-    }
-
-    #[test]
-    fn unknown_messages_fall_back_to_the_msgid() {
-        let _guard = test_language_guard();
-        set_language("ru");
-        assert_eq!(language(), "ru");
-        assert_eq!(language_index(), 1);
-        assert_eq!(
-            t("This string is not in the catalog"),
-            "This string is not in the catalog"
-        );
-        set_language("en_US.UTF-8");
-        assert_eq!(language(), "en");
-        assert_eq!(language_index(), 0);
-        assert_eq!(t("Connected"), "Connected");
-    }
-}
+#[path = "../tests/unit/i18n.rs"]
+mod tests;

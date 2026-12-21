@@ -15,13 +15,13 @@ export component M3Dialog inherits Rectangle {
     accessible-role: region;
     accessible-label: root.heading;
     accessible-description: root.detail;
+    forward-focus: cancel;
 
     Timer {
         running: !root.entered;
         interval: 16ms;
         triggered => {
             root.entered = true;
-            cancel.focus();
         }
     }
 
@@ -52,21 +52,35 @@ export component M3Dialog inherits Rectangle {
             background: M3Theme.surface-container-high;
             opacity: root.entered ? 1 : 0;
             y: (parent.height - self.height) / 2 + (root.entered ? 0px : 12px);
-            animate opacity { duration: M3Motion.standard; easing: ease-out; }
+            animate opacity {
+                duration: M3Motion.standard;
+                easing: ease-out;
+            }
 
             dialog-content := VerticalLayout {
                 padding: 24px;
                 spacing: 12px;
-                M3Title { text: root.heading; horizontal-alignment: center; }
-                M3Body { text: root.detail; wrap: word-wrap; }
+
+                M3Title {
+                    text: root.heading;
+                    horizontal-alignment: center;
+                }
+
+                M3Body {
+                    text: root.detail;
+                    wrap: word-wrap;
+                }
+
                 HorizontalLayout {
                     alignment: end;
                     spacing: 8px;
+
                     cancel := M3Button {
                         label: @tr("Cancel");
                         variant: ButtonVariant.text;
                         clicked => { root.cancelled(); }
                     }
+
                     confirm := M3Button {
                         label: root.confirm-label;
                         variant: ButtonVariant.danger;

@@ -82,8 +82,7 @@ impl Default for PadState {
 
 impl PadState {
     pub fn same_inputs(&self, other: &Self) -> bool {
-        let axes_equal = [self.lx, self.ly, self.rx, self.ry, self.lt, self.rt]
-            .map(f32::to_bits)
+        let axes_equal = [self.lx, self.ly, self.rx, self.ry, self.lt, self.rt].map(f32::to_bits)
             == [other.lx, other.ly, other.rx, other.ry, other.lt, other.rt].map(f32::to_bits);
         let buttons_equal = [
             self.a,
@@ -323,7 +322,8 @@ pub fn transport_text(transport: &str) -> String {
 fn hid_info(info: &hidapi::DeviceInfo) -> Option<DeviceInfo> {
     if !known_vendor(info.vendor_id())
         || (info.vendor_id() == 0x18D1 && info.product_id() == 0x4EE7)
-        || (info.vendor_id() == 0x045E && matches!(info.product_id(), 0x028E | 0x5D10 | 0x0B13 | 0x0B20))
+        || (info.vendor_id() == 0x045E
+            && matches!(info.product_id(), 0x028E | 0x5D10 | 0x0B13 | 0x0B20))
         || info.usage_page() != 1
         || !matches!(info.usage(), 4 | 5)
     {
@@ -726,125 +726,5 @@ pub fn reopen_delay() -> Duration {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn stadia_idle_face_and_stick_clicks() {
-        let idle = [3u8, 8, 0, 0, 128, 128, 128, 128, 0, 0];
-        let s = decode(&idle).expect("stadia decode");
-        assert_eq!(s.kind, "Stadia");
-        assert!(s.lx.abs() < 0.01 && s.ly.abs() < 0.01);
-        assert!(!s.a && !s.b && !s.x && !s.y);
-        assert!(!s.ls && !s.rs);
-        assert_eq!(pressed_names(&s), "Pressed: —");
-
-        // A is bit 6 of the face byte; R3 is bit 7 of the first button byte.
-        let mut a = idle;
-        a[3] = 0x40;
-        let s = decode(&a).expect("stadia decode");
-        assert!(s.a);
-        assert_eq!(pressed_names(&s), "Pressed: A");
-        let idle_state = decode(&idle).unwrap();
-        assert_eq!(
-            changed_buttons(&idle_state, &s),
-            vec!["A pressed".to_string()]
-        );
-
-        let mut r3 = idle;
-        r3[2] = 0x80;
-        let s = decode(&r3).expect("stadia decode");
-        assert!(s.rs);
-        assert_eq!(pressed_names(&s), "Pressed: RS");
-
-        let mut face = idle;
-        face[3] = 0x01; // L3
-        assert!(decode(&face).unwrap().ls);
-        face[3] = 0x02;
-        assert!(decode(&face).unwrap().rb);
-        face[3] = 0x04;
-        assert!(decode(&face).unwrap().lb);
-        face[3] = 0x08;
-        assert!(decode(&face).unwrap().y);
-        face[3] = 0x10;
-        assert!(decode(&face).unwrap().x);
-        face[3] = 0x20;
-        assert!(decode(&face).unwrap().b);
-        face[3] = 0x40;
-        assert!(decode(&face).unwrap().a);
-    }
-
-    #[test]
-    fn stadia_axes_and_triggers() {
-        // LX max, LY min, RX max, RY min, LT/RT full.
-        let buf = [3u8, 8, 0, 0, 255, 0, 255, 0, 255, 255];
-        let s = decode(&buf).expect("stadia decode");
-        assert!((s.lx - 1.0).abs() < 0.01);
-        assert!((s.ly - 1.0).abs() < 0.01);
-        assert!((s.rx - 1.0).abs() < 0.01);
-        assert!((s.ry - 1.0).abs() < 0.01);
-        assert!((s.lt - 1.0).abs() < 0.01 && s.lt_digital);
-        assert!((s.rt - 1.0).abs() < 0.01 && s.rt_digital);
-    }
-
-    #[test]
-    fn switch_centered_sticks_and_face_layout() {
-        // ID 0x30, timer, 0x81, buttons, shared, left, sticks (12-bit centers).
-        let buf = [
-            0x30u8, 0, 0x81, 0x08, 0, 0, 0x00, 0x08, 0x80, 0x00, 0x08, 0x80,
-        ];
-        let s = decode(&buf).expect("switch decode");
-        assert_eq!(s.kind, "Switch");
-        // Switch X is the top button -> Stadia Y position.
-        assert!(s.y && !s.a);
-        assert!(s.lx.abs() < 0.01 && s.ly.abs() < 0.01);
-        assert!(s.rx.abs() < 0.01 && s.ry.abs() < 0.01);
-
-        // Switch B (bottom) -> A position, A (right) -> B, Y (left) -> X.
-        let mut b = buf;
-        b[3] = 0x02;
-        assert!(decode(&b).unwrap().a);
-        b[3] = 0x04;
-        assert!(decode(&b).unwrap().b);
-        b[3] = 0x01;
-        assert!(decode(&b).unwrap().x);
-        b[3] = 0x00;
-        b[5] = 0x02; // left byte up bit
-        assert!(decode(&b).unwrap().up);
-    }
-
-    #[cfg(windows)]
-    #[test]
-    fn xinput_start_and_back_bits() {
-        let mut g: xinput_ffi::Gamepad = unsafe { std::mem::zeroed() };
-        g.buttons = 0x0010; // XINPUT_GAMEPAD_START
-        let s = xinput_gamepad_to_pad(0, 1, &g);
-        assert!(s.start && !s.back);
-        assert_eq!(pressed_names(&s), "Pressed: Start");
-        g.buttons = 0x0020; // XINPUT_GAMEPAD_BACK
-        let s = xinput_gamepad_to_pad(0, 1, &g);
-        assert!(s.back && !s.start);
-        assert_eq!(pressed_names(&s), "Pressed: Back");
-    }
-
-    #[test]
-    fn dualsense_idle_and_face() {
-        // ID, LX/LY/RX/RY, LT/RT, seq, face(hat center), shoulders, b2, b3.
-        let idle = [1u8, 128, 128, 128, 128, 0, 0, 0x89, 0x08, 0, 0, 0];
-        let s = decode(&idle).expect("ds decode");
-        assert_eq!(s.kind, "DualSense");
-        assert!(!s.a && !s.up);
-        let mut x = idle;
-        x[8] = 0x08 | 0x10; // hat center + square/X
-        let s = decode(&x).expect("ds decode");
-        assert!(s.x);
-        assert_eq!(pressed_names(&s), "Pressed: X");
-
-        let mut trig = idle;
-        trig[5] = 255; // LT
-        trig[6] = 128; // RT
-        let s = decode(&trig).expect("ds decode");
-        assert!((s.lt - 1.0).abs() < 0.01 && s.lt_digital);
-        assert!(s.rt > 0.4 && s.rt < 0.6 && s.rt_digital);
-    }
-}
+#[path = "../tests/unit/gamepad.rs"]
+mod tests;

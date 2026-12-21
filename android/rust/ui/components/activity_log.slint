@@ -1,0 +1,344 @@
+import { ListView } from "std-widgets.slint";
+import {
+    M3Theme,
+    M3Shape,
+    M3Type,
+    M3Motion,
+    M3Headline,
+    M3Body,
+    M3Label,
+    M3Code,
+} from "../theme.slint";
+import { Icon, M3Icon } from "../../../../shared/ui/m3_icon.slint";
+import { M3Button, ButtonVariant } from "m3_button.slint";
+import { M3IconButton } from "m3_icon_button.slint";
+import { M3Segmented } from "m3_segmented.slint";
+import { M3Divider } from "m3_card.slint";
+import { M3Dialog } from "m3_dialog.slint";
+import { M3Snackbar } from "m3_snackbar.slint";
+
+export struct LogEntry { time: string, message: string, error: bool }
+export enum LogFilter { all, events, errors }
+
+component EntryRow inherits VerticalLayout {
+    in property <LogEntry> entry;
+    callback copy();
+
+    padding-left: 16px;
+    padding-right: 12px;
+    padding-top: 6px;
+    padding-bottom: 12px;
+    spacing: 4px;
+
+    HorizontalLayout {
+        spacing: 10px;
+
+        VerticalLayout {
+            width: 18px;
+            alignment: center;
+
+            M3Icon {
+                width: 18px;
+                height: 18px;
+                icon: root.entry.error ? Icon.warning : Icon.info;
+                ink: root.entry.error ? M3Theme.error : M3Theme.primary;
+            }
+        }
+
+        M3Label {
+            text: root.entry.error ? @tr("Error") : @tr("Event");
+            color: root.entry.error ? M3Theme.error : M3Theme.on-surface;
+            vertical-alignment: center;
+        }
+
+        M3Code {
+            horizontal-stretch: 1;
+            text: root.entry.time;
+            color: M3Theme.on-surface-variant;
+            vertical-alignment: center;
+        }
+
+        M3IconButton {
+            icon: Icon.copy;
+            label: @tr("Copy entry");
+            clicked => { root.copy(); }
+        }
+    }
+
+    Text {
+        text: root.entry.message;
+        color: M3Theme.on-surface;
+        font-size: M3Type.body-medium;
+        wrap: word-wrap;
+    }
+}
+
+export component ActivityLog inherits FocusScope {
+    in property <bool> open;
+    in property <Edges> insets;
+    in property <length> keyboard-top;
+    in property <int> total;
+    in property <[LogEntry]> entries;
+    in-out property <string> query;
+    in-out property <LogFilter> filter;
+    private property <bool> confirming-clear;
+    private property <bool> filtered: root.query != "" || root.filter != LogFilter.all;
+    private property <length> content-bottom: root.keyboard-top > 0px
+        ? min(root.height - root.insets.bottom, root.keyboard-top)
+        : root.height - root.insets.bottom;
+
+    callback close();
+    callback copy-entry(LogEntry);
+    callback copy-results();
+    callback share-results();
+    callback clear();
+
+    public function show-feedback(message: string, error: bool) {
+        feedback.show-message(message, error);
+    }
+
+    changed open => {
+        if (root.open) {
+            root.focus();
+            results.content-y = 0px;
+        } else {
+            root.confirming-clear = false;
+        }
+    }
+    changed query => { results.content-y = 0px; }
+    changed filter => { results.content-y = 0px; }
+
+    public function go-back() {
+        if (root.confirming-clear) {
+            root.confirming-clear = false;
+            clear-button.focus();
+        } else {
+            root.close();
+        }
+    }
+
+    y: root.open ? 0px : 24px;
+    visible: root.open || self.opacity > 0.01;
+    opacity: root.open ? 1 : 0;
+    focus-on-click: false;
+    animate opacity {
+        duration: 200ms;
+        easing: M3Motion.standard-ease;
+    }
+    animate y {
+        duration: 300ms;
+        easing: M3Motion.emphasized;
+    }
+
+    Rectangle {
+        background: M3Theme.surface;
+    }
+
+    TouchArea { }
+
+    content := VerticalLayout {
+        x: root.insets.left + (root.width - root.insets.left - root.insets.right - self.width) / 2;
+        y: root.insets.top;
+        width: min(760px, root.width - root.insets.left - root.insets.right);
+        height: max(0px, root.content-bottom - self.y);
+        padding-left: 16px;
+        padding-right: 16px;
+        spacing: 8px;
+
+        HorizontalLayout {
+            height: 56px;
+            spacing: 4px;
+            alignment: stretch;
+
+            M3IconButton {
+                icon: Icon.chevron_left;
+                label: @tr("Back");
+                clicked => { root.go-back(); }
+            }
+
+            M3Headline {
+                horizontal-stretch: 1;
+                text: @tr("Activity log");
+                font-size: content.width < 400px ? M3Type.title-medium : M3Type.headline-small;
+                overflow: elide;
+                vertical-alignment: center;
+            }
+
+            M3IconButton {
+                icon: Icon.copy;
+                label: @tr("Copy results");
+                enabled: root.entries.length > 0;
+                clicked => { root.copy-results(); }
+            }
+
+            clear-button := M3IconButton {
+                icon: Icon.trash;
+                label: @tr("Clear log");
+                enabled: root.total > 0;
+                clicked => { root.confirming-clear = true; }
+            }
+        }
+
+        Rectangle {
+            height: 52px;
+            border-radius: 26px;
+            background: M3Theme.surface-container-high;
+            border-width: search.has-focus ? 2px : 0px;
+            border-color: M3Theme.primary;
+
+            Text {
+                x: 18px;
+                width: parent.width - 36px;
+                height: parent.height;
+                text: @tr("Search log");
+                color: M3Theme.on-surface-variant;
+                font-size: M3Type.body-large;
+                vertical-alignment: center;
+                visible: root.query == "";
+            }
+
+            search := TextInput {
+                x: 18px;
+                width: parent.width - self.x - (root.query == "" ? 18px : clear-search.width + 12px);
+                height: parent.height;
+                text <=> root.query;
+                color: M3Theme.on-surface;
+                font-size: M3Type.body-large;
+                vertical-alignment: center;
+                accessible-label: @tr("Search log");
+                accepted => { root.focus(); }
+            }
+
+            clear-search := M3Button {
+                x: parent.width - self.width - 4px;
+                y: (parent.height - self.height) / 2;
+                visible: root.query != "";
+                label: @tr("Clear");
+                accessible-label: @tr("Clear search");
+                variant: ButtonVariant.text;
+                clicked => {
+                    root.query = "";
+                    search.focus();
+                }
+            }
+        }
+
+        M3Segmented {
+            options: [@tr("All"), @tr("Events"), @tr("Errors")];
+            selected: root.filter == LogFilter.errors ? 2 : root.filter == LogFilter.events ? 1 : 0;
+            chosen(index) => {
+                root.filter = index == 2 ? LogFilter.errors : index == 1 ? LogFilter.events : LogFilter.all;
+            }
+        }
+
+        HorizontalLayout {
+            height: 48px;
+
+            M3Label {
+                horizontal-stretch: 1;
+                vertical-alignment: center;
+                text: root.filtered ? @tr("Entries: {0} of {1}", root.entries.length, root.total)
+                    : @tr("Entries: {}", root.total);
+            }
+
+            M3Button {
+                label: @tr("Share results");
+                variant: ButtonVariant.text;
+                enabled: root.entries.length > 0;
+                clicked => { root.share-results(); }
+            }
+        }
+
+        Rectangle {
+            vertical-stretch: 1;
+            min-height: 0px;
+            border-radius: M3Shape.radius-lg;
+            background: M3Theme.surface-container-low;
+            clip: true;
+
+            results := ListView {
+                visible: root.entries.length > 0;
+                horizontal-scrollbar-policy: always-off;
+                for entry[index] in root.entries: VerticalLayout {
+                    if index > 0: M3Divider { }
+                    EntryRow {
+                        entry: entry;
+                        copy => { root.copy-entry(entry); }
+                    }
+                }
+            }
+
+            if root.entries.length == 0: VerticalLayout {
+                padding: 16px;
+                alignment: center;
+                spacing: 8px;
+
+                HorizontalLayout {
+                    alignment: center;
+
+                    M3Icon {
+                        width: 32px;
+                        height: 32px;
+                        icon: Icon.list;
+                        ink: M3Theme.primary;
+                    }
+                }
+
+                Text {
+                    text: root.total == 0 ? @tr("No log entries yet") : @tr("No matching entries");
+                    color: M3Theme.on-surface;
+                    font-size: M3Type.title-medium;
+                    horizontal-alignment: center;
+                    wrap: word-wrap;
+                }
+
+                if root.total == 0: M3Body {
+                    text: @tr("Controller activity and errors will appear here");
+                    horizontal-alignment: center;
+                    wrap: word-wrap;
+                }
+                if root.filtered: HorizontalLayout {
+                    alignment: center;
+
+                    M3Button {
+                        label: @tr("Reset filters");
+                        variant: ButtonVariant.text;
+                        clicked => {
+                            root.query = "";
+                            root.filter = LogFilter.all;
+                            root.focus();
+                        }
+                    }
+                }
+            }
+        }
+
+        Rectangle {
+            height: 4px;
+        }
+    }
+
+    feedback := M3Snackbar {
+        width: content.width - 32px;
+        x: content.x + 16px;
+        y: root.content-bottom - self.height - 16px;
+    }
+
+    if root.confirming-clear: M3Dialog {
+        width: root.width;
+        y: root.insets.top;
+        height: root.content-bottom - self.y;
+        heading: @tr("Clear activity log?");
+        detail: @tr("All entries will be deleted, including those hidden by filters");
+        confirm-label: @tr("Clear");
+        icon: Icon.trash;
+        destructive: true;
+        dismiss-on-scrim: false;
+        cancelled => { root.go-back(); }
+        confirmed => {
+            root.confirming-clear = false;
+            root.focus();
+            root.clear();
+        }
+    }
+}

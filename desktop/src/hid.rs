@@ -88,7 +88,14 @@ impl Controller {
             .filter(|info| is_configuration_interface(info))
         {
             if path.is_none_or(|path| path == info.path()) {
-                let dev = info.open_device(&api).map_err(|e| format!("open: {e}"))?;
+                let dev = info.open_device(&api).map_err(|error| match error {
+                    hidapi::HidError::IoError { ref error }
+                        if error.kind() == std::io::ErrorKind::PermissionDenied =>
+                    {
+                        t("USB access was denied. Check system permissions for the controller")
+                    }
+                    _ => format!("open: {error}"),
+                })?;
                 return Ok(Self {
                     dev,
                     description: describe(info),

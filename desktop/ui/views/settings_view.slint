@@ -1,6 +1,10 @@
 import { M3ScrollView } from "../components/m3_scroll_view.slint";
 import { M3Theme, M3Label } from "../theme.slint";
-import { M3Button, ButtonVariant, ButtonShape } from "../components/m3_button.slint";
+import {
+    M3Button,
+    ButtonVariant,
+    ButtonShape,
+} from "../components/m3_button.slint";
 import { M3Segmented } from "../components/m3_segmented.slint";
 import { M3ModeItem } from "../components/m3_mode_item.slint";
 import { M3Switch } from "../components/m3_switch.slint";
@@ -65,9 +69,14 @@ export component SettingsView inherits M3ScrollView {
 
         connection := VerticalLayout {
             spacing: 8px;
-            M3Label { text: @tr("Connection"); }
+
+            M3Label {
+                text: @tr("Connection");
+            }
+
             connection-buttons := HorizontalLayout {
                 spacing: 2px;
+
                 usb := M3Button {
                     width: (connection-buttons.width - 2px) / 2;
                     label: @tr("Connect (USB HID)");
@@ -79,6 +88,7 @@ export component SettingsView inherits M3ScrollView {
                     }
                     clicked => { root.connect(); }
                 }
+
                 M3Button {
                     width: (connection-buttons.width - 2px) / 2;
                     label: root.ble-busy ? @tr("Scanning Bluetooth…") : @tr("Connect Bluetooth");
@@ -93,7 +103,7 @@ export component SettingsView inherits M3ScrollView {
                 }
             }
 
-            if root.connected && root.info != "" : M3Label {
+            if root.connected && root.info != "": M3Label {
                 text: root.info;
                 font-weight: 400;
                 overflow: elide;
@@ -102,17 +112,22 @@ export component SettingsView inherits M3ScrollView {
 
         modes-section := VerticalLayout {
             spacing: 8px;
-            SectionDivider {}
-            M3Label { text: @tr("Controller modes"); }
+
+            SectionDivider { }
+
+            M3Label {
+                text: @tr("Controller modes");
+            }
+
             modes := VerticalLayout {
                 spacing: 0px;
-                if root.profiles.length == 0 : M3Label {
+                if root.profiles.length == 0: M3Label {
                     height: 40px;
                     text: @tr("Connect controller to load modes");
                     font-weight: 400;
                     vertical-alignment: center;
                 }
-                for profile[i] in root.profiles : M3ModeItem {
+                for profile[i] in root.profiles: M3ModeItem {
                     label: profile;
                     description: i < root.profile-details.length ? root.profile-details[i] : "";
                     selected: root.connected && i == root.current-profile;
@@ -131,7 +146,7 @@ export component SettingsView inherits M3ScrollView {
         }
 
         Text {
-            text: @tr("No settings connection (for example Xbox over USB on Windows)? Change the mode on the controller itself: tap Assistant, then hold it 3 s. See Controller gestures below.");
+            text: @tr("No settings connection (for example Xbox over USB on Windows)? Change the mode on the controller itself: tap Assistant, then hold it 3 s. See Controller gestures below");
             color: M3Theme.on-surface-variant;
             font-size: 12px;
             wrap: word-wrap;
@@ -141,22 +156,28 @@ export component SettingsView inherits M3ScrollView {
             vertical-alignment: top;
         }
 
-        if root.options >= 0 : VerticalLayout {
+        if root.options >= 0: VerticalLayout {
             spacing: 4px;
-            SectionDivider {}
-            M3Label { text: @tr("Controller options"); }
+
+            SectionDivider { }
+
+            M3Label {
+                text: @tr("Controller options");
+            }
+
             M3Switch {
                 label: @tr("Low battery warning");
-                description: @tr("Short vibrations and amber flashes at 15% and 5%.");
+                description: @tr("Short vibrations and amber flashes at 15% and 5%");
                 checked: Math.mod(root.options, 2) == 1;
                 enabled: root.active && root.device-ready;
                 toggled(on) => { root.set-option(1, on); }
             }
-            if Math.mod(floor(root.options-supported / 2), 2) == 1 : M3Switch {
+
+            if Math.mod(floor(root.options-supported / 2), 2) == 1: M3Switch {
                 label: @tr("Debug mode");
                 description: root.console-active ?
-                    @tr("A USB serial console (COM port) with logs is active. Turn off for everyday play.") :
-                    @tr("Adds a USB serial console with logs for troubleshooting. The controller reconnects when you switch it.");
+                    @tr("A USB serial console (COM port) with logs is active. Turn off for everyday play") :
+                    @tr("Adds a USB serial console with logs for troubleshooting. The controller reconnects when you switch it");
                 checked: Math.mod(floor(root.options / 2), 2) == 1;
                 enabled: root.active && root.device-ready;
                 toggled(on) => { root.set-option(2, on); }
@@ -165,10 +186,16 @@ export component SettingsView inherits M3ScrollView {
 
         actions := VerticalLayout {
             spacing: 8px;
-            SectionDivider {}
-            M3Label { text: @tr("Device & firmware"); }
+
+            SectionDivider { }
+
+            M3Label {
+                text: @tr("Device & firmware");
+            }
+
             HorizontalLayout {
                 spacing: 8px;
+
                 M3Button {
                     horizontal-stretch: 1;
                     label: @tr("Save to flash");
@@ -181,6 +208,7 @@ export component SettingsView inherits M3ScrollView {
                     }
                     clicked => { root.save(); }
                 }
+
                 reboot := M3Button {
                     horizontal-stretch: 1;
                     label: @tr("Reboot to SDP");
@@ -193,6 +221,7 @@ export component SettingsView inherits M3ScrollView {
                     }
                     clicked => { root.request-confirmation(DeviceAction.reboot); }
                 }
+
                 reset := M3Button {
                     horizontal-stretch: 1;
                     label: @tr("Factory reset");
@@ -210,10 +239,16 @@ export component SettingsView inherits M3ScrollView {
 
         VerticalLayout {
             spacing: 8px;
-            SectionDivider {}
-            M3Label { text: @tr("Controller gestures"); }
-            for hotkey in PadGuide.hotkeys : HorizontalLayout {
+
+            SectionDivider { }
+
+            M3Label {
+                text: @tr("Controller gestures");
+            }
+
+            for hotkey in PadGuide.hotkeys: HorizontalLayout {
                 spacing: 12px;
+
                 Text {
                     width: min(220px, parent.width * 0.42);
                     text: hotkey.chord;
@@ -222,6 +257,7 @@ export component SettingsView inherits M3ScrollView {
                     font-weight: 600;
                     wrap: word-wrap;
                 }
+
                 Text {
                     text: hotkey.action;
                     color: M3Theme.on-surface-variant;
@@ -234,19 +270,41 @@ export component SettingsView inherits M3ScrollView {
                 border-radius: 10px;
                 background: M3Theme.surface-container-low;
                 preferred-height: keys.preferred-height;
+
                 keys := VerticalLayout {
                     padding: 10px;
                     spacing: 3px;
-                    Text { text: @tr("In mode selection press:"); color: M3Theme.on-surface; font-size: 12px; font-weight: 600; }
-                    for entry in PadGuide.mode-keys : HorizontalLayout {
+
+                    Text {
+                        text: @tr("In mode selection press:");
+                        color: M3Theme.on-surface;
+                        font-size: 12px;
+                        font-weight: 600;
+                    }
+
+                    for entry in PadGuide.mode-keys: HorizontalLayout {
                         spacing: 8px;
-                        Text { width: 120px; text: entry.key; color: M3Theme.on-surface; font-size: 12px; font-weight: 600; }
-                        Text { text: entry.mode; color: M3Theme.on-surface-variant; font-size: 12px; }
+
+                        Text {
+                            width: 120px;
+                            text: entry.key;
+                            color: M3Theme.on-surface;
+                            font-size: 12px;
+                            font-weight: 600;
+                        }
+
+                        Text {
+                            text: entry.mode;
+                            color: M3Theme.on-surface-variant;
+                            font-size: 12px;
+                        }
                     }
                 }
             }
+
             HorizontalLayout {
                 spacing: 12px;
+
                 Text {
                     width: min(220px, parent.width * 0.42);
                     text: @tr("Update mode");
@@ -254,6 +312,7 @@ export component SettingsView inherits M3ScrollView {
                     font-size: 12px;
                     font-weight: 600;
                 }
+
                 Text {
                     text: PadGuide.update-mode;
                     color: M3Theme.on-surface-variant;
@@ -266,8 +325,13 @@ export component SettingsView inherits M3ScrollView {
 
         language-section := VerticalLayout {
             spacing: 8px;
-            SectionDivider {}
-            M3Label { text: @tr("Language"); }
+
+            SectionDivider { }
+
+            M3Label {
+                text: @tr("Language");
+            }
+
             M3Segmented {
                 options: ["English", "Русский"];
                 selected: root.language-index;

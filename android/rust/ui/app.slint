@@ -1,17 +1,42 @@
-import { ListView, Palette } from "std-widgets.slint";
-import { M3Theme, M3Haptics, M3Shape, M3Type, M3Motion, M3Body, M3Label, M3Code } from "theme.slint";
-export { M3Theme, M3Haptics }
-import { M3Button, ButtonVariant, ButtonShape } from "components/m3_button.slint";
+import { Palette } from "std-widgets.slint";
+import {
+    M3Theme,
+    M3Haptics,
+    M3Shape,
+    M3Type,
+    M3Motion,
+    M3Body,
+    M3Label,
+    M3Code,
+} from "theme.slint";
+export { M3Theme, M3Haptics, LogEntry, LogFilter }
+import {
+    ActivityLog,
+    LogEntry,
+    LogFilter,
+} from "components/activity_log.slint";
+import {
+    M3Button,
+    ButtonVariant,
+    ButtonShape,
+} from "components/m3_button.slint";
 import { M3IconButton } from "components/m3_icon_button.slint";
 import { Icon, M3Icon } from "../../../shared/ui/m3_icon.slint";
 import { M3Card, M3Section, M3Divider } from "components/m3_card.slint";
-import { M3NavigationBar, M3NavigationRail } from "components/m3_navigation_bar.slint";
+import {
+    M3NavigationBar,
+    M3NavigationRail,
+} from "components/m3_navigation_bar.slint";
 import { M3Slider } from "components/m3_slider.slint";
 import { M3RangeSlider } from "components/m3_range_slider.slint";
 import { M3Segmented } from "components/m3_segmented.slint";
 import { M3ModeItem } from "components/m3_mode_item.slint";
 import { M3ListItem } from "components/m3_list_item.slint";
-import { M3StatusPill, M3LinearProgress, M3LoadingIndicator } from "components/m3_status.slint";
+import {
+    M3StatusPill,
+    M3LinearProgress,
+    M3LoadingIndicator,
+} from "components/m3_status.slint";
 import { M3Snackbar } from "components/m3_snackbar.slint";
 import { M3Dialog } from "components/m3_dialog.slint";
 import { M3Sheet } from "components/m3_sheet.slint";
@@ -63,6 +88,7 @@ component IconTile inherits Rectangle {
     height: root.size;
     border-radius: root.size / 3;
     background: M3Theme.secondary-container;
+
     M3Icon {
         x: (parent.width - self.width) / 2;
         y: (parent.height - self.height) / 2;
@@ -73,22 +99,105 @@ component IconTile inherits Rectangle {
     }
 }
 
-export component AppWindow inherits Window {
+component LogHost inherits Window {
+    in property <Edges> log-insets;
+    in-out property <bool> log-open;
+    in property <[LogEntry]> entries;
+    in property <int> entry-count;
+    in-out property <string> query;
+    in-out property <LogFilter> filter;
+
+    callback clear();
+    callback copy-results();
+    callback copy-entry(LogEntry);
+    callback share-results();
+
+    public function show-log-feedback(message: string, is-error: bool) {
+        log-screen.show-feedback(message, is-error);
+    }
+
+    FocusScope {
+        width: parent.width;
+        height: parent.height;
+        focus-on-click: false;
+        focus-on-tab-navigation: false;
+        capture-key-pressed(event) => {
+            return root.log-open && event.text == Key.Back ? accept : reject;
+        }
+        capture-key-released(event) => {
+            if (root.log-open && event.text == Key.Back) {
+                log-screen.go-back();
+                return accept;
+            }
+            return reject;
+        }
+
+        Rectangle {
+            width: parent.width;
+            height: parent.height;
+            visible: !root.log-open || log-screen.opacity < 1;
+            @children
+        }
+
+        log-screen := ActivityLog {
+            width: parent.width;
+            height: parent.height;
+            open: root.log-open;
+            insets: root.log-insets;
+            keyboard-top: root.virtual-keyboard-size.height > 0px ? root.virtual-keyboard-position.y : 0px;
+            total: root.entry-count;
+            entries: root.entries;
+            query <=> root.query;
+            filter <=> root.filter;
+            close => { root.log-open = false; }
+            copy-entry(entry) => { root.copy-entry(entry); }
+            copy-results => { root.copy-results(); }
+            share-results => { root.share-results(); }
+            clear => { root.clear(); }
+        }
+    }
+}
+
+export component AppWindow inherits LogHost {
     title: @tr("Stadia Controller");
     full-screen: true;
     background: M3Theme.surface;
     default-font-size: M3Type.body-medium;
     init => { Palette.color-scheme = M3Theme.is-dark ? ColorScheme.dark : ColorScheme.light; }
 
+    in property <Edges> system-insets: root.safe-area-insets;
+    in property <[LogEntry]> log-entries;
+    in property <int> log-total;
+    in-out property <string> log-query <=> root.query;
+    in-out property <LogFilter> log-filter <=> root.filter;
+    log-insets: root.system-insets;
+    entries: root.log-entries;
+    entry-count: root.log-total;
+
+    callback clear-log-clicked();
+    callback copy-log();
+    callback copy-log-entry(LogEntry);
+    callback share-log();
+    callback log-filter-changed();
+    changed log-query => { root.log-filter-changed(); }
+    changed log-filter => { root.log-filter-changed(); }
+    clear => { root.clear-log-clicked(); }
+    copy-results => { root.copy-log(); }
+    copy-entry(entry) => { root.copy-log-entry(entry); }
+    share-results => { root.share-log(); }
+
+    public function log-feedback(message: string, is-error: bool) {
+        root.show-log-feedback(message, is-error);
+    }
+
     in-out property <string> status-text: @tr("Not connected");
     in-out property <bool> connected: false;
     in-out property <string> info-text: "";
     in-out property <[string]> profiles;
     in-out property <int> current-profile: -1;
-    in-out property <[string]> log-lines;
     in-out property <bool> ble-busy: false;
-    in-out property <string> diagnostics-text: @tr("Connect to view controller health, battery, and firmware capabilities.");
-    in-out property <string> tuning-text: @tr("Connect to read tuning for the selected profile.");
+    in-out property <string> diagnostics-text: @tr("Connect to view controller health, battery, and firmware capabilities");
+    in-out property <string> tuning-text: @tr("Connect to read tuning for the selected profile");
     in-out property <[int]> tuning-values;
     in-out property <int> remap-button: 0;
     in-out property <int> remap-target: 0;
@@ -128,7 +237,6 @@ export component AppWindow inherits Window {
     in-out property <bool> settings-open: false;
     in-out property <bool> connect-open: false;
     in-out property <bool> calibrate-open: false;
-    in-out property <bool> log-open: false;
     in-out property <bool> info-open: false;
     in-out property <bool> report-open: false;
     in-out property <bool> unsaved: false;
@@ -140,7 +248,6 @@ export component AppWindow inherits Window {
     callback save-clicked();
     callback reset-clicked();
     callback sdp-clicked();
-    callback clear-log-clicked();
     callback diagnostics-clicked();
     callback calibrate-clicked();
     callback rumble-clicked(int);
@@ -148,7 +255,6 @@ export component AppWindow inherits Window {
     callback tuning-reset();
     callback open-github();
     callback tuning-revert();
-    callback copy-log();
     callback remap-changed(int, int);
     callback language-chosen(int);
     callback accent-chosen(bool);
@@ -156,7 +262,6 @@ export component AppWindow inherits Window {
     changed connected => { root.unsaved = false; }
 
     // Tablets and landscape phones: navigation rail on the left, centred column.
-    in property <Edges> system-insets: root.safe-area-insets;
     private property <length> safe-width: root.width - root.system-insets.left - root.system-insets.right;
     private property <bool> wide: root.safe-width >= 700px;
     private property <length> rail: root.wide ? 80px : 0px;
@@ -232,6 +337,7 @@ export component AppWindow inherits Window {
         HorizontalLayout {
             height: 56px;
             spacing: 8px;
+
             Text {
                 horizontal-stretch: 1;
                 text: root.page == 0 ? @tr("Controller") : root.page == 1 ? @tr("Tuning") : @tr("Test");
@@ -241,12 +347,15 @@ export component AppWindow inherits Window {
                 vertical-alignment: center;
                 overflow: elide;
             }
-            if root.ble-busy : VerticalLayout {
+
+            if root.ble-busy: VerticalLayout {
                 alignment: center;
+
                 M3LoadingIndicator { }
             }
             VerticalLayout {
                 alignment: center;
+
                 M3StatusPill {
                     // The Controller page already shows the charge on the device card,
                     // so the pill repeats it only where that card is not visible.
@@ -255,8 +364,10 @@ export component AppWindow inherits Window {
                     clicked => { root.connect-open = true; }
                 }
             }
+
             VerticalLayout {
                 alignment: center;
+
                 M3IconButton {
                     size: 40px;
                     icon: Icon.settings;
@@ -288,18 +399,22 @@ export component AppWindow inherits Window {
             current: root.page;
             bottom-space: 80px;
 
-            if !root.connected : M3Card {
+            if !root.connected: M3Card {
                 height: connect-card.preferred-height;
+
                 connect-card := VerticalLayout {
                     padding: 16px;
                     spacing: 12px;
+
                     Rectangle {
                         height: hero-backing.preferred-height;
                         border-radius: 16px;
                         background: M3Theme.surface-container;
+
                         hero-backing := HorizontalLayout {
                             padding: 8px;
                             alignment: center;
+
                             StadiaPad {
                                 max-width: 240px;
                                 height: self.preferred-height;
@@ -310,6 +425,7 @@ export component AppWindow inherits Window {
                             }
                         }
                     }
+
                     Text {
                         text: @tr("Connect your controller");
                         color: M3Theme.on-surface;
@@ -317,29 +433,33 @@ export component AppWindow inherits Window {
                         font-weight: 600;
                         horizontal-alignment: center;
                     }
+
                     Text {
                         text: @tr("By USB-C cable or Bluetooth LE");
                         color: M3Theme.on-surface-variant;
                         font-size: M3Type.body-medium;
                         horizontal-alignment: center;
                     }
+
                     HorizontalLayout {
                         spacing: 2px;
+
                         M3Button {
                             label: @tr("USB");
                             icon: Icon.usb;
                             horizontal-stretch: 1;
-                fill: true;
+                            fill: true;
                             shape: ButtonShape.leading;
                             variant: ButtonVariant.filled;
                             enabled: !root.ble-busy;
                             clicked => { root.connect-clicked(); }
                         }
+
                         M3Button {
                             label: root.ble-busy ? @tr("Connecting…") : @tr("Bluetooth");
                             icon: Icon.bluetooth;
                             horizontal-stretch: 1;
-                fill: true;
+                            fill: true;
                             shape: ButtonShape.trailing;
                             variant: ButtonVariant.tonal;
                             enabled: !root.ble-busy;
@@ -349,33 +469,54 @@ export component AppWindow inherits Window {
                 }
             }
 
-            if !root.connected : M3Section {
+            if !root.connected: M3Section {
                 heading: @tr("After connecting");
                 for item[i] in [
                     { icon: Icon.gamepad, text: @tr("Choose the emulation mode") },
                     { icon: Icon.tune, text: @tr("Tune sticks, triggers and vibration") },
                     { icon: Icon.sticks, text: @tr("Calibrate sticks and test input") },
                     { icon: Icon.chip, text: @tr("Reboot into firmware update mode") },
-                ] : HorizontalLayout {
+                ]: HorizontalLayout {
                     spacing: 12px;
                     min-height: 32px;
-                    M3Icon { y: 4px; width: 24px; height: 24px; icon: item.icon; ink: M3Theme.on-surface-variant; }
-                    M3Body { text: item.text; vertical-alignment: center; horizontal-stretch: 1; wrap: word-wrap; }
+
+                    M3Icon {
+                        y: 4px;
+                        width: 24px;
+                        height: 24px;
+                        icon: item.icon;
+                        ink: M3Theme.on-surface-variant;
+                    }
+
+                    M3Body {
+                        text: item.text;
+                        vertical-alignment: center;
+                        horizontal-stretch: 1;
+                        wrap: word-wrap;
+                    }
                 }
             }
 
-            if root.connected : M3Card {
+            if root.connected: M3Card {
                 height: device-card.preferred-height;
+
                 device-card := VerticalLayout {
                     padding: 16px;
                     spacing: 12px;
+
                     HorizontalLayout {
                         spacing: 12px;
-                        IconTile { icon: Icon.gamepad; y: 0px; }
+
+                        IconTile {
+                            icon: Icon.gamepad;
+                            y: 0px;
+                        }
+
                         VerticalLayout {
                             alignment: center;
                             horizontal-stretch: 1;
                             spacing: 2px;
+
                             Text {
                                 text: "Stadia Controller";
                                 color: M3Theme.on-surface;
@@ -383,6 +524,7 @@ export component AppWindow inherits Window {
                                 font-weight: 600;
                                 overflow: elide;
                             }
+
                             Text {
                                 text: root.transport + (root.info-text != "" ? " · " + root.info-text : "");
                                 color: M3Theme.on-surface-variant;
@@ -390,18 +532,22 @@ export component AppWindow inherits Window {
                                 wrap: word-wrap;
                             }
                         }
-                        if root.battery-percent >= 0 : Rectangle {
+
+                        if root.battery-percent >= 0: Rectangle {
                             y: 6px;
                             height: 28px;
                             width: battery-row.preferred-width + 20px;
                             border-radius: 14px;
                             background: M3Theme.secondary-container;
+
                             battery-row := HorizontalLayout {
                                 padding-left: 10px;
                                 padding-right: 10px;
                                 spacing: 4px;
+
                                 Rectangle {
                                     width: 18px;
+
                                     M3Icon {
                                         y: (parent.height - self.height) / 2;
                                         width: 18px;
@@ -410,6 +556,7 @@ export component AppWindow inherits Window {
                                         ink: M3Theme.on-secondary-container;
                                     }
                                 }
+
                                 Text {
                                     text: root.battery-percent + "%";
                                     color: M3Theme.on-secondary-container;
@@ -420,22 +567,25 @@ export component AppWindow inherits Window {
                             }
                         }
                     }
+
                     HorizontalLayout {
                         spacing: 8px;
+
                         M3Button {
                             control-height: 40px;
                             horizontal-stretch: 1;
-                fill: true;
+                            fill: true;
                             label: @tr("Reconnect");
                             icon: Icon.swap;
                             variant: ButtonVariant.outlined;
                             enabled: !root.ble-busy;
                             clicked => { root.connect-open = true; }
                         }
+
                         M3Button {
                             control-height: 40px;
                             horizontal-stretch: 1;
-                fill: true;
+                            fill: true;
                             label: @tr("Refresh");
                             icon: Icon.refresh;
                             variant: ButtonVariant.tonal;
@@ -446,12 +596,13 @@ export component AppWindow inherits Window {
                 }
             }
 
-            if root.connected : M3Section {
+            if root.connected: M3Section {
                 boxed: false;
                 heading: @tr("Emulation mode");
+
                 VerticalLayout {
                     spacing: 2px;
-                    for profile[i] in root.profiles : M3ModeItem {
+                    for profile[i] in root.profiles: M3ModeItem {
                         label: profile;
                         first: i == 0;
                         last: i == root.profiles.length - 1;
@@ -462,11 +613,13 @@ export component AppWindow inherits Window {
                 }
             }
 
-            if root.connected : M3Section {
+            if root.connected: M3Section {
                 boxed: false;
                 heading: @tr("Device and service");
+
                 VerticalLayout {
                     spacing: 2px;
+
                     M3ListItem {
                         first: true;
                         icon: Icon.sticks;
@@ -475,6 +628,7 @@ export component AppWindow inherits Window {
                         enabled: root.ready;
                         clicked => { root.calibrate-open = true; }
                     }
+
                     M3ListItem {
                         icon: Icon.info;
                         label: @tr("Device information");
@@ -483,9 +637,11 @@ export component AppWindow inherits Window {
                         chevron: false;
                         clicked => { root.info-open = !root.info-open; }
                     }
-                    if root.info-open : Rectangle {
+
+                    if root.info-open: Rectangle {
                         height: info-detail.preferred-height + 24px;
                         background: M3Theme.surface-container-low;
+
                         info-detail := M3Code {
                             x: 16px;
                             y: 4px;
@@ -500,6 +656,7 @@ export component AppWindow inherits Window {
                         enabled: root.ready;
                         clicked => { root.sdp-armed = true; }
                     }
+
                     M3ListItem {
                         last: true;
                         icon: Icon.restore;
@@ -518,18 +675,28 @@ export component AppWindow inherits Window {
             current: root.page;
             bottom-space: root.unsaved && root.connected ? 136px : 80px;
 
-            if !root.connected : Rectangle {
+            if !root.connected: Rectangle {
                 height: banner.preferred-height;
                 border-radius: M3Shape.radius-lg;
                 background: M3Theme.secondary-container;
+
                 banner := HorizontalLayout {
                     padding: 12px;
                     padding-left: 16px;
                     spacing: 12px;
+
                     Rectangle {
                         width: 24px;
-                        M3Icon { y: 0px; width: 24px; height: 24px; icon: Icon.info; ink: M3Theme.on-secondary-container; }
+
+                        M3Icon {
+                            y: 0px;
+                            width: 24px;
+                            height: 24px;
+                            icon: Icon.info;
+                            ink: M3Theme.on-secondary-container;
+                        }
                     }
+
                     Text {
                         horizontal-stretch: 1;
                         text: @tr("Connect your controller to change settings");
@@ -537,8 +704,10 @@ export component AppWindow inherits Window {
                         font-size: M3Type.body-medium;
                         wrap: word-wrap;
                     }
+
                     VerticalLayout {
                         alignment: center;
+
                         M3Button {
                             control-height: 40px;
                             label: @tr("Connect");
@@ -548,16 +717,18 @@ export component AppWindow inherits Window {
                     }
                 }
             }
-            if root.connected : HorizontalLayout {
+            if root.connected: HorizontalLayout {
                 height: 40px;
                 spacing: 8px;
                 alignment: start;
+
                 Rectangle {
                     y: 4px;
                     height: 32px;
                     width: profile-label.preferred-width + 24px;
                     border-radius: 8px;
                     background: M3Theme.secondary-container;
+
                     profile-label := Text {
                         text: @tr("Profile: {}", root.profile-name);
                         color: M3Theme.on-secondary-container;
@@ -567,6 +738,7 @@ export component AppWindow inherits Window {
                         vertical-alignment: center;
                     }
                 }
+
                 M3Button {
                     control-height: 40px;
                     label: @tr("Reset to defaults");
@@ -577,20 +749,34 @@ export component AppWindow inherits Window {
                 }
             }
 
-            if root.connected : M3Section {
+            if root.connected: M3Section {
                 heading: @tr("Sticks");
+
                 HorizontalLayout {
                     spacing: 16px;
                     alignment: center;
+
                     VerticalLayout {
                         spacing: 6px;
+
                         Rectangle {
                             width: 96px;
                             height: 96px;
                             border-radius: 48px;
                             background: M3Theme.surface-container;
-                            Rectangle { x: 47.5px; width: 1px; background: M3Theme.outline-variant; }
-                            Rectangle { y: 47.5px; height: 1px; background: M3Theme.outline-variant; }
+
+                            Rectangle {
+                                x: 47.5px;
+                                width: 1px;
+                                background: M3Theme.outline-variant;
+                            }
+
+                            Rectangle {
+                                y: 47.5px;
+                                height: 1px;
+                                background: M3Theme.outline-variant;
+                            }
+
                             Rectangle {
                                 width: max(96px * root.tuning-value(1) / 100, 4px);
                                 height: self.width;
@@ -600,18 +786,28 @@ export component AppWindow inherits Window {
                                 background: (root.connected ? M3Theme.primary : M3Theme.outline).with-alpha(root.connected ? 0.25 : 0.12);
                                 border-width: 1px;
                                 border-color: root.connected ? M3Theme.primary : M3Theme.outline;
-                                animate width { duration: M3Motion.spatial-fast; easing: M3Motion.standard-ease; }
+                                animate width {
+                                    duration: M3Motion.spatial-fast;
+                                    easing: M3Motion.standard-ease;
+                                }
                             }
                         }
-                        Caption { text: @tr("Deadzone"); horizontal-alignment: center; }
+
+                        Caption {
+                            text: @tr("Deadzone");
+                            horizontal-alignment: center;
+                        }
                     }
+
                     VerticalLayout {
                         spacing: 6px;
+
                         Rectangle {
                             width: 96px;
                             height: 96px;
                             border-radius: 12px;
                             background: M3Theme.surface-container;
+
                             Path {
                                 x: 0px;
                                 y: 0px;
@@ -627,9 +823,14 @@ export component AppWindow inherits Window {
                                     root.has-tuning && root.tuning-values[2] == 2 ? "M 8 92 Q 50 8 92 8" : "M 8 92 L 92 8";
                             }
                         }
-                        Caption { text: @tr("Response curve"); horizontal-alignment: center; }
+
+                        Caption {
+                            text: @tr("Response curve");
+                            horizontal-alignment: center;
+                        }
                     }
                 }
+
                 M3Slider {
                     label: @tr("Deadzone");
                     unit: "%";
@@ -639,6 +840,7 @@ export component AppWindow inherits Window {
                     enabled: root.ready && root.has-tuning;
                     released(v) => { root.edit(1, v); }
                 }
+
                 M3Segmented {
                     options: [@tr("Linear"), @tr("Precision"), @tr("Fast")];
                     selected: root.has-tuning ? root.tuning-values[2] : -1;
@@ -647,8 +849,9 @@ export component AppWindow inherits Window {
                 }
             }
 
-            if root.connected : M3Section {
+            if root.connected: M3Section {
                 heading: @tr("Triggers");
+
                 M3RangeSlider {
                     label: @tr("Working range");
                     unit: "%";
@@ -661,8 +864,9 @@ export component AppWindow inherits Window {
                 }
             }
 
-            if root.connected : M3Section {
+            if root.connected: M3Section {
                 heading: @tr("Feedback and power");
+
                 M3Slider {
                     label: @tr("LED brightness");
                     minimum: 0;
@@ -671,8 +875,10 @@ export component AppWindow inherits Window {
                     enabled: root.ready && root.has-tuning;
                     released(v) => { root.edit(0, v); }
                 }
+
                 HorizontalLayout {
                     spacing: 12px;
+
                     M3Slider {
                         horizontal-stretch: 1;
                         label: @tr("Rumble strength");
@@ -683,8 +889,10 @@ export component AppWindow inherits Window {
                         enabled: root.ready && root.has-tuning;
                         released(v) => { root.edit(5, v); }
                     }
+
                     VerticalLayout {
                         alignment: end;
+
                         M3Button {
                             control-height: 40px;
                             label: @tr("Test");
@@ -695,6 +903,7 @@ export component AppWindow inherits Window {
                         }
                     }
                 }
+
                 M3Slider {
                     label: @tr("Disconnected idle (minutes)");
                     minimum: 0;
@@ -703,6 +912,7 @@ export component AppWindow inherits Window {
                     enabled: root.ready && root.has-tuning;
                     released(v) => { root.edit(6, v); }
                 }
+
                 M3Slider {
                     label: @tr("Connected idle (minutes)");
                     minimum: 0;
@@ -713,12 +923,34 @@ export component AppWindow inherits Window {
                 }
             }
 
-            if root.connected : M3Section {
+            if root.connected: M3Section {
                 heading: @tr("Button remapping");
-                Caption { text: @tr("Physical button"); }
+
+                Caption {
+                    text: @tr("Physical button");
+                }
+
                 GridLayout {
                     spacing: 8px;
-                    for name[i] in ["A", "B", "X", "Y", "LB", "RB", "L3", "R3", "Start", "Back", "Guide", "Up", "Down", "Left", "Right", "Capture", "Assistant"] : M3Control {
+                    for name[i] in [
+                        "A",
+                        "B",
+                        "X",
+                        "Y",
+                        "LB",
+                        "RB",
+                        "L3",
+                        "R3",
+                        "Start",
+                        "Back",
+                        "Guide",
+                        "Up",
+                        "Down",
+                        "Left",
+                        "Right",
+                        "Capture",
+                        "Assistant"
+                    ]: M3Control {
                         row: floor(i / 4);
                         col: mod(i, 4);
                         colspan: i == 16 ? 2 : 1;
@@ -727,7 +959,10 @@ export component AppWindow inherits Window {
                         border-top-right-radius: root.remap-button == i ? 20px : M3Shape.radius-sm;
                         border-bottom-left-radius: root.remap-button == i ? 20px : M3Shape.radius-sm;
                         border-bottom-right-radius: root.remap-button == i ? 20px : M3Shape.radius-sm;
-                        animate border-top-left-radius, border-top-right-radius, border-bottom-left-radius, border-bottom-right-radius { duration: M3Motion.spatial-fast; easing: M3Motion.spring; }
+                        animate border-top-left-radius, border-top-right-radius, border-bottom-left-radius, border-bottom-right-radius {
+                            duration: M3Motion.spatial-fast;
+                            easing: M3Motion.spring;
+                        }
                         background: root.remap-button == i ? M3Theme.secondary-container : transparent;
                         outlined: root.remap-button != i;
                         ink: !root.ready ? M3Theme.disabled-label :
@@ -738,6 +973,7 @@ export component AppWindow inherits Window {
                         accessible-checked: root.remap-button == i;
                         accessible-label: name;
                         clicked => { root.remap-button = i; }
+
                         Text {
                             text: name;
                             color: parent.ink;
@@ -749,10 +985,15 @@ export component AppWindow inherits Window {
                         }
                     }
                 }
-                Caption { text: @tr("Sends output"); }
+
+                Caption {
+                    text: @tr("Sends output");
+                }
+
                 HorizontalLayout {
                     spacing: 8px;
                     height: 48px;
+
                     M3IconButton {
                         icon: Icon.chevron_left;
                         label: @tr("Previous output");
@@ -760,6 +1001,7 @@ export component AppWindow inherits Window {
                         enabled: root.ready && root.has-tuning;
                         clicked => { root.step-remap(-1); }
                     }
+
                     Text {
                         horizontal-stretch: 1;
                         text: root.has-tuning ? @tr("Output {}", root.tuning-values[root.remap-button + 8]) : "—";
@@ -769,6 +1011,7 @@ export component AppWindow inherits Window {
                         horizontal-alignment: center;
                         vertical-alignment: center;
                     }
+
                     M3IconButton {
                         icon: Icon.chevron_right;
                         label: @tr("Next output");
@@ -793,14 +1036,17 @@ export component AppWindow inherits Window {
                 enabled: root.has-tuning;
                 chosen(i) => { root.tuned-view = i == 1; }
             }
-            if root.tuned-view && root.has-tuning : M3Label {
+
+            if root.tuned-view && root.has-tuning: M3Label {
                 text: @tr("Applies deadzone, curve and trigger range");
             }
 
             M3Card {
                 height: pad-card.preferred-height;
+
                 pad-card := VerticalLayout {
                     padding: 16px;
+
                     Rectangle {
                         height: pad-backing.preferred-height;
                         border-radius: 16px;
@@ -845,8 +1091,10 @@ export component AppWindow inherits Window {
 
             M3Section {
                 heading: @tr("Axes and triggers");
+
                 HorizontalLayout {
                     spacing: 24px;
+
                     M3StickView {
                         horizontal-stretch: 1;
                         max-width: 150px;
@@ -859,6 +1107,7 @@ export component AppWindow inherits Window {
                         show-tuned: root.tuned-view && root.has-tuning;
                         pressed: root.pad-ls;
                     }
+
                     M3StickView {
                         horizontal-stretch: 1;
                         max-width: 150px;
@@ -872,11 +1121,13 @@ export component AppWindow inherits Window {
                         pressed: root.pad-rs;
                     }
                 }
+
                 M3AxisBar {
                     label: "LT";
                     bipolar: false;
                     value: root.tuned-view && root.has-tuning ? root.preview-trigger(root.pad-lt) : root.pad-lt;
                 }
+
                 M3AxisBar {
                     label: "RT";
                     bipolar: false;
@@ -886,17 +1137,20 @@ export component AppWindow inherits Window {
 
             M3Section {
                 heading: @tr("Pressed buttons");
+
                 HorizontalLayout {
                     spacing: 8px;
+
                     Text {
                         horizontal-stretch: 1;
-                        text: root.pad-buttons == "" ? (root.pad-connected ? "—" : @tr("Press a controller button or move a stick while this screen is open.")) : root.pad-buttons;
+                        text: root.pad-buttons == "" ? (root.pad-connected ? "—" : @tr("Press a controller button or move a stick while this screen is open")) : root.pad-buttons;
                         color: root.pad-buttons == "" ? M3Theme.on-surface-variant : M3Theme.on-surface;
                         font-size: root.pad-buttons == "" ? M3Type.body-medium : M3Type.title-medium;
                         font-weight: root.pad-buttons == "" ? 400 : 600;
                         wrap: word-wrap;
                         vertical-alignment: center;
                     }
+
                     M3Button {
                         control-height: 40px;
                         label: @tr("Raw report");
@@ -904,10 +1158,12 @@ export component AppWindow inherits Window {
                         clicked => { root.report-open = !root.report-open; }
                     }
                 }
-                if root.report-open : Rectangle {
+
+                if root.report-open: Rectangle {
                     height: report-text.preferred-height + 24px;
                     border-radius: M3Shape.radius-md;
                     background: M3Theme.surface-container;
+
                     report-text := M3Code {
                         x: 12px;
                         y: 12px;
@@ -930,12 +1186,20 @@ export component AppWindow inherits Window {
         opacity: self.shown ? 1 : 0;
         border-radius: M3Shape.radius-lg;
         background: M3Theme.surface-container-highest;
-        animate opacity { duration: M3Motion.effects; easing: M3Motion.standard-ease; }
-        animate y { duration: M3Motion.spatial-fast; easing: M3Motion.emphasized; }
+        animate opacity {
+            duration: M3Motion.effects;
+            easing: M3Motion.standard-ease;
+        }
+        animate y {
+            duration: M3Motion.spatial-fast;
+            easing: M3Motion.emphasized;
+        }
+
         HorizontalLayout {
             padding-left: 16px;
             padding-right: 8px;
             spacing: 8px;
+
             Text {
                 horizontal-stretch: 1;
                 text: @tr("Not saved to flash");
@@ -944,8 +1208,10 @@ export component AppWindow inherits Window {
                 font-weight: 600;
                 vertical-alignment: center;
             }
+
             VerticalLayout {
                 alignment: center;
+
                 M3Button {
                     control-height: 40px;
                     label: @tr("Undo");
@@ -954,8 +1220,10 @@ export component AppWindow inherits Window {
                     clicked => { root.unsaved = false; root.tuning-revert(); }
                 }
             }
+
             VerticalLayout {
                 alignment: center;
+
                 M3Button {
                     control-height: 40px;
                     label: @tr("Save");
@@ -967,14 +1235,14 @@ export component AppWindow inherits Window {
         }
     }
 
-    if !root.wide : Rectangle {
+    if !root.wide: Rectangle {
         x: 0px;
         y: root.nav-y;
         width: root.width;
         height: root.height - root.nav-y;
-        background: M3Theme.surface-container;
+        background: M3Theme.surface-container-lowest;
     }
-    if root.wide : M3NavigationRail {
+    if root.wide: M3NavigationRail {
         x: root.system-insets.left;
         y: 0px;
         height: root.height - root.inset-bottom;
@@ -982,7 +1250,7 @@ export component AppWindow inherits Window {
         selected: root.page;
         chosen(i) => { root.page = i; }
     }
-    if !root.wide : M3NavigationBar {
+    if !root.wide: M3NavigationBar {
         x: root.system-insets.left;
         y: root.nav-y;
         width: root.safe-width;
@@ -998,86 +1266,6 @@ export component AppWindow inherits Window {
         action => { root.log-open = true; }
     }
 
-    // ───────────────────────── Activity log screen ─────────────────────────
-    log-screen := Rectangle {
-        x: 0px;
-        y: root.log-open ? 0px : 24px;
-        width: root.width;
-        height: root.height;
-        visible: self.opacity > 0.01;
-        opacity: root.log-open ? 1 : 0;
-        background: M3Theme.surface;
-        animate opacity { duration: 200ms; easing: M3Motion.standard-ease; }
-        animate y { duration: 300ms; easing: M3Motion.emphasized; }
-        TouchArea { }
-        VerticalLayout {
-            padding-top: root.inset-top;
-            padding-bottom: root.inset-bottom;
-            padding-left: 4px + root.system-insets.left;
-            padding-right: 4px + root.system-insets.right;
-
-            HorizontalLayout {
-                height: 56px;
-                spacing: 4px;
-                VerticalLayout {
-                    alignment: center;
-                    M3IconButton {
-                        icon: Icon.chevron_left;
-                        label: @tr("Back");
-                        clicked => { root.log-open = false; }
-                    }
-                }
-                Text {
-                    horizontal-stretch: 1;
-                    text: @tr("Activity log");
-                    color: M3Theme.on-surface;
-                    font-size: 22px;
-                    font-weight: 600;
-                    vertical-alignment: center;
-                }
-                VerticalLayout {
-                    alignment: center;
-                    M3IconButton {
-                        icon: Icon.copy;
-                        label: @tr("Copy");
-                        enabled: root.log-lines.length > 0;
-                        clicked => { root.copy-log(); }
-                    }
-                }
-                VerticalLayout {
-                    alignment: center;
-                    M3IconButton {
-                        icon: Icon.trash;
-                        label: @tr("Clear");
-                        enabled: root.log-lines.length > 0;
-                        clicked => { root.clear-log-clicked(); }
-                    }
-                }
-            }
-            if root.log-lines.length == 0 : M3Body {
-                text: @tr("Nothing yet. Actions and results will appear here.");
-                wrap: word-wrap;
-                padding: 16px;
-            }
-            ListView {
-                vertical-stretch: 1;
-                for line[i] in root.log-lines : VerticalLayout {
-                    padding-left: 12px;
-                    padding-right: 12px;
-                    spacing: 8px;
-                    if i > 0 : M3Divider { }
-                    Text {
-                        text: line;
-                        color: i == 0 ? M3Theme.on-surface : M3Theme.on-surface-variant;
-                        font-size: M3Type.body-medium;
-                        wrap: word-wrap;
-                    }
-                    Rectangle { height: 2px; }
-                }
-            }
-        }
-    }
-
     // ───────────────────────── Sheets ─────────────────────────
     M3Sheet {
         width: root.width;
@@ -1086,35 +1274,54 @@ export component AppWindow inherits Window {
         label: @tr("Settings");
         open: root.settings-open;
         closed => { root.settings-open = false; }
-        Text { text: @tr("Settings"); color: M3Theme.on-surface; font-size: M3Type.title-large; font-weight: 600; }
-        Caption { text: @tr("Theme"); }
+
+        Text {
+            text: @tr("Settings");
+            color: M3Theme.on-surface;
+            font-size: M3Type.title-large;
+            font-weight: 600;
+        }
+
+        Caption {
+            text: @tr("Theme");
+        }
+
         M3Segmented {
             options: [@tr("Auto"), @tr("Light"), @tr("Dark")];
             selected: M3Theme.mode;
             chosen(i) => { M3Theme.mode = i; }
         }
-        if M3Theme.dynamic-available : Caption { text: @tr("Accent colors"); }
-        if M3Theme.dynamic-available : M3Segmented {
+
+        if M3Theme.dynamic-available: Caption {
+            text: @tr("Accent colors");
+        }
+        if M3Theme.dynamic-available: M3Segmented {
             options: [@tr("Stadia"), @tr("System")];
             selected: M3Theme.use-system-colors ? 1 : 0;
             chosen(i) => { root.accent-chosen(i == 1); }
         }
-        Caption { text: @tr("Language"); }
+        Caption {
+            text: @tr("Language");
+        }
+
         M3Segmented {
             options: ["Русский", "English"];
             selected: root.language-index == 1 ? 0 : 1;
             chosen(i) => { root.language-chosen(i == 0 ? 1 : 0); }
         }
+
         VerticalLayout {
             spacing: 2px;
+
             M3ListItem {
                 first: true;
                 last: false;
                 icon: Icon.list;
                 label: @tr("Activity log");
-                supporting: @tr("{} entries", root.log-lines.length);
+                supporting: @tr("Entries: {}", root.log-total);
                 clicked => { root.settings-open = false; root.log-open = true; }
             }
+
             M3ListItem {
                 first: false;
                 last: true;
@@ -1124,6 +1331,7 @@ export component AppWindow inherits Window {
                 clicked => { root.open-github(); }
             }
         }
+
         M3Label {
             text: @tr("Stadia Plus {}", root.app-version);
             wrap: word-wrap;
@@ -1137,13 +1345,22 @@ export component AppWindow inherits Window {
         label: @tr("Connection");
         open: root.connect-open;
         closed => { root.connect-open = false; }
-        Text { text: @tr("Connection"); color: M3Theme.on-surface; font-size: M3Type.title-large; font-weight: 600; }
+
+        Text {
+            text: @tr("Connection");
+            color: M3Theme.on-surface;
+            font-size: M3Type.title-large;
+            font-weight: 600;
+        }
+
         M3Body {
             text: root.connected ? root.transport + (root.info-text != "" ? " · " + root.info-text : "") : @tr("By USB-C cable or Bluetooth LE");
             wrap: word-wrap;
         }
+
         HorizontalLayout {
             spacing: 2px;
+
             M3Button {
                 label: @tr("USB");
                 icon: Icon.usb;
@@ -1154,6 +1371,7 @@ export component AppWindow inherits Window {
                 enabled: !root.ble-busy;
                 clicked => { root.connect-open = false; root.connect-clicked(); }
             }
+
             M3Button {
                 label: @tr("Bluetooth");
                 icon: Icon.bluetooth;
@@ -1175,18 +1393,35 @@ export component AppWindow inherits Window {
         label: @tr("Calibrate sticks");
         open: root.calibrate-open;
         closed => { root.calibrate-open = false; }
-        Text { text: @tr("Calibrate sticks"); color: M3Theme.on-surface; font-size: M3Type.title-large; font-weight: 600; }
-        M3Body { text: @tr("1. Release both sticks so they rest in the centre."); wrap: word-wrap; }
-        M3Body { text: @tr("2. Tap Start and keep them still until calibration completes."); wrap: word-wrap; }
+
+        Text {
+            text: @tr("Calibrate sticks");
+            color: M3Theme.on-surface;
+            font-size: M3Type.title-large;
+            font-weight: 600;
+        }
+
+        M3Body {
+            text: @tr("1. Release both sticks so they rest in the centre");
+            wrap: word-wrap;
+        }
+
+        M3Body {
+            text: @tr("2. Tap Start and keep them still until calibration completes");
+            wrap: word-wrap;
+        }
+
         HorizontalLayout {
             spacing: 8px;
             alignment: end;
+
             M3Button {
                 label: @tr("Cancel");
                 variant: ButtonVariant.text;
                 ink: M3Theme.on-surface-variant;
                 clicked => { root.calibrate-open = false; }
             }
+
             M3Button {
                 label: @tr("Start");
                 icon: Icon.sticks;
@@ -1197,11 +1432,11 @@ export component AppWindow inherits Window {
     }
 
     // ───────────────────────── Confirmations ─────────────────────────
-    if root.reset-armed : M3Dialog {
+    if root.reset-armed: M3Dialog {
         width: root.width;
         height: root.height;
         heading: @tr("Factory reset?");
-        detail: @tr("This clears saved controller settings. This cannot be undone.");
+        detail: @tr("This clears saved controller settings. This cannot be undone");
         confirm-label: @tr("Reset");
         icon: Icon.restore;
         destructive: true;
@@ -1209,22 +1444,22 @@ export component AppWindow inherits Window {
         cancelled => { root.reset-armed = false; }
         confirmed => { root.reset-armed = false; root.reset-clicked(); }
     }
-    if root.reset-defaults-armed : M3Dialog {
+    if root.reset-defaults-armed: M3Dialog {
         width: root.width;
         height: root.height;
         heading: @tr("Reset to defaults?");
-        detail: @tr("Sticks, triggers, vibration and button remapping of this profile return to firmware defaults. Press Save to keep them.");
+        detail: @tr("Sticks, triggers, vibration and button remapping of this profile return to firmware defaults. Press Save to keep them");
         confirm-label: @tr("Reset");
         icon: Icon.restore;
         ready: root.ready;
         cancelled => { root.reset-defaults-armed = false; }
         confirmed => { root.reset-defaults-armed = false; root.unsaved = true; root.tuning-reset(); }
     }
-    if root.sdp-armed : M3Dialog {
+    if root.sdp-armed: M3Dialog {
         width: root.width;
         height: root.height;
         heading: @tr("Reboot to update mode?");
-        detail: @tr("The controller disconnects and enters Serial Download Protocol mode.");
+        detail: @tr("The controller disconnects and enters Serial Download Protocol mode");
         confirm-label: @tr("Reboot");
         icon: Icon.chip;
         ready: root.ready;

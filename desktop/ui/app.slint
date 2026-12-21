@@ -15,7 +15,6 @@ import { TuningView } from "views/tuning_view.slint";
 import { LogView } from "views/log_view.slint";
 
 export { M3Theme, M3Type }
-
 export component AppWindow inherits Window {
     callback theme-toggled(int);
     title: @tr("Stadia Controller");
@@ -29,7 +28,10 @@ export component AppWindow inherits Window {
         M3Theme.system-dark = Palette.color-scheme != ColorScheme.light;
         Palette.color-scheme = ColorScheme.dark;
     }
-    animate background { duration: M3Motion.standard; easing: ease-out; }
+    animate background {
+        duration: M3Motion.standard;
+        easing: ease-out;
+    }
 
     in-out property <string> status-text: @tr("not connected");
     in-out property <bool> connected: false;
@@ -77,7 +79,44 @@ export component AppWindow inherits Window {
     in property <[float]> preview-axes: [];
     in property <[float]> preview-extent: [];
     in property <string> preview-result: "";
-    in property <[int]> preview-settings: [4, 0, 0, 0, 100, 100, 3, 10, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 0, 0, 0, 0, 0, 30, 0, 0, 0, 0, 10];
+    in property <[int]> preview-settings: [
+        4,
+        0,
+        0,
+        0,
+        100,
+        100,
+        3,
+        10,
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10,
+        11,
+        12,
+        13,
+        14,
+        15,
+        16,
+        0,
+        0,
+        0,
+        0,
+        0,
+        30,
+        0,
+        0,
+        0,
+        0,
+        10
+    ];
 
     in property <bool> pad-connected: false;
     in property <string> pad-kind: "";
@@ -153,13 +192,30 @@ export component AppWindow inherits Window {
     private property <bool> device-ready: root.connected && !root.ble-busy && !root.flash-busy;
     // The polling thread may retain its last report after unplugging the controller.
     private property <PadInput> live-pad: root.pad-connected ? {
-        lx: root.lx, ly: root.ly, rx: root.rx, ry: root.ry, lt: root.lt, rt: root.rt,
-        a: root.pad-a, b: root.pad-b, x: root.pad-x, y: root.pad-y,
-        lb: root.pad-lb, rb: root.pad-rb, ls: root.pad-ls, rs: root.pad-rs,
-        start: root.pad-start, back: root.pad-back, guide: root.pad-guide,
-        up: root.pad-up, down: root.pad-down, left: root.pad-left, right: root.pad-right,
-        capture: root.pad-capture, assistant: root.pad-assistant,
-    } : {};
+        lx: root.lx,
+        ly: root.ly,
+        rx: root.rx,
+        ry: root.ry,
+        lt: root.lt,
+        rt: root.rt,
+        a: root.pad-a,
+        b: root.pad-b,
+        x: root.pad-x,
+        y: root.pad-y,
+        lb: root.pad-lb,
+        rb: root.pad-rb,
+        ls: root.pad-ls,
+        rs: root.pad-rs,
+        start: root.pad-start,
+        back: root.pad-back,
+        guide: root.pad-guide,
+        up: root.pad-up,
+        down: root.pad-down,
+        left: root.pad-left,
+        right: root.pad-right,
+        capture: root.pad-capture,
+        assistant: root.pad-assistant,
+    } : { };
 
     public function show-notification(message: string) {
         snackbar.show-message(message);
@@ -189,7 +245,10 @@ export component AppWindow inherits Window {
         Rectangle {
             height: 52px;
             background: M3Theme.surface;
-            animate background { duration: M3Motion.standard; easing: ease-out; }
+            animate background {
+                duration: M3Motion.standard;
+                easing: ease-out;
+            }
 
             top-bar := HorizontalLayout {
                 x: 0px;
@@ -197,6 +256,7 @@ export component AppWindow inherits Window {
                 padding-left: 20px;
                 padding-right: 16px;
                 spacing: 16px;
+
                 app-title := Text {
                     text: @tr("Stadia Controller");
                     color: M3Theme.on-surface;
@@ -204,6 +264,7 @@ export component AppWindow inherits Window {
                     font-weight: M3Type.title-large-weight;
                     vertical-alignment: center;
                 }
+
                 M3Status {
                     y: (parent.height - self.height) / 2;
                     label: root.status-text;
@@ -211,7 +272,11 @@ export component AppWindow inherits Window {
                     width-limit: max(0px, top-bar.width - app-title.preferred-width - theme-button.width -
                         top-bar.padding-left - top-bar.padding-right - 3 * top-bar.spacing);
                 }
-                Rectangle { horizontal-stretch: 1; }
+
+                Rectangle {
+                    horizontal-stretch: 1;
+                }
+
                 theme-button := M3IconButton {
                     y: (parent.height - self.height) / 2;
                     label: M3Theme.is-dark ? @tr("Switch to light theme") : @tr("Switch to dark theme");
@@ -224,7 +289,11 @@ export component AppWindow inherits Window {
                 }
             }
         }
-        Rectangle { height: 1px; background: M3Theme.outline-variant; }
+
+        Rectangle {
+            height: 1px;
+            background: M3Theme.outline-variant;
+        }
 
         Rectangle {
             vertical-stretch: 1;
@@ -260,6 +329,7 @@ export component AppWindow inherits Window {
                     width: parent.width - self.x;
                     height: parent.height;
                     spacing: 16px;
+
                     tabs := M3PrimaryTabs {
                         selected <=> root.selected-view;
                         show-tester: root.single-pane;
@@ -269,13 +339,17 @@ export component AppWindow inherits Window {
                     Rectangle {
                         vertical-stretch: 1;
                         visible: root.selected-view != 5;
+
                         settings := SettingsView {
                             width: parent.width;
                             height: parent.height;
                             active: root.selected-view == 0;
                             visible: self.active;
                             opacity: self.active ? 1 : 0;
-                            animate opacity { duration: M3Motion.standard; easing: ease-out; }
+                            animate opacity {
+                                duration: M3Motion.standard;
+                                easing: ease-out;
+                            }
 
                             connected: root.connected;
                             ble-busy: root.ble-busy;
@@ -315,7 +389,10 @@ export component AppWindow inherits Window {
                             visible: root.selected-view == 1;
                             enabled: self.visible;
                             opacity: self.visible ? 1 : 0;
-                            animate opacity { duration: M3Motion.standard; easing: ease-out; }
+                            animate opacity {
+                                duration: M3Motion.standard;
+                                easing: ease-out;
+                            }
 
                             settings: root.tools-settings;
                             profile-index: root.current-profile;
@@ -350,14 +427,22 @@ export component AppWindow inherits Window {
                             visible: root.selected-view == 2;
                             enabled: self.visible;
                             opacity: self.visible ? 1 : 0;
-                            animate opacity { duration: M3Motion.standard; easing: ease-out; }
+                            animate opacity {
+                                duration: M3Motion.standard;
+                                easing: ease-out;
+                            }
 
                             live: root.pad-connected;
                             xinput: root.pad-kind == "Xbox (XUSB)";
                             pressed: root.pad-pressed;
                             values: root.pad-values;
                             report: root.raw-report;
-                            lx: root.lx; ly: root.ly; rx: root.rx; ry: root.ry; lt: root.lt; rt: root.rt;
+                            lx: root.lx;
+                            ly: root.ly;
+                            rx: root.rx;
+                            ry: root.ry;
+                            lt: root.lt;
+                            rt: root.rt;
                             preview-axes: root.preview-axes;
                             preview-extent: root.preview-extent;
                             preview-result: root.preview-result;
@@ -411,7 +496,10 @@ export component AppWindow inherits Window {
                             active: root.selected-view == 4;
                             visible: self.active;
                             opacity: self.active ? 1 : 0;
-                            animate opacity { duration: M3Motion.standard; easing: ease-out; }
+                            animate opacity {
+                                duration: M3Motion.standard;
+                                easing: ease-out;
+                            }
 
                             lines: root.log-lines;
                             text: root.log-text;
@@ -441,18 +529,18 @@ export component AppWindow inherits Window {
         width: root.width;
         height: root.height;
         close-policy: no-auto-close;
+        forward-focus: device-dialog;
 
-
-        M3Dialog {
+        device-dialog := M3Dialog {
             width: parent.width;
             height: parent.height;
             heading: root.pending-action == DeviceAction.reset ? @tr("Factory reset?") :
                 (root.pending-action == DeviceAction.defaults ? @tr("Reset tuning?") : @tr("Reboot to SDP?"));
             detail: root.pending-action == DeviceAction.reset ?
-                @tr("This restores the controller’s factory settings and replaces your saved configuration.") :
+                @tr("This restores the controller’s factory settings and replaces your saved configuration") :
                 (root.pending-action == DeviceAction.defaults ?
-                    @tr("Every tuning value and button mapping returns to its default. Nothing is saved to the controller until you save.") :
-                    @tr("The controller will disconnect and enter Serial Download Protocol mode for firmware updates."));
+                @tr("Every tuning value and button mapping returns to its default. Nothing is saved to the controller until you save") :
+                @tr("The controller will disconnect and enter Serial Download Protocol mode for firmware updates"));
             confirm-label: root.pending-action == DeviceAction.reset ? @tr("Factory reset") :
                 (root.pending-action == DeviceAction.defaults ? @tr("Reset tuning") : @tr("Reboot to SDP"));
             ready: root.device-ready;
@@ -468,12 +556,13 @@ export component AppWindow inherits Window {
         width: root.width;
         height: root.height;
         close-policy: no-auto-close;
+        forward-focus: flash-dialog;
 
-        M3Dialog {
+        flash-dialog := M3Dialog {
             width: parent.width;
             height: parent.height;
             heading: @tr("Install firmware?");
-            detail: @tr("Write {}?\n\n{} This erases the selected partition, writes the image and restarts the controller. Keep the USB cable connected until installation finishes.", root.flash-target, root.firmware-mode == "custom_usb" ? @tr("The controller will restart into update mode automatically.") : @tr("The app cannot reboot a stock controller by itself: follow the SDP steps in the guide now — it will wait for the controller."));
+            detail: @tr("Write {}?\n\n{}. This erases the selected partition, writes the image and restarts the controller. Keep the USB cable connected until installation finishes", root.flash-target, root.firmware-mode == "custom_usb" ? @tr("The controller will restart into update mode automatically") : @tr("The app cannot reboot a stock controller by itself: follow the SDP steps in the guide now — it will wait for the controller"));
             confirm-label: @tr("Install firmware");
             ready: root.image-ready && !root.flash-busy;
 

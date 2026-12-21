@@ -10,11 +10,11 @@ msgstr " · питание по USB"
 msgid " · charging"
 msgstr " · зарядка"
 
-msgid "1. Release both sticks so they rest in the centre."
-msgstr "1. Отпустите оба стика, чтобы они встали в центр."
+msgid "1. Release both sticks so they rest in the centre"
+msgstr "1. Отпустите оба стика, чтобы они встали в центр"
 
-msgid "2. Tap Start and keep them still until calibration completes."
-msgstr "2. Нажмите «Начать» и не трогайте стики, пока калибровка не завершится."
+msgid "2. Tap Start and keep them still until calibration completes"
+msgstr "2. Нажмите «Начать» и не трогайте стики, пока калибровка не завершится"
 
 msgid "Activity log"
 msgstr "Журнал событий"
@@ -70,11 +70,11 @@ msgstr "Выберите режим эмуляции"
 msgid "Clear"
 msgstr "Очистить"
 
-msgid "Connect to read tuning for the selected profile."
-msgstr "Подключитесь, чтобы прочитать настройки выбранного профиля."
+msgid "Connect to read tuning for the selected profile"
+msgstr "Подключитесь, чтобы прочитать настройки выбранного профиля"
 
-msgid "Connect to view controller health, battery, and firmware capabilities."
-msgstr "Подключитесь, чтобы увидеть состояние контроллера, батарею и возможности прошивки."
+msgid "Connect to view controller health, battery, and firmware capabilities"
+msgstr "Подключитесь, чтобы увидеть состояние контроллера, батарею и возможности прошивки"
 
 msgid "Connect your controller"
 msgstr "Подключите контроллер"
@@ -175,8 +175,8 @@ msgstr "Не подключён"
 msgid "Not saved to flash"
 msgstr "Не сохранено во флеш"
 
-msgid "Nothing yet. Actions and results will appear here."
-msgstr "Пока пусто. Здесь появятся действия и результаты."
+msgid "Nothing yet. Actions and results will appear here"
+msgstr "Пока пусто. Здесь появятся действия и результаты"
 
 msgid "Output {}"
 msgstr "Значение {}"
@@ -187,8 +187,8 @@ msgstr "Физическая кнопка"
 msgid "Precision"
 msgstr "Точная"
 
-msgid "Press a controller button or move a stick while this screen is open."
-msgstr "Нажмите кнопку или подвигайте стик контроллера, пока открыт этот экран."
+msgid "Press a controller button or move a stick while this screen is open"
+msgstr "Нажмите кнопку или подвигайте стик контроллера, пока открыт этот экран"
 
 msgid "Pressed buttons"
 msgstr "Нажатые кнопки"
@@ -283,14 +283,14 @@ msgstr "Тест слева"
 msgid "Test right"
 msgstr "Тест справа"
 
-msgid "The controller disconnects and enters Serial Download Protocol mode."
-msgstr "Контроллер отключится и перейдёт в режим Serial Download Protocol."
+msgid "The controller disconnects and enters Serial Download Protocol mode"
+msgstr "Контроллер отключится и перейдёт в режим Serial Download Protocol"
 
 msgid "Theme"
 msgstr "Тема"
 
-msgid "This clears saved controller settings. This cannot be undone."
-msgstr "Сохранённые настройки контроллера будут стёрты. Это нельзя отменить."
+msgid "This clears saved controller settings. This cannot be undone"
+msgstr "Сохранённые настройки контроллера будут стёрты. Это нельзя отменить"
 
 msgid "Triggers"
 msgstr "Триггеры"
@@ -430,26 +430,29 @@ msgstr "Stadia Plus {}"
 msgid "Open on GitHub"
 msgstr "Открыть на GitHub"
 
-msgid "Bluetooth permission is required. Allow it in the system dialog or in the app settings."
-msgstr "Нужно разрешение Bluetooth. Разрешите его в системном окне или в настройках приложения."
+msgid "Bluetooth permission is required. Allow it in the system dialog or in the app settings"
+msgstr "Нужно разрешение Bluetooth. Разрешите его в системном окне или в настройках приложения"
 
-msgid "Bluetooth is turned off. Turn it on and try again."
-msgstr "Bluetooth выключен. Включите его и повторите."
+msgid "Bluetooth is turned off. Turn it on and try again"
+msgstr "Bluetooth выключен. Включите его и повторите"
 
-msgid "This device does not support Bluetooth LE."
-msgstr "Это устройство не поддерживает Bluetooth LE."
+msgid "This device does not support Bluetooth LE"
+msgstr "Это устройство не поддерживает Bluetooth LE"
 
-msgid "Turn on location services so Android can scan for the controller."
-msgstr "Включите геолокацию, чтобы Android мог искать контроллер."
+msgid "Bluetooth is temporarily unavailable"
+msgstr "Bluetooth временно недоступен"
+
+msgid "Turn on location services so Android can scan for the controller"
+msgstr "Включите геолокацию, чтобы Android мог искать контроллер"
 
 msgid "USB access failed"
 msgstr "Не удалось получить доступ к USB"
 
-msgid "USB connection lost. Reconnect the controller."
-msgstr "USB-соединение потеряно. Подключите контроллер заново."
+msgid "USB connection lost. Reconnect the controller"
+msgstr "USB-соединение потеряно. Подключите контроллер заново"
 
-msgid "Unexpected error while talking to the controller."
-msgstr "Непредвиденная ошибка при обмене с контроллером."
+msgid "Unexpected error while talking to the controller"
+msgstr "Непредвиденная ошибка при обмене с контроллером"
 
 msgid "USB host not initialized"
 msgstr "USB-хост не инициализирован"
@@ -459,9 +462,6 @@ msgstr "Это устройство не поддерживает режим USB
 
 msgid "Stadia controller not found on USB"
 msgstr "Контроллер Stadia не найден по USB"
-
-msgid "USB permission requested. Tap USB again after allowing it"
-msgstr "Запрошено разрешение USB. Разрешите и нажмите USB ещё раз"
 
 msgid "configuration HID interface not found"
 msgstr "Конфигурационный HID-интерфейс не найден"
@@ -478,11 +478,86 @@ msgstr "Копировать"
 msgid "Reset to defaults?"
 msgstr "Сбросить настройки?"
 
-msgid "Sticks, triggers, vibration and button remapping of this profile return to firmware defaults. Press Save to keep them."
-msgstr "Стики, триггеры, вибрация и переназначение кнопок этого профиля вернутся к значениям прошивки. Чтобы оставить их, нажмите «Сохранить»."
+msgid "Sticks, triggers, vibration and button remapping of this profile return to firmware defaults. Press Save to keep them"
+msgstr "Стики, триггеры, вибрация и переназначение кнопок этого профиля вернутся к значениям прошивки. Чтобы оставить их, нажмите «Сохранить»"
 
 msgid "Changes undone"
 msgstr "Изменения отменены"
 
 msgid "Log copied"
 msgstr "Журнал скопирован"
+
+msgid "Error"
+msgstr "Ошибка"
+
+msgid "Event"
+msgstr "Событие"
+
+msgid "Copy entry"
+msgstr "Копировать запись"
+
+msgid "Copy results"
+msgstr "Копировать результаты"
+
+msgid "Clear log"
+msgstr "Очистить журнал"
+
+msgid "Search log"
+msgstr "Поиск по журналу"
+
+msgid "All"
+msgstr "Все"
+
+msgid "Events"
+msgstr "События"
+
+msgid "Errors"
+msgstr "Ошибки"
+
+msgid "Entries: {0} of {1}"
+msgstr "Записей: {0} из {1}"
+
+msgid "Entries: {}"
+msgstr "Записей: {}"
+
+msgid "Clear search"
+msgstr "Очистить поиск"
+
+msgid "Share results"
+msgstr "Поделиться"
+
+msgid "No log entries yet"
+msgstr "Журнал пока пуст"
+
+msgid "No matching entries"
+msgstr "Ничего не найдено"
+
+msgid "Controller activity and errors will appear here"
+msgstr "Здесь появятся события контроллера и ошибки"
+
+msgid "Reset filters"
+msgstr "Сбросить фильтры"
+
+msgid "Clear activity log?"
+msgstr "Очистить журнал?"
+
+msgid "All entries will be deleted, including those hidden by filters"
+msgstr "Будут удалены все записи, включая скрытые фильтрами"
+
+msgid "Results copied"
+msgstr "Результаты скопированы"
+
+msgid "Entry copied"
+msgstr "Запись скопирована"
+
+msgid "Log cleared"
+msgstr "Журнал очищен"
+
+msgid "Allow location permission so Android can scan for the controller"
+msgstr "Разрешите доступ к местоположению, чтобы Android мог найти контроллер"
+
+msgid "Permission request timed out"
+msgstr "Время ожидания разрешения истекло"
+
+msgid "USB permission was denied. Tap USB to try again"
+msgstr "Доступ к USB отклонён. Нажмите USB, чтобы повторить попытку"

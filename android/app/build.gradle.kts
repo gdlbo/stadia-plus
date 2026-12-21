@@ -3,6 +3,20 @@ plugins {
 }
 
 val configuredNdkVersion = "29.0.14206865"
+val supportedAbis = setOf("arm64-v8a", "armeabi-v7a", "x86_64")
+val selectedAbis =
+    providers
+        .gradleProperty("androidAbis")
+        .orElse("arm64-v8a,armeabi-v7a")
+        .get()
+        .split(",")
+        .map { it.trim() }
+require(selectedAbis.isNotEmpty() && selectedAbis.all { it in supportedAbis } && selectedAbis.distinct().size == selectedAbis.size) {
+    "androidAbis must be a comma-separated list of unique supported ABIs: $supportedAbis"
+}
+val rustProfile = providers.gradleProperty("rustProfile").orElse("release").get()
+require(rustProfile in setOf("debug", "release")) { "rustProfile must be debug or release" }
+val rustJniDir = layout.buildDirectory.dir("generated/rustJniLibs/$rustProfile/${selectedAbis.sorted().joinToString("-")}")
 
 android {
     namespace = "dev.stadia.hidconfig"
@@ -16,11 +30,9 @@ android {
         versionCode = 1
         versionName = "0.1"
 
-        // cargoNdkBuild produces these two ABIs. Avoid packaging empty native
-        // library directories for other architectures.
+        // Package only the ABIs selected for cargo-ndk.
         ndk {
-            abiFilters += "arm64-v8a"
-            abiFilters += "armeabi-v7a"
+            abiFilters += selectedAbis
         }
     }
 
@@ -28,7 +40,7 @@ android {
         abi {
             isEnable = true
             reset()
-            include("arm64-v8a", "armeabi-v7a")
+            include(*selectedAbis.toTypedArray())
             isUniversalApk = true
         }
     }
@@ -41,9 +53,10 @@ android {
         release {
             isMinifyEnabled = true
             isShrinkResources = true
-            // CI uses the standard debug keystore so the artifact is installable
-            // without keeping production signing credentials in the repository.
-            signingConfig = signingConfigs.getByName("debug")
+            // Explicitly opt in for installable CI artifacts; release is unsigned by default.
+            if (providers.gradleProperty("signReleaseWithDebugKey").orNull == "true") {
+                signingConfig = signingConfigs.getByName("debug")
+            }
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro",
@@ -68,7 +81,6 @@ android {
         targetCompatibility = JavaVersion.VERSION_17
     }
 
-    sourceSets["main"].jniLibs.srcDirs("src/main/jniLibs")
     sourceSets["main"].assets.srcDir("../../shared/ui/licenses")
 }
 
@@ -89,21 +101,48 @@ val cargoNdkBuild =
         environment("ANDROID_NDK", ndk)
         environment("ANDROID_JAR", "$sdk/platforms/android-36/android.jar")
         System.getenv("JAVA_HOME")?.let { environment("JAVA_HOME", it) }
-        val rustProfile = providers.gradleProperty("rustProfile").orElse("release").get()
+        val cargoTargetDir =
+            providers
+                .environmentVariable("CARGO_TARGET_DIR")
+                .orElse(layout.buildDirectory.dir("rust-target").map { it.asFile.absolutePath })
+                .get()
+        environment("CARGO_TARGET_DIR", cargoTargetDir)
+        if ("armeabi-v7a" in selectedAbis && System.getProperty("os.name").startsWith("Windows")) {
+            // Skia builds from source for ARMv7. A standalone libclang on Windows
+            // needs the NDK's built-in headers in addition to the Android sysroot.
+            val clangResources = file("$ndk/toolchains/llvm/prebuilt/windows-x86_64/lib/clang")
+            val resources = clangResources.listFiles()?.singleOrNull { it.resolve("include/stddef.h").isFile }
+            val key = "BINDGEN_EXTRA_CLANG_ARGS_armv7-linux-androideabi"
+            if (resources != null && !providers.environmentVariable(key).isPresent) {
+                val path = resources.invariantSeparatorsPath
+                environment(key, "-resource-dir=\"$path\" -idirafter \"$path/include\"")
+            }
+        }
+        outputs.dir(rustJniDir)
+        // Cargo tracks its own inputs; always let it decide whether to rebuild.
+        outputs.upToDateWhen { false }
         val profileArgs = if (rustProfile == "debug") emptyList() else listOf("--release")
-        val targets = listOf("arm64-v8a", "armeabi-v7a")
         commandLine(
             "cargo",
             "ndk",
             "-P",
             "26",
-            *targets.flatMap { listOf("-t", it) }.toTypedArray(),
+            *selectedAbis.flatMap { listOf("-t", it) }.toTypedArray(),
             "-o",
-            "$projectDir/src/main/jniLibs",
+            rustJniDir.get().asFile.absolutePath,
             "build",
             "--locked",
             *profileArgs.toTypedArray(),
         )
     }
 
-tasks.named("preBuild").configure { dependsOn(cargoNdkBuild) }
+android.sourceSets["main"].jniLibs.setSrcDirs(listOf(rustJniDir.get().asFile))
+tasks.configureEach {
+    if (name.startsWith("merge") && name.endsWith("JniLibFolders")) {
+        dependsOn(cargoNdkBuild)
+    }
+}
+
+dependencies {
+    testImplementation("junit:junit:4.13.2")
+}

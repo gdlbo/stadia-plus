@@ -138,7 +138,8 @@ fn data_dir() -> PathBuf {
                 std::env::var_os("HOME").map(|home| PathBuf::from(home).join(".local/share"))
             })
     };
-    base.unwrap_or_else(std::env::temp_dir).join("StadiaController")
+    base.unwrap_or_else(std::env::temp_dir)
+        .join("StadiaController")
 }
 
 /// Small `key=value` preferences file next to the logs (theme, language).
@@ -364,7 +365,7 @@ impl ReportRate {
             t("Large timing spikes")
         };
         tf(
-            "Observed input benchmark · {} reports/s · {} samples · interval median {} ms · p95 {} ms · p99 {} ms · min/max {}/{} ms\n{}. Measures report arrival at this app. Host, transport, and controller scheduling all affect it, so compare the same controller and connection across runs.",
+            "Observed input benchmark · {} reports/s · {} samples · interval median {} ms · p95 {} ms · p99 {} ms · min/max {}/{} ms\n{}. Measures report arrival at this app. Host, transport, and controller scheduling all affect it, so compare the same controller and connection across runs",
             &[
                 &hz,
                 &sorted.len(),
@@ -500,7 +501,7 @@ fn publish_preview(
 ) {
     if !pad.connected {
         ui.set_preview_result(
-            t("Connect an input device to compare raw and preview values.").into(),
+            t("Connect an input device to compare raw and preview values").into(),
         );
         ui.set_preview_axes(ModelRc::default());
         ui.set_preview_extent(ModelRc::default());
@@ -527,7 +528,7 @@ fn publish_preview(
         )));
         result.push('\n');
         result.push_str(&tf(
-            "{}\nCenter estimates include the sampled motion. Release sticks to check drift.",
+            "{}\nCenter estimates include the sampled motion. Release sticks to check drift",
             &[&summary.text()],
         ));
     }
@@ -564,33 +565,16 @@ fn show_catalog_entry(ui: &AppWindow, entry: &CatalogEntry, index: i32) {
 }
 
 #[cfg(test)]
-mod report_rate_tests {
-    use super::ReportRate;
-    use std::time::{Duration, Instant};
-
-    #[test]
-    fn rate_summary_uses_observed_report_intervals() {
-        let _guard = crate::i18n::test_language_guard();
-        let start = Instant::now();
-        let mut rate = ReportRate::default();
-        for sample in 0..=150 {
-            rate.observe(start + Duration::from_millis(sample * 8));
-        }
-        let summary = rate.summary();
-        assert!(summary.contains("reports/s"));
-        assert!(summary.contains("median 8.00 ms"));
-        assert!(summary.contains("p95 8.00 ms"));
-        assert!(summary.contains("p99 8.00 ms"));
-        assert!(summary.contains("Steady delivery"));
-        // The benchmark counts intervals between arrivals, so N reports yield N-1 samples.
-        assert!(summary.contains("150 samples"));
-    }
-}
+#[path = "../tests/unit/gui.rs"]
+mod report_rate_tests;
 
 fn catalog_images(entries: &[CatalogEntry]) -> ModelRc<SharedString> {
     strings(entries.iter().map(|entry| {
         if entry.recommended {
-            tf("{} · Recommended", &[&tools_data::flavor_text(entry.flavor)])
+            tf(
+                "{} · Recommended",
+                &[&tools_data::flavor_text(entry.flavor)],
+            )
         } else {
             tools_data::flavor_text(entry.flavor)
         }
@@ -714,10 +698,7 @@ pub fn run() -> Result<(), slint::PlatformError> {
                         Ok(image) => (image.report(), image.target()),
                         Err(err) => {
                             let name = path.file_name().unwrap_or_default().to_string_lossy();
-                            (
-                                tf("{}\nNot installable: {}", &[&name, &err]),
-                                String::new(),
-                            )
+                            (tf("{}\nNot installable: {}", &[&name, &err]), String::new())
                         }
                     };
                     // Skip if another file was checked in the meantime.

@@ -85,21 +85,24 @@ export component ToolsView inherits M3ScrollView {
                         vertical-alignment: center;
                         horizontal-stretch: 1;
                     }
+
                     TextAction {
                         label: @tr("Refresh");
                         clicked => { root.refresh(); }
                     }
                 }
 
-                if root.detail-rows.length > 0 : VerticalLayout {
+                if root.detail-rows.length > 0: VerticalLayout {
                     spacing: 6px;
-                    for detail in root.detail-rows : HorizontalLayout {
+                    for detail in root.detail-rows: HorizontalLayout {
                         spacing: 6px;
+
                         M3Body {
                             width: 92px;
                             text: detail.label;
                             font-size: 12px;
                         }
+
                         M3Body {
                             text: detail.value;
                             font-size: 12px;
@@ -110,15 +113,20 @@ export component ToolsView inherits M3ScrollView {
                     }
                 }
 
-                if root.detail-rows.length == 0 : M3Body {
+                if root.detail-rows.length == 0: M3Body {
                     text: root.details != "" ? root.details : @tr("No controller details available");
                     font-size: 12px;
                     wrap: word-wrap;
                 }
 
-                if root.status != "" : VerticalLayout {
+                if root.status != "": VerticalLayout {
                     spacing: 5px;
-                    Rectangle { height: 1px; background: M3Theme.outline-variant; }
+
+                    Rectangle {
+                        height: 1px;
+                        background: M3Theme.outline-variant;
+                    }
+
                     DetailNote {
                         text: root.status;
                     }
@@ -128,22 +136,42 @@ export component ToolsView inherits M3ScrollView {
 
         M3Card {
             preferred-height: fw-content.preferred-height;
+
             fw-content := VerticalLayout {
                 padding: 16px;
                 spacing: 8px;
+
                 HorizontalLayout {
-                    M3Title { text: @tr("Firmware"); font-size: 13px; vertical-alignment: center; horizontal-stretch: 1; }
+                    M3Title {
+                        text: @tr("Firmware");
+                        font-size: 13px;
+                        vertical-alignment: center;
+                        horizontal-stretch: 1;
+                    }
+
                     TextAction {
                         label: root.checking-file ? @tr("Checking…") : @tr("Choose .bin file");
                         enabled: !root.checking-file && !root.flash-busy;
                         clicked => { if !root.checking-file && !root.flash-busy { root.check-file(); } }
                     }
                 }
-                M3Body { text: root.installed; wrap: word-wrap; }
-                DetailNote { text: root.checking-file ? @tr("Reading file and checking the image format…") : root.file-report != "" ? root.file-report : @tr("Bundled release: {}", root.firmware-summary); }
-                if root.flash-status != "" : DetailNote { text: root.flash-status; color: M3Theme.primary; }
+
+                M3Body {
+                    text: root.installed;
+                    wrap: word-wrap;
+                }
+
+                DetailNote {
+                    text: root.checking-file ? @tr("Reading file and checking the image format…") : root.file-report != "" ? root.file-report : @tr("Bundled release: {}", root.firmware-summary);
+                }
+
+                if root.flash-status != "": DetailNote {
+                    text: root.flash-status;
+                    color: M3Theme.primary;
+                }
                 HorizontalLayout {
                     alignment: end;
+
                     M3Button {
                         label: root.flash-busy ? @tr("Installing firmware…") : @tr("Install firmware");
                         variant: ButtonVariant.filled;
@@ -151,43 +179,98 @@ export component ToolsView inherits M3ScrollView {
                         clicked => { root.install-firmware(); }
                     }
                 }
-                Rectangle { height: 1px; background: M3Theme.outline-variant; }
-                DetailNote { text: root.flash-busy ? @tr("Keep the USB cable connected until installation finishes.") : root.firmware-mode == "custom_ble" ? @tr("Bluetooth cannot be used for flashing. Connect the controller over USB.") : root.firmware-mode == "sdp_locked" && root.image-ready && !root.image-official ? @tr("This controller is locked (SP/SE Blank) and the image is unsigned/custom. Read the eFuse note below before installing.") : @tr("Install writes the selected image to the controller via USB (SDP → flashloader). On stock firmware, follow the SDP steps below; the app waits for the controller."); }
+
+                Rectangle {
+                    height: 1px;
+                    background: M3Theme.outline-variant;
+                }
+
+                DetailNote {
+                    text: root.flash-busy ? @tr("Keep the USB cable connected until installation finishes") : root.firmware-mode == "custom_ble" ? @tr("Bluetooth cannot be used for flashing. Connect the controller over USB") : root.firmware-mode == "sdp_locked" && root.image-ready && !root.image-official ? @tr("This controller is locked (SP/SE Blank) and the image is unsigned/custom. Read the eFuse note below before installing") : @tr("Install writes the selected image to the controller via USB (SDP → flashloader). On stock firmware, follow the SDP steps below; the app waits for the controller");
+                }
             }
         }
 
         M3Card {
             preferred-height: guide-content.preferred-height;
+
             guide-content := VerticalLayout {
                 padding: 16px;
                 spacing: 8px;
+
                 HorizontalLayout {
-                    M3Title { text: @tr("Stock firmware / SDP update mode"); font-size: 13px; vertical-alignment: center; horizontal-stretch: 1; }
+                    M3Title {
+                        text: @tr("Stock firmware / SDP update mode");
+                        font-size: 13px;
+                        vertical-alignment: center;
+                        horizontal-stretch: 1;
+                    }
                 }
-                M3Body { text: root.mode-label; color: M3Theme.primary; font-size: 12px; wrap: word-wrap; }
 
-                if !root.mode-custom : VerticalLayout {
+                M3Body {
+                    text: root.mode-label;
+                    color: M3Theme.primary;
+                    font-size: 12px;
+                    wrap: word-wrap;
+                }
+
+                if !root.mode-custom: VerticalLayout {
                     spacing: 6px;
-                    DetailNote { text: @tr("If the controller is not running our custom firmware, the app cannot reboot it into update mode by itself. Put it into NXP SDP mode manually:"); }
-                    M3Body { text: @tr("1. Unplug the USB cable. If the controller is on, hold the Stadia button (center) for about 4 seconds to power it off first."); font-size: 12px; wrap: word-wrap; }
-                    M3Body { text: @tr("2. Hold Options (three dots, left of the pad) while plugging USB-C back in, then release Options. The status light should stay off."); font-size: 12px; wrap: word-wrap; }
-                    M3Body { text: @tr("3. Press and hold Options + Assistant + A + Y together for about 1 second."); font-size: 12px; wrap: word-wrap; }
-                    DetailNote { text: @tr("Windows should list the controller as SP Blank / SE Blank RT Family (locked) or FR Blank RT Family (unlocked) at 1FC9:0135. SDP stays active until power is removed; a USB replug alone does not exit it."); }
-                    DetailNote { text: @tr("Stuck or the controller is not detected? Unplug it, hold the Stadia button for about 4 seconds to power it off, then repeat from step 1."); }
+
+                    DetailNote {
+                        text: @tr("If the controller is not running our custom firmware, the app cannot reboot it into update mode by itself. Put it into NXP SDP mode manually:");
+                    }
+
+                    M3Body {
+                        text: @tr("1. Unplug the USB cable. If the controller is on, hold the Stadia button (center) for about 4 seconds to power it off first");
+                        font-size: 12px;
+                        wrap: word-wrap;
+                    }
+
+                    M3Body {
+                        text: @tr("2. Hold Options (three dots, left of the pad) while plugging USB-C back in, then release Options. The status light should stay off");
+                        font-size: 12px;
+                        wrap: word-wrap;
+                    }
+
+                    M3Body {
+                        text: @tr("3. Press and hold Options + Assistant + A + Y together for about 1 second");
+                        font-size: 12px;
+                        wrap: word-wrap;
+                    }
+
+                    DetailNote {
+                        text: @tr("Windows should list the controller as SP Blank / SE Blank RT Family (locked) or FR Blank RT Family (unlocked) at 1FC9:0135. SDP stays active until power is removed; a USB replug alone does not exit it");
+                    }
+
+                    DetailNote {
+                        text: @tr("Stuck or the controller is not detected? Unplug it, hold the Stadia button for about 4 seconds to power it off, then repeat from step 1");
+                    }
                 }
 
-                Rectangle { height: 1px; background: M3Theme.outline-variant; }
-                M3Body { text: @tr("FIELD_RETURN eFuse"); font-size: 12px; font-weight: 600; }
-                if root.mode-locked && root.image-ready && !root.image-official : DetailNote {
-                    text: @tr("This controller is locked (SP/SE Blank) and the selected image is unsigned/custom. Booting it requires the one-time, irreversible FIELD_RETURN eFuse unlock. This app detects the lock but does not burn fuses. Use a trusted fuse tool first (for example Stadia-CFW-Studio or stadia-hab-unlock), then return and install. Controllers already showing FR Blank need no unlock.");
+                Rectangle {
+                    height: 1px;
+                    background: M3Theme.outline-variant;
+                }
+
+                M3Body {
+                    text: @tr("FIELD_RETURN eFuse");
+                    font-size: 12px;
+                    font-weight: 600;
+                }
+
+                if root.mode-locked && root.image-ready && !root.image-official: DetailNote {
+                    text: @tr("This controller is locked (SP/SE Blank) and the selected image is unsigned/custom. Booting it requires the one-time, irreversible FIELD_RETURN eFuse unlock. This app detects the lock but does not burn fuses. Use a trusted fuse tool first (for example Stadia-CFW-Studio or stadia-hab-unlock), then return and install. Controllers already showing FR Blank need no unlock");
                     color: M3Theme.error;
                 }
-                if !(root.mode-locked && root.image-ready && !root.image-official) : DetailNote {
+                if !(root.mode-locked && root.image-ready && !root.image-official): DetailNote {
                     text: root.image-ready && root.image-official ?
-                        @tr("Official Google-signed stock image: no eFuse unlock is needed, even when the controller reports SP/SE Blank.") :
-                        @tr("Only needed to boot unsigned/custom firmware on a locked (SP/SE Blank) controller. The burn is permanent; FR Blank (FIELD_RETURN) controllers are already unlocked. Google-signed stock images do not require it. This app explains the step but does not burn eFuses itself.");
+                        @tr("Official Google-signed stock image: no eFuse unlock is needed, even when the controller reports SP/SE Blank") :
+                        @tr("Only needed to boot unsigned/custom firmware on a locked (SP/SE Blank) controller. The burn is permanent; FR Blank (FIELD_RETURN) controllers are already unlocked. Google-signed stock images do not require it. This app explains the step but does not burn eFuses itself");
                 }
-                DetailNote { text: root.mode-custom ? @tr("Custom firmware is connected: Install firmware reboots directly into SDP automatically. This guide is only needed when the app cannot enter update mode.") : @tr("When you click Install firmware, the app waits up to 120 seconds for the controller in SDP (or a running flashloader) mode. Do not unplug USB during writing."); }
+                DetailNote {
+                    text: root.mode-custom ? @tr("Custom firmware is connected: Install firmware reboots directly into SDP automatically. This guide is only needed when the app cannot enter update mode") : @tr("When you click Install firmware, the app waits up to 120 seconds for the controller in SDP (or a running flashloader) mode. Do not unplug USB during writing");
+                }
             }
         }
 
@@ -207,7 +290,11 @@ export component ToolsView inherits M3ScrollView {
                         width: (parent.width - 12px) / 2;
                         spacing: 4px;
                         alignment: start;
-                        M3Label { text: @tr("Input source"); }
+
+                        M3Label {
+                            text: @tr("Input source");
+                        }
+
                         M3Select {
                             label: @tr("Input source");
                             model: root.input-sources;
@@ -215,14 +302,21 @@ export component ToolsView inherits M3ScrollView {
                             enabled: root.input-sources.length > 0;
                             chosen(index) => { root.input-chosen(index); }
                         }
-                        if root.input-details != "" : DetailNote { text: root.input-details; }
+
+                        if root.input-details != "": DetailNote {
+                            text: root.input-details;
+                        }
                     }
 
                     VerticalLayout {
                         width: (parent.width - 12px) / 2;
                         spacing: 4px;
                         alignment: start;
-                        M3Label { text: @tr("Configuration source"); }
+
+                        M3Label {
+                            text: @tr("Configuration source");
+                        }
+
                         M3Select {
                             label: @tr("Configuration source");
                             model: root.config-sources;
@@ -235,7 +329,11 @@ export component ToolsView inherits M3ScrollView {
 
                 VerticalLayout {
                     spacing: 4px;
-                    M3Label { text: @tr("Controller image"); }
+
+                    M3Label {
+                        text: @tr("Controller image");
+                    }
+
                     M3Select {
                         label: @tr("Controller image");
                         model: root.images;

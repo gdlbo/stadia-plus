@@ -1,5 +1,12 @@
 import { M3ScrollView } from "../components/m3_scroll_view.slint";
-import { M3Theme, M3Shape, M3Body, M3Label, M3Title, M3Motion } from "../theme.slint";
+import {
+    M3Theme,
+    M3Shape,
+    M3Body,
+    M3Label,
+    M3Title,
+    M3Motion,
+} from "../theme.slint";
 import { M3Slider } from "../components/m3_slider.slint";
 import { M3Segmented } from "../components/m3_segmented.slint";
 import { M3Select } from "../components/m3_select.slint";
@@ -43,8 +50,14 @@ component SectionTitle inherits HorizontalLayout {
     in property <string> text;
     in property <string> detail;
     spacing: 8px;
-    M3Title { text: root.text; font-size: 13px; vertical-alignment: center; }
-    if root.detail != "" : M3Body {
+
+    M3Title {
+        text: root.text;
+        font-size: 13px;
+        vertical-alignment: center;
+    }
+
+    if root.detail != "": M3Body {
         text: root.detail;
         font-size: 11px;
         vertical-alignment: center;
@@ -73,7 +86,7 @@ component ChipGrid inherits Rectangle {
     callback toggled(int, bool);
     private property <int> columns: max(1, floor((root.width + 6px) / (root.chip-width + 6px)));
     height: ceil(root.labels.length / root.columns) * 38px - 6px;
-    for label[i] in root.labels : M3FilterChip {
+    for label[i] in root.labels: M3FilterChip {
         x: Math.mod(i, root.columns) * (root.chip-width + 6px);
         y: floor(i / root.columns) * 38px;
         width: root.chip-width;
@@ -94,16 +107,23 @@ export component StickSettings inherits VerticalLayout {
     private property <bool> extended: root.settings.length >= 36;
     spacing: 8px;
 
-    if root.extended : VerticalLayout {
+    if root.extended: VerticalLayout {
         spacing: 6px;
-        M3Label { text: @tr("Deadzone shape"); }
+
+        M3Label {
+            text: @tr("Deadzone shape");
+        }
+
         M3Segmented {
             options: [@tr("Round"), @tr("Per axis")];
             selected: root.settings[Keys.deadzone-shape];
             enabled: root.enabled;
             chosen(index) => { root.change-setting(Keys.deadzone-shape, index); }
         }
-        Hint { text: root.settings[Keys.deadzone-shape] == 0 ? @tr("Round keeps diagonals smooth; best for most games.") : @tr("Per axis makes straight lines easier to hold, at the cost of diagonals."); }
+
+        Hint {
+            text: root.settings[Keys.deadzone-shape] == 0 ? @tr("Round keeps diagonals smooth; best for most games") : @tr("Per axis makes straight lines easier to hold, at the cost of diagonals");
+        }
     }
     M3Slider {
         label: root.extended ? @tr("Left stick deadzone") : @tr("Stick deadzone");
@@ -114,7 +134,8 @@ export component StickSettings inherits VerticalLayout {
         enabled: root.enabled && root.ready;
         released(value) => { root.change-setting(Keys.deadzone, value); }
     }
-    if root.extended : M3Slider {
+
+    if root.extended: M3Slider {
         label: @tr("Right stick deadzone");
         unit: "%";
         minimum: 0;
@@ -125,7 +146,11 @@ export component StickSettings inherits VerticalLayout {
     }
     VerticalLayout {
         spacing: 6px;
-        M3Label { text: root.extended ? @tr("Left stick curve") : @tr("Stick curve"); }
+
+        M3Label {
+            text: root.extended ? @tr("Left stick curve") : @tr("Stick curve");
+        }
+
         M3Segmented {
             options: [@tr("Linear"), @tr("Precision"), @tr("Fast")];
             selected: root.ready ? root.settings[Keys.curve] : -1;
@@ -133,9 +158,14 @@ export component StickSettings inherits VerticalLayout {
             chosen(index) => { root.change-setting(Keys.curve, index); }
         }
     }
-    if root.extended : VerticalLayout {
+
+    if root.extended: VerticalLayout {
         spacing: 6px;
-        M3Label { text: @tr("Right stick curve"); }
+
+        M3Label {
+            text: @tr("Right stick curve");
+        }
+
         M3Segmented {
             options: [@tr("Linear"), @tr("Precision"), @tr("Fast")];
             selected: root.settings[Keys.right-curve];
@@ -143,9 +173,9 @@ export component StickSettings inherits VerticalLayout {
             chosen(index) => { root.change-setting(Keys.right-curve, index); }
         }
     }
-    if root.extended : M3Slider {
+    if root.extended: M3Slider {
         label: @tr("Edge zone");
-        hint: @tr("Full deflection is reached this much before the physical edge.");
+        hint: @tr("Full deflection is reached this much before the physical edge");
         unit: "%";
         minimum: 0;
         maximum: 30;
@@ -153,9 +183,9 @@ export component StickSettings inherits VerticalLayout {
         enabled: root.enabled;
         released(value) => { root.change-setting(Keys.outer, value); }
     }
-    if root.extended : M3Slider {
+    if root.extended: M3Slider {
         label: @tr("Anti-deadzone");
-        hint: @tr("Skips a game's own deadzone so small movements register.");
+        hint: @tr("Skips a game's own deadzone so small movements register");
         unit: "%";
         minimum: 0;
         maximum: 40;
@@ -163,11 +193,21 @@ export component StickSettings inherits VerticalLayout {
         enabled: root.enabled;
         released(value) => { root.change-setting(Keys.anti, value); }
     }
-    if root.extended : VerticalLayout {
+    if root.extended: VerticalLayout {
         spacing: 6px;
-        M3Label { text: @tr("Invert and swap"); }
+
+        M3Label {
+            text: @tr("Invert and swap");
+        }
+
         ChipGrid {
-            labels: [@tr("Left X"), @tr("Left Y"), @tr("Right X"), @tr("Right Y"), @tr("Swap sticks")];
+            labels: [
+                @tr("Left X"),
+                @tr("Left Y"),
+                @tr("Right X"),
+                @tr("Right Y"),
+                @tr("Swap sticks")
+            ];
             checked: [
                 Keys.has-bit(root.settings[Keys.stick-flags], 1),
                 Keys.has-bit(root.settings[Keys.stick-flags], 2),
@@ -193,7 +233,7 @@ export component TriggerSettings inherits VerticalLayout {
 
     M3Slider {
         label: @tr("Trigger start");
-        hint: @tr("Pull ignored before the trigger starts to register.");
+        hint: @tr("Pull ignored before the trigger starts to register");
         unit: "%";
         minimum: 0;
         maximum: root.ready ? min(99, root.settings[Keys.trigger-high] - 1) : 99;
@@ -201,9 +241,10 @@ export component TriggerSettings inherits VerticalLayout {
         enabled: root.enabled && root.ready;
         released(value) => { root.change-setting(Keys.trigger-low, value); }
     }
+
     M3Slider {
         label: @tr("Trigger full press");
-        hint: @tr("Lower it for a hair trigger: full output before the end of travel.");
+        hint: @tr("Lower it for a hair trigger: full output before the end of travel");
         unit: "%";
         minimum: root.ready ? root.settings[Keys.trigger-low] + 1 : 1;
         maximum: 100;
@@ -211,9 +252,10 @@ export component TriggerSettings inherits VerticalLayout {
         enabled: root.enabled && root.ready;
         released(value) => { root.change-setting(Keys.trigger-high, value); }
     }
-    if root.settings.length >= 36 : M3Slider {
+
+    if root.settings.length >= 36: M3Slider {
         label: @tr("Click point");
-        hint: @tr("Where LT and RT count as pressed for games that read them as buttons.");
+        hint: @tr("Where LT and RT count as pressed for games that read them as buttons");
         unit: "%";
         minimum: 1;
         maximum: 100;
@@ -234,7 +276,10 @@ component RemapRow inherits Rectangle {
     height: 40px;
     border-radius: M3Shape.radius-sm;
     background: root.changed ? M3Theme.secondary-container.with-alpha(0.45) : transparent;
-    animate background { duration: M3Motion.standard; easing: ease-out; }
+    animate background {
+        duration: M3Motion.standard;
+        easing: ease-out;
+    }
 
     HorizontalLayout {
         padding-left: 8px;
@@ -242,6 +287,7 @@ component RemapRow inherits Rectangle {
         padding-top: 2px;
         padding-bottom: 2px;
         spacing: 8px;
+
         M3Body {
             width: 96px;
             text: root.name;
@@ -266,9 +312,11 @@ component RemapRow inherits Rectangle {
             enabled: root.enabled;
             chosen(index) => { root.chosen(index); }
         }
+
         VerticalLayout {
             width: 64px;
             alignment: center;
+
             M3Button {
                 label: @tr("Reset");
                 variant: ButtonVariant.text;
@@ -321,7 +369,11 @@ export component TuningView inherits M3ScrollView {
     content-height: sections.preferred-height;
 
     // Holds text for the clipboard; never painted.
-    clipboard := TextInput { visible: false; width: 0; height: 0; }
+    clipboard := TextInput {
+        visible: false;
+        width: 0;
+        height: 0;
+    }
 
     sections := VerticalLayout {
         width: root.visible-width;
@@ -332,26 +384,32 @@ export component TuningView inherits M3ScrollView {
         // Header: which profile is edited, and the actions on the whole record.
         M3Card {
             preferred-height: header.preferred-height;
+
             header := VerticalLayout {
                 padding: 14px;
                 padding-left: 16px;
                 padding-right: 16px;
                 spacing: 8px;
+
                 HorizontalLayout {
                     spacing: 8px;
+
                     VerticalLayout {
                         horizontal-stretch: 1;
                         spacing: 2px;
+
                         M3Title {
                             text: root.ready ? @tr("Tuning · {}", root.profile-name) : @tr("Tuning");
                             font-size: 15px;
                         }
+
                         Hint {
-                            text: !root.connected ? @tr("Connect the controller in the Controller tab to change its settings.") :
-                                !root.ready ? @tr("This firmware has no tuning. Install the latest firmware from the Firmware tab.") :
-                                @tr("Each mode keeps its own settings. Changes apply at once; Save keeps them after power off.");
+                            text: !root.connected ? @tr("Connect the controller in the Controller tab to change its settings") :
+                                !root.ready ? @tr("This firmware has no tuning. Install the latest firmware from the Firmware tab") :
+                                @tr("Each mode keeps its own settings. Changes apply at once; Save keeps them after power off");
                         }
                     }
+
                     M3Button {
                         label: @tr("Save");
                         enabled: root.ready;
@@ -359,10 +417,24 @@ export component TuningView inherits M3ScrollView {
                         clicked => { root.save(); }
                     }
                 }
-                if root.ready : HorizontalLayout {
+
+                if root.ready: HorizontalLayout {
                     spacing: 6px;
-                    M3Button { label: @tr("Undo"); variant: ButtonVariant.outlined; control-height: 32px; clicked => { root.undo-settings(); } }
-                    M3Button { label: @tr("Defaults"); variant: ButtonVariant.outlined; control-height: 32px; clicked => { root.default-settings(); } }
+
+                    M3Button {
+                        label: @tr("Undo");
+                        variant: ButtonVariant.outlined;
+                        control-height: 32px;
+                        clicked => { root.undo-settings(); }
+                    }
+
+                    M3Button {
+                        label: @tr("Defaults");
+                        variant: ButtonVariant.outlined;
+                        control-height: 32px;
+                        clicked => { root.default-settings(); }
+                    }
+
                     M3Button {
                         label: @tr("Export");
                         variant: root.share-mode == 1 ? ButtonVariant.tonal : ButtonVariant.outlined;
@@ -372,6 +444,7 @@ export component TuningView inherits M3ScrollView {
                             root.share-mode = root.share-mode == 1 ? 0 : 1;
                         }
                     }
+
                     M3Button {
                         label: @tr("Import");
                         variant: root.share-mode == 2 ? ButtonVariant.tonal : ButtonVariant.outlined;
@@ -382,11 +455,20 @@ export component TuningView inherits M3ScrollView {
                             root.share-mode = root.share-mode == 2 ? 0 : 2;
                         }
                     }
-                    Rectangle { horizontal-stretch: 1; }
+
+                    Rectangle {
+                        horizontal-stretch: 1;
+                    }
                 }
-                if root.extended : HorizontalLayout {
+                if root.extended: HorizontalLayout {
                     spacing: 8px;
-                    M3Body { text: @tr("Copy these settings to another mode"); font-size: 12px; vertical-alignment: center; }
+
+                    M3Body {
+                        text: @tr("Copy these settings to another mode");
+                        font-size: 12px;
+                        vertical-alignment: center;
+                    }
+
                     M3Select {
                         height: 32px;
                         preferred-width: 180px;
@@ -399,22 +481,28 @@ export component TuningView inherits M3ScrollView {
                             if (index != root.profile-index) { root.copy-to-profile(index); }
                         }
                     }
-                    Rectangle { horizontal-stretch: 1; }
+
+                    Rectangle {
+                        horizontal-stretch: 1;
+                    }
                 }
-                if root.share-mode != 0 : VerticalLayout {
+                if root.share-mode != 0: VerticalLayout {
                     spacing: 6px;
+
                     Hint {
-                        text: root.share-mode == 1 ? @tr("Share this code or keep it as a backup. Import it on any controller to get the same settings.") :
-                            root.import-failed ? @tr("That code is not valid. Paste the whole code, starting with STADIA1-.") :
-                            @tr("Paste a settings code. It replaces this mode's settings except light brightness.");
+                        text: root.share-mode == 1 ? @tr("Share this code or keep it as a backup. Import it on any controller to get the same settings") :
+                            root.import-failed ? @tr("That code is not valid. Paste the whole code, starting with STADIA1-") :
+                            @tr("Paste a settings code. It replaces this mode's settings except light brightness");
                         color: root.import-failed ? M3Theme.error : M3Theme.on-surface-variant;
                     }
+
                     Rectangle {
                         height: 36px;
                         border-radius: 10px;
                         background: M3Theme.surface-container;
                         border-width: 1px;
                         border-color: code.has-focus ? M3Theme.primary : M3Theme.outline-variant;
+
                         code := TextInput {
                             x: 10px;
                             width: parent.width - 20px;
@@ -429,10 +517,11 @@ export component TuningView inherits M3ScrollView {
                             edited => { root.import-failed = false; }
                         }
                     }
+
                     HorizontalLayout {
                         spacing: 6px;
                         alignment: end;
-                        if root.share-mode == 1 : M3Button {
+                        if root.share-mode == 1: M3Button {
                             label: @tr("Copy code");
                             variant: ButtonVariant.tonal;
                             control-height: 32px;
@@ -443,7 +532,7 @@ export component TuningView inherits M3ScrollView {
                                 root.notify(@tr("Settings code copied"));
                             }
                         }
-                        if root.share-mode == 2 : M3Button {
+                        if root.share-mode == 2: M3Button {
                             label: @tr("Paste");
                             variant: ButtonVariant.outlined;
                             control-height: 32px;
@@ -452,7 +541,7 @@ export component TuningView inherits M3ScrollView {
                                 code.paste();
                             }
                         }
-                        if root.share-mode == 2 : M3Button {
+                        if root.share-mode == 2: M3Button {
                             label: @tr("Apply");
                             variant: ButtonVariant.tonal;
                             control-height: 32px;
@@ -467,31 +556,47 @@ export component TuningView inherits M3ScrollView {
                         }
                     }
                 }
-                if root.ready && !root.extended : Hint {
-                    text: @tr("Per-stick settings, click point, turbo, import and copy need the latest firmware.");
+                if root.ready && !root.extended: Hint {
+                    text: @tr("Per-stick settings, click point, turbo, import and copy need the latest firmware");
                     color: M3Theme.primary;
                 }
-                if root.status != "" : Hint { text: root.status; }
+                if root.status != "": Hint {
+                    text: root.status;
+                }
             }
         }
 
-        if root.ready : M3Card {
+        if root.ready: M3Card {
             preferred-height: sticks.preferred-height;
+
             sticks := VerticalLayout {
                 padding: 14px;
                 padding-left: 16px;
                 padding-right: 16px;
                 spacing: 8px;
-                SectionTitle { text: @tr("Sticks"); }
+
+                SectionTitle {
+                    text: @tr("Sticks");
+                }
+
                 StickSettings {
                     settings: root.settings;
                     change-setting(key, value) => { root.change-setting(key, value); }
                 }
-                Divider {}
-                M3Label { text: @tr("Calibration"); }
-                Hint { text: @tr("Center: let go of both sticks, then press Center. Range: press Start, roll both sticks around their edges a few times, then Finish. Save to keep the result."); }
+
+                Divider { }
+
+                M3Label {
+                    text: @tr("Calibration");
+                }
+
+                Hint {
+                    text: @tr("Center: let go of both sticks, then press Center. Range: press Start, roll both sticks around their edges a few times, then Finish. Save to keep the result");
+                }
+
                 HorizontalLayout {
                     spacing: 6px;
+
                     M3Button {
                         label: @tr("Center");
                         variant: ButtonVariant.outlined;
@@ -499,31 +604,35 @@ export component TuningView inherits M3ScrollView {
                         enabled: root.can-calibrate && root.range-status != 1;
                         clicked => { root.calibrate(); }
                     }
-                    if root.range-status >= 0 && root.range-status != 1 : M3Button {
+
+                    if root.range-status >= 0 && root.range-status != 1: M3Button {
                         label: @tr("Range: Start");
                         variant: ButtonVariant.outlined;
                         control-height: 32px;
                         clicked => { root.range-calibration(1); }
                     }
-                    if root.range-status == 1 : M3Button {
+                    if root.range-status == 1: M3Button {
                         label: @tr("Finish");
                         control-height: 32px;
                         clicked => { root.range-calibration(2); }
                     }
-                    if root.range-status == 1 : M3Button {
+                    if root.range-status == 1: M3Button {
                         label: @tr("Cancel");
                         variant: ButtonVariant.text;
                         control-height: 32px;
                         clicked => { root.range-calibration(3); }
                     }
-                    if root.range-status == 2 : M3Button {
+                    if root.range-status == 2: M3Button {
                         label: @tr("Forget range");
                         variant: ButtonVariant.text;
                         control-height: 32px;
                         clicked => { root.range-calibration(4); }
                     }
-                    Rectangle { horizontal-stretch: 1; }
-                    if root.range-status >= 0 : M3Body {
+                    Rectangle {
+                        horizontal-stretch: 1;
+                    }
+
+                    if root.range-status >= 0: M3Body {
                         text: root.range-status == 1 ? @tr("Recording… the light alternates amber and white") :
                             root.range-status == 2 ? @tr("Range calibrated") : @tr("Factory range");
                         font-size: 11px;
@@ -534,14 +643,19 @@ export component TuningView inherits M3ScrollView {
             }
         }
 
-        if root.ready : M3Card {
+        if root.ready: M3Card {
             preferred-height: triggers.preferred-height;
+
             triggers := VerticalLayout {
                 padding: 14px;
                 padding-left: 16px;
                 padding-right: 16px;
                 spacing: 8px;
-                SectionTitle { text: @tr("Triggers"); }
+
+                SectionTitle {
+                    text: @tr("Triggers");
+                }
+
                 TriggerSettings {
                     settings: root.settings;
                     change-setting(key, value) => { root.change-setting(key, value); }
@@ -549,31 +663,54 @@ export component TuningView inherits M3ScrollView {
             }
         }
 
-        if root.ready : M3Card {
+        if root.ready: M3Card {
             preferred-height: buttons.preferred-height;
+
             buttons := VerticalLayout {
                 padding: 14px;
                 padding-left: 16px;
                 padding-right: 16px;
                 spacing: 6px;
+
                 SectionTitle {
                     text: @tr("Buttons");
                     detail: @tr("Names follow the {} mode", root.profile-name);
                 }
-                Hint { text: @tr("Pick what each Stadia button sends. Two buttons may send the same output. Controller gestures (Assistant, Stadia chords) keep working."); }
+
+                Hint {
+                    text: @tr("Pick what each Stadia button sends. Two buttons may send the same output. Controller gestures (Assistant, Stadia chords) keep working");
+                }
+
                 HorizontalLayout {
                     spacing: 6px;
-                    M3Button { label: @tr("Swap A / B"); variant: ButtonVariant.outlined; control-height: 30px; clicked => { root.swap(0, 1); } }
-                    M3Button { label: @tr("Swap X / Y"); variant: ButtonVariant.outlined; control-height: 30px; clicked => { root.swap(2, 3); } }
+
+                    M3Button {
+                        label: @tr("Swap A / B");
+                        variant: ButtonVariant.outlined;
+                        control-height: 30px;
+                        clicked => { root.swap(0, 1); }
+                    }
+
+                    M3Button {
+                        label: @tr("Swap X / Y");
+                        variant: ButtonVariant.outlined;
+                        control-height: 30px;
+                        clicked => { root.swap(2, 3); }
+                    }
+
                     M3Button {
                         label: @tr("Reset buttons");
                         variant: ButtonVariant.text;
                         control-height: 30px;
                         clicked => { root.reset-buttons(); }
                     }
-                    Rectangle { horizontal-stretch: 1; }
+
+                    Rectangle {
+                        horizontal-stretch: 1;
+                    }
                 }
-                for name[i] in PadGuide.physical-names : RemapRow {
+
+                for name[i] in PadGuide.physical-names: RemapRow {
                     name: name;
                     outputs: root.outputs;
                     target: root.settings[Keys.remap + i];
@@ -584,26 +721,42 @@ export component TuningView inherits M3ScrollView {
             }
         }
 
-        if root.extended : M3Card {
+        if root.extended: M3Card {
             preferred-height: turbo.preferred-height;
+
             turbo := VerticalLayout {
                 padding: 14px;
                 padding-left: 16px;
                 padding-right: 16px;
                 spacing: 8px;
-                SectionTitle { text: @tr("Turbo"); }
-                Hint { text: @tr("Held turbo buttons repeat on their own. Chosen by output, so a remapped button keeps its turbo."); }
+
+                SectionTitle {
+                    text: @tr("Turbo");
+                }
+
+                Hint {
+                    text: @tr("Held turbo buttons repeat on their own. Chosen by output, so a remapped button keeps its turbo");
+                }
+
                 ChipGrid {
                     labels: root.outputs;
                     checked: [
-                        Keys.has-bit(root.settings[32], 1), Keys.has-bit(root.settings[32], 2),
-                        Keys.has-bit(root.settings[32], 4), Keys.has-bit(root.settings[32], 8),
-                        Keys.has-bit(root.settings[32], 16), Keys.has-bit(root.settings[32], 32),
-                        Keys.has-bit(root.settings[32], 64), Keys.has-bit(root.settings[32], 128),
-                        Keys.has-bit(root.settings[33], 1), Keys.has-bit(root.settings[33], 2),
-                        Keys.has-bit(root.settings[33], 4), Keys.has-bit(root.settings[33], 8),
-                        Keys.has-bit(root.settings[33], 16), Keys.has-bit(root.settings[33], 32),
-                        Keys.has-bit(root.settings[33], 64), Keys.has-bit(root.settings[33], 128),
+                        Keys.has-bit(root.settings[32], 1),
+                        Keys.has-bit(root.settings[32], 2),
+                        Keys.has-bit(root.settings[32], 4),
+                        Keys.has-bit(root.settings[32], 8),
+                        Keys.has-bit(root.settings[32], 16),
+                        Keys.has-bit(root.settings[32], 32),
+                        Keys.has-bit(root.settings[32], 64),
+                        Keys.has-bit(root.settings[32], 128),
+                        Keys.has-bit(root.settings[33], 1),
+                        Keys.has-bit(root.settings[33], 2),
+                        Keys.has-bit(root.settings[33], 4),
+                        Keys.has-bit(root.settings[33], 8),
+                        Keys.has-bit(root.settings[33], 16),
+                        Keys.has-bit(root.settings[33], 32),
+                        Keys.has-bit(root.settings[33], 64),
+                        Keys.has-bit(root.settings[33], 128),
                         Keys.has-bit(root.settings[34], 1),
                     ];
                     toggled(i, on) => {
@@ -611,6 +764,7 @@ export component TuningView inherits M3ScrollView {
                         root.change-setting(key, Keys.with-bit(root.settings[key], Keys.bits[Math.mod(i, 8)], on));
                     }
                 }
+
                 M3Slider {
                     label: @tr("Turbo speed");
                     unit: @tr(" per s");
@@ -622,22 +776,28 @@ export component TuningView inherits M3ScrollView {
             }
         }
 
-        if root.ready : M3Card {
+        if root.ready: M3Card {
             preferred-height: device.preferred-height;
+
             device := VerticalLayout {
                 padding: 14px;
                 padding-left: 16px;
                 padding-right: 16px;
                 spacing: 8px;
-                SectionTitle { text: @tr("Light, vibration and sleep"); }
+
+                SectionTitle {
+                    text: @tr("Light, vibration and sleep");
+                }
+
                 M3Slider {
                     label: @tr("Light brightness");
-                    hint: @tr("Shared by all modes. Also Assistant + D-pad up/down on the controller.");
+                    hint: @tr("Shared by all modes. Also Assistant + D-pad up/down on the controller");
                     minimum: 0;
                     maximum: 4;
                     value: root.settings[Keys.led];
                     released(value) => { root.change-setting(Keys.led, value); }
                 }
+
                 M3Slider {
                     label: @tr("Vibration strength");
                     unit: "%";
@@ -646,24 +806,44 @@ export component TuningView inherits M3ScrollView {
                     value: root.settings[Keys.rumble];
                     released(value) => { root.change-setting(Keys.rumble, value); }
                 }
+
                 HorizontalLayout {
                     spacing: 6px;
-                    M3Button { label: @tr("Test left motor"); variant: ButtonVariant.outlined; control-height: 30px; enabled: root.can-rumble; clicked => { root.rumble(0); } }
-                    M3Button { label: @tr("Test right motor"); variant: ButtonVariant.outlined; control-height: 30px; enabled: root.can-rumble; clicked => { root.rumble(1); } }
-                    Rectangle { horizontal-stretch: 1; }
+
+                    M3Button {
+                        label: @tr("Test left motor");
+                        variant: ButtonVariant.outlined;
+                        control-height: 30px;
+                        enabled: root.can-rumble;
+                        clicked => { root.rumble(0); }
+                    }
+
+                    M3Button {
+                        label: @tr("Test right motor");
+                        variant: ButtonVariant.outlined;
+                        control-height: 30px;
+                        enabled: root.can-rumble;
+                        clicked => { root.rumble(1); }
+                    }
+
+                    Rectangle {
+                        horizontal-stretch: 1;
+                    }
                 }
+
                 M3Slider {
                     label: @tr("Sleep when not connected");
-                    hint: @tr("0 never sleeps.");
+                    hint: @tr("0 never sleeps");
                     unit: @tr(" min");
                     minimum: 0;
                     maximum: 60;
                     value: root.settings[Keys.idle];
                     released(value) => { root.change-setting(Keys.idle, value); }
                 }
+
                 M3Slider {
                     label: @tr("Sleep when idle while connected");
-                    hint: @tr("No buttons or sticks touched for this long. 0 never sleeps.");
+                    hint: @tr("No buttons or sticks touched for this long. 0 never sleeps");
                     unit: @tr(" min");
                     minimum: 0;
                     maximum: 60;

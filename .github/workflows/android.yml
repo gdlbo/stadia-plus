@@ -26,17 +26,22 @@ jobs:
       - name: Check out repository
         uses: actions/checkout@v7.0.1
 
-      - name: Set up JDK 17
+      - name: Set up JDK 21
         uses: actions/setup-java@v6
         with:
           distribution: temurin
-          java-version: "17"
+          java-version: "21"
 
       - name: Set up Android SDK
         uses: android-actions/setup-android@v4.0.4
 
       - name: Install Android SDK and NDK
         run: sdkmanager "platforms;android-36" "build-tools;36.0.0" "ndk;29.0.14206865"
+
+      - name: Install Skia native build tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y clang libclang-dev ninja-build
 
       - name: Install Rust toolchain
         uses: dtolnay/rust-toolchain@stable
@@ -48,14 +53,15 @@ jobs:
 
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
-        with:
-          gradle-version: "9.9.4"
+
+      - name: Run Android JVM tests and lint
+        run: ./gradlew --no-daemon --stacktrace testDebugUnitTest lintDebug
 
       - name: Build Rust debug crate and Android debug APK
-        run: gradle --no-daemon --stacktrace assembleDebug -PrustProfile=debug
+        run: ./gradlew --no-daemon --stacktrace assembleDebug -PrustProfile=debug
 
       - name: Build Rust release crate and minified Android release APK
-        run: gradle --no-daemon --stacktrace assembleRelease -PrustProfile=release
+        run: ./gradlew --no-daemon --stacktrace assembleRelease -PrustProfile=release -PsignReleaseWithDebugKey=true
 
       - name: Upload Android debug APKs
         uses: actions/upload-artifact@v7.0.2

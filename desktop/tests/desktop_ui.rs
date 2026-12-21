@@ -304,22 +304,25 @@ fn desktop_workflow() {
     key(&ui, Key::RightArrow);
     assert_eq!(pixel(570, 110), LIGHT_ACCENT, "Log wraps to Controller");
 
-    ui.window().set_size(LogicalSize::new(960.0, 620.0));
-    click(&ui, 560.0, 85.0);
+    scroll(&ui, 700.0, 400.0, 5000.0);
+    scroll(&ui, 700.0, 400.0, -150.0);
     pixel(0, 0);
-    click(&ui, 875.0, 538.0);
+    click(&ui, 917.0, 538.0);
+    // Dispatch Enter before the dialog's entrance timer runs.
     key(&ui, Key::Return);
     assert_eq!(pixel(0, 0), LIGHT_SURFACE, "Cancel receives initial focus");
     assert_eq!(calls.borrow().len(), 5);
 
-    click(&ui, 875.0, 538.0);
-    pixel(0, 0);
+    // Closing the dialog restores keyboard focus to Factory reset.
+    key(&ui, Key::Return);
+    assert_ne!(pixel(0, 0), LIGHT_SURFACE, "Enter reopens reset");
     key(&ui, Key::Tab);
     key(&ui, Key::Return);
     assert_eq!(calls.borrow().last(), Some(&"reset"));
 
-    click(&ui, 731.0, 538.0);
-    pixel(0, 0);
+    key(&ui, Key::Backtab);
+    key(&ui, Key::Return);
+    assert_ne!(pixel(0, 0), LIGHT_SURFACE, "Reboot to SDP opens a dialog");
     ui.set_connected(false);
     key(&ui, Key::Tab);
     key(&ui, Key::Return);
@@ -328,14 +331,18 @@ fn desktop_workflow() {
         6,
         "connection loss prevents confirmation"
     );
+    assert_eq!(
+        pixel(0, 0),
+        LIGHT_SURFACE,
+        "Enter cancels when disconnected"
+    );
 
     ui.set_connected(true);
-    // Tab moved focus while the dialog was refused, which may have scrolled.
     scroll(&ui, 700.0, 400.0, 5000.0);
     scroll(&ui, 700.0, 400.0, -150.0);
     pixel(0, 0);
-    click(&ui, 731.0, 538.0);
-    pixel(0, 0);
+    click(&ui, 760.0, 538.0);
+    assert_ne!(pixel(0, 0), LIGHT_SURFACE, "Reboot to SDP reopens");
     key(&ui, Key::Tab);
     key(&ui, Key::Return);
     assert_eq!(

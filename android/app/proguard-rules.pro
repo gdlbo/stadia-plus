@@ -1,6 +1,6 @@
-# MainActivity is launched from the manifest and its methods are called by the
-# Rust library through JNI method names.
--keep class dev.stadia.hidconfig.MainActivity { *; }
+# These Kotlin classes expose static methods whose names and descriptors Rust
+# resolves at runtime.
+-keep class dev.stadia.hidconfig.platform.NativeBridge { *; }
 -keep class dev.stadia.hidconfig.UsbHid { *; }
 
 # jni-utils and the Android btleplug backend create these helper objects and
@@ -16,6 +16,3 @@
 
 # Keep JNI signatures and runtime annotations used by the bridge.
 -keepattributes *Annotation*,Signature,InnerClasses,EnclosingMethod
-
-# Rust ships the native library inside the APK and loads it explicitly.
--keepnames class dev.stadia.hidconfig.MainActivity

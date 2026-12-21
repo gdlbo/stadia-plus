@@ -9,11 +9,11 @@ msgstr " · USB power"
 msgid " · charging"
 msgstr " · charging"
 
-msgid "1. Release both sticks so they rest in the centre."
-msgstr "1. Release both sticks so they rest in the centre."
+msgid "1. Release both sticks so they rest in the centre"
+msgstr "1. Release both sticks so they rest in the centre"
 
-msgid "2. Tap Start and keep them still until calibration completes."
-msgstr "2. Tap Start and keep them still until calibration completes."
+msgid "2. Tap Start and keep them still until calibration completes"
+msgstr "2. Tap Start and keep them still until calibration completes"
 
 msgid "Activity log"
 msgstr "Activity log"
@@ -69,11 +69,11 @@ msgstr "Choose the emulation mode"
 msgid "Clear"
 msgstr "Clear"
 
-msgid "Connect to read tuning for the selected profile."
-msgstr "Connect to read tuning for the selected profile."
+msgid "Connect to read tuning for the selected profile"
+msgstr "Connect to read tuning for the selected profile"
 
-msgid "Connect to view controller health, battery, and firmware capabilities."
-msgstr "Connect to view controller health, battery, and firmware capabilities."
+msgid "Connect to view controller health, battery, and firmware capabilities"
+msgstr "Connect to view controller health, battery, and firmware capabilities"
 
 msgid "Connect your controller"
 msgstr "Connect your controller"
@@ -174,8 +174,8 @@ msgstr "Not connected"
 msgid "Not saved to flash"
 msgstr "Not saved to flash"
 
-msgid "Nothing yet. Actions and results will appear here."
-msgstr "Nothing yet. Actions and results will appear here."
+msgid "Nothing yet. Actions and results will appear here"
+msgstr "Nothing yet. Actions and results will appear here"
 
 msgid "Output {}"
 msgstr "Output {}"
@@ -186,8 +186,8 @@ msgstr "Physical button"
 msgid "Precision"
 msgstr "Precision"
 
-msgid "Press a controller button or move a stick while this screen is open."
-msgstr "Press a controller button or move a stick while this screen is open."
+msgid "Press a controller button or move a stick while this screen is open"
+msgstr "Press a controller button or move a stick while this screen is open"
 
 msgid "Pressed buttons"
 msgstr "Pressed buttons"
@@ -282,14 +282,14 @@ msgstr "Test left"
 msgid "Test right"
 msgstr "Test right"
 
-msgid "The controller disconnects and enters Serial Download Protocol mode."
-msgstr "The controller disconnects and enters Serial Download Protocol mode."
+msgid "The controller disconnects and enters Serial Download Protocol mode"
+msgstr "The controller disconnects and enters Serial Download Protocol mode"
 
 msgid "Theme"
 msgstr "Theme"
 
-msgid "This clears saved controller settings. This cannot be undone."
-msgstr "This clears saved controller settings. This cannot be undone."
+msgid "This clears saved controller settings. This cannot be undone"
+msgstr "This clears saved controller settings. This cannot be undone"
 
 msgid "Triggers"
 msgstr "Triggers"
@@ -429,26 +429,29 @@ msgstr "Stadia Plus {}"
 msgid "Open on GitHub"
 msgstr "Open on GitHub"
 
-msgid "Bluetooth permission is required. Allow it in the system dialog or in the app settings."
-msgstr "Bluetooth permission is required. Allow it in the system dialog or in the app settings."
+msgid "Bluetooth permission is required. Allow it in the system dialog or in the app settings"
+msgstr "Bluetooth permission is required. Allow it in the system dialog or in the app settings"
 
-msgid "Bluetooth is turned off. Turn it on and try again."
-msgstr "Bluetooth is turned off. Turn it on and try again."
+msgid "Bluetooth is turned off. Turn it on and try again"
+msgstr "Bluetooth is turned off. Turn it on and try again"
 
-msgid "This device does not support Bluetooth LE."
-msgstr "This device does not support Bluetooth LE."
+msgid "This device does not support Bluetooth LE"
+msgstr "This device does not support Bluetooth LE"
 
-msgid "Turn on location services so Android can scan for the controller."
-msgstr "Turn on location services so Android can scan for the controller."
+msgid "Bluetooth is temporarily unavailable"
+msgstr "Bluetooth is temporarily unavailable"
+
+msgid "Turn on location services so Android can scan for the controller"
+msgstr "Turn on location services so Android can scan for the controller"
 
 msgid "USB access failed"
 msgstr "USB access failed"
 
-msgid "USB connection lost. Reconnect the controller."
-msgstr "USB connection lost. Reconnect the controller."
+msgid "USB connection lost. Reconnect the controller"
+msgstr "USB connection lost. Reconnect the controller"
 
-msgid "Unexpected error while talking to the controller."
-msgstr "Unexpected error while talking to the controller."
+msgid "Unexpected error while talking to the controller"
+msgstr "Unexpected error while talking to the controller"
 
 msgid "USB host not initialized"
 msgstr "USB host not initialized"
@@ -458,9 +461,6 @@ msgstr "USB host mode is not supported on this device"
 
 msgid "Stadia controller not found on USB"
 msgstr "Stadia controller not found on USB"
-
-msgid "USB permission requested. Tap USB again after allowing it"
-msgstr "USB permission requested. Tap USB again after allowing it"
 
 msgid "configuration HID interface not found"
 msgstr "configuration HID interface not found"
@@ -477,11 +477,86 @@ msgstr "Copy"
 msgid "Reset to defaults?"
 msgstr "Reset to defaults?"
 
-msgid "Sticks, triggers, vibration and button remapping of this profile return to firmware defaults. Press Save to keep them."
-msgstr "Sticks, triggers, vibration and button remapping of this profile return to firmware defaults. Press Save to keep them."
+msgid "Sticks, triggers, vibration and button remapping of this profile return to firmware defaults. Press Save to keep them"
+msgstr "Sticks, triggers, vibration and button remapping of this profile return to firmware defaults. Press Save to keep them"
 
 msgid "Changes undone"
 msgstr "Changes undone"
 
 msgid "Log copied"
 msgstr "Log copied"
+
+msgid "Error"
+msgstr "Error"
+
+msgid "Event"
+msgstr "Event"
+
+msgid "Copy entry"
+msgstr "Copy entry"
+
+msgid "Copy results"
+msgstr "Copy results"
+
+msgid "Clear log"
+msgstr "Clear log"
+
+msgid "Search log"
+msgstr "Search log"
+
+msgid "All"
+msgstr "All"
+
+msgid "Events"
+msgstr "Events"
+
+msgid "Errors"
+msgstr "Errors"
+
+msgid "Entries: {0} of {1}"
+msgstr "Entries: {0} of {1}"
+
+msgid "Entries: {}"
+msgstr "Entries: {}"
+
+msgid "Clear search"
+msgstr "Clear search"
+
+msgid "Share results"
+msgstr "Share results"
+
+msgid "No log entries yet"
+msgstr "No log entries yet"
+
+msgid "No matching entries"
+msgstr "No matching entries"
+
+msgid "Controller activity and errors will appear here"
+msgstr "Controller activity and errors will appear here"
+
+msgid "Reset filters"
+msgstr "Reset filters"
+
+msgid "Clear activity log?"
+msgstr "Clear activity log?"
+
+msgid "All entries will be deleted, including those hidden by filters"
+msgstr "All entries will be deleted, including those hidden by filters"
+
+msgid "Results copied"
+msgstr "Results copied"
+
+msgid "Entry copied"
+msgstr "Entry copied"
+
+msgid "Log cleared"
+msgstr "Log cleared"
+
+msgid "Allow location permission so Android can scan for the controller"
+msgstr "Allow location permission so Android can scan for the controller"
+
+msgid "Permission request timed out"
+msgstr "Permission request timed out"
+
+msgid "USB permission was denied. Tap USB to try again"
+msgstr "USB permission was denied. Tap USB to try again"

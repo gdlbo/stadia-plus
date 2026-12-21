@@ -20,8 +20,9 @@ pub fn set_language(code: &str) {
     stadia_core::i18n::set_language(code);
 }
 
-#[cfg(test)]
-pub(crate) fn test_language_guard() -> std::sync::MutexGuard<'static, ()> {
-    register();
-    stadia_core::i18n::test_language_guard()
-}
+#[cfg(all(test, feature = "gui"))]
+#[path = "../tests/unit/i18n.rs"]
+mod tests;
+
+#[cfg(all(test, feature = "gui"))]
+pub(crate) use tests::test_language_guard;

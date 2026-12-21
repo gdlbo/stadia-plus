@@ -2,7 +2,7 @@
 
 Native Android app built with Slint and Rust. The mobile UI follows Material 3 Expressive with the neutral palette shared with the desktop app: solid tonal surfaces, a docked navigation bar with three destinations (Controller, Tuning, Test), expressive shape morphing on buttons and selection, and calm standard layouts elsewhere. The app bar carries a connection pill and a settings button; settings (theme, language, activity log, about) open in a bottom sheet.
 
-The interface is localized in English and Russian. The language follows the Android per-app or system locale and can be switched in settings. UI strings use Slint `@tr` with bundled catalogs in `rust/locales/`; Rust-side messages go through `src/i18n.rs`. The theme follows the system night mode unless set to Light or Dark. On Android 12+ the settings sheet can switch the accent between the Stadia coral and the Material You system accent (`MainActivity.publishDynamicColors` pushes the palette to `M3Theme.system-accents`). Discrete sliders show stop indicators and a value bubble, and sliders, segmented groups and the navigation bar play haptic ticks through `MainActivity.haptic` (`M3Haptics` global). A morphing loading indicator appears in the app bar while a BLE operation runs.
+The interface is localized in English and Russian. The language follows the Android per-app or system locale and can be switched in settings. Slint views and Rust messages use the bundled catalogs in `rust/locales/`. The theme follows system night mode unless set to Light or Dark. On Android 12 and later the settings sheet can switch between the Stadia coral and the Material You system accent. Kotlin supplies the palette, system bar insets and haptic feedback through the native bridge.
 
 ## Features
 
@@ -21,58 +21,59 @@ Controller input testing uses Android gamepad motion and key events while the ap
 
 ```text
 android/
-├── app/                 Android application and Java USB/gamepad event bridge
+├── app/src/main/kotlin/
+│   ├── dev/stadia/hidconfig/  NativeActivity, Bluetooth, USB, input, appearance and preferences
+│   ├── com/nonpolynomial/   Android GATT implementation for btleplug
+│   └── io/github/gedgygedgy/  JNI futures, streams and callbacks
 └── rust/
     ├── src/lib.rs       Rust BLE, protocol, and UI event handling
     ├── src/i18n.rs      Runtime translations for Rust-side messages
     ├── locales/         English and Russian gettext catalogs
     ├── ui/app.slint     Mobile application views
     ├── ui/theme.slint   Material 3 Expressive tokens
-    └── ui/components/   Navigation bar, buttons, sliders, dialogs, controller artwork
+    └── ui/components/   Navigation bar, buttons, sliders, dialogs and controller artwork
 ```
+
+`MainActivity` forwards lifecycle and input events. The Bluetooth preflight uses an MVI reducer to turn user intents and prompt results into immutable state and one system effect at a time. Rust owns connection and tuning state, protocol commands and the Slint views. The Kotlin JNI entry points and settings file retain the data and calling contracts expected by the native code, including the original `ui` preference keys and values.
 
 ## Requirements
 
-- JDK 17
-- Android SDK platform 36 and Build Tools 36.0.0
-- Android NDK `29.0.14206865`
-- Rust with the `aarch64-linux-android` and `armv7-linux-androideabi` targets and `cargo-ndk`
-- Gradle 8.7
+- JDK 21 with `JAVA_HOME` set to the JDK. AGP 9.3.0 provides built-in Kotlin.
+- Android SDK platform 36, Build Tools 36.0.0, and NDK `29.0.14206865`.
+- Rust and `cargo-ndk`, with the Rust targets for the selected ABIs. ARMv7 builds Skia from source and needs Clang, libclang, Ninja and Python. On Windows, set `LIBCLANG_PATH` to the directory containing `libclang.dll`.
+- Use the checked-in Gradle 9.9.4 wrapper; no system Gradle installation is needed.
 
-Install the Rust Android target and `cargo-ndk` once:
+Install the default ARM targets and cargo-ndk:
 
 ```sh
 rustup target add aarch64-linux-android armv7-linux-androideabi
 cargo install cargo-ndk --locked
 ```
 
-Set `ANDROID_HOME` to the Android SDK directory. The Gradle build selects NDK `29.0.14206865` and builds the Rust library before packaging the APK.
+Set `ANDROID_HOME` to the Android SDK directory. Gradle uses the configured NDK and builds the Rust library into `app/build/`, with Cargo intermediates under `app/build/rust-target`. It does not write native libraries into the source tree.
 
-## Build
+## Build and test
 
-From this directory:
+From this directory (on Windows use `gradlew.bat`):
 
 ```sh
-gradle --no-daemon assembleDebug
-gradle --no-daemon assembleRelease -PrustProfile=release
+./gradlew --no-daemon assembleDebug -PrustProfile=debug
+./gradlew --no-daemon assembleRelease -PrustProfile=release
+./gradlew --no-daemon testDebugUnitTest
+./gradlew --no-daemon lintDebug
 ```
 
-The build produces arm64, ARMv7, and universal APKs. The release APKs are minified, resource-shrunk, and signed with the standard debug keystore for CI installation.
+By default the build produces ARM64, ARMv7, and universal APKs. Release APKs use R8 and resource shrinking and are **unsigned** by default. For an installable local or CI-only release, explicitly pass `-PsignReleaseWithDebugKey=true`; this key is not suitable for production. Production signing must be configured separately. The default Rust profile is `release`; use `-PrustProfile=debug` to select debug.
 
-## Release build size
+For an x86-64 emulator, install `rustup target add x86_64-linux-android`, then build with `./gradlew assembleDebug -PrustProfile=debug -PandroidAbis=x86_64`. The `androidAbis` property accepts a comma-separated selection from `arm64-v8a`, `armeabi-v7a`, and `x86_64`; it controls both native compilation and APK splits. Use the defaults for ARM deliverables. Local JVM tests use `junit:junit:4.13.2` via `testImplementation`; they do not require an emulator.
 
-The Rust release library uses Cargo's size-oriented profile with `opt-level = "z"`, thin LTO, one codegen unit, symbol stripping, and abort-on-panic. CI also builds the Rust crate in debug mode to validate that profile. Release APKs use R8 minification and resource shrinking. CI signs them with the standard debug keystore, while production signing credentials remain outside this repository.
+The Rust release profile optimizes for size, strips symbols, and unwinds on panic. CI builds both Rust profiles and explicitly debug-signs its minified release artifact.
 
 ## Android behavior
 
-- Android 12 and later request Bluetooth scan and connect permissions at runtime. Android 8–11 request fine location for BLE scanning.
+- Bluetooth permission is requested when the user selects Bluetooth. Android 12 and later use Nearby Devices permissions, while Android 8–11 use fine location. Legacy scanning also requires location services when there is no bonded controller.
 - USB configuration requires the Android USB permission prompt. If the first connection attempt requests permission, tap Connect over USB again after granting it.
 - A bonded controller address is tried before BLE scanning. If Android already owns the controller connection as a system HID gamepad, disconnect or forget that device in Bluetooth settings before retrying GATT configuration.
 - Gamepad input events are observed while the app is active. The input tester reports Android-delivered controls and does not read the desktop HID/XInput device catalog.
 
-Third-party Rust sources and license notices are kept in `rust/vendor/`.
-
-
-## Robustness
-
-Before any Bluetooth call Rust asks `MainActivity.blePreflight`, which checks the BLE feature, the runtime permissions for the running Android version (`BLUETOOTH_SCAN`/`BLUETOOTH_CONNECT` on 12+, location on 8–11), the radio state and, on 8–11 without a bonded controller, location services. Each failure becomes a translated message and opens the matching system prompt or settings page. USB access never throws into native code (`UsbHid.open`/`command` catch everything), pending JNI exceptions are cleared, and the release profile unwinds so a panic on the BLE worker thread becomes an error instead of closing the app.
+The Kotlin Bluetooth backend follows the JNI API of btleplug 0.11.8 and jni-utils 0.1.1. The Rust backend remains in `rust/vendor/`. The APK includes their license notices under `assets/licenses`.

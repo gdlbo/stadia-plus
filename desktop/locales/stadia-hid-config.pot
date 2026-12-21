@@ -2,13 +2,13 @@ msgid ""
 msgstr ""
 "Content-Type: text/plain; charset=UTF-8\n"
 
-msgid "1. Unplug the USB cable. If the controller is on, hold the Stadia button (center) for about 4 seconds to power it off first."
+msgid "1. Unplug the USB cable. If the controller is on, hold the Stadia button (center) for about 4 seconds to power it off first"
 msgstr ""
 
-msgid "2. Hold Options (three dots, left of the pad) while plugging USB-C back in, then release Options. The status light should stay off."
+msgid "2. Hold Options (three dots, left of the pad) while plugging USB-C back in, then release Options. The status light should stay off"
 msgstr ""
 
-msgid "3. Press and hold Options + Assistant + A + Y together for about 1 second."
+msgid "3. Press and hold Options + Assistant + A + Y together for about 1 second"
 msgstr ""
 
 msgid "Activity log"
@@ -35,7 +35,7 @@ msgstr ""
 msgid "Bluetooth"
 msgstr ""
 
-msgid "Bluetooth cannot be used for flashing. Connect the controller over USB."
+msgid "Bluetooth cannot be used for flashing. Connect the controller over USB"
 msgstr ""
 
 msgid "Bluetooth response timed out"
@@ -83,10 +83,10 @@ msgstr ""
 msgid "Catalog SHA-256 matches"
 msgstr ""
 
-msgid "Changes applied. Save settings to keep them."
+msgid "Changes applied. Save settings to keep them"
 msgstr ""
 
-msgid "Changes apply to the active controller tuning block. Per-profile tuning is available only when the connected firmware advertises and supports it."
+msgid "Changes apply to the active controller tuning block. Per-profile tuning is available only when the connected firmware advertises and supports it"
 msgstr ""
 
 msgid "Charging"
@@ -107,7 +107,7 @@ msgstr ""
 msgid "Choose a USB settings target in Tools"
 msgstr ""
 
-msgid "Choose an output for each physical button. Targets may repeat; firmware control chords remain available."
+msgid "Choose an output for each physical button. Targets may repeat; firmware control chords remain available"
 msgstr ""
 
 msgid "Clear"
@@ -131,13 +131,13 @@ msgstr ""
 msgid "Connect a controller to read its version"
 msgstr ""
 
-msgid "Connect a controller to see its details."
+msgid "Connect a controller to see its details"
 msgstr ""
 
-msgid "Connect a controller to test its buttons and sticks."
+msgid "Connect a controller to test its buttons and sticks"
 msgstr ""
 
-msgid "Connect an input device to compare raw and preview values."
+msgid "Connect an input device to compare raw and preview values"
 msgstr ""
 
 msgid "Connect controller to load modes"
@@ -173,7 +173,7 @@ msgstr ""
 msgid "Controller image"
 msgstr ""
 
-msgid "Controller is paired, but its Bluetooth settings link is offline. Reconnect it in Windows Bluetooth and retry."
+msgid "Controller is paired, but its Bluetooth settings link is offline. Reconnect it in Windows Bluetooth and retry"
 msgstr ""
 
 msgid "Controller is restarting into update mode…"
@@ -188,7 +188,7 @@ msgstr ""
 msgid "Controller reset · reconnect to refresh settings"
 msgstr ""
 
-msgid "Controller settings are ready."
+msgid "Controller settings are ready"
 msgstr ""
 
 msgid "Controller settings notification characteristic is missing"
@@ -203,7 +203,7 @@ msgstr ""
 msgid "Controller views"
 msgstr ""
 
-msgid "Could not enter update mode. Keep the controller connected over USB and retry."
+msgid "Could not enter update mode. Keep the controller connected over USB and retry"
 msgstr ""
 
 msgid "Could not enumerate controller settings characteristics"
@@ -212,7 +212,7 @@ msgstr ""
 msgid "Could not subscribe to controller replies: {}"
 msgstr ""
 
-msgid "Custom firmware is connected: Install firmware reboots directly into SDP automatically. This guide is only needed when the app cannot enter update mode."
+msgid "Custom firmware is connected: Install firmware reboots directly into SDP automatically. This guide is only needed when the app cannot enter update mode"
 msgstr ""
 
 msgid "Custom firmware · Bluetooth (use USB to flash)"
@@ -272,7 +272,7 @@ msgstr ""
 msgid "Firmware installed"
 msgstr ""
 
-msgid "Firmware installed successfully. Controller restarted and connected."
+msgid "Firmware installed successfully. Controller restarted and connected"
 msgstr ""
 
 msgid "Firmware installed · reconnecting"
@@ -281,7 +281,7 @@ msgstr ""
 msgid "Firmware written · reconnect controller"
 msgstr ""
 
-msgid "Firmware written. Reconnect the controller over USB and click Connect to verify."
+msgid "Firmware written. Reconnect the controller over USB and click Connect to verify"
 msgstr ""
 
 msgid "Firmware written. Waiting for the controller to restart…"
@@ -334,7 +334,7 @@ msgid "Install failed. Reconnect the controller over USB and retry. {}"
 msgstr ""
 
 
-msgid "Install failed: USB connection required. Bluetooth cannot be used for flashing."
+msgid "Install failed: USB connection required. Bluetooth cannot be used for flashing"
 msgstr ""
 
 
@@ -349,7 +349,7 @@ msgstr ""
 msgid "Install firmware?"
 msgstr ""
 
-msgid "Install writes the selected image to the controller via USB (SDP → flashloader). On stock firmware, follow the SDP steps below; the app waits for the controller."
+msgid "Install writes the selected image to the controller via USB (SDP → flashloader). On stock firmware, follow the SDP steps below; the app waits for the controller"
 msgstr ""
 
 msgid "Installing firmware…"
@@ -358,7 +358,7 @@ msgstr ""
 msgid "Invalid settings readback"
 msgstr ""
 
-msgid "Keep the USB cable connected until installation finishes."
+msgid "Keep the USB cable connected until installation finishes"
 msgstr ""
 
 msgid "LED brightness"
@@ -385,7 +385,7 @@ msgstr ""
 msgid "Loaded from controller"
 msgstr ""
 
-msgid "Locked controller (SP/SE Blank): unsigned/custom firmware needs a one-time permanent FIELD_RETURN eFuse unlock. This app does not burn fuses — use a trusted fuse tool first, then return here. FR Blank controllers need no unlock, and official signed stock images can be flashed without unlocking."
+msgid "Locked controller (SP/SE Blank): unsigned/custom firmware needs a one-time permanent FIELD_RETURN eFuse unlock. This app does not burn fuses — use a trusted fuse tool first, then return here. FR Blank controllers need no unlock, and official signed stock images can be flashed without unlocking"
 msgstr ""
 
 msgid "Log"
@@ -394,7 +394,7 @@ msgstr ""
 msgid "Log cleared"
 msgstr ""
 
-msgid "Move either stick to see how it responds."
+msgid "Move either stick to see how it responds"
 msgstr ""
 
 msgid "NVM/bond diagnostics (0x7F)"
@@ -409,10 +409,10 @@ msgstr ""
 msgid "No controller detected"
 msgstr ""
 
-msgid "No controller found over Bluetooth."
+msgid "No controller found over Bluetooth"
 msgstr ""
 
-msgid "No controller settings connection over USB."
+msgid "No controller settings connection over USB"
 msgstr ""
 
 msgid "No log entries yet"
@@ -430,7 +430,7 @@ msgstr ""
 msgid "Not calibrated · center readings L({},{}) R({},{})"
 msgstr ""
 
-msgid "Observed input benchmark · {} reports/s · {} samples · interval median {} ms · p95 {} ms · p99 {} ms · min/max {}/{} ms\n{}. Measures report arrival at this app. Host, transport, and controller scheduling all affect it, so compare the same controller and connection across runs."
+msgid "Observed input benchmark · {} reports/s · {} samples · interval median {} ms · p95 {} ms · p99 {} ms · min/max {}/{} ms\n{}. Measures report arrival at this app. Host, transport, and controller scheduling all affect it, so compare the same controller and connection across runs"
 msgstr ""
 
 msgid "Observed input rate: measuring…"
@@ -445,13 +445,13 @@ msgstr ""
 msgid "Official Google-signed stock image: Bruce PVT A"
 msgstr ""
 
-msgid "Official Google-signed stock image: no eFuse unlock is needed, even when the controller reports SP/SE Blank."
+msgid "Official Google-signed stock image: no eFuse unlock is needed, even when the controller reports SP/SE Blank"
 msgstr ""
 
-msgid "Only needed to boot unsigned/custom firmware on a locked (SP/SE Blank) controller. The burn is permanent; FR Blank (FIELD_RETURN) controllers are already unlocked. Google-signed stock images do not require it. This app explains the step but does not burn eFuses itself."
+msgid "Only needed to boot unsigned/custom firmware on a locked (SP/SE Blank) controller. The burn is permanent; FR Blank (FIELD_RETURN) controllers are already unlocked. Google-signed stock images do not require it. This app explains the step but does not burn eFuses itself"
 msgstr ""
 
-msgid "Only profile settings could be read."
+msgid "Only profile settings could be read"
 msgstr ""
 
 msgid "Opening USB"
@@ -583,7 +583,7 @@ msgstr ""
 msgid "Settings disconnected"
 msgstr ""
 
-msgid "Settings saved to the controller."
+msgid "Settings saved to the controller"
 msgstr ""
 
 msgid "Settings target changed"
@@ -634,7 +634,7 @@ msgstr ""
 msgid "Stick health"
 msgstr ""
 
-msgid "Stick movement will appear here when a controller is connected."
+msgid "Stick movement will appear here when a controller is connected"
 msgstr ""
 
 msgid "Stick response"
@@ -649,7 +649,7 @@ msgstr ""
 msgid "Stock or other firmware · update from SDP"
 msgstr ""
 
-msgid "Stuck or the controller is not detected? Unplug it, hold the Stadia button for about 4 seconds to power it off, then repeat from step 1."
+msgid "Stuck or the controller is not detected? Unplug it, hold the Stadia button for about 4 seconds to power it off, then repeat from step 1"
 msgstr ""
 
 msgid "Switch Pro layout · classic Bluetooth · no USB audio"
@@ -664,28 +664,28 @@ msgstr ""
 msgid "Tester"
 msgstr ""
 
-msgid "The app cannot reboot a stock controller by itself: follow the SDP steps in the guide now — it will wait for the controller."
+msgid "The app cannot reboot a stock controller by itself: follow the SDP steps in the guide now — it will wait for the controller"
 msgstr ""
 
-msgid "The controller will disconnect and enter Serial Download Protocol mode for firmware updates."
+msgid "The controller will disconnect and enter Serial Download Protocol mode for firmware updates"
 msgstr ""
 
-msgid "The controller will restart into update mode automatically."
+msgid "The controller will restart into update mode automatically"
 msgstr ""
 
-msgid "This controller is locked (SP/SE Blank) and the image is unsigned/custom. Read the eFuse note below before installing."
+msgid "This controller is locked (SP/SE Blank) and the image is unsigned/custom. Read the eFuse note below before installing"
 msgstr ""
 
-msgid "This controller is locked (SP/SE Blank) and the selected image is unsigned/custom. Booting it requires the one-time, irreversible FIELD_RETURN eFuse unlock. This app detects the lock but does not burn fuses. Use a trusted fuse tool first (for example Stadia-CFW-Studio or stadia-hab-unlock), then return and install. Controllers already showing FR Blank need no unlock."
+msgid "This controller is locked (SP/SE Blank) and the selected image is unsigned/custom. Booting it requires the one-time, irreversible FIELD_RETURN eFuse unlock. This app detects the lock but does not burn fuses. Use a trusted fuse tool first (for example Stadia-CFW-Studio or stadia-hab-unlock), then return and install. Controllers already showing FR Blank need no unlock"
 msgstr ""
 
-msgid "This controller supports profile changes."
+msgid "This controller supports profile changes"
 msgstr ""
 
 msgid "This firmware does not support the action"
 msgstr ""
 
-msgid "This restores the controller’s factory settings and replaces your saved configuration."
+msgid "This restores the controller’s factory settings and replaces your saved configuration"
 msgstr ""
 
 msgid "Tools"
@@ -697,10 +697,10 @@ msgstr ""
 msgid "Trigger minimum (%)"
 msgstr ""
 
-msgid "Try adjustments here before changing your controller settings."
+msgid "Try adjustments here before changing your controller settings"
 msgstr ""
 
-msgid "Tuning is unavailable for this controller or connection."
+msgid "Tuning is unavailable for this controller or connection"
 msgstr ""
 
 msgid "USB"
@@ -736,7 +736,7 @@ msgstr ""
 msgid "Vibrate right"
 msgstr ""
 
-msgid "Vibration test sent."
+msgid "Vibration test sent"
 msgstr ""
 
 msgid "Waiting for SDP mode. Follow the update-mode steps while the app watches for the controller…"
@@ -745,16 +745,16 @@ msgstr ""
 msgid "Waiting for a controller"
 msgstr ""
 
-msgid "When you click Install firmware, the app waits up to 120 seconds for the controller in SDP (or a running flashloader) mode. Do not unplug USB during writing."
+msgid "When you click Install firmware, the app waits up to 120 seconds for the controller in SDP (or a running flashloader) mode. Do not unplug USB during writing"
 msgstr ""
 
 msgid "Windows could not establish a Bluetooth settings connection"
 msgstr ""
 
-msgid "Windows should list the controller as SP Blank / SE Blank RT Family (locked) or FR Blank RT Family (unlocked) at 1FC9:0135. SDP stays active until power is removed; a USB replug alone does not exit it."
+msgid "Windows should list the controller as SP Blank / SE Blank RT Family (locked) or FR Blank RT Family (unlocked) at 1FC9:0135. SDP stays active until power is removed; a USB replug alone does not exit it"
 msgstr ""
 
-msgid "Write {}?\n\n{} This erases the selected partition, writes the image and restarts the controller. Keep the USB cable connected until installation finishes."
+msgid "Write {}?\n\n{}. This erases the selected partition, writes the image and restarts the controller. Keep the USB cable connected until installation finishes"
 msgstr ""
 
 msgid "Xbox BLE identity · XUSB input · BLE settings"
@@ -766,7 +766,7 @@ msgstr ""
 msgid "Xbox USB detected · opening controller settings"
 msgstr ""
 
-msgid "Xbox USB input is available. Connect Bluetooth to change profiles or settings."
+msgid "Xbox USB input is available. Connect Bluetooth to change profiles or settings"
 msgstr ""
 
 msgid "Xbox USB · settings unavailable"
@@ -952,7 +952,7 @@ msgstr ""
 msgid "usage: set-profile <0..4>"
 msgstr ""
 
-msgid "{}\nCenter estimates include the sampled motion. Release sticks to check drift."
+msgid "{}\nCenter estimates include the sampled motion. Release sticks to check drift"
 msgstr ""
 
 msgid "{}\nNot installable: {}"
@@ -991,7 +991,7 @@ msgstr ""
 msgid "{} → {} (slot {}, {})"
 msgstr ""
 
-msgid "{}. Hollow dot is the controller. Solid dot is the preview. The outline shows the movement range."
+msgid "{}. Hollow dot is the controller. Solid dot is the preview. The outline shows the movement range"
 msgstr ""
 
 msgid "{}: {}"
@@ -1036,16 +1036,16 @@ msgstr ""
 msgid "Waiting for the controller in update mode…"
 msgstr ""
 
-msgid "Update mode: unlocked controller (FR Blank)."
+msgid "Update mode: unlocked controller (FR Blank)"
 msgstr ""
 
-msgid "Update mode: locked controller, official image · no unlock needed."
+msgid "Update mode: locked controller, official image · no unlock needed"
 msgstr ""
 
 msgid "Loading the flashloader…"
 msgstr ""
 
-msgid "Flashloader ready."
+msgid "Flashloader ready"
 msgstr ""
 
 msgid "Target {} at {} · {} bytes"
@@ -1069,13 +1069,13 @@ msgstr ""
 msgid "Restarting the controller…"
 msgstr ""
 
-msgid "The controller did not enter update mode. Keep it connected over USB and retry."
+msgid "The controller did not enter update mode. Keep it connected over USB and retry"
 msgstr ""
 
-msgid "Controller is locked (SP/SE Blank). Unsigned or custom firmware needs the one-time, permanent FIELD_RETURN eFuse unlock first."
+msgid "Controller is locked (SP/SE Blank). Unsigned or custom firmware needs the one-time, permanent FIELD_RETURN eFuse unlock first"
 msgstr ""
 
-msgid "The flashloader did not appear after loading it."
+msgid "The flashloader did not appear after loading it"
 msgstr ""
 
 msgid "Undo changes"
@@ -1090,7 +1090,7 @@ msgstr ""
 msgid "Reset tuning"
 msgstr ""
 
-msgid "Every tuning value and button mapping returns to its default. Nothing is saved to the controller until you save."
+msgid "Every tuning value and button mapping returns to its default. Nothing is saved to the controller until you save"
 msgstr ""
 
 msgid "Nothing to undo"
@@ -1111,7 +1111,7 @@ msgstr ""
 msgid "Tuning"
 msgstr ""
 
-msgid "No settings connection (for example Xbox over USB on Windows)? Change the mode on the controller itself: tap Assistant, then hold it 3 s. See Controller gestures below."
+msgid "No settings connection (for example Xbox over USB on Windows)? Change the mode on the controller itself: tap Assistant, then hold it 3 s. See Controller gestures below"
 msgstr ""
 
 msgid "Controller options"
@@ -1120,16 +1120,16 @@ msgstr ""
 msgid "Low battery warning"
 msgstr ""
 
-msgid "Short vibrations and amber flashes at 15% and 5%."
+msgid "Short vibrations and amber flashes at 15% and 5%"
 msgstr ""
 
 msgid "Debug mode"
 msgstr ""
 
-msgid "A USB serial console (COM port) with logs is active. Turn off for everyday play."
+msgid "A USB serial console (COM port) with logs is active. Turn off for everyday play"
 msgstr ""
 
-msgid "Adds a USB serial console with logs for troubleshooting. The controller reconnects when you switch it."
+msgid "Adds a USB serial console with logs for troubleshooting. The controller reconnects when you switch it"
 msgstr ""
 
 msgid "Controller gestures"
@@ -1150,10 +1150,10 @@ msgstr ""
 msgid "Per axis"
 msgstr ""
 
-msgid "Round keeps diagonals smooth; best for most games."
+msgid "Round keeps diagonals smooth; best for most games"
 msgstr ""
 
-msgid "Per axis makes straight lines easier to hold, at the cost of diagonals."
+msgid "Per axis makes straight lines easier to hold, at the cost of diagonals"
 msgstr ""
 
 msgid "Left stick deadzone"
@@ -1171,13 +1171,13 @@ msgstr ""
 msgid "Edge zone"
 msgstr ""
 
-msgid "Full deflection is reached this much before the physical edge."
+msgid "Full deflection is reached this much before the physical edge"
 msgstr ""
 
 msgid "Anti-deadzone"
 msgstr ""
 
-msgid "Skips a game's own deadzone so small movements register."
+msgid "Skips a game's own deadzone so small movements register"
 msgstr ""
 
 msgid "Invert and swap"
@@ -1201,19 +1201,19 @@ msgstr ""
 msgid "Trigger start"
 msgstr ""
 
-msgid "Pull ignored before the trigger starts to register."
+msgid "Pull ignored before the trigger starts to register"
 msgstr ""
 
 msgid "Trigger full press"
 msgstr ""
 
-msgid "Lower it for a hair trigger: full output before the end of travel."
+msgid "Lower it for a hair trigger: full output before the end of travel"
 msgstr ""
 
 msgid "Click point"
 msgstr ""
 
-msgid "Where LT and RT count as pressed for games that read them as buttons."
+msgid "Where LT and RT count as pressed for games that read them as buttons"
 msgstr ""
 
 msgid "{} sends"
@@ -1228,13 +1228,13 @@ msgstr ""
 msgid "Tuning · {}"
 msgstr ""
 
-msgid "Connect the controller in the Controller tab to change its settings."
+msgid "Connect the controller in the Controller tab to change its settings"
 msgstr ""
 
-msgid "This firmware has no tuning. Install the latest firmware from the Firmware tab."
+msgid "This firmware has no tuning. Install the latest firmware from the Firmware tab"
 msgstr ""
 
-msgid "Each mode keeps its own settings. Changes apply at once; Save keeps them after power off."
+msgid "Each mode keeps its own settings. Changes apply at once; Save keeps them after power off"
 msgstr ""
 
 msgid "Save"
@@ -1258,13 +1258,13 @@ msgstr ""
 msgid "Copy to…"
 msgstr ""
 
-msgid "Share this code or keep it as a backup. Import it on any controller to get the same settings."
+msgid "Share this code or keep it as a backup. Import it on any controller to get the same settings"
 msgstr ""
 
-msgid "That code is not valid. Paste the whole code, starting with STADIA1-."
+msgid "That code is not valid. Paste the whole code, starting with STADIA1-"
 msgstr ""
 
-msgid "Paste a settings code. It replaces this mode's settings except light brightness."
+msgid "Paste a settings code. It replaces this mode's settings except light brightness"
 msgstr ""
 
 msgid "Settings code"
@@ -1282,7 +1282,7 @@ msgstr ""
 msgid "Apply"
 msgstr ""
 
-msgid "Per-stick settings, click point, turbo, import and copy need the latest firmware."
+msgid "Per-stick settings, click point, turbo, import and copy need the latest firmware"
 msgstr ""
 
 msgid "Sticks"
@@ -1291,7 +1291,7 @@ msgstr ""
 msgid "Calibration"
 msgstr ""
 
-msgid "Center: let go of both sticks, then press Center. Range: press Start, roll both sticks around their edges a few times, then Finish. Save to keep the result."
+msgid "Center: let go of both sticks, then press Center. Range: press Start, roll both sticks around their edges a few times, then Finish. Save to keep the result"
 msgstr ""
 
 msgid "Center"
@@ -1324,7 +1324,7 @@ msgstr ""
 msgid "Names follow the {} mode"
 msgstr ""
 
-msgid "Pick what each Stadia button sends. Two buttons may send the same output. Controller gestures (Assistant, Stadia chords) keep working."
+msgid "Pick what each Stadia button sends. Two buttons may send the same output. Controller gestures (Assistant, Stadia chords) keep working"
 msgstr ""
 
 msgid "Swap A / B"
@@ -1339,7 +1339,7 @@ msgstr ""
 msgid "Turbo"
 msgstr ""
 
-msgid "Held turbo buttons repeat on their own. Chosen by output, so a remapped button keeps its turbo."
+msgid "Held turbo buttons repeat on their own. Chosen by output, so a remapped button keeps its turbo"
 msgstr ""
 
 msgid "Turbo speed"
@@ -1354,7 +1354,7 @@ msgstr ""
 msgid "Light brightness"
 msgstr ""
 
-msgid "Shared by all modes. Also Assistant + D-pad up/down on the controller."
+msgid "Shared by all modes. Also Assistant + D-pad up/down on the controller"
 msgstr ""
 
 msgid "Vibration strength"
@@ -1369,7 +1369,7 @@ msgstr ""
 msgid "Sleep when not connected"
 msgstr ""
 
-msgid "0 never sleeps."
+msgid "0 never sleeps"
 msgstr ""
 
 msgid " min"
@@ -1378,7 +1378,7 @@ msgstr ""
 msgid "Sleep when idle while connected"
 msgstr ""
 
-msgid "No buttons or sticks touched for this long. 0 never sleeps."
+msgid "No buttons or sticks touched for this long. 0 never sleeps"
 msgstr ""
 
 msgid "Menu"
@@ -1480,7 +1480,7 @@ msgstr ""
 msgid "D-pad right + B"
 msgstr ""
 
-msgid "Hold Options while plugging in USB, then hold Options + Assistant + A + Y about 1 s. The light stays off; the update tool finds the controller."
+msgid "Hold Options while plugging in USB, then hold Options + Assistant + A + Y about 1 s. The light stays off; the update tool finds the controller"
 msgstr ""
 
 msgid "Stick range"
@@ -1523,4 +1523,25 @@ msgid "Debug mode off · the controller reconnects"
 msgstr ""
 
 msgid "Copied to {} · Save to keep it"
+msgstr ""
+
+msgid "Windows Bluetooth request could not be opened"
+msgstr ""
+
+msgid "Bluetooth permission request timed out"
+msgstr ""
+
+msgid "Bluetooth access was denied. Allow it in Windows Bluetooth settings and retry"
+msgstr ""
+
+msgid "Windows blocked Bluetooth access. Check the Bluetooth and device privacy settings"
+msgstr ""
+
+msgid "Windows could not determine Bluetooth access"
+msgstr ""
+
+msgid "USB access was denied. Check system permissions for the controller"
+msgstr ""
+
+msgid "Bluetooth access was denied. Check system Bluetooth permissions and retry"
 msgstr ""
