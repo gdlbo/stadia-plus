@@ -55,6 +55,26 @@ foreach ($tool in @('arm-none-eabi-gcc', 'arm-none-eabi-objcopy', 'python')) {
 New-Item -ItemType Directory -Force -Path $buildDir | Out-Null
 New-Item -ItemType Directory -Force -Path $outDir | Out-Null
 
+# Build identifier: <version>+<commit>[-dirty].<UTC time>, written to a header so
+# no shell quoting is involved.  SOURCE_DATE_EPOCH makes the time reproducible.
+$version = (Get-Content (Join-Path $tools '..\VERSION') -ErrorAction Stop | Select-Object -First 1).Trim()
+$commit = 'nogit'
+if (Get-Command git -ErrorAction SilentlyContinue) {
+    $head = (& git -C $tools rev-parse --short=7 HEAD 2>$null)
+    if ($LASTEXITCODE -eq 0 -and $head) {
+        $commit = $head.Trim()
+        $dirty = & git -C $tools status --porcelain --untracked-files=no -- ../source ../tools ../base 2>$null
+        if ($dirty) { $commit += '-dirty' }
+    }
+}
+$stamp = if ($env:SOURCE_DATE_EPOCH) {
+    [DateTimeOffset]::FromUnixTimeSeconds([int64]$env:SOURCE_DATE_EPOCH).UtcDateTime
+} else { (Get-Date).ToUniversalTime() }
+$buildId = '{0}+{1}.{2}' -f $version, $commit, $stamp.ToString('yyyyMMdd\THHmm\Z')
+if ($buildId -notmatch '^[\x21-\x7e]{8,56}$') { throw "invalid build id '$buildId'" }
+[System.IO.File]::WriteAllText((Join-Path $buildDir 'build_id.h'), "#define STADIA_BUILD_ID `"$buildId`"`n")
+Write-Host "build id: $buildId"
+
 $startReconnectFlag = if ($StartReconnect) { '1' } else { '0' }
 $sbc = @(Get-ChildItem (Join-Path $source 'vendor\sbc_decoder\srce\*.c') | ForEach-Object { $_.FullName })
 
@@ -63,7 +83,7 @@ $gccArgs = @(
     '-DSTADIA_XBOX_BLE=1', '-DSTADIA_DS_PC=1', '-DSTADIA_MODE_DIAG=1',
     '-DSTADIA_A15=1', '-DSTADIA_A16=1', '-DSTADIA_A17=1', '-DSTADIA_A20=1', '-DSTADIA_NOR=1',
     '-ffunction-sections', '-fdata-sections', '-fwrapv',
-    '-Ivendor/sbc_decoder/include', '-Ivendor/tiny_aes',
+    '-Ivendor/sbc_decoder/include', '-Ivendor/tiny_aes', '-Ibuild',
     '-DCBC=0', '-DCTR=0', '-DECB=1', '-DSTADIA_TRIMODE=1', '-DSTADIA_PC_GENERIC=0',
     '-DSTADIA_NVM_ENABLE=1',
     '-DSTADIA_XBOX_AUDIO_PROBE=1', '-DSTADIA_XBOX_A2DP=1',
@@ -109,4 +129,17 @@ if ($LASTEXITCODE -ne 0) { throw "assemble_image.py failed ($LASTEXITCODE)" }
 & python (Join-Path $tools 'validate_image.py') $image
 if ($LASTEXITCODE -ne 0) { throw "validate_image.py failed ($LASTEXITCODE)" }
 
-Write-Host ("NOR image: {0} ({1} bytes, sha256={2})" -f $image, (Get-Item $image).Length, (Get-FileHash $image -Algorithm SHA256).Hash.ToLower())
+$sha = (Get-FileHash $image -Algorithm SHA256).Hash.ToLower()
+$imageName = Split-Path $image -Leaf
+[System.IO.File]::WriteAllText("$image.sha256", "$sha  $imageName`n")
+$meta = [ordered]@{
+    image   = $imageName
+    version = $version
+    commit  = $commit
+    built   = $stamp.ToString('yyyy-MM-ddTHH:mm:ssZ')
+    buildId = $buildId
+    size    = (Get-Item $image).Length
+    sha256  = $sha
+} | ConvertTo-Json
+[System.IO.File]::WriteAllText((Join-Path $outDir "$Out.build.json"), "$meta`n")
+Write-Host ("NOR image: {0} ({1} bytes, build {2}, sha256={3})" -f $image, (Get-Item $image).Length, $buildId, $sha)

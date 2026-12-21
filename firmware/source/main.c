@@ -2491,10 +2491,11 @@ static void hid_cfg_poll(void) {
     switch (op) {
 #if STADIA_A20
     case 0x20u: {
-        static const char id[]=STADIA_BUILD_ID;
+        /* The identifier lives once, after the marker that host tools scan for. */
+        const char *id=stadia_build_stamp+(sizeof(STADIA_BUILD_STAMP_MARKER)-1u);
         if(n!=0u) { hid_cfg_reply(op,0,0u,4u); break; }
         r[0]=1u; r[1]=31u; r[2]=0u;
-        unsigned len=sizeof(id)-1u; if(len>56u)len=56u;
+        unsigned len=sizeof(STADIA_BUILD_ID)-1u; if(len>56u)len=56u;
         for(unsigned i=0;i<len;i++) r[3+i]=(uint8_t)id[i];
         hid_cfg_reply(op,r,(uint8_t)(3u+len),0u); break;
     }

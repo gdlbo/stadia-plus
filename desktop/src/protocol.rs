@@ -219,6 +219,60 @@ impl BuildInfo {
     pub fn supports(&self, capabilities: u16) -> bool {
         self.capabilities & capabilities == capabilities
     }
+
+    /// Split the identifier into its stamped parts.
+    pub fn stamp(&self) -> Option<BuildStamp> {
+        BuildStamp::parse(&self.id)
+    }
+}
+
+/// Firmware build identifier `<version>+<commit>.<YYYYMMDD>T<HHMM>Z`, written
+/// by `firmware/tools/build.ps1` (for example `0.1.0+1a2b3c4.20261221T1430Z`).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct BuildStamp {
+    pub version: String,
+    pub commit: String,
+    /// `2026-12-21 14:30 UTC`
+    pub built: String,
+}
+
+impl BuildStamp {
+    pub fn parse(id: &str) -> Option<Self> {
+        let (version, rest) = id.split_once('+')?;
+        let (commit, time) = rest.rsplit_once('.')?;
+        let digits = time.strip_suffix('Z')?;
+        let (date, clock) = digits.split_once('T')?;
+        let numeric = |text: &str, len: usize| {
+            text.len() == len && text.bytes().all(|byte| byte.is_ascii_digit())
+        };
+        if version.is_empty() || commit.is_empty() || !numeric(date, 8) || !numeric(clock, 4) {
+            return None;
+        }
+        Some(Self {
+            version: version.to_owned(),
+            commit: commit.to_owned(),
+            built: format!(
+                "{}-{}-{} {}:{} UTC",
+                &date[..4],
+                &date[4..6],
+                &date[6..],
+                &clock[..2],
+                &clock[2..]
+            ),
+        })
+    }
+
+    /// Find the stamp compiled into a firmware image (`@STADIA-BUILD@` marker).
+    pub fn from_image(image: &[u8]) -> Option<Self> {
+        const MARKER: &[u8] = b"@STADIA-BUILD@";
+        let start = image.windows(MARKER.len()).position(|window| window == MARKER)?
+            + MARKER.len();
+        let end = image[start..]
+            .iter()
+            .position(|byte| !byte.is_ascii_graphic())
+            .map_or(image.len(), |len| start + len);
+        Self::parse(std::str::from_utf8(&image[start..end]).ok()?)
+    }
 }
 
 pub fn parse_tuning(payload: &[u8]) -> Option<[u8; TUNING_LEN]> {
@@ -325,6 +379,20 @@ impl Settings {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn build_stamp_parses_release_ids_and_image_markers() {
+        let stamp = BuildStamp::parse("0.1.0+1a2b3c4-dirty.20261221T1430Z").unwrap();
+        assert_eq!(stamp.version, "0.1.0");
+        assert_eq!(stamp.commit, "1a2b3c4-dirty");
+        assert_eq!(stamp.built, "2026-12-21 14:30 UTC");
+        assert!(BuildStamp::parse("a20-extension-dev").is_none());
+        assert!(BuildStamp::parse("0.1.0+abc.2026T1430Z").is_none());
+        let mut image = vec![0u8; 64];
+        image.extend_from_slice(b"@STADIA-BUILD@0.2.0+deadbee.20270102T0304Z\0rest");
+        assert_eq!(BuildStamp::from_image(&image).unwrap().version, "0.2.0");
+        assert!(BuildStamp::from_image(&[0u8; 64]).is_none());
+    }
 
     #[test]
     fn frame_layout_and_checksum() {

@@ -13,10 +13,10 @@ import { InputView } from "views/input_view.slint";
 import { ToolsView, ControllerDetail } from "views/tools_view.slint";
 import { LogView } from "views/log_view.slint";
 
-export { M3Theme }
+export { M3Theme, M3Type }
 
 export component AppWindow inherits Window {
-    callback theme-toggled(bool);
+    callback theme-toggled(int);
     title: @tr("Stadia Controller");
     min-width: 480px;
     min-height: 340px;
@@ -24,7 +24,10 @@ export component AppWindow inherits Window {
     preferred-height: 640px;
     background: M3Theme.surface;
     default-font-size: M3Type.body-medium;
-    init => { Palette.color-scheme = ColorScheme.dark; }
+    init => {
+        M3Theme.system-dark = Palette.color-scheme != ColorScheme.light;
+        Palette.color-scheme = ColorScheme.dark;
+    }
     animate background { duration: M3Motion.standard; easing: ease-out; }
 
     in-out property <string> status-text: @tr("not connected");
@@ -34,6 +37,7 @@ export component AppWindow inherits Window {
     in-out property <[string]> profile-details;
     in-out property <int> current-profile: 2;
     in-out property <[string]> log-lines;
+    in-out property <string> log-text;
     in-out property <bool> ble-busy: false;
     // 0 = English, 1 = Русский; Rust owns persistence + select_bundled_translation.
     in property <int> language-index;
@@ -109,6 +113,8 @@ export component AppWindow inherits Window {
     callback tools-refresh();
     callback tools-change-setting(int, int);
     callback tools-calibrate();
+    callback tools-undo-settings();
+    callback tools-default-settings();
     callback tools-rumble(int);
     callback tools-input-chosen(int);
     callback tools-config-chosen(int);
@@ -158,9 +164,12 @@ export component AppWindow inherits Window {
             root.pending-action = DeviceAction.none;
             if (proceed && root.device-ready) {
                 if (action == DeviceAction.reset) { root.reset-clicked(); }
+                else if (action == DeviceAction.defaults) { root.tools-default-settings(); }
                 else { root.sdp-clicked(); }
             }
-            settings.focus-action(action);
+            if (action != DeviceAction.defaults) {
+                settings.focus-action(action);
+            }
         }
     }
 
@@ -193,11 +202,12 @@ export component AppWindow inherits Window {
                 Rectangle { horizontal-stretch: 1; }
                 theme-button := M3IconButton {
                     y: (parent.height - self.height) / 2;
-                    label: M3Theme.is-dark ? @tr("Switch to light theme") : @tr("Switch to dark theme");
-                    icon: M3Theme.is-dark ? Icon.sun : Icon.moon;
+                    label: M3Theme.mode == 2 ? @tr("Switch to light theme") :
+                        (M3Theme.mode == 1 ? @tr("Switch to automatic theme") : @tr("Switch to dark theme"));
+                    icon: M3Theme.mode == 2 ? Icon.sun : (M3Theme.mode == 1 ? Icon.auto : Icon.moon);
                     clicked => {
-                        M3Theme.is-dark = !M3Theme.is-dark;
-                        root.theme-toggled(M3Theme.is-dark);
+                        M3Theme.apply-mode(M3Theme.mode == 2 ? 1 : (M3Theme.mode == 1 ? 0 : 2));
+                        root.theme-toggled(M3Theme.mode);
                     }
                 }
             }
@@ -344,6 +354,13 @@ export component AppWindow inherits Window {
                             refresh => { root.tools-refresh(); }
                             change-setting(key, value) => { root.tools-change-setting(key, value); }
                             calibrate => { root.tools-calibrate(); }
+                            undo-settings => { root.tools-undo-settings(); }
+                            default-settings => {
+                                if (root.device-ready && root.pending-action == DeviceAction.none) {
+                                    root.pending-action = DeviceAction.defaults;
+                                    confirmation.show();
+                                }
+                            }
                             rumble(motor) => { root.tools-rumble(motor); }
                             input-chosen(index) => { root.tools-input-chosen(index); }
                             config-chosen(index) => { root.tools-config-chosen(index); }
@@ -361,6 +378,8 @@ export component AppWindow inherits Window {
                             animate opacity { duration: M3Motion.standard; easing: ease-out; }
 
                             lines: root.log-lines;
+                            text: root.log-text;
+                            copied => { snackbar.show-message(@tr("Log copied")); }
                             clear => {
                                 if (root.log-lines.length > 0) {
                                     root.clear-log-clicked();
@@ -391,11 +410,15 @@ export component AppWindow inherits Window {
         M3Dialog {
             width: parent.width;
             height: parent.height;
-            heading: root.pending-action == DeviceAction.reset ? @tr("Factory reset?") : @tr("Reboot to SDP?");
+            heading: root.pending-action == DeviceAction.reset ? @tr("Factory reset?") :
+                (root.pending-action == DeviceAction.defaults ? @tr("Reset tuning?") : @tr("Reboot to SDP?"));
             detail: root.pending-action == DeviceAction.reset ?
                 @tr("This restores the controller’s factory settings and replaces your saved configuration.") :
-                @tr("The controller will disconnect and enter Serial Download Protocol mode for firmware updates.");
-            confirm-label: root.pending-action == DeviceAction.reset ? @tr("Factory reset") : @tr("Reboot to SDP");
+                (root.pending-action == DeviceAction.defaults ?
+                    @tr("Every tuning value and button mapping returns to its default. Nothing is saved to the controller until you save.") :
+                    @tr("The controller will disconnect and enter Serial Download Protocol mode for firmware updates."));
+            confirm-label: root.pending-action == DeviceAction.reset ? @tr("Factory reset") :
+                (root.pending-action == DeviceAction.defaults ? @tr("Reset tuning") : @tr("Reboot to SDP"));
             ready: root.device-ready;
 
             cancelled => { root.finish-confirmation(false); }

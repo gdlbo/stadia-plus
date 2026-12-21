@@ -52,3 +52,58 @@ jobs:
             desktop/target/release/stadia-hid-config.exe
             desktop/target/release/stadia-hid-config-cli.exe
           if-no-files-found: error
+
+  linux:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: desktop
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v7.0.1
+
+      - name: Install system libraries
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            pkg-config libudev-dev libdbus-1-dev libfontconfig1-dev \
+            libxkbcommon-dev libxkbcommon-x11-dev libxcb1-dev libgl1-mesa-dev
+
+      - name: Install Rust
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Cache Cargo build
+        uses: Swatinem/rust-cache@v2.9.3
+        with:
+          workspaces: desktop
+
+      - name: Build desktop GUI
+        run: cargo build --locked --release --no-default-features --features gui --bin stadia-hid-config
+
+      - name: Build command-line tool
+        run: cargo build --locked --release --no-default-features --features cli --bin stadia-hid-config-cli
+
+      # desktop_ui checks glyph-exact pixels laid out with Windows fonts, so on
+      # Linux it is only compiled; every other test runs.
+      - name: Test desktop GUI
+        run: |
+          cargo test --locked --no-default-features --features gui --lib --test desktop_notifications
+          cargo test --locked --no-default-features --features gui --test desktop_ui --no-run
+
+      - name: Test command-line tool
+        run: cargo test --locked --no-default-features --features cli
+
+      - name: Package
+        run: |
+          dir=stadia-controller-linux-x64
+          mkdir "$dir"
+          cp target/release/stadia-hid-config target/release/stadia-hid-config-cli "$dir/"
+          cp packaging/linux/* "$dir/"
+          tar -czf "$dir.tar.gz" "$dir"
+
+      - name: Upload desktop package
+        uses: actions/upload-artifact@v7.0.2
+        with:
+          name: stadia-desktop-linux-x64
+          path: desktop/stadia-controller-linux-x64.tar.gz
+          if-no-files-found: error

@@ -330,26 +330,16 @@ msgstr "Input telemetry"
 msgid "Input tester"
 msgstr "Input tester"
 
-msgid "Install failed while waiting for the helper: {}"
-msgstr "Install failed while waiting for the helper: {}"
 
 msgid "Install failed. Reconnect the controller over USB and retry. {}"
 msgstr "Install failed. Reconnect the controller over USB and retry. {}"
 
-msgid "Install failed: Python could not be started ({}). Install Python 3 with pyusb and hidapi."
-msgstr "Install failed: Python could not be started ({}). Install Python 3 with pyusb and hidapi."
 
 msgid "Install failed: USB connection required. Bluetooth cannot be used for flashing."
 msgstr "Install failed: USB connection required. Bluetooth cannot be used for flashing."
 
-msgid "Install failed: Windows flash dependencies are unavailable. {}"
-msgstr "Install failed: Windows flash dependencies are unavailable. {}"
 
-msgid "Install failed: could not start the flash helper: {}"
-msgstr "Install failed: could not start the flash helper: {}"
 
-msgid "Install failed: firmware helper was not found. Build the app inside the repository (firmware/tools/flash_win.py is required)."
-msgstr "Install failed: firmware helper was not found. Build the app inside the repository (firmware/tools/flash_win.py is required)."
 
 msgid "Install failed: {}"
 msgstr "Install failed: {}"
@@ -1034,3 +1024,90 @@ msgstr "Save failed"
 
 msgid "Could not connect to the controller"
 msgstr "Could not connect to the controller"
+
+msgid "Firmware build"
+msgstr "Firmware build"
+
+msgid "Built"
+msgstr "Built"
+
+msgid "Build {} · {} · {}"
+msgstr "Build {} · {} · {}"
+
+msgid "Waiting for the controller in update mode…"
+msgstr "Waiting for the controller in update mode…"
+
+msgid "Update mode: unlocked controller (FR Blank)."
+msgstr "Update mode: unlocked controller (FR Blank)."
+
+msgid "Update mode: locked controller, official image · no unlock needed."
+msgstr "Update mode: locked controller, official image · no unlock needed."
+
+msgid "Loading the flashloader…"
+msgstr "Loading the flashloader…"
+
+msgid "Flashloader ready."
+msgstr "Flashloader ready."
+
+msgid "Target {} at {} · {} bytes"
+msgstr "Target {} at {} · {} bytes"
+
+msgid "Detecting the processor…"
+msgstr "Detecting the processor…"
+
+msgid "Detecting the flash chip…"
+msgstr "Detecting the flash chip…"
+
+msgid "Writing the bootloader region…"
+msgstr "Writing the bootloader region…"
+
+msgid "Erased {} of {} bytes"
+msgstr "Erased {} of {} bytes"
+
+msgid "Wrote {} of {} bytes"
+msgstr "Wrote {} of {} bytes"
+
+msgid "Restarting the controller…"
+msgstr "Restarting the controller…"
+
+msgid "The controller did not enter update mode. Keep it connected over USB and retry."
+msgstr "The controller did not enter update mode. Keep it connected over USB and retry."
+
+msgid "Controller is locked (SP/SE Blank). Unsigned or custom firmware needs the one-time, permanent FIELD_RETURN eFuse unlock first."
+msgstr "Controller is locked (SP/SE Blank). Unsigned or custom firmware needs the one-time, permanent FIELD_RETURN eFuse unlock first."
+
+msgid "The flashloader did not appear after loading it."
+msgstr "The flashloader did not appear after loading it."
+
+msgid "Undo changes"
+msgstr "Undo changes"
+
+msgid "Reset to defaults"
+msgstr "Reset to defaults"
+
+msgid "Reset tuning?"
+msgstr "Reset tuning?"
+
+msgid "Reset tuning"
+msgstr "Reset tuning"
+
+msgid "Every tuning value and button mapping returns to its default. Nothing is saved to the controller until you save."
+msgstr "Every tuning value and button mapping returns to its default. Nothing is saved to the controller until you save."
+
+msgid "Nothing to undo"
+msgstr "Nothing to undo"
+
+msgid "Tuning reset to defaults"
+msgstr "Tuning reset to defaults"
+
+msgid "Changes undone"
+msgstr "Changes undone"
+
+msgid "Switch to automatic theme"
+msgstr "Switch to automatic theme"
+
+msgid "Copy"
+msgstr "Copy"
+
+msgid "Log copied"
+msgstr "Log copied"

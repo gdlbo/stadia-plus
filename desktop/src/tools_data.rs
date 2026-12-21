@@ -265,6 +265,8 @@ pub struct FlashImage {
     pub known: Option<&'static str>,
     /// True only for known Google-signed stock images; they do not need HAB/fuse unlock.
     pub official: bool,
+    /// Version and build time stamped into images built by `firmware/tools/build.ps1`.
+    pub build: Option<crate::protocol::BuildStamp>,
 }
 
 impl FlashImage {
@@ -286,7 +288,7 @@ impl FlashImage {
             || t("Custom image: not in the repository catalog"),
             known_text,
         );
-        tf(
+        let mut report = tf(
             "{}\n{} bytes\n{} ({})\nSHA-256: {}",
             &[
                 &label,
@@ -295,7 +297,15 @@ impl FlashImage {
                 &format!("0x{:08x}", self.offset),
                 &self.sha256,
             ],
-        )
+        );
+        if let Some(build) = &self.build {
+            report.push('\n');
+            report.push_str(&tf(
+                "Build {} · {} · {}",
+                &[&build.version, &build.commit, &build.built],
+            ));
+        }
+        report
     }
 }
 
@@ -354,6 +364,7 @@ fn image_from_bytes(bytes: &[u8], filename: String) -> io::Result<FlashImage> {
         slot,
         known,
         official,
+        build: crate::protocol::BuildStamp::from_image(bytes),
     })
 }
 

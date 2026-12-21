@@ -39,5 +39,8 @@ jobs:
         uses: actions/upload-artifact@v7.0.2
         with:
           name: stadia-firmware-nor
-          path: firmware/out/*.nor.bin
+          path: |
+            firmware/out/*.nor.bin
+            firmware/out/*.sha256
+            firmware/out/*.build.json
           if-no-files-found: error

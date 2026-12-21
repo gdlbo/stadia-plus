@@ -2,6 +2,14 @@ import { Palette } from "std-widgets.slint";
 
 export global M3Theme {
     in-out property <bool> is-dark: true;
+    /// 0 = follow the system, 1 = light, 2 = dark.
+    in-out property <int> mode: 2;
+    /// System colour scheme as seen at startup (dark when unknown).
+    in-out property <bool> system-dark: true;
+    public function apply-mode(value: int) {
+        self.mode = value;
+        self.is-dark = value == 2 || (value == 0 && self.system-dark);
+    }
     changed is-dark => { Palette.color-scheme = self.is-dark ? ColorScheme.dark : ColorScheme.light; }
 
     out property <color> surface: is-dark ? #111318 : #F5F6FA;
@@ -59,7 +67,7 @@ export global M3Type {
     out property <length> body-medium: 13px;
     out property <int> body-medium-weight: 400;
     out property <length> code-small: 12px;
-    out property <string> code-family: "Consolas";
+    in property <string> code-family: "Consolas";
 }
 
 export global M3Motion {

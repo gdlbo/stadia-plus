@@ -1,6 +1,4 @@
-use std::io::{BufRead, BufReader};
-use std::path::{Path, PathBuf};
-use std::process::{Command, Stdio};
+use std::path::PathBuf;
 use std::sync::mpsc::{self, Receiver, RecvTimeoutError, Sender};
 use std::time::{Duration, Instant};
 
@@ -24,6 +22,10 @@ pub enum Request {
     UpdateMode,
     Flash(PathBuf),
     Tune(u8, u8),
+    /// Back to the values last read from or saved to the controller.
+    RevertTuning,
+    /// Every tuning value and mapping back to the firmware defaults.
+    DefaultTuning,
     Calibrate,
     Rumble(u8),
     /// UI language changed: republish translated models and status.
@@ -139,6 +141,8 @@ struct Session {
     build: Option<BuildInfo>,
     build_status: &'static str,
     tuning: Option<[u8; TUNING_LEN]>,
+    /// Tuning as last read from the controller (connect or save): the Undo target.
+    baseline: Option<[u8; TUNING_LEN]>,
     diagnostics: Option<[u8; 6]>,
     telemetry: Option<Telemetry>,
     battery_percent: Option<u8>,
@@ -166,6 +170,7 @@ impl Session {
             build,
             build_status,
             tuning: None,
+            baseline: None,
             diagnostics: None,
             telemetry: None,
             battery_percent: None,
@@ -185,6 +190,7 @@ impl Session {
         self.read_tuning();
         if self.tuning.is_some() {
             self.unapplied_edit = false;
+            self.baseline = self.tuning;
         }
         self.diagnostics = self
             .transport
@@ -295,15 +301,31 @@ impl Session {
                 ],
             ),
         });
+        let build_rows = match &self.build {
+            Some(build) => match build.stamp() {
+                Some(stamp) => vec![
+                    (
+                        t("Firmware build"),
+                        format!("{} · {}", stamp.version, stamp.commit),
+                    ),
+                    (t("Built"), stamp.built),
+                ],
+                None => vec![(t("Firmware build"), build.id.clone())],
+            },
+            None => Vec::new(),
+        };
         [
             (t("Connection"), crate::gamepad::transport_text(connection)),
             (t("Device"), name.to_owned()),
             (t("Firmware"), firmware),
+        ]
+        .into_iter()
+        .chain(build_rows)
+        .chain([
             (t("Profile"), active),
             (t("Saved settings"), saved),
             (t("Battery"), battery),
-        ]
-        .into_iter()
+        ])
         .chain(calibration.map(|value| (t("Stick health"), value)))
         .map(|(label, value)| ControllerDetail {
             label: label.into(),
@@ -496,23 +518,19 @@ impl Worker {
         self.set_flash_state(false, status);
     }
 
-    /// Flash the selected image entirely on Windows: vendor HID enters SDP,
-    /// then `flash_win.py` uses WinUSB/HID and hidapi (no WSL or usbipd).
+    /// Install the selected image natively: the vendor HID interface enters
+    /// the NXP boot ROM (SDP), then the app loads the flashloader and writes
+    /// the NOR image over plain HID. No Python, WSL or driver replacement.
     fn flash_firmware(&mut self, path: PathBuf) {
-        let image = match crate::tools_data::validate_flash_image(&path) {
-            Ok(image) => image,
+        let (image, bytes) = match crate::tools_data::validate_flash_image(&path)
+            .and_then(|image| std::fs::read(&path).map(|bytes| (image, bytes)))
+        {
+            Ok(pair) => pair,
             Err(err) => {
                 let message = err.to_string();
                 self.flash_failed(tf("Install failed: {}", &[&message]), message);
                 return;
             }
-        };
-        let Some(helper) = find_flash_helper() else {
-            self.flash_failed(
-                t("Install failed: firmware helper was not found. Build the app inside the repository (firmware/tools/flash_win.py is required)."),
-                "firmware/tools/flash_win.py not found near the executable or working directory",
-            );
-            return;
         };
         let session_is_usb = match self.session.as_ref() {
             Some(session) if session.transport.label() != "USB" => {
@@ -527,46 +545,15 @@ impl Worker {
         };
         if !session_is_usb {
             // No custom settings session: the controller may be on stock firmware,
-            // in SDP, in the flashloader, or merely unplugged. The helper will
-            // wait for SDP/flashloader; detect a locked controller now so we can
-            // explain the irreversible eFuse requirement before starting.
+            // in SDP, in the flashloader, or merely unplugged. Detect a locked
+            // controller now so the irreversible eFuse requirement is explained
+            // before anything starts.
             let mode = probe_firmware_mode();
             self.set_firmware_mode(mode);
             if mode == FirmwareMode::SdpLocked && !image.official {
                 self.flash_failed(
                     t("Locked controller (SP/SE Blank): unsigned/custom firmware needs a one-time permanent FIELD_RETURN eFuse unlock. This app does not burn fuses — use a trusted fuse tool first, then return here. FR Blank controllers need no unlock, and official signed stock images can be flashed without unlocking."),
                     "controller is locked and the selected image is not a known Google-signed stock image",
-                );
-                return;
-            }
-        }
-        let python = flash_python();
-        match Command::new(&python)
-            .arg(&helper)
-            .arg("--self-test")
-            .stdout(Stdio::null())
-            .stderr(Stdio::piped())
-            .output()
-        {
-            Ok(output) if output.status.success() => {}
-            Ok(output) => {
-                let err = String::from_utf8_lossy(&output.stderr).trim().to_string();
-                self.flash_failed(
-                    tf(
-                        "Install failed: Windows flash dependencies are unavailable. {}",
-                        &[&err],
-                    ),
-                    format!("helper self-test failed: {err}"),
-                );
-                return;
-            }
-            Err(err) => {
-                self.flash_failed(
-                    tf(
-                        "Install failed: Python could not be started ({}). Install Python 3 with pyusb and hidapi.",
-                        &[&err],
-                    ),
-                    format!("python launch failed: {err}"),
                 );
                 return;
             }
@@ -598,59 +585,29 @@ impl Worker {
             );
         }
 
-        let mut cmd = Command::new(&python);
-        cmd.arg("-u")
-            .arg(&helper)
-            .arg(&path)
-            .arg("--wait")
-            .arg(if session_is_usb { "60" } else { "120" })
-            .current_dir(helper.parent().unwrap_or(Path::new(".")))
-            .env("PYTHONUNBUFFERED", "1")
-            .env("PYTHONIOENCODING", "utf-8")
-            .env("PYTHONUTF8", "1")
-            .stdout(Stdio::piped())
-            .stderr(Stdio::piped());
-        #[cfg(windows)]
-        {
-            use std::os::windows::process::CommandExt;
-            cmd.creation_flags(0x0800_0000);
-        }
-        let mut child = match cmd.spawn() {
-            Ok(child) => child,
-            Err(err) => {
-                self.flash_failed(
-                    tf("Install failed: could not start the flash helper: {}", &[&err]),
-                    format!("helper launch failed: {err}"),
-                );
-                return;
-            }
-        };
-        let stdout = child.stdout.take().expect("piped stdout");
-        let stderr = child.stderr.take().expect("piped stderr");
-        let err_weak = self.weak.clone();
-        let err_log = self.log.clone();
-        let stderr_handle = std::thread::spawn(move || {
-            let mut last = String::new();
-            read_helper_lines(BufReader::new(stderr), |line| {
-                last = line.clone();
-                let log = err_log.clone();
-                post(&err_weak, move |ui| {
-                    push_log(&ui, &log, format!("Firmware helper: {line}"));
-                    ui.set_flash_status(line.into());
+        let wait = Duration::from_secs(if session_is_usb { 60 } else { 120 });
+        let result = {
+            let weak = self.weak.clone();
+            let log = self.log.clone();
+            let mut last = None;
+            crate::flasher::install(&bytes, image.official, wait, &mut |step| {
+                // Erase/write counters advance quickly: keep every step in the
+                // status line, but log each kind of step only when it changes.
+                let text = step.text();
+                let kind = std::mem::discriminant(&step);
+                let first = last != Some(kind);
+                last = Some(kind);
+                let log = log.clone();
+                post(&weak, move |ui| {
+                    if first {
+                        push_log(&ui, &log, format!("Firmware: {text}"));
+                    }
+                    ui.set_flash_status(text.into());
                 });
-            });
-            last
-        });
-        let mut last_line = String::new();
-        read_helper_lines(BufReader::new(stdout), |line| {
-            last_line = line.clone();
-            self.log(format!("Firmware helper: {line}"));
-            self.set_flash_state(true, line);
-        });
-        let exit = child.wait();
-        let last_error = stderr_handle.join().unwrap_or_default();
-        match exit {
-            Ok(status) if status.success() => {
+            })
+        };
+        match result {
+            Ok(()) => {
                 self.set_flash_state(
                     true,
                     t("Firmware written. Waiting for the controller to restart…"),
@@ -685,25 +642,13 @@ impl Worker {
                     self.notify(t("Firmware written · reconnect controller"));
                 }
             }
-            Ok(status) => {
-                let detail = if last_error.is_empty() {
-                    last_line
-                } else {
-                    last_error
-                };
+            Err(err) => {
                 self.flash_failed(
                     tf(
                         "Install failed. Reconnect the controller over USB and retry. {}",
-                        &[&detail],
+                        &[&err],
                     ),
-                    format!("helper exit {status}: {detail}"),
-                );
-                self.refresh_firmware_mode();
-            }
-            Err(err) => {
-                self.flash_failed(
-                    tf("Install failed while waiting for the helper: {}", &[&err]),
-                    err.to_string(),
+                    err,
                 );
                 self.refresh_firmware_mode();
             }
@@ -1005,6 +950,40 @@ impl Worker {
         }
     }
 
+    /// Undo (`defaults == false`) or reset to defaults, as ordinary live edits.
+    fn restore_tuning(&mut self, defaults: bool) {
+        let Some(session) = &self.session else {
+            return;
+        };
+        let target = if defaults {
+            Some(DEFAULT_TUNING)
+        } else {
+            session.baseline
+        };
+        let (Some(target), Some(current)) = (target, session.tuning) else {
+            return;
+        };
+        let mut changes: Vec<(u8, u8)> = (0..TUNING_LEN)
+            .filter(|&index| target[index] != current[index])
+            .map(|index| (index as u8, target[index]))
+            .collect();
+        if changes.is_empty() {
+            self.notify(t("Nothing to undo"));
+            return;
+        }
+        // The firmware rejects a trigger minimum at or above the maximum, so
+        // raise the maximum first and lower it last.
+        if target[4] > current[4] {
+            changes.sort_by_key(|&(key, _)| key != 4);
+        }
+        self.tune(&changes);
+        self.notify(if defaults {
+            t("Tuning reset to defaults")
+        } else {
+            t("Changes undone")
+        });
+    }
+
     fn action(&mut self, op: u8, arguments: &[u8]) {
         // `action` stays English for the log; `action_text` is for the status.
         let action = match op {
@@ -1156,6 +1135,8 @@ impl Worker {
                     }
                 }
             }
+            Request::RevertTuning => self.restore_tuning(false),
+            Request::DefaultTuning => self.restore_tuning(true),
             Request::Tune(..) => unreachable!("tuning requests are batched by the worker"),
         }
     }
@@ -1218,83 +1199,9 @@ fn drain_tuning(receiver: &Receiver<Request>, first: (u8, u8)) -> (Vec<(u8, u8)>
     (changes, None)
 }
 
-fn flash_python() -> PathBuf {
-    if let Some(path) = std::env::var_os("STADIA_FLASH_PYTHON") {
-        let path = PathBuf::from(path);
-        if path.is_file() {
-            return path;
-        }
-    }
-    PathBuf::from(if cfg!(windows) { "python" } else { "python3" })
-}
-
-/// Read a helper's pipe as raw bytes so a non-UTF-8 console encoding or an
-/// em dash can never make the reader exit early and close the pipe.
-fn read_helper_lines<R: BufRead>(mut reader: R, mut on_line: impl FnMut(String)) {
-    let mut raw = Vec::new();
-    loop {
-        raw.clear();
-        match reader.read_until(b'\n', &mut raw) {
-            Ok(0) | Err(_) => break,
-            Ok(_) => {
-                let line = String::from_utf8_lossy(&raw).trim().to_string();
-                if !line.is_empty() {
-                    on_line(line);
-                }
-            }
-        }
-    }
-}
-
-/// Ask the Python helper which USB mode the controller is in.  Only called
-/// when no custom settings session exists; the worker maps an active session
-/// to custom_usb/custom_ble itself.
+/// Which update mode the controller is in right now (native HID probe).
 fn probe_firmware_mode() -> FirmwareMode {
-    let Some(helper) = find_flash_helper() else {
-        return FirmwareMode::None;
-    };
-    let python = flash_python();
-    match Command::new(&python)
-        .arg(&helper)
-        .arg("--probe")
-        .stdout(Stdio::piped())
-        .stderr(Stdio::null())
-        .output()
-    {
-        Ok(output) if output.status.success() => {
-            FirmwareMode::from_key(&String::from_utf8_lossy(&output.stdout))
-        }
-        _ => FirmwareMode::None,
-    }
-}
-
-/// Locate the repository helper next to an ancestor of the running executable
-/// (or the current directory), allowing the app to be launched from any cwd.
-fn find_flash_helper() -> Option<PathBuf> {
-    if let Some(path) = std::env::var_os("STADIA_FLASH_HELPER") {
-        let path = PathBuf::from(path);
-        if path.is_file() {
-            return Some(path);
-        }
-    }
-    let mut starts = Vec::new();
-    if let Ok(exe) = std::env::current_exe() {
-        if let Some(dir) = exe.parent() {
-            starts.push(dir.to_path_buf());
-        }
-    }
-    if let Ok(cwd) = std::env::current_dir() {
-        starts.push(cwd);
-    }
-    for start in starts {
-        for ancestor in start.ancestors() {
-            let candidate = ancestor.join("firmware").join("tools").join("flash_win.py");
-            if candidate.is_file() {
-                return Some(candidate);
-            }
-        }
-    }
-    None
+    FirmwareMode::from_key(crate::flasher::probe_mode())
 }
 
 pub fn spawn(weak: slint::Weak<AppWindow>, log: Log) -> Sender<Request> {

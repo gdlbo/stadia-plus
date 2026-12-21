@@ -331,26 +331,16 @@ msgstr "Телеметрия ввода"
 msgid "Input tester"
 msgstr "Тестер ввода"
 
-msgid "Install failed while waiting for the helper: {}"
-msgstr "Установка не удалась во время ожидания помощника: {}"
 
 msgid "Install failed. Reconnect the controller over USB and retry. {}"
 msgstr "Установка не удалась. Подключите контроллер по USB и повторите. {}"
 
-msgid "Install failed: Python could not be started ({}). Install Python 3 with pyusb and hidapi."
-msgstr "Установка не удалась: не удалось запустить Python ({}). Установите Python 3 с pyusb и hidapi."
 
 msgid "Install failed: USB connection required. Bluetooth cannot be used for flashing."
 msgstr "Установка не удалась: требуется подключение по USB. Bluetooth нельзя использовать для прошивки."
 
-msgid "Install failed: Windows flash dependencies are unavailable. {}"
-msgstr "Установка не удалась: зависимости прошивки для Windows недоступны. {}"
 
-msgid "Install failed: could not start the flash helper: {}"
-msgstr "Установка не удалась: не удалось запустить помощник прошивки: {}"
 
-msgid "Install failed: firmware helper was not found. Build the app inside the repository (firmware/tools/flash_win.py is required)."
-msgstr "Установка не удалась: помощник прошивки не найден. Соберите приложение внутри репозитория (нужен firmware/tools/flash_win.py)."
 
 msgid "Install failed: {}"
 msgstr "Установка не удалась: {}"
@@ -1035,3 +1025,90 @@ msgstr "Не удалось сохранить"
 
 msgid "Could not connect to the controller"
 msgstr "Не удалось подключиться к контроллеру"
+
+msgid "Firmware build"
+msgstr "Сборка прошивки"
+
+msgid "Built"
+msgstr "Собрано"
+
+msgid "Build {} · {} · {}"
+msgstr "Сборка {} · {} · {}"
+
+msgid "Waiting for the controller in update mode…"
+msgstr "Ожидание контроллера в режиме обновления…"
+
+msgid "Update mode: unlocked controller (FR Blank)."
+msgstr "Режим обновления: контроллер разблокирован (FR Blank)."
+
+msgid "Update mode: locked controller, official image · no unlock needed."
+msgstr "Режим обновления: контроллер заблокирован, официальный образ · разблокировка не нужна."
+
+msgid "Loading the flashloader…"
+msgstr "Загрузка флэшлоадера…"
+
+msgid "Flashloader ready."
+msgstr "Флэшлоадер готов."
+
+msgid "Target {} at {} · {} bytes"
+msgstr "Цель: {} по адресу {} · {} байт"
+
+msgid "Detecting the processor…"
+msgstr "Определение процессора…"
+
+msgid "Detecting the flash chip…"
+msgstr "Определение флеш-памяти…"
+
+msgid "Writing the bootloader region…"
+msgstr "Запись области загрузчика…"
+
+msgid "Erased {} of {} bytes"
+msgstr "Стёрто {} из {} байт"
+
+msgid "Wrote {} of {} bytes"
+msgstr "Записано {} из {} байт"
+
+msgid "Restarting the controller…"
+msgstr "Перезапуск контроллера…"
+
+msgid "The controller did not enter update mode. Keep it connected over USB and retry."
+msgstr "Контроллер не перешёл в режим обновления. Оставьте его подключённым по USB и повторите."
+
+msgid "Controller is locked (SP/SE Blank). Unsigned or custom firmware needs the one-time, permanent FIELD_RETURN eFuse unlock first."
+msgstr "Контроллер заблокирован (SP/SE Blank). Для неподписанной или своей прошивки сначала нужна одноразовая необратимая разблокировка eFuse FIELD_RETURN."
+
+msgid "The flashloader did not appear after loading it."
+msgstr "Флэшлоадер не появился после загрузки."
+
+msgid "Undo changes"
+msgstr "Отменить правки"
+
+msgid "Reset to defaults"
+msgstr "Сбросить настройки"
+
+msgid "Reset tuning?"
+msgstr "Сбросить тюнинг?"
+
+msgid "Reset tuning"
+msgstr "Сбросить тюнинг"
+
+msgid "Every tuning value and button mapping returns to its default. Nothing is saved to the controller until you save."
+msgstr "Все значения и раскладка кнопок вернутся к стандартным. Пока вы не сохраните, контроллер не изменится."
+
+msgid "Nothing to undo"
+msgstr "Нечего отменять"
+
+msgid "Tuning reset to defaults"
+msgstr "Тюнинг сброшен"
+
+msgid "Changes undone"
+msgstr "Правки отменены"
+
+msgid "Switch to automatic theme"
+msgstr "Включить автоматическую тему"
+
+msgid "Copy"
+msgstr "Копировать"
+
+msgid "Log copied"
+msgstr "Журнал скопирован"

@@ -329,26 +329,16 @@ msgstr ""
 msgid "Input tester"
 msgstr ""
 
-msgid "Install failed while waiting for the helper: {}"
-msgstr ""
 
 msgid "Install failed. Reconnect the controller over USB and retry. {}"
 msgstr ""
 
-msgid "Install failed: Python could not be started ({}). Install Python 3 with pyusb and hidapi."
-msgstr ""
 
 msgid "Install failed: USB connection required. Bluetooth cannot be used for flashing."
 msgstr ""
 
-msgid "Install failed: Windows flash dependencies are unavailable. {}"
-msgstr ""
 
-msgid "Install failed: could not start the flash helper: {}"
-msgstr ""
 
-msgid "Install failed: firmware helper was not found. Build the app inside the repository (firmware/tools/flash_win.py is required)."
-msgstr ""
 
 msgid "Install failed: {}"
 msgstr ""
@@ -1032,4 +1022,91 @@ msgid "Save failed"
 msgstr ""
 
 msgid "Could not connect to the controller"
+msgstr ""
+
+msgid "Firmware build"
+msgstr ""
+
+msgid "Built"
+msgstr ""
+
+msgid "Build {} · {} · {}"
+msgstr ""
+
+msgid "Waiting for the controller in update mode…"
+msgstr ""
+
+msgid "Update mode: unlocked controller (FR Blank)."
+msgstr ""
+
+msgid "Update mode: locked controller, official image · no unlock needed."
+msgstr ""
+
+msgid "Loading the flashloader…"
+msgstr ""
+
+msgid "Flashloader ready."
+msgstr ""
+
+msgid "Target {} at {} · {} bytes"
+msgstr ""
+
+msgid "Detecting the processor…"
+msgstr ""
+
+msgid "Detecting the flash chip…"
+msgstr ""
+
+msgid "Writing the bootloader region…"
+msgstr ""
+
+msgid "Erased {} of {} bytes"
+msgstr ""
+
+msgid "Wrote {} of {} bytes"
+msgstr ""
+
+msgid "Restarting the controller…"
+msgstr ""
+
+msgid "The controller did not enter update mode. Keep it connected over USB and retry."
+msgstr ""
+
+msgid "Controller is locked (SP/SE Blank). Unsigned or custom firmware needs the one-time, permanent FIELD_RETURN eFuse unlock first."
+msgstr ""
+
+msgid "The flashloader did not appear after loading it."
+msgstr ""
+
+msgid "Undo changes"
+msgstr ""
+
+msgid "Reset to defaults"
+msgstr ""
+
+msgid "Reset tuning?"
+msgstr ""
+
+msgid "Reset tuning"
+msgstr ""
+
+msgid "Every tuning value and button mapping returns to its default. Nothing is saved to the controller until you save."
+msgstr ""
+
+msgid "Nothing to undo"
+msgstr ""
+
+msgid "Tuning reset to defaults"
+msgstr ""
+
+msgid "Changes undone"
+msgstr ""
+
+msgid "Switch to automatic theme"
+msgstr ""
+
+msgid "Copy"
+msgstr ""
+
+msgid "Log copied"
 msgstr ""

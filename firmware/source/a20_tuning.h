@@ -1,10 +1,27 @@
 #pragma once
 #include <stdint.h>
 
-/* A development identifier; release builds may override with -DSTADIA_BUILD_ID. */
+/* Build identifier "<version>+<commit>.<UTC time>", for example
+ * "0.1.0+1a2b3c4.20261221T1430Z". tools/build.ps1 writes build/build_id.h with
+ * the real value; a plain `make` falls back to a development identifier.
+ * Only printable ASCII without spaces, at most 56 characters (one HID reply). */
 #ifndef STADIA_BUILD_ID
-#define STADIA_BUILD_ID "a20-extension-dev"
+#if defined(__has_include)
+#if __has_include("build_id.h")
+#include "build_id.h"
 #endif
+#endif
+#endif
+#ifndef STADIA_BUILD_ID
+#define STADIA_BUILD_ID "0.0.0+dev.00000000T0000Z"
+#endif
+_Static_assert(sizeof(STADIA_BUILD_ID) <= 57, "STADIA_BUILD_ID must fit one HID reply");
+
+#define STADIA_BUILD_STAMP_MARKER "@STADIA-BUILD@"
+/* Marker + identifier kept verbatim in the image so host tools can read the
+ * version and build time of a .bin before it is flashed. */
+__attribute__((used, section(".rodata.buildstamp")))
+const char stadia_build_stamp[] = STADIA_BUILD_STAMP_MARKER STADIA_BUILD_ID;
 
 enum { A20_TUNING_SIZE = 25, A20_BUTTONS = 17 };
 #define A20_DEFAULT_VALUES 4,0,0,0,100,100,3,10, 0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16

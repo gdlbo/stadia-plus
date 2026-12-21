@@ -5,14 +5,37 @@ import { M3Button, ButtonVariant } from "../components/m3_button.slint";
 export component LogView inherits Rectangle {
     in property <bool> active;
     in property <[string]> lines;
+    /// The whole log as plain text (oldest first), for copying.
+    in property <string> text;
 
     callback clear();
+    callback copied();
+
+    // Holds the text for the clipboard; never painted.
+    clipboard := TextInput {
+        width: 0px;
+        height: 0px;
+        visible: false;
+        read-only: true;
+        text: root.text;
+    }
 
     VerticalLayout {
         spacing: 12px;
         HorizontalLayout {
             spacing: 8px;
             M3Label { text: @tr("Activity log"); horizontal-stretch: 1; vertical-alignment: center; }
+            M3Button {
+                width: 96px;
+                label: @tr("Copy");
+                variant: ButtonVariant.text;
+                enabled: root.active && root.lines.length > 0;
+                clicked => {
+                    clipboard.select-all();
+                    clipboard.copy();
+                    root.copied();
+                }
+            }
             M3Button {
                 width: 64px;
                 label: @tr("Clear");

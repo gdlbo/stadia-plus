@@ -101,6 +101,14 @@ fn push_log(ui: &AppWindow, log: &Log, text: impl Into<SharedString>) {
     }
     let snapshot = guard.clone();
     drop(guard);
+    // Lines are stored newest first; the clipboard text reads oldest first.
+    let text = snapshot
+        .iter()
+        .rev()
+        .map(SharedString::as_str)
+        .collect::<Vec<_>>()
+        .join("\n");
+    ui.set_log_text(text.into());
     ui.set_log_lines(ModelRc::new(VecModel::from(snapshot)));
 }
 
@@ -114,13 +122,25 @@ fn trace_ui(message: impl std::fmt::Display) {
     write_log_line(format!("{} {message}", timestamp()));
 }
 
+/// Per-user data directory: `%LOCALAPPDATA%\StadiaController` on Windows,
+/// `$XDG_DATA_HOME/StadiaController` (default `~/.local/share`) elsewhere.
+fn data_dir() -> PathBuf {
+    let base = if cfg!(windows) {
+        std::env::var_os("LOCALAPPDATA").map(PathBuf::from)
+    } else {
+        std::env::var_os("XDG_DATA_HOME")
+            .filter(|path| !path.is_empty())
+            .map(PathBuf::from)
+            .or_else(|| {
+                std::env::var_os("HOME").map(|home| PathBuf::from(home).join(".local/share"))
+            })
+    };
+    base.unwrap_or_else(std::env::temp_dir).join("StadiaController")
+}
+
 /// Small `key=value` preferences file next to the logs (theme, language).
 fn settings_path() -> PathBuf {
-    std::env::var_os("LOCALAPPDATA")
-        .map(PathBuf::from)
-        .unwrap_or_else(std::env::temp_dir)
-        .join("StadiaController")
-        .join("settings.ini")
+    data_dir().join("settings.ini")
 }
 
 fn load_setting(key: &str) -> Option<String> {
@@ -147,11 +167,7 @@ fn save_setting(key: &str, value: &str) {
 }
 
 fn start_file_logger() -> Option<PathBuf> {
-    let directory = std::env::var_os("LOCALAPPDATA")
-        .map(PathBuf::from)
-        .unwrap_or_else(std::env::temp_dir)
-        .join("StadiaController")
-        .join("logs");
+    let directory = data_dir().join("logs");
     std::fs::create_dir_all(&directory).ok()?;
     let path = directory.join("app.log");
     let mut file = std::fs::OpenOptions::new()
@@ -631,10 +647,20 @@ pub fn run() -> Result<(), slint::PlatformError> {
     // Bundled @tr translations follow the same language as the Rust strings.
     let _ = slint::select_bundled_translation(i18n::language());
     ui.set_language_index(i18n::language_index());
-    if load_setting("theme").as_deref() == Some("light") {
-        ui.global::<M3Theme>().set_is_dark(false);
+    if !cfg!(windows) {
+        // Consolas is Windows-only; fontconfig resolves the generic family.
+        ui.global::<M3Type>().set_code_family("monospace".into());
     }
-    ui.on_theme_toggled(|dark| save_setting("theme", if dark { "dark" } else { "light" }));
+    let theme_modes = ["auto", "light", "dark"];
+    let saved_mode = load_setting("theme")
+        .and_then(|name| theme_modes.iter().position(|mode| *mode == name))
+        .unwrap_or(0);
+    ui.global::<M3Theme>().invoke_apply_mode(saved_mode as i32);
+    ui.on_theme_toggled(move |mode| {
+        if let Some(name) = theme_modes.get(mode as usize) {
+            save_setting("theme", name);
+        }
+    });
     let log: Log = Arc::new(Mutex::new(Vec::new()));
     let log_path = start_file_logger();
     push_log(&ui, &log, "Renderer · Winit + Skia");
@@ -769,6 +795,18 @@ pub fn run() -> Result<(), slint::PlatformError> {
             if (0..TUNING_LEN as i32).contains(&key) && (0..=u8::MAX.into()).contains(&value) {
                 let _ = request.send(Request::Tune(key as u8, value as u8));
             }
+        }
+    });
+    ui.on_tools_undo_settings({
+        let request = request.clone();
+        move || {
+            let _ = request.send(Request::RevertTuning);
+        }
+    });
+    ui.on_tools_default_settings({
+        let request = request.clone();
+        move || {
+            let _ = request.send(Request::DefaultTuning);
         }
     });
     ui.on_tools_calibrate({
@@ -938,6 +976,7 @@ pub fn run() -> Result<(), slint::PlatformError> {
         move || {
             let Some(ui) = weak.upgrade() else { return };
             log.lock().unwrap().clear();
+            ui.set_log_text("".into());
             ui.set_log_lines(ModelRc::new(VecModel::from(Vec::<SharedString>::new())));
         }
     });
