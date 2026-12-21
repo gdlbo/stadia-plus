@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024">
   <rect x="32" y="32" width="960" height="960" rx="220" fill="#111318"/>
-  <g transform="translate(512 512) scale(1.0) translate(-512 -512)">
+  <g transform="translate(512 512) scale(0.82) translate(-512 -512)">
     <g transform="translate(-10.8 80) scale(2.17822)">
   <!-- bumpers, flat -->
   <path d="M 157 62 C 136 62, 112 65, 94 78 C 91.5 79.5, 90 77.5, 91 74 C 97 60, 122 53, 155 53 C 159 53, 160 55, 160 58 C 160 60.5, 159 62, 157 62 Z" fill="#33373F"/>
