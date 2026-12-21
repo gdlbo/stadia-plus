@@ -12,6 +12,13 @@ static __attribute__((noinline)) void watchdog_model_poll(uint32_t now_us) {
 #include "usb_cdc.h"
 #include "led_control.h"
 #include "assistant_ux.h"
+#include "report_pacer.h"
+/* Wireless report pacing (see report_pacer.h). */
+#define REPORT_CLASSIC_MIN_US 8000u
+#define REPORT_BLE_MIN_US 7500u
+#define REPORT_SWITCH_US 15000u
+#define REPORT_KEEPALIVE_US 20000u
+static report_pacer_t g_report_pacer;
 #if STADIA_A20
 #include "a20_tuning.h"
 static uint8_t g_a20_cal_request;
@@ -5440,24 +5447,43 @@ static void __attribute__((used, noinline)) app_entry(void) {
         uint32_t btn_packed = (uint32_t)in.btn_right |
                               ((uint32_t)in.btn_shared << 8) |
                               ((uint32_t)in.btn_left << 16);
+        /* Input fingerprint for change detection: buttons plus the axes and
+         * triggers at 8-bit precision, so ADC noise does not count as input. */
+        uint8_t in_sig[9]={in.btn_right,in.btn_shared,in.btn_left,
+            (uint8_t)(in.lx>>4),(uint8_t)(in.ly>>4),(uint8_t)(in.rx>>4),(uint8_t)(in.ry>>4),
+            (uint8_t)(in.lt>>2),(uint8_t)(in.rt>>2)};
+        uint32_t report_now=g_ux_timer_ready?ux_now_us():DIAG_STATUS->ticks*83u;
 #if STADIA_BLE_PROFILE
         if(has_bt&&g_controller_profile==PROFILE_STADIA_BLE){
             ble_poll();g_bt.hid_ready=g_ble.connected&&g_ble.encrypted&&g_ble.cccd_input==1;
+            if(!g_bt.hid_ready)report_pacer_reset(&g_report_pacer);
             /* While a USB host is taking our input, stay off the radio: the
              * game must not see the same controller twice. */
-            if(!g_wired_input&&(DIAG_STATUS->ticks&127u)==0u&&g_bt.acl_in_flight<g_acl_limit)ble_input(&in);
+            if(!g_wired_input&&g_bt.acl_in_flight<g_acl_limit&&
+               report_pacer_due(&g_report_pacer,report_now,in_sig,sizeof(in_sig),
+                                REPORT_BLE_MIN_US,REPORT_KEEPALIVE_US)){
+                ble_input(&in);
+                report_pacer_sent(&g_report_pacer,report_now,in_sig,sizeof(in_sig));
+            }
         }else
 #endif
         if (has_bt && g_bt.hid_ready && !g_wired_input) {
             if (g_bt.report_mode == 0x30u || g_controller_profile != PROFILE_SWITCH) {
-                if ((DIAG_STATUS->ticks & 255u) == 0u) {
+                /* Switch full mode is a fixed 15 ms stream like a real Pro
+                 * Controller; other identities report on change. */
+                int sw=g_controller_profile==PROFILE_SWITCH;
+                if(g_bt.l2cap_open[2]&&g_bt.acl_in_flight<4u&&
+                   report_pacer_due(&g_report_pacer,report_now,in_sig,sizeof(in_sig),
+                                    sw?REPORT_SWITCH_US:REPORT_CLASSIC_MIN_US,
+                                    sw?REPORT_SWITCH_US:REPORT_KEEPALIVE_US)){
                     hid_send_input_report(&in);
+                    report_pacer_sent(&g_report_pacer,report_now,in_sig,sizeof(in_sig));
                 }
             } else if (btn_packed != prev_btn_packed) {
                 /* 0x3F simple mode: only emit on button change (no unsolicited flood on pairing) */
                 hid_send_input_report(&in);
             }
-        }
+        } else report_pacer_reset(&g_report_pacer);
         prev_btn_packed = btn_packed;
 
         if (has_led) {

@@ -44,7 +44,7 @@ public final class UsbHid {
         if (vid == 0x18D1) return pid == 0x9400;
         if (vid == 0x057E) return pid == 0x2009;
         if (vid == 0x054C) return pid == 0x0CE6 || pid == 0x05C4;
-        if (vid == 0x045E) return pid == 0x028E || pid == 0x0B13 || pid == 0x0B20;
+        if (vid == 0x045E) return pid == 0x028E || pid == 0x5D10 || pid == 0x0B13 || pid == 0x0B20;
         return false;
     }
 

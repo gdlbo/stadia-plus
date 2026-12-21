@@ -277,7 +277,13 @@ static void usb_handle_setup(void) {
 #if STADIA_PRODUCTION_NO_CDC
             if(!wired_channels()){b[4]=0u;b[5]=0u;b[6]=0u;} /* no IAD without audio */
 #endif
+            if(wired_xbox())profile_put16(b+10,STADIA_XUSB_PID);
             profile_put16(b+12,0x316);usb_ep0_tx(b,18,wLen);return;}
+        /* Microsoft OS 1.0 string: announces the vendor code Windows uses to
+         * ask for the XUSB10 compatible ID (see usb_xusb_compat below). */
+        if(dt==3&&(wVal&255)==0xEEu&&wired_xbox()){
+            static const uint8_t os[18]={18,3,'M',0,'S',0,'F',0,'T',0,'1',0,'0',0,'0',0,STADIA_MSOS_VENDOR_CODE,0};
+            usb_ep0_tx(os,18,wLen);return;}
         if(dt==2||dt==7){unsigned n=wired_config(b,sizeof(USB_OCRAM->ep0_buf),usb_high_speed(),dt==7);usb_ep0_tx(b,n,wLen);return;}
         if(dt==3&&((wVal&255)==2||(wVal&255)==3)){const char *s=(wVal&255)==2?(wired_xbox()?"Xbox 360 Controller":controller_profile_name()):wired_xbox()?"A16X":g_controller_profile==PROFILE_STADIA_BLE?"A16B":g_controller_profile==PROFILE_STADIA?"A16C":g_controller_profile==PROFILE_SWITCH?"A16N":"A16D";
 #if STADIA_A17
@@ -287,6 +293,13 @@ static void usb_handle_setup(void) {
             if((wVal&255)==3)s="A16P"; /* new identity: interfaces moved after CDC removal */
 #endif
             unsigned n=2;while(*s&&n<250){b[n++]=*s++;b[n++]=0;}b[0]=n;b[1]=3;usb_ep0_tx(b,n,wLen);return;}}
+    /* Extended Compat ID (MS-XUSBI): binds xusb22 to the gamepad interface
+     * only. With a non-retail PID Windows enumerates the composite device, so
+     * the vendor configuration HID interface stays visible to the apps. */
+    if((bmReq==0xC0u||bmReq==0xC1u)&&bReq==STADIA_MSOS_VENDOR_CODE){
+        if(wired_xbox()&&wIndex==4u){unsigned n=usb_xusb_compat(b,wired_hid_ifnum());usb_ep0_tx(b,n,wLen);}
+        else USB_EPCTRL(0)|=0x10001;
+        return;}
     if(!wired_xbox()&&wIndex==wired_hid_ifnum()){
         if(bmReq==0x81&&bReq==6&&wVal==0x2200){unsigned n;const uint8_t *m=wired_map(&n);usb_ep0_tx(m,n,wLen);return;}
         if(bmReq==0x81&&bReq==6&&wVal==0x2100){wired_hid_desc(b);usb_ep0_tx(b,9,wLen);return;}
@@ -577,7 +590,7 @@ static void usb_cdc_poll(void) {
     usb_cdc_tx_kick();
     if (g_usb_cfg && usb_has_xusb(g_controller_profile) && g_usb_xbox_valid) {
         uint16_t frame = (uint16_t)(USB_FRINDEX & 0x3fffu);
-        if (((frame - g_usb_xbox_frame) & 0x3fffu) >= 32u &&
+        if (((frame - g_usb_xbox_frame) & 0x3fffu) >= usb_in_period() &&
             !(USB_EPSTAT & (1u << 19)) && !(USB_OCRAM->dtd[7].token & (1u << 7))) {
 #if STADIA_A16
             unsigned n=wired_reply_len;if(n){for(unsigned i=0;i<n;i++)USB_OCRAM->xbox_tx[i]=wired_reply[i];wired_reply_len=0;}else n=wired_input(USB_OCRAM->xbox_tx);usb_start_dtd(7,USB_OCRAM->xbox_tx,n);wired_in_count++;

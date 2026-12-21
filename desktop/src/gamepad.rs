@@ -323,7 +323,7 @@ pub fn transport_text(transport: &str) -> String {
 fn hid_info(info: &hidapi::DeviceInfo) -> Option<DeviceInfo> {
     if !known_vendor(info.vendor_id())
         || (info.vendor_id() == 0x18D1 && info.product_id() == 0x4EE7)
-        || (info.vendor_id() == 0x045E && matches!(info.product_id(), 0x028E | 0x0B13 | 0x0B20))
+        || (info.vendor_id() == 0x045E && matches!(info.product_id(), 0x028E | 0x5D10 | 0x0B13 | 0x0B20))
         || info.usage_page() != 1
         || !matches!(info.usage(), 4 | 5)
     {

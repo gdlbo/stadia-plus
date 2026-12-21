@@ -51,7 +51,7 @@ static unsigned wired_config(uint8_t *out,unsigned cap,int hs,int other){
     unsigned len=base+(ch?sizeof(audio):0);if(cap<len)return 0;
     usb_profile_config(out,cap,g_controller_profile,hs,other);
     if(!wired_xbox()){unsigned p=75;const uint8_t hid[]={9,4,2,0,2,3,0,0,0};for(unsigned i=0;i<9;i++)out[p++]=hid[i];wired_hid_desc(out+p);p+=9;
-        for(unsigned i=0;i<2;i++){const uint8_t ep[]={7,5,i?3:0x83,3,64,0,hs!=other?6:4};for(unsigned j=0;j<7;j++)out[p++]=ep[j];}}
+        for(unsigned i=0;i<2;i++){const uint8_t ep[]={7,5,i?3:0x83,3,64,0,usb_in_interval(hs!=other)};for(unsigned j=0;j<7;j++)out[p++]=ep[j];}}
     if(ch)for(unsigned i=0;i<sizeof(audio);i++)out[base+i]=audio[i];
     /* Vendor HID configuration interface (feature report 0x10 over EP0).
      * Interface number 3 without audio, 5 with the two UAC1 interfaces. */
