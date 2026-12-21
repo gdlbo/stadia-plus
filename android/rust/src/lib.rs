@@ -880,7 +880,9 @@ where
     let log = log.clone();
     ui.set_ble_busy(true);
     std::thread::spawn(move || {
-        let res = prepare().and_then(|()| run_transport(f));
+        let access = prepare();
+        let started_transport = access.is_ok();
+        let res = access.and_then(|()| run_transport(f));
         let _ = slint::invoke_from_event_loop(move || {
             let Some(ui) = weak.upgrade() else { return };
             ui.set_ble_busy(false);
@@ -945,11 +947,14 @@ where
                     activity_log::push(&ui, &log, msg, false);
                 }
                 Err(e) => {
-                    ui.set_connected(false);
-                    ui.set_transport("".into());
-                    BATTERY_PERCENT.store(-1, Ordering::Relaxed);
-                    sync_battery(&ui);
-                    ui.set_status_text(t("Not connected").into());
+                    // Refusing access to a new transport leaves an existing session usable.
+                    if started_transport {
+                        ui.set_connected(false);
+                        ui.set_transport("".into());
+                        BATTERY_PERCENT.store(-1, Ordering::Relaxed);
+                        sync_battery(&ui);
+                        ui.set_status_text(t("Not connected").into());
+                    }
                     toast(&ui, &e, true);
                     activity_log::push(&ui, &log, e, true);
                 }

@@ -71,8 +71,8 @@ The Rust release profile optimizes for size, strips symbols, and unwinds on pani
 
 ## Android behavior
 
-- Bluetooth permission is requested when the user selects Bluetooth. Android 12 and later use Nearby Devices permissions, while Android 8–11 use fine location. Legacy scanning also requires location services when there is no bonded controller.
-- USB configuration requires the Android USB permission prompt. If the first connection attempt requests permission, tap Connect over USB again after granting it.
+- Selecting Bluetooth requests Nearby Devices access on Android 12 and later, or fine location on Android 8–11. The same connection attempt continues after permission is granted and Bluetooth is enabled. Legacy scanning also checks location services when there is no bonded controller.
+- Selecting USB requests access to the attached controller when needed. The app continues the same connection attempt after Android grants access. A refusal or unplugged controller ends the attempt.
 - A bonded controller address is tried before BLE scanning. If Android already owns the controller connection as a system HID gamepad, disconnect or forget that device in Bluetooth settings before retrying GATT configuration.
 - Gamepad input events are observed while the app is active. The input tester reports Android-delivered controls and does not read the desktop HID/XInput device catalog.
 
