@@ -412,3 +412,12 @@ msgstr ""
 
 msgid "Connect"
 msgstr ""
+
+msgid "Accent colors"
+msgstr ""
+
+msgid "Stadia"
+msgstr ""
+
+msgid "System"
+msgstr ""

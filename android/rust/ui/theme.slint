@@ -8,6 +8,13 @@ export global M3Theme {
     // Pushed from Android (`Configuration.uiMode`) because Slint cannot read it
     // back once the palette is overridden.
     in-out property <bool> system-dark: true;
+    // Material You accents (Android 12+), pushed from Java as 12 colours:
+    // light/dark pairs of primary, on-primary, primary-container,
+    // on-primary-container, secondary-container, on-secondary-container.
+    in property <[color]> system-accents: [];
+    in-out property <bool> use-system-colors: false;
+    out property <bool> dynamic-available: self.system-accents.length == 12;
+    out property <bool> dynamic: self.use-system-colors && self.dynamic-available;
     out property <bool> is-dark: self.mode == 2 || (self.mode == 0 && self.system-dark);
     changed is-dark => { Palette.color-scheme = self.is-dark ? ColorScheme.dark : ColorScheme.light; }
 
@@ -24,15 +31,15 @@ export global M3Theme {
     out property <color> outline-variant: is-dark ? #323846 : #CDD3DF;
     out property <color> focus-indicator: is-dark ? #A7B2C4 : #5A6270;
 
-    out property <color> primary: is-dark ? #F05A38 : #D94426;
-    out property <color> on-primary: #FFFFFF;
-    out property <color> primary-container: is-dark ? #3A2420 : #FFDBD1;
-    out property <color> on-primary-container: is-dark ? #FFC7B9 : #3A0A00;
+    out property <color> primary: dynamic ? system-accents[is-dark ? 1 : 0] : is-dark ? #F05A38 : #D94426;
+    out property <color> on-primary: dynamic ? system-accents[is-dark ? 3 : 2] : #FFFFFF;
+    out property <color> primary-container: dynamic ? system-accents[is-dark ? 5 : 4] : is-dark ? #3A2420 : #FFDBD1;
+    out property <color> on-primary-container: dynamic ? system-accents[is-dark ? 7 : 6] : is-dark ? #FFC7B9 : #3A0A00;
     out property <color> brand: primary;
 
     out property <color> secondary: is-dark ? #B9C3D6 : #4A5568;
-    out property <color> secondary-container: is-dark ? #2B3240 : #DDE3F0;
-    out property <color> on-secondary-container: is-dark ? #DCE2F0 : #1B2230;
+    out property <color> secondary-container: dynamic ? system-accents[is-dark ? 9 : 8] : is-dark ? #2B3240 : #DDE3F0;
+    out property <color> on-secondary-container: dynamic ? system-accents[is-dark ? 11 : 10] : is-dark ? #DCE2F0 : #1B2230;
 
     out property <color> disabled-container: is-dark ? #1E222A : #E6E9F0;
     out property <color> disabled-content: is-dark ? #596170 : #949BA8;
@@ -47,6 +54,12 @@ export global M3Theme {
     out property <color> inverse-on-surface: is-dark ? #1F232C : #F0F1F6;
     out property <color> inverse-primary: is-dark ? #D94426 : #FFB4A1;
     out property <color> scrim: #000000A6;
+}
+
+// Haptic feedback bridge: Rust installs the handler (see lib.rs) and forwards
+// it to the Android view. Kinds: 0 tick, 1 confirm, 2 segment switch.
+export global M3Haptics {
+    callback perform(int);
 }
 
 export global M3Shape {

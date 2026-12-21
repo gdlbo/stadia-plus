@@ -414,3 +414,12 @@ msgstr "тест вибрации отправлен"
 
 msgid "Connect"
 msgstr "Подключить"
+
+msgid "Accent colors"
+msgstr "Цвет акцента"
+
+msgid "Stadia"
+msgstr "Stadia"
+
+msgid "System"
+msgstr "Система"

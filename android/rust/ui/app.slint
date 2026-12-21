@@ -1,6 +1,6 @@
 import { ListView, Palette } from "std-widgets.slint";
-import { M3Theme, M3Shape, M3Type, M3Motion, M3Body, M3Label, M3Code } from "theme.slint";
-export { M3Theme }
+import { M3Theme, M3Haptics, M3Shape, M3Type, M3Motion, M3Body, M3Label, M3Code } from "theme.slint";
+export { M3Theme, M3Haptics }
 import { M3Button, ButtonVariant, ButtonShape } from "components/m3_button.slint";
 import { M3IconButton } from "components/m3_icon_button.slint";
 import { Icon, M3Icon } from "components/m3_icon.slint";
@@ -11,7 +11,7 @@ import { M3RangeSlider } from "components/m3_range_slider.slint";
 import { M3Segmented } from "components/m3_segmented.slint";
 import { M3ModeItem } from "components/m3_mode_item.slint";
 import { M3ListItem } from "components/m3_list_item.slint";
-import { M3StatusPill, M3LinearProgress } from "components/m3_status.slint";
+import { M3StatusPill, M3LinearProgress, M3LoadingIndicator } from "components/m3_status.slint";
 import { M3Snackbar } from "components/m3_snackbar.slint";
 import { M3Dialog } from "components/m3_dialog.slint";
 import { M3Sheet } from "components/m3_sheet.slint";
@@ -218,6 +218,10 @@ export component AppWindow inherits Window {
                 vertical-alignment: center;
                 overflow: elide;
             }
+            if root.ble-busy : VerticalLayout {
+                alignment: center;
+                M3LoadingIndicator { }
+            }
             VerticalLayout {
                 alignment: center;
                 M3StatusPill {
@@ -419,7 +423,7 @@ export component AppWindow inherits Window {
                         last: i == root.profiles.length - 1;
                         selected: i == root.current-profile;
                         enabled: root.ready;
-                        clicked => { root.profile-chosen(i); }
+                        clicked => { M3Haptics.perform(1); root.profile-chosen(i); }
                     }
                 }
             }
@@ -1007,6 +1011,12 @@ export component AppWindow inherits Window {
             options: [@tr("Auto"), @tr("Light"), @tr("Dark")];
             selected: M3Theme.mode;
             chosen(i) => { M3Theme.mode = i; }
+        }
+        if M3Theme.dynamic-available : Caption { text: @tr("Accent colors"); }
+        if M3Theme.dynamic-available : M3Segmented {
+            options: [@tr("Stadia"), @tr("System")];
+            selected: M3Theme.use-system-colors ? 1 : 0;
+            chosen(i) => { M3Theme.use-system-colors = i == 1; }
         }
         Caption { text: @tr("Language"); }
         M3Segmented {

@@ -38,6 +38,26 @@ export component M3StatusPill inherits M3Control {
     }
 }
 
+// Expressive loading indicator: a single shape that continuously morphs
+// between a rounded square and a circle while it pulses in size.
+export component M3LoadingIndicator inherits Rectangle {
+    private property <float> t: mod(animation-tick() / 1800ms, 1.0);
+    // 0..1..0 three times per cycle, eased with a sine.
+    private property <float> wave: 0.5 - 0.5 * cos(root.t * 6 * 360deg);
+    width: 32px;
+    height: 32px;
+    accessible-role: progress-indicator;
+    accessible-label: @tr("Working…");
+    Rectangle {
+        width: 16px + 12px * (0.5 + 0.5 * sin(root.t * 2 * 360deg));
+        height: self.width;
+        x: (parent.width - self.width) / 2;
+        y: (parent.height - self.height) / 2;
+        border-radius: 3px + (self.width / 2 - 3px) * root.wave;
+        background: M3Theme.primary;
+    }
+}
+
 // Indeterminate linear progress for a pending controller operation.
 export component M3LinearProgress inherits Rectangle {
     in property <bool> active;

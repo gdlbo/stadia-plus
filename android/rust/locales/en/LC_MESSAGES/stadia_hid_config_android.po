@@ -413,3 +413,12 @@ msgstr "rumble test sent"
 
 msgid "Connect"
 msgstr "Connect"
+
+msgid "Accent colors"
+msgstr "Accent colors"
+
+msgid "Stadia"
+msgstr "Stadia"
+
+msgid "System"
+msgstr "System"

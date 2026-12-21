@@ -1,4 +1,4 @@
-import { M3Theme, M3Shape, M3Type, M3Motion, M3Label, M3Code } from "../theme.slint";
+import { M3Theme, M3Haptics, M3Shape, M3Type, M3Motion, M3Label, M3Code } from "../theme.slint";
 
 // Expressive slider with a thick track and a bar handle. Emits `released`
 // once when the finger lifts, so each gesture sends a single controller write.
@@ -20,6 +20,13 @@ export component M3Slider inherits Rectangle {
     private property <int> shown: root.minimum + round(root.ratio * root.span);
     private property <length> track-height: touch.pressed ? 20px : 16px;
     private property <length> usable: track.width - 6px;
+    // Discrete sliders show a stop indicator per value and tick while dragging.
+    private property <int> stops: root.maximum - root.minimum <= 10 ? root.maximum - root.minimum + 1 : 0;
+    private property <bool> ticks: root.maximum - root.minimum <= 60;
+
+    changed shown => {
+        if (root.dragging && root.ticks) { M3Haptics.perform(0); }
+    }
 
     changed value => { root.holding = false; }
     changed enabled => { root.holding = false; }
@@ -78,6 +85,15 @@ export component M3Slider inherits Rectangle {
                     background: root.enabled ? M3Theme.primary : M3Theme.disabled-content;
                     animate width { duration: root.dragging ? 0ms : M3Motion.spatial-fast; easing: M3Motion.spring-soft; }
                 }
+                for stop[i] in root.stops : Rectangle {
+                    width: 4px;
+                    height: 4px;
+                    border-radius: 2px;
+                    x: 3px + i / max(1, root.stops - 1) * root.usable - self.width / 2;
+                    y: (parent.height - self.height) / 2;
+                    background: !root.enabled ? M3Theme.disabled-content :
+                        i <= root.shown - root.minimum ? M3Theme.on-primary.with-alpha(0.7) : M3Theme.on-surface-variant.with-alpha(0.6);
+                }
             }
             Rectangle {
                 x: 3px + root.ratio * root.usable - self.width / 2;
@@ -90,6 +106,26 @@ export component M3Slider inherits Rectangle {
                 border-color: M3Theme.surface-container-low;
                 animate x { duration: root.dragging ? 0ms : M3Motion.spatial-fast; easing: M3Motion.spring-soft; }
                 animate width, height { duration: M3Motion.spatial-fast; easing: M3Motion.spring; }
+            }
+            // Value indicator while the thumb is held.
+            Rectangle {
+                width: max(44px, bubble-text.preferred-width + 20px);
+                height: 32px;
+                x: clamp(3px + root.ratio * root.usable - self.width / 2, 0px, parent.width - self.width);
+                y: -40px;
+                border-radius: 16px;
+                background: M3Theme.inverse-surface;
+                opacity: root.dragging ? 1 : 0;
+                animate opacity { duration: M3Motion.effects; easing: M3Motion.standard-ease; }
+                bubble-text := Text {
+                    text: root.shown + root.unit;
+                    color: M3Theme.inverse-on-surface;
+                    font-size: M3Type.label-large;
+                    font-weight: 700;
+                    font-family: M3Type.code-family;
+                    horizontal-alignment: center;
+                    vertical-alignment: center;
+                }
             }
             touch := TouchArea {
                 enabled: root.enabled;

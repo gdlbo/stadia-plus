@@ -1,4 +1,4 @@
-import { M3Theme, M3Shape, M3Type, M3Motion } from "../theme.slint";
+import { M3Theme, M3Haptics, M3Shape, M3Type, M3Motion } from "../theme.slint";
 import { M3Control } from "m3_control.slint";
 import { Icon, M3Icon } from "m3_icon.slint";
 
@@ -10,7 +10,7 @@ component M3Segment inherits M3Control {
     private property <length> outer: 24px;
     private property <length> inner: root.is-pressed ? M3Shape.radius-xs : M3Shape.radius-sm;
 
-        border-top-left-radius: root.selected || root.first ? root.outer : root.inner;
+    border-top-left-radius: root.selected || root.first ? root.outer : root.inner;
     border-bottom-left-radius: root.selected || root.first ? root.outer : root.inner;
     border-top-right-radius: root.selected || root.last ? root.outer : root.inner;
     border-bottom-right-radius: root.selected || root.last ? root.outer : root.inner;
@@ -72,7 +72,10 @@ export component M3Segmented inherits Rectangle {
             first: i == 0;
             last: i == root.options.length - 1;
             enabled: root.enabled;
-            clicked => { root.chosen(i); }
+            clicked => {
+                if (i != root.selected) { M3Haptics.perform(2); }
+                root.chosen(i);
+            }
         }
     }
 }

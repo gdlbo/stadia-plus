@@ -1,4 +1,4 @@
-import { M3Theme, M3Shape, M3Type, M3Motion } from "../theme.slint";
+import { M3Theme, M3Haptics, M3Shape, M3Type, M3Motion } from "../theme.slint";
 import { M3Control } from "m3_control.slint";
 import { Icon, M3Icon } from "m3_icon.slint";
 
@@ -18,7 +18,7 @@ component M3NavItem inherits M3Control {
     // Active indicator: grows from the centre of the icon when selected.
     indicator := Rectangle {
         x: (parent.width - self.width) / 2;
-        y: 12px;
+        y: 6px;
         width: root.selected ? 64px : 32px;
         height: 32px;
         border-radius: 16px;
@@ -37,7 +37,7 @@ component M3NavItem inherits M3Control {
         }
     }
     Text {
-        y: 12px + 32px + 4px;
+        y: 6px + 32px + 3px;
         width: parent.width;
         text: root.label;
         color: root.ink;
@@ -53,7 +53,7 @@ export component M3NavigationBar inherits Rectangle {
     in-out property <int> selected: 0;
     callback chosen(int);
 
-    height: 80px;
+    height: 64px;
     background: M3Theme.surface-container;
     accessible-role: tab-list;
     accessible-label: @tr("Sections");
@@ -67,7 +67,11 @@ export component M3NavigationBar inherits Rectangle {
             label: item.label;
             icon: item.icon;
             selected: i == root.selected;
-            clicked => { root.selected = i; root.chosen(i); }
+            clicked => {
+                if (i != root.selected) { M3Haptics.perform(0); }
+                root.selected = i;
+                root.chosen(i);
+            }
         }
     }
 }

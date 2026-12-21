@@ -282,6 +282,24 @@ pub extern "system" fn Java_dev_stadia_hidconfig_MainActivity_setSystemDark(
     SYSTEM_DARK.store(dark != 0, Ordering::Relaxed);
 }
 
+/// Called from `MainActivity` with the Material You accent palette (12 colours).
+#[no_mangle]
+pub extern "system" fn Java_dev_stadia_hidconfig_MainActivity_setSystemAccents(
+    env: jni::JNIEnv,
+    _class: jni::objects::JClass,
+    colors: jni::sys::jintArray,
+) {
+    if env.get_array_length(colors).ok() != Some(12) {
+        return;
+    }
+    let mut buf = [0i32; 12];
+    if env.get_int_array_region(colors, 0, &mut buf).is_err() {
+        return;
+    }
+    *SYSTEM_ACCENTS.lock().unwrap() = buf.iter().map(|v| *v as u32).collect();
+    ACCENTS_DIRTY.store(true, Ordering::Relaxed);
+}
+
 /// Called from `MainActivity` with the address of the bonded Stadia controller.
 #[no_mangle]
 pub extern "system" fn Java_dev_stadia_hidconfig_MainActivity_setBleAddress(
@@ -454,6 +472,26 @@ static BATTERY_PERCENT: std::sync::atomic::AtomicI32 = std::sync::atomic::Atomic
 static BATTERY_CHARGING: AtomicBool = AtomicBool::new(false);
 /// Whether Android is in night mode, pushed by `MainActivity`.
 static SYSTEM_DARK: AtomicBool = AtomicBool::new(true);
+/// Material You accent palette (12 ARGB colours) and a flag set when it changes.
+static SYSTEM_ACCENTS: Mutex<Vec<u32>> = Mutex::new(Vec::new());
+static ACCENTS_DIRTY: AtomicBool = AtomicBool::new(false);
+
+/// Asks `MainActivity.haptic` to play a haptic tick; `kind` is 0 tick, 1 confirm, 2 segment.
+fn perform_haptic(kind: i32) {
+    let ctx = ndk_context::android_context();
+    let Ok(vm) = (unsafe { jni::JavaVM::from_raw(ctx.vm().cast()) }) else { return };
+    let Ok(env) = vm.attach_current_thread() else { return };
+    let Ok(class) = env.find_class("dev/stadia/hidconfig/MainActivity") else {
+        let _ = env.exception_clear();
+        return;
+    };
+    if env
+        .call_static_method(class, "haptic", "(I)V", &[jni::objects::JValue::Int(kind)])
+        .is_err()
+    {
+        let _ = env.exception_clear();
+    }
+}
 
 fn sync_battery(ui: &AppWindow) {
     ui.set_battery_percent(BATTERY_PERCENT.load(Ordering::Relaxed));
@@ -835,6 +873,7 @@ fn android_main(app: slint::android::AndroidApp) {
     ui.set_language_index(i18n::language_index());
     ui.set_app_version(env!("CARGO_PKG_VERSION").into());
     ui.global::<M3Theme>().set_system_dark(SYSTEM_DARK.load(Ordering::Relaxed));
+    ui.global::<M3Haptics>().on_perform(perform_haptic);
     ui.on_language_chosen({
         let weak = ui.as_weak();
         move |index: i32| {
@@ -854,6 +893,15 @@ fn android_main(app: slint::android::AndroidApp) {
     let input_ui = ui.as_weak();
     input_timer.start(slint::TimerMode::Repeated, Duration::from_millis(33), move || {
         let Some(ui) = input_ui.upgrade() else { return };
+        if ACCENTS_DIRTY.swap(false, Ordering::Relaxed) {
+            let colors: Vec<slint::Color> = SYSTEM_ACCENTS
+                .lock()
+                .unwrap()
+                .iter()
+                .map(|argb| slint::Color::from_argb_encoded(*argb))
+                .collect();
+            ui.global::<M3Theme>().set_system_accents(ModelRc::new(VecModel::from(colors)));
+        }
         let dark = SYSTEM_DARK.load(Ordering::Relaxed);
         if ui.global::<M3Theme>().get_system_dark() != dark {
             ui.global::<M3Theme>().set_system_dark(dark);

@@ -2,7 +2,7 @@
 
 Native Android app built with Slint and Rust. The mobile UI follows Material 3 Expressive with the neutral palette shared with the desktop app: solid tonal surfaces, a docked navigation bar with three destinations (Controller, Tuning, Test), expressive shape morphing on buttons and selection, and calm standard layouts elsewhere. The app bar carries a connection pill and a settings button; settings (theme, language, activity log, about) open in a bottom sheet.
 
-The interface is localized in English and Russian. The language follows the Android per-app or system locale and can be switched in settings. UI strings use Slint `@tr` with bundled catalogs in `rust/locales/`; Rust-side messages go through `src/i18n.rs`. The theme follows the system night mode unless set to Light or Dark.
+The interface is localized in English and Russian. The language follows the Android per-app or system locale and can be switched in settings. UI strings use Slint `@tr` with bundled catalogs in `rust/locales/`; Rust-side messages go through `src/i18n.rs`. The theme follows the system night mode unless set to Light or Dark. On Android 12+ the settings sheet can switch the accent between the Stadia coral and the Material You system accent (`MainActivity.publishDynamicColors` pushes the palette to `M3Theme.system-accents`). Discrete sliders show stop indicators and a value bubble, and sliders, segmented groups and the navigation bar play haptic ticks through `MainActivity.haptic` (`M3Haptics` global). A morphing loading indicator appears in the app bar while a BLE operation runs.
 
 ## Features
 

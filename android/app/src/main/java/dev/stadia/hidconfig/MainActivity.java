@@ -12,6 +12,8 @@ import android.content.pm.PackageManager;
 import android.os.Build;
 import android.os.LocaleList;
 import android.os.Bundle;
+import android.view.HapticFeedbackConstants;
+import android.content.res.Resources;
 import android.util.Log;
 import android.view.InputDevice;
 import android.view.KeyEvent;
@@ -34,6 +36,9 @@ public class MainActivity extends NativeActivity {
     private static native void setBleAddress(String address);
     private static native void setSystemLanguage(String language);
     private static native void setSystemDark(boolean dark);
+    private static native void setSystemAccents(int[] colors);
+
+    private static MainActivity instance;
     private static native void updateGamepad(float lx, float ly, float rx, float ry,
             float lt, float rt, long buttons, boolean connected);
 
@@ -135,6 +140,58 @@ public class MainActivity extends NativeActivity {
         return locales.isEmpty() ? "en" : locales.get(0).getLanguage();
     }
 
+    /**
+     * Publishes the Material You accent palette (Android 12+) as light/dark
+     * pairs: primary, on-primary, primary container, on-primary container,
+     * secondary container, on-secondary container.
+     */
+    private void publishDynamicColors() {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return;
+        Resources r = getResources();
+        Resources.Theme th = getTheme();
+        int white = 0xFFFFFFFF;
+        int[] colors = {
+            r.getColor(android.R.color.system_accent1_600, th), r.getColor(android.R.color.system_accent1_200, th),
+            white, r.getColor(android.R.color.system_accent1_800, th),
+            r.getColor(android.R.color.system_accent1_100, th), r.getColor(android.R.color.system_accent1_700, th),
+            r.getColor(android.R.color.system_accent1_900, th), r.getColor(android.R.color.system_accent1_100, th),
+            r.getColor(android.R.color.system_accent2_100, th), r.getColor(android.R.color.system_accent2_700, th),
+            r.getColor(android.R.color.system_accent2_900, th), r.getColor(android.R.color.system_accent2_100, th),
+        };
+        setSystemAccents(colors);
+    }
+
+    /**
+     * Called from Rust (UI thread of Slint, not the Java UI thread): kind 0 =
+     * tick, 1 = confirm, 2 = segment switch.
+     */
+    public static void haptic(final int kind) {
+        final MainActivity a = instance;
+        if (a == null) return;
+        a.runOnUiThread(new Runnable() {
+            @Override
+            public void run() {
+                int c;
+                if (kind == 1) {
+                    c = Build.VERSION.SDK_INT >= 30 ? HapticFeedbackConstants.CONFIRM
+                            : HapticFeedbackConstants.KEYBOARD_TAP;
+                } else if (kind == 2) {
+                    c = Build.VERSION.SDK_INT >= 34 ? HapticFeedbackConstants.SEGMENT_TICK
+                            : HapticFeedbackConstants.CLOCK_TICK;
+                } else {
+                    c = HapticFeedbackConstants.CLOCK_TICK;
+                }
+                a.getWindow().getDecorView().performHapticFeedback(c);
+            }
+        });
+    }
+
+    @Override
+    protected void onDestroy() {
+        if (instance == this) instance = null;
+        super.onDestroy();
+    }
+
     private void publishNightMode() {
         int night = getResources().getConfiguration().uiMode & Configuration.UI_MODE_NIGHT_MASK;
         setSystemDark(night == Configuration.UI_MODE_NIGHT_YES);
@@ -144,6 +201,7 @@ public class MainActivity extends NativeActivity {
     public void onConfigurationChanged(Configuration newConfig) {
         super.onConfigurationChanged(newConfig);
         publishNightMode();
+        publishDynamicColors();
     }
 
     /** Ask the user to turn Bluetooth on instead of failing silently later. */
@@ -180,9 +238,11 @@ public class MainActivity extends NativeActivity {
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+        instance = this;
         try {
             setSystemLanguage(preferredLanguage());
             publishNightMode();
+            publishDynamicColors();
         } catch (Throwable t) {
             Log.w("StadiaHidConfig", "language hint unavailable", t);
         }
