@@ -41,23 +41,27 @@ param(
 
 $ErrorActionPreference = 'Stop'
 $tools = $PSScriptRoot
-$source = Join-Path $tools '..\source'
+$source = Join-Path (Split-Path $tools -Parent) 'source'
 $buildDir = Join-Path $source 'build'
-$outDir = Join-Path $tools '..\out'
-$base = Join-Path $tools '..\base\bruce_pvt_a_prod_signed.bin'
+$outDir = Join-Path (Split-Path $tools -Parent) 'out'
+$base = Join-Path (Join-Path (Split-Path $tools -Parent) 'base') 'bruce_pvt_a_prod_signed.bin'
 
-foreach ($tool in @('arm-none-eabi-gcc', 'arm-none-eabi-objcopy', 'python')) {
+foreach ($tool in @('arm-none-eabi-gcc', 'arm-none-eabi-objcopy')) {
     if (-not (Get-Command $tool -ErrorAction SilentlyContinue)) {
         throw "missing '$tool' in PATH"
     }
 }
+# Windows usually has 'python', Linux/macOS usually only 'python3'.
+$python = if (Get-Command python3 -ErrorAction SilentlyContinue) { 'python3' }
+          elseif (Get-Command python -ErrorAction SilentlyContinue) { 'python' }
+          else { throw "missing 'python3'/'python' in PATH" }
 
 New-Item -ItemType Directory -Force -Path $buildDir | Out-Null
 New-Item -ItemType Directory -Force -Path $outDir | Out-Null
 
 # Build identifier: <version>+<commit>[-dirty].<UTC time>, written to a header so
 # no shell quoting is involved.  SOURCE_DATE_EPOCH makes the time reproducible.
-$version = (Get-Content (Join-Path $tools '..\VERSION') -ErrorAction Stop | Select-Object -First 1).Trim()
+$version = (Get-Content (Join-Path (Split-Path $tools -Parent) 'VERSION') -ErrorAction Stop | Select-Object -First 1).Trim()
 $commit = 'nogit'
 if (Get-Command git -ErrorAction SilentlyContinue) {
     $head = (& git -C $tools rev-parse --short=7 HEAD 2>$null)
@@ -76,7 +80,7 @@ if ($buildId -notmatch '^[\x21-\x7e]{8,56}$') { throw "invalid build id '$buildI
 Write-Host "build id: $buildId"
 
 $startReconnectFlag = if ($StartReconnect) { '1' } else { '0' }
-$sbc = @(Get-ChildItem (Join-Path $source 'vendor\sbc_decoder\srce\*.c') | ForEach-Object { $_.FullName })
+$sbc = @(Get-ChildItem (Join-Path (Join-Path (Join-Path (Join-Path $source 'vendor') 'sbc_decoder') 'srce') '*.c') | ForEach-Object { $_.FullName })
 
 $gccArgs = @(
     '-mcpu=cortex-m7', '-mthumb', '-Os', '-ffreestanding', '-nostdlib', '-Wall', '-Wextra',
@@ -123,10 +127,10 @@ if ($NoPackage) { return }
 
 $image = Join-Path $outDir "$Out.nor.bin"
 Write-Host "assembling NOR image ..."
-& python (Join-Path $tools 'assemble_image.py') $bin $base $image --bruce-vectors
+& $python (Join-Path $tools 'assemble_image.py') $bin $base $image --bruce-vectors
 if ($LASTEXITCODE -ne 0) { throw "assemble_image.py failed ($LASTEXITCODE)" }
 
-& python (Join-Path $tools 'validate_image.py') $image
+& $python (Join-Path $tools 'validate_image.py') $image
 if ($LASTEXITCODE -ne 0) { throw "validate_image.py failed ($LASTEXITCODE)" }
 
 $sha = (Get-FileHash $image -Algorithm SHA256).Hash.ToLower()
