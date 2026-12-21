@@ -58,7 +58,7 @@ export component AppWindow inherits Window {
     in property <string> flash-status;
     in property <string> flash-target;
     in property <string> firmware-mode: "none";
-    // FIELD_RETURN unlock checks (checks only; this app burns no fuses).
+    // FIELD_RETURN unlock checks (checks here; the fuse burn is a desktop-only step).
     in property <string> unlock-checks: "";
     in property <string> unlock-verdict: "not_in_sdp";
     in-out property <bool> unlock-acknowledged: false;

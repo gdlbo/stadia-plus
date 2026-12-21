@@ -241,7 +241,7 @@ export component AppWindow inherits LogHost {
     in-out property <bool> report-open: false;
     in-out property <bool> unsaved: false;
     in-out property <bool> reset-defaults-armed: false;
-    // FIELD_RETURN unlock checks (detection only; this app burns no fuses).
+    // FIELD_RETURN unlock checks (detection only; the burn is desktop-only).
     in-out property <string> unlock-text: "";
     in-out property <string> unlock-verdict: "not_in_sdp";
     in-out property <bool> unlock-acknowledged: false;
@@ -518,7 +518,7 @@ export component AppWindow inherits LogHost {
                     }
 
                     M3Body {
-                        text: @tr("This app only checks the state and never burns fuses. Unlocking is one-time and irreversible and is done with an external tool — follow the guide, then come back and check the result here");
+                        text: @tr("This app only checks the state. Burning the fuse is one-time, irreversible, and done only from the Stadia+ desktop app — connect the controller to a computer and unlock there, then come back and check the result here. The web version also only checks");
                         wrap: word-wrap;
                     }
 
@@ -552,7 +552,7 @@ export component AppWindow inherits LogHost {
                         last: true;
                         icon: Icon.warning;
                         label: @tr("I understand: the unlock is one-time and irreversible");
-                        supporting: root.unlock-acknowledged ? @tr("Confirmed") : @tr("Tap to confirm before using an external unlock tool");
+                        supporting: root.unlock-acknowledged ? @tr("Confirmed") : @tr("Tap to confirm before unlocking from the desktop app");
                         clicked => {
                             root.unlock-acknowledged = !root.unlock-acknowledged;
                             root.unlock-acknowledged-changed(root.unlock-acknowledged);

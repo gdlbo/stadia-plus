@@ -30,15 +30,17 @@ stock, skip to [Install](#2-install-the-firmware).
 
 ## 1. Unlock (one time)
 
-Stadia+ shows whether a controller is locked, but unlocking itself
-is done with one of the community tools. Neither the desktop nor the
-Android app ever burns the fuse itself. The whole unlock is one
-sequence, in this order:
+Checking the fuse state works everywhere — desktop, Android and web
+all show whether a controller is locked. Burning the fuse is a
+**desktop-only step**: it is done from the Stadia+ desktop app, and
+the Android app and the web version only check the state and point
+you to the desktop app. The whole unlock is one sequence, in this
+order:
 
-1. **Check** in the app — the checks below must pass first
-2. **External tool** — one of the community tools does the unlock
-3. **Check the result** back in the app — only `FR Blank` in update
-   mode confirms it worked
+1. **Check** — in any Stadia+ app, the checks below must pass first
+2. **Desktop app** — burn the fuse from the desktop app (below)
+3. **Check the result** — in any Stadia+ app, only `FR Blank` in
+   update mode confirms it worked
 
 Do not skip step 1 or 3: the checks keep an engineering sample or a
 half-charged controller away from an irreversible step, and the
@@ -53,17 +55,19 @@ the unlock — update mode, locked/unlocked/unknown state, the `91`–`94`
 serial guard, battery, and confirming you understand the unlock is
 irreversible — and shows an unlock guide while the controller is
 locked or its state is unknown. If any check fails, fix that first and
-do not run an external tool yet. The Android app shows the same checks
-under **Bootloader status** (**Check status** re-reads the controller,
-**Unlock guide** opens this page); the unlock tool itself still runs
-on a computer, so Android covers steps 1 and 3, not step 2.
+do not burn the fuse yet. The Android app and the web version show
+the same checks (**Bootloader status** / **Check status** re-reads
+the controller); they cover steps 1 and 3 only. For step 2 they send
+you to the desktop app — neither Android nor web burns the fuse.
 
-### Step 2 — run an external unlock tool
+### Step 2 — burn the fuse from the desktop app
 
-Once the checks pass, keep the same controller in update mode and run
-one of the community tools. The desktop guide shows the link to this
-page with a **Copy guide link** button, so the tool table below is one
-paste away in a browser.
+Once the checks pass, keep the same controller in update mode and do
+the unlock from the Stadia+ desktop app on a Windows or Linux
+computer. This step exists only on desktop: if you checked the state
+on Android or in the web version, move the controller to the computer
+now — those versions cannot burn the fuse. The desktop guide shows
+the link to this page with a **Copy guide link** button.
 
 No WSL is needed for any of this. What you need depends on the tool:
 
@@ -101,7 +105,7 @@ one of:
   [installing the firmware](#2-install-the-firmware) and never unlock
   this controller again
 - **Still locked** — still `SP`/`SE Blank`, so the unlock did not
-  take. Enter update mode again and retry the external tool; a failed
+  take. Enter update mode again and retry the desktop unlock step; a failed
   attempt does not normally damage anything, and checking never does
 - **Result unknown** — in update mode, but the name matches neither
   family. Power the controller off fully, re-enter update mode, and

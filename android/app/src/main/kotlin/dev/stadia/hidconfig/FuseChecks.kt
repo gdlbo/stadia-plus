@@ -7,8 +7,8 @@ package dev.stadia.hidconfig
  * desktop agree: the lock state is known only in SDP/update mode
  * (1FC9:0135), from the boot ROM product string — `FR Blank` unlocked,
  * `SP/SE Blank` locked, anything else unknown. Outside SDP the state is
- * unknown, never a guess. The burn itself stays with the external unlock
- * tools; this code only verifies state before and after.
+ * unknown, never a guess. The burn itself is a desktop-only step done from the
+ * Stadia+ desktop app; Android and web only check the state.
  */
 object FuseChecks {
     const val SDP_VENDOR = 0x1FC9

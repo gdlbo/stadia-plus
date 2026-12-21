@@ -1,8 +1,9 @@
 //! Preflight and post-checks for the one-time FIELD_RETURN eFuse unlock.
 //!
 //! This module only *checks* controller state. It never burns a fuse and
-//! contains no SDP exploit payload: the burn itself stays with the external
-//! unlock tools, and this code decides whether attempting it would be
+//! contains no SDP exploit payload: burning the fuse is a desktop-only
+//! step done from the Stadia+ desktop app (Android and web only check),
+//! and this code decides whether attempting it would be
 //! allowed, pointless (already unlocked), or unsafe to guess at.
 //!
 //! How the lock state is known at all: in NXP SDP (update) mode
@@ -343,7 +344,7 @@ pub fn preflight(input: &PreflightInput) -> PreflightReport {
     }
 }
 
-/// Result of re-checking the controller after an external unlock tool ran
+/// Result of re-checking the controller after the desktop unlock step ran
 /// (or after any reconnect where the user expects the state to have
 /// changed). Confirmation is only ever the `FR Blank` product string in
 /// SDP — a controller that boots custom firmware afterwards is supporting
@@ -353,7 +354,7 @@ pub enum PostCheck {
     /// Back in SDP as `FR Blank`: unlock confirmed, nothing more to do.
     ConfirmedUnlocked,
     /// Back in SDP still `SP/SE Blank`: the burn did not take; the
-    /// external tool may be retried, nothing was damaged by checking.
+    /// desktop unlock step may be retried, nothing was damaged by checking.
     StillLocked,
     /// In SDP but the product string matches neither family.
     UnknownState,

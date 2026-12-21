@@ -45,10 +45,10 @@ pub enum Request {
     /// UI language changed: republish translated models and status.
     LanguageChanged,
     /// The user confirmed (or withdrew) that the FIELD_RETURN unlock is
-    /// one-time and irreversible. UI state for the checks only; this app
-    /// never burns fuses.
+    /// one-time and irreversible. UI state for the checks; burning the fuse is a
+    /// desktop-only step guided from here.
     FuseAcknowledged(bool),
-    /// "Check the result" after an external unlock tool: force a fresh
+    /// "Check the result" after the desktop unlock step: force a fresh
     /// probe and publish the post-check verdict. Checks only.
     FuseCheckResult,
 }
@@ -554,8 +554,8 @@ struct Worker {
     firmware_mode: FirmwareMode,
     /// FIELD_RETURN unlock checks: last observed device and the inputs
     /// SDP itself cannot provide (serial/battery read before update
-    /// mode), plus the irreversibility confirmation. Checks only — no
-    /// code here burns a fuse.
+    /// mode), plus the irreversibility confirmation. Burning the fuse is a desktop-only
+    /// step guided from this app; Android and web only check.
     fuse_device: Option<ObservedDevice>,
     fuse_serial: Option<String>,
     fuse_battery_percent: Option<u8>,
@@ -703,7 +703,7 @@ impl Worker {
 
     /// Recompute and publish the FIELD_RETURN unlock checklist. Also the
     /// post-check: a controller that was locked/unknown and now reports
-    /// FR Blank in SDP (after an external unlock tool and a reconnect)
+    /// FR Blank in SDP (after the desktop unlock step and a reconnect)
     /// is announced once, as confirmed by the product string.
     fn publish_fuse_checks(&mut self) {
         let report = preflight(&PreflightInput {
@@ -770,7 +770,7 @@ impl Worker {
 
     /// "Check the result": force a fresh probe instead of trusting the
     /// periodic one, then judge it against the serial captured before
-    /// the external tool ran. A running-firmware session is by
+    /// the desktop unlock step ran. A running-firmware session is by
     /// definition not in SDP, so it reports not-reconnected (or a
     /// different controller) without disturbing the session's mode.
     fn check_fuse_result(&mut self) {
@@ -841,7 +841,7 @@ impl Worker {
             self.set_firmware_mode(mode);
             if mode == FirmwareMode::SdpLocked && !image.official {
                 self.flash_failed(
-                    t("Locked controller (SP/SE Blank): unsigned/custom firmware needs a one-time permanent FIELD_RETURN eFuse unlock. This app does not burn fuses — use a trusted fuse tool first, then return here. FR Blank controllers need no unlock, and official signed stock images can be flashed without unlocking"),
+                    t("Locked controller (SP/SE Blank): unsigned/custom firmware needs a one-time permanent FIELD_RETURN eFuse unlock. Burning the fuse is done only from this desktop app — follow the unlock guide first, then return here. FR Blank controllers need no unlock, and official signed stock images can be flashed without unlocking"),
                     "controller is locked and the selected image is not a known Google-signed stock image",
                 );
                 return;
@@ -1686,7 +1686,7 @@ fn drain_tuning(receiver: &Receiver<Request>, first: (u8, u8)) -> (Vec<(u8, u8)>
 fn fuse_checks_text(report: &PreflightReport, serial: Option<&str>) -> String {
     let mut lines = vec![match report.verdict {
         PreflightVerdict::Ready => {
-            t("Ready for an external unlock tool: every check passes. This app does not burn fuses")
+            t("Ready to unlock from this desktop app: every check passes. Burning the fuse is a desktop-only step")
         }
         PreflightVerdict::AlreadyUnlocked => {
             t("Already unlocked (FR Blank): no unlock needed, do not burn again")
@@ -1771,7 +1771,7 @@ fn fuse_post_check_text(verdict: PostCheck) -> String {
             "Unlock confirmed: the controller now reports FR Blank in update mode. No further unlock is needed",
         ),
         PostCheck::StillLocked => t(
-            "Still locked: the controller reports SP/SE Blank in update mode, so the unlock did not take. You can run the external tool again; checking damaged nothing",
+            "Still locked: the controller reports SP/SE Blank in update mode, so the unlock did not take. You can retry the desktop unlock step; checking damaged nothing",
         ),
         PostCheck::UnknownState => t(
             "Result unknown: the controller is in update mode, but its name matches neither SP/SE Blank nor FR Blank. Power it off fully, re-enter update mode, and check again",

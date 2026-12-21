@@ -321,7 +321,7 @@ object UsbHid {
     }
 
     /**
-     * FIELD_RETURN lock-state probe (checks only; never burns a fuse).
+     * FIELD_RETURN lock-state probe (checks only; the burn is desktop-only).
      * Scans attached USB devices for the controller in SDP/update mode
      * (1FC9:0135 — the only mode reporting locked/unlocked, via the product
      * string), flashloader, bootloader or stock mode, without opening or

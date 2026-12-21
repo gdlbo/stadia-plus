@@ -850,7 +850,7 @@ fn usb_action(op: u8, msg: &'static str) -> Result<BleOutcome, String> {
     Ok(BleOutcome::Log(t(msg)))
 }
 
-/// FIELD_RETURN unlock checks (detection only; this app burns no fuses).
+/// FIELD_RETURN unlock checks (detection only; the burn is desktop-only).
 /// The Kotlin side enumerates USB devices; the verdict logic is the shared
 /// `stadia_core::fuse_checks`, same as desktop.
 static FUSE_ACKNOWLEDGED: AtomicBool = AtomicBool::new(false);
@@ -875,7 +875,7 @@ fn fuse_probe() -> Option<stadia_core::fuse_checks::ObservedDevice> {
 
 /// Localized checklist + verdict key for the Bootloader status card.
 /// Also the post-check: a locked -> FR Blank transition is announced once
-/// as confirmed, which is how the result of an external unlock is verified.
+/// as confirmed, which is how the result of the desktop unlock is verified.
 fn fuse_checks_text() -> (String, &'static str) {
     use stadia_core::fuse_checks::{
         classify_serial, post_check, preflight, CheckId, CheckStatus, PostCheck,
@@ -912,7 +912,7 @@ fn fuse_checks_text() -> (String, &'static str) {
     }
     lines.push(match report.verdict {
         PreflightVerdict::Ready => {
-            t("Ready for an external unlock tool: every check passes. This app does not burn fuses")
+            t("Checks pass. To burn the fuse, connect the controller to the Stadia+ desktop app — Android and web only check the state")
         }
         PreflightVerdict::AlreadyUnlocked => {
             t("Already unlocked (FR Blank): no unlock needed, do not burn again")

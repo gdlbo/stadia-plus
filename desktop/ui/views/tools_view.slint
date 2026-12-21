@@ -306,7 +306,7 @@ export component ToolsView inherits M3ScrollView {
                     spacing: 6px;
 
                     M3Body {
-                        text: @tr("Unlock guide: check → external tool → check the result");
+                        text: @tr("Unlock guide: check → burn the fuse from the desktop app → check the result");
                         font-size: 12px;
                         font-weight: 600;
                         wrap: word-wrap;
@@ -315,13 +315,13 @@ export component ToolsView inherits M3ScrollView {
                     M3Body {
                         text: root.unlock-verdict == "ready" ?
                             @tr("1. Checks passed above. Keep this controller in update mode (SDP) and do not swap it for another one") :
-                            @tr("1. Checks are not passed yet: fix the failed checks above first. Do not run an external unlock tool until every check passes");
+                            @tr("1. Checks are not passed yet: fix the failed checks above first. Do not burn the fuse until every check passes");
                         font-size: 12px;
                         wrap: word-wrap;
                     }
 
                     M3Body {
-                        text: @tr("2. Open an external unlock tool for your system (the guide below lists them) and follow its instructions. This app does not burn the fuse itself");
+                        text: @tr("2. Burn the fuse from this desktop app: open the guide below and follow the desktop unlock step for your system. Android and web can only check the state — they cannot burn the fuse");
                         font-size: 12px;
                         wrap: word-wrap;
                     }
@@ -346,7 +346,7 @@ export component ToolsView inherits M3ScrollView {
                     }
 
                     M3Body {
-                        text: @tr("3. After the tool finishes, come back here, reconnect the same controller in update mode (SDP), then press Check the result");
+                        text: @tr("3. After the desktop unlock step finishes, come back here, reconnect the same controller in update mode (SDP), then press Check the result");
                         font-size: 12px;
                         wrap: word-wrap;
                     }
@@ -381,13 +381,13 @@ export component ToolsView inherits M3ScrollView {
                 }
 
                 if root.mode-locked && root.image-ready && !root.image-official: DetailNote {
-                    text: @tr("This controller is locked (SP/SE Blank) and the selected image is unsigned/custom. Booting it requires the one-time, irreversible FIELD_RETURN eFuse unlock. This app detects the lock but does not burn fuses. Use a trusted fuse tool first (for example Stadia-CFW-Studio or stadia-hab-unlock), then return and install. Controllers already showing FR Blank need no unlock");
+                    text: @tr("This controller is locked (SP/SE Blank) and the selected image is unsigned/custom. Booting it requires the one-time, irreversible FIELD_RETURN eFuse unlock. The fuse burn is done only from the desktop app — follow the unlock guide above, then return and install. Android and web can only check the state. Controllers already showing FR Blank need no unlock");
                     color: M3Theme.error;
                 }
                 if !(root.mode-locked && root.image-ready && !root.image-official): DetailNote {
                     text: root.image-ready && root.image-official ?
                         @tr("Official Google-signed stock image: no eFuse unlock is needed, even when the controller reports SP/SE Blank") :
-                        @tr("Only needed to boot unsigned/custom firmware on a locked (SP/SE Blank) controller. The burn is permanent; FR Blank (FIELD_RETURN) controllers are already unlocked. Google-signed stock images do not require it. This app explains the step but does not burn eFuses itself");
+                        @tr("Only needed to boot unsigned/custom firmware on a locked (SP/SE Blank) controller. The burn is permanent and is done only from the desktop app; Android and web only check the state. FR Blank (FIELD_RETURN) controllers are already unlocked. Google-signed stock images do not require it");
                 }
                 DetailNote {
                     text: root.mode-custom ? @tr("Custom firmware is connected: Install firmware reboots directly into SDP automatically. This guide is only needed when the app cannot enter update mode") : @tr("When you click Install firmware, the app waits up to 120 seconds for the controller in SDP (or a running flashloader) mode. Do not unplug USB during writing");

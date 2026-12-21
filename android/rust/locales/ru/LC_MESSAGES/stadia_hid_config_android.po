@@ -574,8 +574,8 @@ msgstr "Статус загрузчика"
 msgid "Lock state unknown: connect the controller by USB in update mode (SDP) and check. FR Blank means unlocked, SP/SE Blank means locked"
 msgstr "Статус неизвестен: подключите контроллер по USB в режиме обновления (SDP) и проверьте. FR Blank — разблокирован, SP/SE Blank — заблокирован"
 
-msgid "This app only checks the state and never burns fuses. Unlocking is one-time and irreversible and is done with an external tool — follow the guide, then come back and check the result here"
-msgstr "Приложение только проверяет статус и никогда не прожигает фьюзы. Разблокировка одноразовая и необратимая, делается внешним инструментом — следуйте гайду, затем вернитесь и проверьте результат здесь"
+msgid "This app only checks the state. Burning the fuse is one-time, irreversible, and done only from the Stadia+ desktop app — connect the controller to a computer and unlock there, then come back and check the result here. The web version also only checks"
+msgstr "Приложение только проверяет статус. Прожиг фьюза одноразовый, необратимый и делается только из десктопного приложения Stadia+ — подключите контроллер к компьютеру и разблокируйте там, затем вернитесь и проверьте результат здесь. Веб-версия тоже только проверяет"
 
 msgid "Check status"
 msgstr "Проверить статус"
@@ -589,14 +589,14 @@ msgstr "Понимаю: разблокировка одноразовая и н�
 msgid "Confirmed"
 msgstr "Подтверждено"
 
-msgid "Tap to confirm before using an external unlock tool"
-msgstr "Нажмите, чтобы подтвердить перед внешним инструментом разблокировки"
+msgid "Tap to confirm before unlocking from the desktop app"
+msgstr "Нажмите, чтобы подтвердить перед разблокировкой из десктопного приложения"
 
 msgid "Unlock confirmed: the controller now reports FR Blank in update mode. No further unlock is needed"
 msgstr "Разблокировка подтверждена: контроллер теперь показывает FR Blank в режиме обновления. Повторная разблокировка не нужна"
 
-msgid "Ready for an external unlock tool: every check passes. This app does not burn fuses"
-msgstr "Готово к внешнему инструменту разблокировки: все проверки пройдены. Приложение не прожигает фьюзы"
+msgid "Checks pass. To burn the fuse, connect the controller to the Stadia+ desktop app — Android and web only check the state"
+msgstr "Проверки пройдены. Чтобы прожечь фьюз, подключите контроллер к десктопному приложению Stadia+ — Android и веб только проверяют статус"
 
 msgid "Already unlocked (FR Blank): no unlock needed, do not burn again"
 msgstr "Уже разблокирован (FR Blank): разблокировка не нужна, не прожигайте снова"

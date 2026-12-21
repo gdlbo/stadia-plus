@@ -383,8 +383,8 @@ msgstr "Live settings unavailable"
 msgid "Loaded from controller"
 msgstr "Loaded from controller"
 
-msgid "Locked controller (SP/SE Blank): unsigned/custom firmware needs a one-time permanent FIELD_RETURN eFuse unlock. This app does not burn fuses — use a trusted fuse tool first, then return here. FR Blank controllers need no unlock, and official signed stock images can be flashed without unlocking"
-msgstr "Locked controller (SP/SE Blank): unsigned/custom firmware needs a one-time permanent FIELD_RETURN eFuse unlock. This app does not burn fuses — use a trusted fuse tool first, then return here. FR Blank controllers need no unlock, and official signed stock images can be flashed without unlocking"
+msgid "Locked controller (SP/SE Blank): unsigned/custom firmware needs a one-time permanent FIELD_RETURN eFuse unlock. Burning the fuse is done only from this desktop app — follow the unlock guide first, then return here. FR Blank controllers need no unlock, and official signed stock images can be flashed without unlocking"
+msgstr "Locked controller (SP/SE Blank): unsigned/custom firmware needs a one-time permanent FIELD_RETURN eFuse unlock. Burning the fuse is done only from this desktop app — follow the unlock guide first, then return here. FR Blank controllers need no unlock, and official signed stock images can be flashed without unlocking"
 
 msgid "Log"
 msgstr "Log"
@@ -446,8 +446,8 @@ msgstr "Official Google-signed stock image: Bruce PVT A"
 msgid "Official Google-signed stock image: no eFuse unlock is needed, even when the controller reports SP/SE Blank"
 msgstr "Official Google-signed stock image: no eFuse unlock is needed, even when the controller reports SP/SE Blank"
 
-msgid "Only needed to boot unsigned/custom firmware on a locked (SP/SE Blank) controller. The burn is permanent; FR Blank (FIELD_RETURN) controllers are already unlocked. Google-signed stock images do not require it. This app explains the step but does not burn eFuses itself"
-msgstr "Only needed to boot unsigned/custom firmware on a locked (SP/SE Blank) controller. The burn is permanent; FR Blank (FIELD_RETURN) controllers are already unlocked. Google-signed stock images do not require it. This app explains the step but does not burn eFuses itself"
+msgid "Only needed to boot unsigned/custom firmware on a locked (SP/SE Blank) controller. The burn is permanent and is done only from the desktop app; Android and web only check the state. FR Blank (FIELD_RETURN) controllers are already unlocked. Google-signed stock images do not require it"
+msgstr "Only needed to boot unsigned/custom firmware on a locked (SP/SE Blank) controller. The burn is permanent and is done only from the desktop app; Android and web only check the state. FR Blank (FIELD_RETURN) controllers are already unlocked. Google-signed stock images do not require it"
 
 msgid "Only profile settings could be read"
 msgstr "Only profile settings could be read"
@@ -674,8 +674,8 @@ msgstr "The controller will restart into update mode automatically"
 msgid "This controller is locked (SP/SE Blank) and the image is unsigned/custom. Read the eFuse note below before installing"
 msgstr "This controller is locked (SP/SE Blank) and the image is unsigned/custom. Read the eFuse note below before installing"
 
-msgid "This controller is locked (SP/SE Blank) and the selected image is unsigned/custom. Booting it requires the one-time, irreversible FIELD_RETURN eFuse unlock. This app detects the lock but does not burn fuses. Use a trusted fuse tool first (for example Stadia-CFW-Studio or stadia-hab-unlock), then return and install. Controllers already showing FR Blank need no unlock"
-msgstr "This controller is locked (SP/SE Blank) and the selected image is unsigned/custom. Booting it requires the one-time, irreversible FIELD_RETURN eFuse unlock. This app detects the lock but does not burn fuses. Use a trusted fuse tool first (for example Stadia-CFW-Studio or stadia-hab-unlock), then return and install. Controllers already showing FR Blank need no unlock"
+msgid "This controller is locked (SP/SE Blank) and the selected image is unsigned/custom. Booting it requires the one-time, irreversible FIELD_RETURN eFuse unlock. The fuse burn is done only from the desktop app — follow the unlock guide above, then return and install. Android and web can only check the state. Controllers already showing FR Blank need no unlock"
+msgstr "This controller is locked (SP/SE Blank) and the selected image is unsigned/custom. Booting it requires the one-time, irreversible FIELD_RETURN eFuse unlock. The fuse burn is done only from the desktop app — follow the unlock guide above, then return and install. Android and web can only check the state. Controllers already showing FR Blank need no unlock"
 
 msgid "This controller supports profile changes"
 msgstr "This controller supports profile changes"
@@ -1586,8 +1586,8 @@ msgstr "Not in update mode (SDP 1FC9:0135): the lock state cannot be read yet"
 msgid "Not ready to unlock: fix the failed checks below first"
 msgstr "Not ready to unlock: fix the failed checks below first"
 
-msgid "Ready for an external unlock tool: every check passes. This app does not burn fuses"
-msgstr "Ready for an external unlock tool: every check passes. This app does not burn fuses"
+msgid "Ready to unlock from this desktop app: every check passes. Burning the fuse is a desktop-only step"
+msgstr "Ready to unlock from this desktop app: every check passes. Burning the fuse is a desktop-only step"
 
 msgid "SDP mode · lock state unknown"
 msgstr "SDP mode · lock state unknown"
@@ -1616,17 +1616,17 @@ msgstr "Update mode (SDP 1FC9:0135) detected"
 msgid "Update mode: lock state unknown, official image · no unlock needed"
 msgstr "Update mode: lock state unknown, official image · no unlock needed"
 
-msgid "1. Checks are not passed yet: fix the failed checks above first. Do not run an external unlock tool until every check passes"
-msgstr "1. Checks are not passed yet: fix the failed checks above first. Do not run an external unlock tool until every check passes"
+msgid "1. Checks are not passed yet: fix the failed checks above first. Do not burn the fuse until every check passes"
+msgstr "1. Checks are not passed yet: fix the failed checks above first. Do not burn the fuse until every check passes"
 
 msgid "1. Checks passed above. Keep this controller in update mode (SDP) and do not swap it for another one"
 msgstr "1. Checks passed above. Keep this controller in update mode (SDP) and do not swap it for another one"
 
-msgid "2. Open an external unlock tool for your system (the guide below lists them) and follow its instructions. This app does not burn the fuse itself"
-msgstr "2. Open an external unlock tool for your system (the guide below lists them) and follow its instructions. This app does not burn the fuse itself"
+msgid "2. Burn the fuse from this desktop app: open the guide below and follow the desktop unlock step for your system. Android and web can only check the state — they cannot burn the fuse"
+msgstr "2. Burn the fuse from this desktop app: open the guide below and follow the desktop unlock step for your system. Android and web can only check the state — they cannot burn the fuse"
 
-msgid "3. After the tool finishes, come back here, reconnect the same controller in update mode (SDP), then press Check the result"
-msgstr "3. After the tool finishes, come back here, reconnect the same controller in update mode (SDP), then press Check the result"
+msgid "3. After the desktop unlock step finishes, come back here, reconnect the same controller in update mode (SDP), then press Check the result"
+msgstr "3. After the desktop unlock step finishes, come back here, reconnect the same controller in update mode (SDP), then press Check the result"
 
 msgid "Check the result"
 msgstr "Check the result"
@@ -1646,11 +1646,11 @@ msgstr "Not reconnected in update mode: no controller was found in SDP. Reconnec
 msgid "Result unknown: the controller is in update mode, but its name matches neither SP/SE Blank nor FR Blank. Power it off fully, re-enter update mode, and check again"
 msgstr "Result unknown: the controller is in update mode, but its name matches neither SP/SE Blank nor FR Blank. Power it off fully, re-enter update mode, and check again"
 
-msgid "Still locked: the controller reports SP/SE Blank in update mode, so the unlock did not take. You can run the external tool again; checking damaged nothing"
-msgstr "Still locked: the controller reports SP/SE Blank in update mode, so the unlock did not take. You can run the external tool again; checking damaged nothing"
+msgid "Still locked: the controller reports SP/SE Blank in update mode, so the unlock did not take. You can retry the desktop unlock step; checking damaged nothing"
+msgstr "Still locked: the controller reports SP/SE Blank in update mode, so the unlock did not take. You can retry the desktop unlock step; checking damaged nothing"
 
-msgid "Unlock guide: check → external tool → check the result"
-msgstr "Unlock guide: check → external tool → check the result"
+msgid "Unlock guide: check → burn the fuse from the desktop app → check the result"
+msgstr "Unlock guide: check → burn the fuse from the desktop app → check the result"
 
 msgid "Unlock result"
 msgstr "Unlock result"

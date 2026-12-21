@@ -573,8 +573,8 @@ msgstr "Bootloader status"
 msgid "Lock state unknown: connect the controller by USB in update mode (SDP) and check. FR Blank means unlocked, SP/SE Blank means locked"
 msgstr "Lock state unknown: connect the controller by USB in update mode (SDP) and check. FR Blank means unlocked, SP/SE Blank means locked"
 
-msgid "This app only checks the state and never burns fuses. Unlocking is one-time and irreversible and is done with an external tool — follow the guide, then come back and check the result here"
-msgstr "This app only checks the state and never burns fuses. Unlocking is one-time and irreversible and is done with an external tool — follow the guide, then come back and check the result here"
+msgid "This app only checks the state. Burning the fuse is one-time, irreversible, and done only from the Stadia+ desktop app — connect the controller to a computer and unlock there, then come back and check the result here. The web version also only checks"
+msgstr "This app only checks the state. Burning the fuse is one-time, irreversible, and done only from the Stadia+ desktop app — connect the controller to a computer and unlock there, then come back and check the result here. The web version also only checks"
 
 msgid "Check status"
 msgstr "Check status"
@@ -588,14 +588,14 @@ msgstr "I understand: the unlock is one-time and irreversible"
 msgid "Confirmed"
 msgstr "Confirmed"
 
-msgid "Tap to confirm before using an external unlock tool"
-msgstr "Tap to confirm before using an external unlock tool"
+msgid "Tap to confirm before unlocking from the desktop app"
+msgstr "Tap to confirm before unlocking from the desktop app"
 
 msgid "Unlock confirmed: the controller now reports FR Blank in update mode. No further unlock is needed"
 msgstr "Unlock confirmed: the controller now reports FR Blank in update mode. No further unlock is needed"
 
-msgid "Ready for an external unlock tool: every check passes. This app does not burn fuses"
-msgstr "Ready for an external unlock tool: every check passes. This app does not burn fuses"
+msgid "Checks pass. To burn the fuse, connect the controller to the Stadia+ desktop app — Android and web only check the state"
+msgstr "Checks pass. To burn the fuse, connect the controller to the Stadia+ desktop app — Android and web only check the state"
 
 msgid "Already unlocked (FR Blank): no unlock needed, do not burn again"
 msgstr "Already unlocked (FR Blank): no unlock needed, do not burn again"
