@@ -17,8 +17,9 @@ Custom firmware for the Google Stadia Controller.
   trigger, remap of all 17 buttons, turbo, LED brightness, rumble
   strength, idle timers, stick calibration. Applied live, saved to
   flash on request
-- **Audio** — USB audio in Stadia and DualSense modes, headset routing
-  in Xbox mode
+- **Audio** — headset audio over USB in every profile except Switch
+  Pro; DualSense also works over Bluetooth Classic, like Switch Pro
+  and Stadia Classic, while Xbox and Stadia BLE use Bluetooth LE
 - **App connection** — the desktop and Android apps configure the
   controller over USB and Bluetooth
 

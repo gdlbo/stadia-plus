@@ -41,7 +41,7 @@ hotkeys.
 | Tuning | Per-stick deadzones and curves, trigger windows, hair trigger, turbo, LED brightness, rumble strength, idle timers |
 | Remap | All 17 physical buttons, per profile, duplicates allowed |
 | Calibration | Stick centers and range calibration |
-| Audio | USB audio in Stadia and DualSense modes; headset routing in Xbox mode |
+| Audio | Headset audio over USB in every profile except Switch Pro |
 | Apps | Desktop app (Windows, Linux) and Android app |
 | Flashing | Built-in installer in the desktop app — flashing itself needs no extra driver |
 | Diagnostics | Live input tester, observed report rate, battery and pairing diagnostics, activity log |
@@ -52,13 +52,19 @@ Each profile is a complete identity the controller presents to the host,
 with its own tuning and Bluetooth pairing. Switching reconnects
 USB and Bluetooth, and the choice is stored on the controller.
 
-| Profile | Connection | Notes |
+Every profile works both wired over USB and wirelessly — the table
+shows which kind of Bluetooth each one uses. Rumble works in all of
+them, wired and wireless. Settings can be changed wirelessly only in
+the Xbox and Stadia BLE profiles; in the other three, connect USB to
+change settings in the apps.
+
+| Profile | Wireless | Notes |
 |---|---|---|
-| Switch Pro | Bluetooth Classic | Tested on Nintendo Switch OLED, recognized as an original Pro Controller; 250 Hz over USB |
-| Xbox | Bluetooth LE + XUSB over USB | Xbox identity on both transports, headset audio |
+| Switch Pro | Bluetooth Classic | Tested on Nintendo Switch OLED, recognized as an original Pro Controller; 250 Hz over USB, no USB headset audio |
+| Xbox | Bluetooth LE | Xbox identity wired and wireless, headset audio over USB, settings over Bluetooth |
 | Stadia Classic | Bluetooth Classic | Shows up as "Stadia Controller" — for hosts that expect a classic Bluetooth gamepad |
-| Stadia BLE | Bluetooth LE | Shows up as "Stadia BLE" — for hosts that use low-energy Bluetooth |
-| DualSense | USB | DualSense identity, USB audio |
+| Stadia BLE | Bluetooth LE | Shows up as "Stadia BLE" — for hosts that use low-energy Bluetooth, settings over Bluetooth |
+| DualSense | Bluetooth Classic | Shows up as "DualSense Wireless Controller", headset audio over USB; basic DualSense only — no gyro, touchpad or adaptive triggers, the Stadia hardware does not have them |
 
 **Stadia Classic or Stadia BLE?** Both are the same Stadia gamepad —
 same buttons, sticks, triggers and rumble, and over USB they are
