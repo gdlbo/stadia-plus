@@ -1,4 +1,5 @@
 import { M3ScrollView } from "../components/m3_scroll_view.slint";
+import { SmoothAxis } from "../../../shared/ui/motion.slint";
 import { M3Theme, M3Shape, M3Body, M3Title } from "../theme.slint";
 import { M3Card } from "../components/m3_card.slint";
 import { TuningEditor } from "tools_view.slint";
@@ -16,6 +17,10 @@ component StickPlot inherits Rectangle {
     in property <float> min-x; in property <float> min-y;
     in property <float> max-x; in property <float> max-y;
     in property <float> deadzone;
+    raw-x-motion := SmoothAxis { target: root.raw-x; }
+    raw-y-motion := SmoothAxis { target: root.raw-y; }
+    preview-x-motion := SmoothAxis { target: root.preview-x; }
+    preview-y-motion := SmoothAxis { target: root.preview-y; }
     private property <length> margin: 7px;
     private property <length> span: max(0px, min(root.width, root.height) - 2 * root.margin);
     background: M3Theme.surface-container;
@@ -47,15 +52,15 @@ component StickPlot inherits Rectangle {
         background: M3Theme.success.with-alpha(0.10);
     }
     if root.live : Rectangle {
-        x: root.margin + (clamp(root.raw-x, -1, 1) + 1) * root.span / 2 - self.width / 2;
-        y: root.margin + (1 - clamp(root.raw-y, -1, 1)) * root.span / 2 - self.height / 2;
+        x: root.margin + (raw-x-motion.value + 1) * root.span / 2 - self.width / 2;
+        y: root.margin + (1 - raw-y-motion.value) * root.span / 2 - self.height / 2;
         width: 12px; height: 12px; border-radius: 6px;
         background: M3Theme.surface-container;
         border-color: M3Theme.on-surface; border-width: 2px;
     }
     if root.live && root.has-preview : Rectangle {
-        x: root.margin + (clamp(root.preview-x, -1, 1) + 1) * root.span / 2 - self.width / 2;
-        y: root.margin + (1 - clamp(root.preview-y, -1, 1)) * root.span / 2 - self.height / 2;
+        x: root.margin + (preview-x-motion.value + 1) * root.span / 2 - self.width / 2;
+        y: root.margin + (1 - preview-y-motion.value) * root.span / 2 - self.height / 2;
         width: 7px; height: 7px; border-radius: 4px;
         background: M3Theme.primary;
     }

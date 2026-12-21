@@ -19,7 +19,7 @@ import { M3AxisBar } from "components/m3_axis_bar.slint";
 import { M3StickView } from "components/m3_stick_view.slint";
 import { M3ScrollView } from "components/m3_scroll_view.slint";
 import { M3Control } from "components/m3_control.slint";
-import { StadiaPad } from "components/stadia_pad.slint";
+import { StadiaPad } from "../../../shared/ui/stadia_pad.slint";
 
 // One top-level destination. Pages cross-fade: the outgoing page fades out
 // first, then the incoming page fades in.
@@ -290,6 +290,9 @@ export component AppWindow inherits Window {
                                 max-width: 240px;
                                 height: self.preferred-height;
                                 opacity: 0.7;
+                                label-ink: M3Theme.on-surface-variant;
+                                stick-travel: 8px;
+                                down-is-positive: true;
                             }
                         }
                     }
@@ -804,6 +807,9 @@ export component AppWindow inherits Window {
                         press-start: root.pad-start; press-back: root.pad-back; press-guide: root.pad-guide;
                         press-up: root.pad-up; press-down: root.pad-down; press-left: root.pad-left; press-right: root.pad-right;
                         press-capture: root.pad-capture; press-assistant: root.pad-assistant;
+                        label-ink: M3Theme.on-surface-variant;
+                        stick-travel: 8px;
+                        down-is-positive: true;
                     }
                       }
                     }

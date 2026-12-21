@@ -70,16 +70,7 @@ export global M3Type {
     in property <string> code-family: "Consolas";
 }
 
-export global M3Motion {
-    out property <duration> standard: 150ms;
-    out property <duration> input: 60ms;
-    // Effects (colour, opacity) stay quick; spatial changes (size, shape) get a soft overshoot.
-    out property <duration> effects: 150ms;
-    out property <duration> spatial-fast: 220ms;
-    out property <easing> spring: cubic-bezier(0.34, 1.45, 0.64, 1);
-    out property <easing> spring-soft: cubic-bezier(0.3, 1.2, 0.5, 1);
-    out property <easing> standard-ease: cubic-bezier(0.2, 0, 0, 1);
-}
+export { M3Motion } from "../../shared/ui/motion.slint";
 
 export component M3Title inherits Text {
     color: M3Theme.on-surface;

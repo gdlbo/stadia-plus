@@ -10,6 +10,12 @@ use btleplug::platform::Manager;
 use futures::executor::block_on;
 use futures::StreamExt;
 use slint::{ModelRc, SharedString, VecModel};
+use stadia_core::protocol::{
+    frame, Response as Rsp, CAP_CALIBRATION, CAP_PROFILE_TUNING, CAP_RUMBLE, CAP_TELEMETRY, CAP_TUNING,
+    OP_CALIBRATE, OP_GET, OP_GET_PROFILE_TUNING, OP_GET_TUNING, OP_INFO, OP_NVM_DIAGNOSTICS, OP_RESET,
+    OP_SAVE, OP_SDP, OP_SET_PROFILE, OP_SET_PROFILE_TUNING, OP_SET_TUNING, OP_TELEMETRY, OP_TEST_RUMBLE,
+    PROFILES, REPORT_SIZE,
+};
 use uuid::Uuid;
 
 #[allow(dead_code)]
@@ -36,28 +42,6 @@ pub unsafe extern "C" fn _ZNSt6__ndk113__hash_memoryEPKvm(p: *const u8, n: usize
     h as usize
 }
 
-const MAGIC: u8 = 0x5A;
-const REPORT_SIZE: usize = 64;
-const OP_INFO: u8 = 0x01;
-const OP_GET: u8 = 0x02;
-const OP_SET_PROFILE: u8 = 0x03;
-const OP_SAVE: u8 = 0x05;
-const OP_RESET: u8 = 0x06;
-const OP_SDP: u8 = 0x0A;
-const OP_GET_TUNING: u8 = 0x21;
-const OP_SET_TUNING: u8 = 0x22;
-const OP_TELEMETRY: u8 = 0x23;
-const OP_CALIBRATE: u8 = 0x24;
-const OP_GET_PROFILE_TUNING: u8 = 0x26;
-const OP_SET_PROFILE_TUNING: u8 = 0x27;
-const OP_TEST_RUMBLE: u8 = 0x25;
-const OP_NVM_DIAGNOSTICS: u8 = 0x70;
-const CAP_TUNING: u16 = 1;
-const CAP_TELEMETRY: u16 = 2;
-const CAP_CALIBRATION: u16 = 4;
-const CAP_PROFILE_TUNING: u16 = 0x10;
-const CAP_RUMBLE: u16 = 8;
-
 static PAD_CONNECTED: AtomicBool = AtomicBool::new(false);
 static PAD_AXES: [AtomicU32; 6] = [
     AtomicU32::new(0), AtomicU32::new(0), AtomicU32::new(0),
@@ -65,69 +49,13 @@ static PAD_AXES: [AtomicU32; 6] = [
 ];
 static PAD_BUTTONS: AtomicU64 = AtomicU64::new(0);
 
-const PROFILES: [&str; 5] = [
-    "Switch Pro",
-    "Xbox",
-    "Stadia Classic",
-    "Stadia BLE",
-    "DualSense",
-];
-
 const SERVICE_UUID: Uuid = Uuid::from_u128(0x0000ff10_0000_1000_8000_00805f9b34fb);
 const RX_UUID: Uuid = Uuid::from_u128(0x0000ff11_0000_1000_8000_00805f9b34fb);
 const TX_UUID: Uuid = Uuid::from_u128(0x0000ff12_0000_1000_8000_00805f9b34fb);
 
-fn frame(op: u8, payload: &[u8]) -> [u8; REPORT_SIZE] {
-    let mut b = [0u8; REPORT_SIZE];
-    b[0] = MAGIC;
-    b[1] = op;
-    b[2] = payload.len() as u8;
-    b[3..3 + payload.len()].copy_from_slice(payload);
-    let mut x = 0u8;
-    for v in &b[..REPORT_SIZE - 1] {
-        x ^= *v;
-    }
-    b[REPORT_SIZE - 1] = x;
-    b
-}
-
-struct Rsp {
-    op: u8,
-    payload: Vec<u8>,
-    status: u8,
-}
-
+/// Protocol, frames and profile names come from the shared crate.
 fn parse(buf: &[u8]) -> Option<Rsp> {
-    if buf.len() < REPORT_SIZE {
-        return None;
-    }
-    let b = &buf[..REPORT_SIZE];
-    if b[0] != MAGIC {
-        return None;
-    }
-    let mut x = 0u8;
-    for v in &b[..REPORT_SIZE - 1] {
-        x ^= *v;
-    }
-    if b[REPORT_SIZE - 1] != x {
-        return None;
-    }
-    let n = b[2] as usize;
-    if n > 59 {
-        return None;
-    }
-    if b[1] == 0xFF {
-        return Some(Rsp {
-            op: b[4],
-            payload: Vec::new(),
-            status: b[3],
-        });
-    }
-    Some(Rsp {
-        op: b[1],
-        payload: b[3..3 + n].to_vec(),
-        status: 0,
-    })
+    stadia_core::protocol::parse(buf).ok()
 }
 
 struct Ble {

@@ -4,10 +4,12 @@ on:
   push:
     paths:
       - "desktop/**"
+      - "shared/**"
       - ".github/workflows/desktop.yml"
   pull_request:
     paths:
       - "desktop/**"
+      - "shared/**"
       - ".github/workflows/desktop.yml"
   workflow_dispatch:
 
@@ -87,7 +89,7 @@ jobs:
       # Linux it is only compiled; every other test runs.
       - name: Test desktop GUI
         run: |
-          cargo test --locked --no-default-features --features gui --lib --test desktop_notifications
+          cargo test --locked --no-default-features --features gui --lib --test desktop_notifications --test motion
           cargo test --locked --no-default-features --features gui --test desktop_ui --no-run
 
       - name: Test command-line tool

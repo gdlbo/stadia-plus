@@ -25,6 +25,7 @@ gui = ["dep:hidapi", "dep:slint", "dep:sha2", "dep:rfd", "ble"]
 ble = ["dep:btleplug", "dep:futures", "dep:uuid", "dep:windows"]
 
 [dependencies]
+stadia-core = { path = "../shared/core" }
 rfd = { version = "0.15", optional = true }
 hidapi = { version = "2", optional = true }
 slint = { version = "1.8", optional = true, features = ["renderer-skia"] }

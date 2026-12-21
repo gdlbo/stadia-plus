@@ -1103,9 +1103,6 @@ msgstr "Tuning reset to defaults"
 msgid "Changes undone"
 msgstr "Changes undone"
 
-msgid "Switch to automatic theme"
-msgstr "Switch to automatic theme"
-
 msgid "Copy"
 msgstr "Copy"
 

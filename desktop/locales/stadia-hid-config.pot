@@ -1102,9 +1102,6 @@ msgstr ""
 msgid "Changes undone"
 msgstr ""
 
-msgid "Switch to automatic theme"
-msgstr ""
-
 msgid "Copy"
 msgstr ""
 

@@ -1104,9 +1104,6 @@ msgstr "Тюнинг сброшен"
 msgid "Changes undone"
 msgstr "Правки отменены"
 
-msgid "Switch to automatic theme"
-msgstr "Включить автоматическую тему"
-
 msgid "Copy"
 msgstr "Копировать"
 

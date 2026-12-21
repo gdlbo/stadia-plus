@@ -202,11 +202,11 @@ export component AppWindow inherits Window {
                 Rectangle { horizontal-stretch: 1; }
                 theme-button := M3IconButton {
                     y: (parent.height - self.height) / 2;
-                    label: M3Theme.mode == 2 ? @tr("Switch to light theme") :
-                        (M3Theme.mode == 1 ? @tr("Switch to automatic theme") : @tr("Switch to dark theme"));
-                    icon: M3Theme.mode == 2 ? Icon.sun : (M3Theme.mode == 1 ? Icon.auto : Icon.moon);
+                    label: M3Theme.is-dark ? @tr("Switch to light theme") : @tr("Switch to dark theme");
+                    icon: M3Theme.is-dark ? Icon.sun : Icon.moon;
                     clicked => {
-                        M3Theme.apply-mode(M3Theme.mode == 2 ? 1 : (M3Theme.mode == 1 ? 0 : 2));
+                        // The first launch follows the system; a manual switch pins the choice.
+                        M3Theme.apply-mode(M3Theme.is-dark ? 1 : 2);
                         root.theme-toggled(M3Theme.mode);
                     }
                 }
