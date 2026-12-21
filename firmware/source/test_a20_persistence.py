@@ -19,6 +19,8 @@ test = r'''
 #define PROFILE_SWITCH 0
 #define NVM_MAGIC 0x32445453u
 #define NVM_VERSION 1u
+#define STADIA_OPTIONS_MASK 3u
+static uint8_t g_options=1;
 typedef struct { uint8_t btn_right,btn_shared,btn_left; uint16_t lx,ly,rx,ry,lt,rt; } pro_input_t;
 #include "a20_tuning.h"
 typedef struct { uint8_t valid, value; } bt_link_key_t;
@@ -37,6 +39,7 @@ static uint32_t nvm_crc32(const void *data,uint32_t len) {
 }
 ''' + blob + r'''
 static nvm_blob_t g_nvm, fake_flash;
+static uint8_t a20_tuning_profile(uint8_t profile, uint8_t xbox_ble) { (void)xbox_ble; return profile; }
 ''' + capture + r'''
 static int fail_save;
 static int nvm_save(void) { nvm_capture(); if(fail_save) return -1; fake_flash=g_nvm; return 0; }
@@ -76,12 +79,31 @@ int main(void) {
     assert(startup[2]==2002); /* STOP wake follows the same restoration path. */
     g_nvm.centers.crc^=1; g_stick_center_calibrated=0; nvm_apply();
     assert(!g_stick_center_calibrated); /* corrupt center section ignored */
+    g_nvm.centers.crc^=1;
+
+    /* Extension keys, range calibration and options round-trip. */
+    g_a20_tuning[A20_K_R_DEADZONE]=17; g_a20_tuning[A20_K_TURBO]=5;
+    g_stick_range=(a20_range_t){.neg={900,900,900,900},.pos={1000,1000,1000,1000},.valid=1};
+    g_options=3;
+    assert(nvm_save_a20_user()==0);
+    assert(fake_flash.profile_ext[2][0]==17 && fake_flash.profile_ext[2][7]==5);
+    assert(fake_flash.range.valid==1 && fake_flash.options==3);
+    a20_reset(); g_stick_range=(a20_range_t){0}; g_stick_range_committed=(a20_range_t){0}; g_options=1;
+    g_nvm=fake_flash; nvm_apply();
+    assert(g_a20_tuning[A20_K_R_DEADZONE]==17 && g_a20_tuning[A20_K_TURBO]==5);
+    assert(g_stick_range.valid && g_stick_range.pos[3]==1000 && g_options==3);
+    /* A blob written before the extension: erased tail, right stick inherits. */
+    g_nvm=fake_flash; memset(&g_nvm.profile_ext_magic,0xff,sizeof(g_nvm)-offsetof(nvm_blob_t,profile_ext_magic));
+    g_nvm.profile_tuning[2][1]=12; g_nvm.profile_tuning_crc=nvm_crc32(g_nvm.profile_tuning,sizeof(g_nvm.profile_tuning));
+    g_options=1; nvm_apply();
+    assert(g_a20_tuning[1]==12 && g_a20_tuning[A20_K_R_DEADZONE]==12 && g_a20_tuning[A20_K_TURBO]==0);
+    assert(g_options==1);
     return 0;
 }
 '''
 with tempfile.TemporaryDirectory() as d:
     c, exe = Path(d) / "nvm.c", Path(d) / "nvm"
     c.write_text(test, encoding="utf-8")
-    subprocess.run(["cc", "-std=c11", "-Wall", "-Wextra", "-Wno-unused-function", "-I", str(here), str(c), "-o", str(exe)], check=True)
+    subprocess.run(["cc", "-std=c11", "-Wall", "-Wextra", "-Wno-unused-function", "-Wno-unused-variable", "-I", str(here), str(c), "-o", str(exe)], check=True)
     subprocess.run([str(exe)], check=True)
 print("A20 persistence and center restoration passed")

@@ -7,15 +7,11 @@
  * interfaces 3/4. The AudioStreaming alternate setting owns the shared SAI/WM8904. */
 static int wired_xbox(void){return g_controller_profile==PROFILE_STADIA_BLE&&g_xbox_ble;}
 static unsigned wired_channels(void){return g_controller_profile==PROFILE_SWITCH?0:g_controller_profile==PROFILE_DS?4:2;}
-#if STADIA_PRODUCTION_NO_CDC
-static unsigned wired_cfg_ifnum(void){return wired_channels()?3u:1u;}
-static unsigned wired_hid_ifnum(void){return 0u;}
-static unsigned wired_audio_as_ifnum(void){return 2u;}
-#else
-static unsigned wired_cfg_ifnum(void){return wired_channels()?5u:3u;}
-static unsigned wired_hid_ifnum(void){return 2u;}
-static unsigned wired_audio_as_ifnum(void){return 4u;}
-#endif
+/* Interface numbers depend on whether the CDC console is enumerated
+ * (diagnostic image, or debug mode on a production image). */
+static unsigned wired_cfg_ifnum(void){return usb_no_cdc()?(wired_channels()?3u:1u):(wired_channels()?5u:3u);}
+static unsigned wired_hid_ifnum(void){return usb_no_cdc()?0u:2u;}
+static unsigned wired_audio_as_ifnum(void){return usb_no_cdc()?2u:4u;}
 static const uint8_t wired_switch_map[]={5,1,9,5,0xa1,1,6,0,0xff,0x15,0,0x26,255,0,0x75,8,0x95,63,
   0x85,0x30,9,1,0x81,2,0x85,0x21,9,2,0x81,2,0x85,0x81,9,3,0x81,2,
   0x85,1,9,4,0x91,2,0x85,0x10,9,5,0x91,2,0x85,0x80,9,6,0x91,2,0xc0};
@@ -37,12 +33,12 @@ static const uint8_t *wired_map(unsigned *n){
 }
 static void wired_hid_desc(uint8_t *d){unsigned n;wired_map(&n);const uint8_t h[]={9,0x21,0x11,1,0,1,0x22,n,n>>8};for(unsigned i=0;i<9;i++)d[i]=h[i];}
 static unsigned wired_config(uint8_t *out,unsigned cap,int hs,int other){
-#if STADIA_PRODUCTION_NO_CDC
+    if(usb_no_cdc()){
     uint8_t gh[9];
     if(!wired_xbox()) wired_hid_desc(gh);
     return usb_cdc_off_config(out, cap, wired_xbox(), wired_channels(),
                               gh, k_cfg_hid_desc, hs, other);
-#else
+    }
     unsigned ch=wired_channels(),base=wired_xbox()?115:107;
     const uint8_t audio[]={8,11,3,2,1,0,0,0,9,4,3,0,0,1,1,0,0,
       9,0x24,1,0,1,30,0,1,4,12,0x24,2,1,1,1,0,ch,ch==4?0x33:3,0,0,0,9,0x24,3,2,2,3,0,1,0,
@@ -64,7 +60,6 @@ static unsigned wired_config(uint8_t *out,unsigned cap,int hs,int other){
         for (unsigned i=0;i<7;i++) out[len++] = epd[i];
     }
     out[2]=len;out[3]=len>>8;out[4]=(ch?5u:3u)+1u;return len;
-#endif
 }
 static pro_input_t wired_state;
 static uint8_t wired_seq,wired_reply[64],wired_reply_len,wired_sw_enabled,wired_sw_mode,wired_sw_led;

@@ -23,24 +23,31 @@ test = r'''
 #include <string.h>
 #define STADIA_A20 1
 #define STADIA_BLE_PROFILE 1
-#define PROFILE_SWITCH 0
-typedef struct { uint8_t btn_right,btn_shared,btn_left; uint16_t lx,ly,rx,ry,lt,rt; } pro_input_t;
+#define STADIA_DS_PC 1
+#define STADIA_XBOX_BLE 1
+#define STADIA_A15 1
+#include "controller_profile.h"
 #include "a20_tuning.h"
 static struct { uint8_t connected,encrypted,type,peer[6],cfg_retained_bond; } g_ble;
 static struct { uint8_t valid,type,peer[6]; } g_ble_bonds[4];
 static int ble_equal(const uint8_t *a,const uint8_t *b,unsigned n){return !memcmp(a,b,n);}
 static uint8_t g_led_level=4,g_stick_center_calibrated,g_hid_cfg_from_ble;
 static uint16_t g_stick_center_cal[4];
+static uint8_t g_a20_led_refresh;
+static volatile uint8_t g_usb_restart_req; static volatile uint16_t g_usb_restart_wait;
+static int nvm_save_options(void){return 0;}
+static uint8_t a20_tuning_profile(uint8_t p,uint8_t x){(void)p;(void)x;return 0;}
+static void a20_unused_stubs(void){(void)g_usb_restart_req;(void)g_usb_restart_wait;(void)nvm_save_options;}
 ''' + helpers + r'''
 static uint8_t g_a20_cal_request,g_stick_calibrating,g_req_led_level;
 static unsigned g_rumble_wdog, calls, saves, commits; static uint8_t result;
 static void hid_cfg_reply(uint8_t op,const uint8_t *data,uint8_t len,uint8_t status)
 { (void)op;(void)data;(void)len;result=status; }
-static void bt_set_rumble(uint8_t l,uint8_t r){ (void)l;(void)r;calls++;g_rumble_wdog=1; }
+void bt_set_rumble(uint8_t l,uint8_t r){ (void)l;(void)r;calls++;g_rumble_wdog=1; }
 static int nvm_save(void){saves++;return 0;}
 static int nvm_save_a20_user(void){commits++;return 0;}
 static void command(uint8_t op,uint8_t n,uint8_t x,uint8_t y) {
-    uint8_t c[64]={0}; c[3]=x;c[4]=y; result=0xee;
+    uint8_t c[64]={0}, r[59]={0}; c[3]=x;c[4]=y; result=0xee; (void)r;
     switch(op) {
 ''' + cases + r'''
     default: assert(0);
@@ -54,8 +61,8 @@ int main(void) {
     command(0x25,1,0,0); assert(result==7 && !calls);
     command(0x05,0,0,0); assert(result==0 && saves==1 && !commits);
     g_led_level=3; command(0x05,0,0,0); assert(result==7 && saves==1 && !commits);
-    g_led_level=4; g_a20_tuning[1]=3; command(0x05,0,0,0); assert(result==7);
-    g_a20_tuning[1]=0; g_stick_center_calibrated=1;
+    g_led_level=4; g_a20_profile_tuning[0][1]=3; command(0x05,0,0,0); assert(result==7);
+    g_a20_profile_tuning[0][1]=0; g_stick_center_calibrated=1;
     command(0x05,0,0,0); assert(result==7); g_stick_center_calibrated=0;
     g_ble.encrypted=1; command(0x22,2,1,10); assert(result==7); /* no bond */
     g_ble_bonds[0].valid=1; g_ble_bonds[0].peer[0]=1;
@@ -76,6 +83,6 @@ int main(void) {
 with tempfile.TemporaryDirectory() as d:
     c, exe = Path(d) / "access.c", Path(d) / "access"
     c.write_text(test, encoding="utf-8")
-    subprocess.run(["cc", "-std=c11", "-Wall", "-Wextra", "-Wno-unused-function", "-I", str(here), str(c), "-o", str(exe)], check=True)
+    subprocess.run(["cc", "-std=c11", "-Wall", "-Wextra", "-Wno-unused-function", "-Wno-unused-variable", "-I", str(here), str(c), "-o", str(exe)], check=True)
     subprocess.run([str(exe)], check=True)
 print("A20 BLE access gates passed")

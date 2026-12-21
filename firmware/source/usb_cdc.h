@@ -274,9 +274,7 @@ static void usb_handle_setup(void) {
     uint8_t *b=USB_OCRAM->ep0_buf;
     if(bmReq==0x80&&bReq==6){unsigned dt=wVal>>8;
         if(dt==1){for(unsigned i=0;i<18;i++)b[i]=k_xbox_dev_desc[i];if(!wired_xbox()){profile_put16(b+8,profile_vendor(g_controller_profile));profile_put16(b+10,profile_product(g_controller_profile));}
-#if STADIA_PRODUCTION_NO_CDC
-            if(!wired_channels()){b[4]=0u;b[5]=0u;b[6]=0u;} /* no IAD without audio */
-#endif
+            if(usb_no_cdc()&&!wired_channels()){b[4]=0u;b[5]=0u;b[6]=0u;} /* no IAD without audio */
             if(wired_xbox())profile_put16(b+10,STADIA_XUSB_PID);
             profile_put16(b+12,0x316);usb_ep0_tx(b,18,wLen);return;}
         /* Microsoft OS 1.0 string: announces the vendor code Windows uses to
@@ -289,9 +287,8 @@ static void usb_handle_setup(void) {
 #if STADIA_A17
             if(!wired_xbox()&&(g_controller_profile==PROFILE_STADIA||g_controller_profile==PROFILE_STADIA_BLE))s=(wVal&255)==2?"Stadia BLE":"A16B"; /* reuse enumerated Windows instance */
 #endif
-#if STADIA_PRODUCTION_NO_CDC
-            if((wVal&255)==3)s="A16P"; /* new identity: interfaces moved after CDC removal */
-#endif
+            if(usb_no_cdc()&&(wVal&255)==3)s="A16P"; /* new identity: interfaces moved after CDC removal */
+            if(!usb_no_cdc()&&STADIA_PRODUCTION_NO_CDC&&(wVal&255)==3)s="A16G"; /* debug mode: own Windows instance */
             unsigned n=2;while(*s&&n<250){b[n++]=*s++;b[n++]=0;}b[0]=n;b[1]=3;usb_ep0_tx(b,n,wLen);return;}}
     /* Extended Compat ID (MS-XUSBI): binds xusb22 to the gamepad interface
      * only. With a non-retail PID Windows enumerates the composite device, so
@@ -356,9 +353,7 @@ static void usb_handle_setup(void) {
                 if (usb_has_xusb(g_controller_profile)) {
                     qualifier[4] = 0xefu; qualifier[5] = 2u; qualifier[6] = 1u;
                 }
-#if STADIA_PRODUCTION_NO_CDC
-                if (!wired_channels()) { qualifier[4] = 0u; qualifier[5] = 0u; qualifier[6] = 0u; }
-#endif
+                if (usb_no_cdc() && !wired_channels()) { qualifier[4] = 0u; qualifier[5] = 0u; qualifier[6] = 0u; }
                 usb_ep0_tx(qualifier, sizeof(qualifier), wLen);
             } else if (dtype == 0x03u) {
                 if (didx == 0u) usb_ep0_tx(k_str0, sizeof(k_str0), wLen);
