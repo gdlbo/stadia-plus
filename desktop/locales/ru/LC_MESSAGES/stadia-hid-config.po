@@ -1544,3 +1544,75 @@ msgstr "Доступ к USB отклонён. Проверьте системн�
 
 msgid "Bluetooth access was denied. Check system Bluetooth permissions and retry"
 msgstr "Доступ к Bluetooth отклонён. Проверьте системные разрешения Bluetooth и повторите попытку"
+
+msgid "Already unlocked (FR Blank): no unlock needed, do not burn again"
+msgstr "Уже разблокировано (FR Blank): разблокировка не нужна, повторно прожигать нельзя"
+
+msgid "Battery {}%"
+msgstr "Заряд {}%"
+
+msgid "Battery {}% but charging: keep the USB cable connected"
+msgstr "Заряд {}%, но идёт зарядка: не отключайте USB-кабель"
+
+msgid "Battery {}% is below {}%: charge the controller before unlocking"
+msgstr "Заряд {}% ниже {}%: зарядите контроллер перед разблокировкой"
+
+msgid "Battery level unknown in update mode: charge the controller before unlocking"
+msgstr "Уровень заряда в режиме обновления неизвестен: зарядите контроллер перед разблокировкой"
+
+msgid "Confirm below that the unlock is one-time and irreversible"
+msgstr "Подтвердите ниже, что разблокировка одноразовая и необратимая"
+
+msgid "I understand: the unlock is one-time and irreversible"
+msgstr "Понимаю: разблокировка одноразовая и необратимая"
+
+msgid "Irreversibility confirmed"
+msgstr "Необратимость подтверждена"
+
+msgid "Lock state unknown: the SDP name matches neither SP/SE Blank nor FR Blank"
+msgstr "Состояние блокировки неизвестно: имя в SDP не совпадает ни с SP/SE Blank, ни с FR Blank"
+
+msgid "Lock state unknown: the controller in update mode reports neither SP/SE Blank nor FR Blank. Unsigned or custom firmware is not installed until the state can be read"
+msgstr "Состояние блокировки неизвестно: контроллер в режиме обновления не сообщает ни SP/SE Blank, ни FR Blank. Неподписанная/кастомная прошивка не устанавливается, пока состояние нельзя прочитать"
+
+msgid "Lock state unknown: the controller in update mode reports neither SP/SE Blank nor FR Blank, so unsigned/custom firmware is not installed. Power the controller off fully, re-enter update mode, and check the unlock state again"
+msgstr "Состояние блокировки неизвестно: контроллер в режиме обновления не сообщает ни SP/SE Blank, ни FR Blank, поэтому неподписанная/кастомная прошивка не устанавливается. Полностью выключите контроллер, снова войдите в режим обновления и проверьте состояние разблокировки"
+
+msgid "Locked (SP/SE Blank): secure boot is on"
+msgstr "Заблокировано (SP/SE Blank): secure boot включён"
+
+msgid "Not in update mode (SDP 1FC9:0135): the lock state cannot be read yet"
+msgstr "Не в режиме обновления (SDP 1FC9:0135): состояние блокировки пока нельзя прочитать"
+
+msgid "Not ready to unlock: fix the failed checks below first"
+msgstr "Не готово к разблокировке: сначала исправьте непройденные проверки ниже"
+
+msgid "Ready for an external unlock tool: every check passes. This app does not burn fuses"
+msgstr "Готово для внешнего инструмента разблокировки: все проверки пройдены. Это приложение не прожигает предохранители"
+
+msgid "SDP mode · lock state unknown"
+msgstr "Режим SDP · состояние блокировки неизвестно"
+
+msgid "Serial could not be read: check the label — 91–94 engineering samples must never be unlocked"
+msgstr "Серийный номер не удалось прочитать: проверьте наклейку — инженерные образцы 91–94 никогда нельзя разблокировать"
+
+msgid "Serial prefix {} is an engineering sample (91–94): never unlock this controller"
+msgstr "Префикс серийного номера {} — инженерный образец (91–94): этот контроллер никогда нельзя разблокировать"
+
+msgid "Serial prefix {} is not an engineering sample (91–94)"
+msgstr "Префикс серийного номера {} — не инженерный образец (91–94)"
+
+msgid "Unlock confirmed: the controller now reports FR Blank in update mode. No further unlock is needed"
+msgstr "Разблокировка подтверждена: контроллер теперь сообщает FR Blank в режиме обновления. Дальнейшая разблокировка не нужна"
+
+msgid "Unlock state unknown: enter SDP update mode to check it"
+msgstr "Состояние разблокировки неизвестно: войдите в режим обновления SDP, чтобы проверить"
+
+msgid "Unlocked (FR Blank): FIELD_RETURN is already burned"
+msgstr "Разблокировано (FR Blank): FIELD_RETURN уже прожжён"
+
+msgid "Update mode (SDP 1FC9:0135) detected"
+msgstr "Обнаружен режим обновления (SDP 1FC9:0135)"
+
+msgid "Update mode: lock state unknown, official image · no unlock needed"
+msgstr "Режим обновления: состояние блокировки неизвестно, официальный образ · разблокировка не нужна"

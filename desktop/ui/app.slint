@@ -58,6 +58,11 @@ export component AppWindow inherits Window {
     in property <string> flash-status;
     in property <string> flash-target;
     in property <string> firmware-mode: "none";
+    // FIELD_RETURN unlock checks (checks only; this app burns no fuses).
+    in property <string> unlock-checks: "";
+    in property <string> unlock-verdict: "not_in_sdp";
+    in-out property <bool> unlock-acknowledged: false;
+    callback unlock-acknowledged-changed(bool);
     callback check-file();
     callback flash-now();
     in property <string> tools-firmware-summary: "";
@@ -468,10 +473,17 @@ export component AppWindow inherits Window {
                             flash-busy: root.flash-busy;
                             flash-status: root.flash-status;
                             firmware-mode: root.firmware-mode;
-                            can-flash: !root.ble-busy && root.firmware-mode != "custom_ble" && !(root.firmware-mode == "sdp_locked" && root.image-ready && !root.image-official);
+                            unlock-checks: root.unlock-checks;
+                            unlock-verdict: root.unlock-verdict;
+                            unlock-acknowledged: root.unlock-acknowledged;
+                            unlock-acknowledged-changed(acknowledged) => {
+                                root.unlock-acknowledged = acknowledged;
+                                root.unlock-acknowledged-changed(acknowledged);
+                            }
+                            can-flash: !root.ble-busy && root.firmware-mode != "custom_ble" && !((root.firmware-mode == "sdp_locked" || root.firmware-mode == "sdp_unknown") && root.image-ready && !root.image-official);
                             check-file => { root.check-file(); }
                             install-firmware => {
-                                if (root.image-ready && !root.flash-busy && !root.ble-busy && root.firmware-mode != "custom_ble" && !(root.firmware-mode == "sdp_locked" && !root.image-official)) {
+                                if (root.image-ready && !root.flash-busy && !root.ble-busy && root.firmware-mode != "custom_ble" && !((root.firmware-mode == "sdp_locked" || root.firmware-mode == "sdp_unknown") && !root.image-official)) {
                                     flash-confirmation.show();
                                 }
                             }

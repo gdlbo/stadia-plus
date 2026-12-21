@@ -2,6 +2,12 @@ use std::path::PathBuf;
 use std::sync::mpsc::{self, Receiver, RecvTimeoutError, Sender};
 use std::time::{Duration, Instant};
 
+use stadia_core::fuse_checks::{
+    classify_serial, post_check, preflight, CheckId, CheckStatus, ObservedDevice, PostCheck,
+    PreflightInput, PreflightReport, PreflightVerdict, SerialVerdict, UnlockState,
+    MIN_BATTERY_PERCENT,
+};
+
 use crate::i18n::{t, tf};
 use crate::protocol::*;
 use crate::{ble, hid};
@@ -38,6 +44,10 @@ pub enum Request {
     Rumble(u8),
     /// UI language changed: republish translated models and status.
     LanguageChanged,
+    /// The user confirmed (or withdrew) that the FIELD_RETURN unlock is
+    /// one-time and irreversible. UI state for the checks only; this app
+    /// never burns fuses.
+    FuseAcknowledged(bool),
 }
 
 /// Connection failure with an optional status to show in the controller view.
@@ -114,6 +124,15 @@ impl Transport {
             Self::Ble(controller) => controller.settings(),
             #[cfg(windows)]
             Self::WinRtBle(controller) => controller.settings(),
+        }
+    }
+
+    fn serial(&self) -> Option<&str> {
+        match self {
+            Self::Usb(controller) => controller.serial(),
+            Self::Ble(_) => None,
+            #[cfg(windows)]
+            Self::WinRtBle(_) => None,
         }
     }
 
@@ -486,6 +505,7 @@ enum FirmwareMode {
     CustomBle,
     SdpUnlocked,
     SdpLocked,
+    SdpUnknown,
     Flashloader,
     Stock,
     Bootloader,
@@ -499,6 +519,7 @@ impl FirmwareMode {
             Self::CustomBle => "custom_ble",
             Self::SdpUnlocked => "sdp_unlocked",
             Self::SdpLocked => "sdp_locked",
+            Self::SdpUnknown => "sdp_unknown",
             Self::Flashloader => "flashloader",
             Self::Stock => "stock",
             Self::Bootloader => "bootloader",
@@ -510,6 +531,7 @@ impl FirmwareMode {
         match value.trim() {
             "sdp_unlocked" => Self::SdpUnlocked,
             "sdp_locked" => Self::SdpLocked,
+            "sdp_unknown" => Self::SdpUnknown,
             "flashloader" => Self::Flashloader,
             "stock" => Self::Stock,
             "bootloader" => Self::Bootloader,
@@ -527,6 +549,19 @@ struct Worker {
     target: Option<TargetId>,
     calibrating_since: Option<Instant>,
     firmware_mode: FirmwareMode,
+    /// FIELD_RETURN unlock checks: last observed device and the inputs
+    /// SDP itself cannot provide (serial/battery read before update
+    /// mode), plus the irreversibility confirmation. Checks only — no
+    /// code here burns a fuse.
+    fuse_device: Option<ObservedDevice>,
+    fuse_serial: Option<String>,
+    fuse_battery_percent: Option<u8>,
+    fuse_charging: Option<bool>,
+    fuse_acknowledged: bool,
+    fuse_state: UnlockState,
+    /// Last published checklist text, so the 2 s probe does not repaint
+    /// the UI when nothing changed.
+    fuse_published: String,
     /// Msgids of the last static status texts, so a language switch can
     /// re-render them (notably after a failed connect, when there is no
     /// session to republish from). Dynamic texts clear the key.
@@ -599,16 +634,100 @@ impl Worker {
     }
 
     fn refresh_firmware_mode(&mut self) {
-        let mode = if let Some(session) = self.session.as_ref() {
-            if session.transport.label() == "USB" {
+        // Capture what SDP cannot report later: serial and battery from
+        // the running firmware, for the unlock checks.
+        let session_facts = self.session.as_ref().map(|session| {
+            (
+                session.transport.serial().map(str::to_owned),
+                session
+                    .telemetry
+                    .and_then(|telemetry| telemetry.percent)
+                    .or(session.battery_percent),
+                session.telemetry.and_then(|t| t.charging),
+                session.transport.label() == "USB",
+            )
+        });
+        let mode = if let Some((serial, percent, charging, usb)) = session_facts {
+            if let Some(serial) = serial {
+                self.remember_fuse_serial(serial);
+            }
+            if percent.is_some() {
+                self.fuse_battery_percent = percent;
+            }
+            if charging.is_some() {
+                self.fuse_charging = charging;
+            }
+            self.fuse_device = None;
+            if usb {
                 FirmwareMode::CustomUsb
             } else {
                 FirmwareMode::CustomBle
             }
         } else {
-            probe_firmware_mode()
+            let probe = crate::flasher::probe();
+            if let Some(serial) = &probe.serial {
+                self.remember_fuse_serial(serial.clone());
+            }
+            self.fuse_device = probe.device;
+            FirmwareMode::from_key(probe.mode)
         };
         self.set_firmware_mode(mode);
+        self.publish_fuse_checks();
+    }
+
+    /// A different serial means a different controller: an earlier
+    /// irreversibility confirmation must not carry over to it.
+    fn remember_fuse_serial(&mut self, serial: String) {
+        if self.fuse_serial.as_deref() != Some(serial.as_str()) {
+            self.fuse_serial = Some(serial);
+            self.fuse_acknowledged = false;
+        }
+    }
+
+    /// Recompute and publish the FIELD_RETURN unlock checklist. Also the
+    /// post-check: a controller that was locked/unknown and now reports
+    /// FR Blank in SDP (after an external unlock tool and a reconnect)
+    /// is announced once, as confirmed by the product string.
+    fn publish_fuse_checks(&mut self) {
+        let report = preflight(&PreflightInput {
+            device: self.fuse_device.clone(),
+            serial_number: self.fuse_serial.clone(),
+            battery_percent: self.fuse_battery_percent,
+            charging: self.fuse_charging,
+            irreversibility_acknowledged: self.fuse_acknowledged,
+        });
+        if self.fuse_state == UnlockState::Locked && report.state == UnlockState::Unlocked {
+            if post_check(self.fuse_serial.as_deref(), self.fuse_device.as_ref())
+                == PostCheck::ConfirmedUnlocked
+            {
+                let text = t("Unlock confirmed: the controller now reports FR Blank in update mode. No further unlock is needed");
+                self.log(text.clone());
+                self.status(text);
+            }
+        }
+        if report.state != UnlockState::Locked && report.state != UnlockState::Unknown {
+            // Nothing left to confirm for this state; the next locked
+            // controller starts unconfirmed.
+            self.fuse_acknowledged = false;
+        }
+        self.fuse_state = report.state;
+        let text = fuse_checks_text(&report, self.fuse_serial.as_deref());
+        let verdict = report.verdict.key();
+        let acknowledged = self.fuse_acknowledged;
+        if text == self.fuse_published {
+            // Still republish the confirmation flag: it can change
+            // without the checklist text changing (already unlocked).
+            post(&self.weak, move |ui| {
+                ui.set_unlock_acknowledged(acknowledged)
+            });
+            return;
+        }
+        self.fuse_published = text.clone();
+        post(&self.weak, move |ui| {
+            ui.set_unlock_checks(text.into());
+            ui.set_unlock_verdict(verdict.into());
+            ui.set_unlock_acknowledged(acknowledged);
+        });
     }
 
     fn flash_failed(&mut self, status: impl Into<String>, detail: impl Into<String>) {
@@ -656,6 +775,13 @@ impl Worker {
                 self.flash_failed(
                     t("Locked controller (SP/SE Blank): unsigned/custom firmware needs a one-time permanent FIELD_RETURN eFuse unlock. This app does not burn fuses — use a trusted fuse tool first, then return here. FR Blank controllers need no unlock, and official signed stock images can be flashed without unlocking"),
                     "controller is locked and the selected image is not a known Google-signed stock image",
+                );
+                return;
+            }
+            if mode == FirmwareMode::SdpUnknown && !image.official {
+                self.flash_failed(
+                    t("Lock state unknown: the controller in update mode reports neither SP/SE Blank nor FR Blank, so unsigned/custom firmware is not installed. Power the controller off fully, re-enter update mode, and check the unlock state again"),
+                    "controller lock state is unknown and the selected image is not a known Google-signed stock image",
                 );
                 return;
             }
@@ -1399,7 +1525,14 @@ impl Worker {
             Request::CopyToProfile(profile) => self.copy_to_profile(profile),
             Request::SetOption(bit, on) => self.set_option(bit, on),
             Request::Rumble(motor) => self.action(OP_TEST_RUMBLE, &[motor]),
+            Request::FuseAcknowledged(acknowledged) => {
+                self.fuse_acknowledged = acknowledged;
+                self.fuse_published.clear();
+                self.publish_fuse_checks();
+            }
             Request::LanguageChanged => {
+                self.fuse_published.clear();
+                self.publish_fuse_checks();
                 self.publish_targets();
                 if let Some(session) = &self.session {
                     self.status(build_status_text(session.build_status));
@@ -1478,6 +1611,88 @@ fn drain_tuning(receiver: &Receiver<Request>, first: (u8, u8)) -> (Vec<(u8, u8)>
     (changes, None)
 }
 
+/// The unlock checklist as localized lines: verdict first, then one line
+/// per applicable check. Not-applicable checks (already unlocked) are
+/// omitted instead of shown as noise.
+fn fuse_checks_text(report: &PreflightReport, serial: Option<&str>) -> String {
+    let mut lines = vec![match report.verdict {
+        PreflightVerdict::Ready => {
+            t("Ready for an external unlock tool: every check passes. This app does not burn fuses")
+        }
+        PreflightVerdict::AlreadyUnlocked => {
+            t("Already unlocked (FR Blank): no unlock needed, do not burn again")
+        }
+        PreflightVerdict::Blocked => {
+            t("Not ready to unlock: fix the failed checks below first")
+        }
+        PreflightVerdict::NotInSdpMode => {
+            t("Unlock state unknown: enter SDP update mode to check it")
+        }
+    }];
+    for check in &report.checks {
+        if check.status == CheckStatus::NotApplicable {
+            continue;
+        }
+        let mark = match check.status {
+            CheckStatus::Pass => "✓",
+            CheckStatus::Warn => "!",
+            CheckStatus::Fail => "✕",
+            CheckStatus::NotApplicable => "–",
+        };
+        let detail = check.detail.as_deref().unwrap_or_default();
+        let text = match (check.id, check.status) {
+            (CheckId::InSdpMode, CheckStatus::Pass) => {
+                t("Update mode (SDP 1FC9:0135) detected")
+            }
+            (CheckId::InSdpMode, _) => {
+                t("Not in update mode (SDP 1FC9:0135): the lock state cannot be read yet")
+            }
+            (CheckId::LockState, CheckStatus::Pass) => {
+                t("Locked (SP/SE Blank): secure boot is on")
+            }
+            (CheckId::LockState, _) if report.state == UnlockState::Unknown => {
+                t("Lock state unknown: the SDP name matches neither SP/SE Blank nor FR Blank")
+            }
+            (CheckId::LockState, _) => {
+                t("Unlocked (FR Blank): FIELD_RETURN is already burned")
+            }
+            (CheckId::Serial, CheckStatus::Pass) => tf(
+                "Serial prefix {} is not an engineering sample (91–94)",
+                &[&detail],
+            ),
+            (CheckId::Serial, _) if classify_serial(serial) == SerialVerdict::Forbidden => tf(
+                "Serial prefix {} is an engineering sample (91–94): never unlock this controller",
+                &[&detail],
+            ),
+            (CheckId::Serial, _) => {
+                t("Serial could not be read: check the label — 91–94 engineering samples must never be unlocked")
+            }
+            (CheckId::Battery, CheckStatus::Pass) => {
+                tf("Battery {}%", &[&detail])
+            }
+            (CheckId::Battery, CheckStatus::Warn) if !detail.is_empty() => tf(
+                "Battery {}% but charging: keep the USB cable connected",
+                &[&detail],
+            ),
+            (CheckId::Battery, CheckStatus::Warn) => {
+                t("Battery level unknown in update mode: charge the controller before unlocking")
+            }
+            (CheckId::Battery, _) => tf(
+                "Battery {}% is below {}%: charge the controller before unlocking",
+                &[&detail, &MIN_BATTERY_PERCENT],
+            ),
+            (CheckId::IrreversibilityAcknowledged, CheckStatus::Pass) => {
+                t("Irreversibility confirmed")
+            }
+            (CheckId::IrreversibilityAcknowledged, _) => {
+                t("Confirm below that the unlock is one-time and irreversible")
+            }
+        };
+        lines.push(format!("{mark} {text}"));
+    }
+    lines.join("\n")
+}
+
 /// Which update mode the controller is in right now (native HID probe).
 fn probe_firmware_mode() -> FirmwareMode {
     FirmwareMode::from_key(crate::flasher::probe_mode())
@@ -1495,6 +1710,13 @@ pub fn spawn(weak: slint::Weak<AppWindow>, log: Log) -> Sender<Request> {
             target: None,
             calibrating_since: None,
             firmware_mode: FirmwareMode::None,
+            fuse_device: None,
+            fuse_serial: None,
+            fuse_battery_percent: None,
+            fuse_charging: None,
+            fuse_acknowledged: false,
+            fuse_state: UnlockState::Unknown,
+            fuse_published: String::new(),
             status_msgid: None,
             tools_msgid: None,
         };

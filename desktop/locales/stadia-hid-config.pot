@@ -1542,3 +1542,75 @@ msgstr ""
 
 msgid "Bluetooth access was denied. Check system Bluetooth permissions and retry"
 msgstr ""
+
+msgid "Already unlocked (FR Blank): no unlock needed, do not burn again"
+msgstr ""
+
+msgid "Battery {}%"
+msgstr ""
+
+msgid "Battery {}% but charging: keep the USB cable connected"
+msgstr ""
+
+msgid "Battery {}% is below {}%: charge the controller before unlocking"
+msgstr ""
+
+msgid "Battery level unknown in update mode: charge the controller before unlocking"
+msgstr ""
+
+msgid "Confirm below that the unlock is one-time and irreversible"
+msgstr ""
+
+msgid "I understand: the unlock is one-time and irreversible"
+msgstr ""
+
+msgid "Irreversibility confirmed"
+msgstr ""
+
+msgid "Lock state unknown: the SDP name matches neither SP/SE Blank nor FR Blank"
+msgstr ""
+
+msgid "Lock state unknown: the controller in update mode reports neither SP/SE Blank nor FR Blank. Unsigned or custom firmware is not installed until the state can be read"
+msgstr ""
+
+msgid "Lock state unknown: the controller in update mode reports neither SP/SE Blank nor FR Blank, so unsigned/custom firmware is not installed. Power the controller off fully, re-enter update mode, and check the unlock state again"
+msgstr ""
+
+msgid "Locked (SP/SE Blank): secure boot is on"
+msgstr ""
+
+msgid "Not in update mode (SDP 1FC9:0135): the lock state cannot be read yet"
+msgstr ""
+
+msgid "Not ready to unlock: fix the failed checks below first"
+msgstr ""
+
+msgid "Ready for an external unlock tool: every check passes. This app does not burn fuses"
+msgstr ""
+
+msgid "SDP mode · lock state unknown"
+msgstr ""
+
+msgid "Serial could not be read: check the label — 91–94 engineering samples must never be unlocked"
+msgstr ""
+
+msgid "Serial prefix {} is an engineering sample (91–94): never unlock this controller"
+msgstr ""
+
+msgid "Serial prefix {} is not an engineering sample (91–94)"
+msgstr ""
+
+msgid "Unlock confirmed: the controller now reports FR Blank in update mode. No further unlock is needed"
+msgstr ""
+
+msgid "Unlock state unknown: enter SDP update mode to check it"
+msgstr ""
+
+msgid "Unlocked (FR Blank): FIELD_RETURN is already burned"
+msgstr ""
+
+msgid "Update mode (SDP 1FC9:0135) detected"
+msgstr ""
+
+msgid "Update mode: lock state unknown, official image · no unlock needed"
+msgstr ""

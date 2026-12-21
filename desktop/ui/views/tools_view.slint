@@ -3,6 +3,7 @@ import { M3Theme, M3Body, M3Label, M3Title } from "../theme.slint";
 import { M3Select } from "../components/m3_select.slint";
 import { M3Card } from "../components/m3_card.slint";
 import { M3Button, ButtonVariant } from "../components/m3_button.slint";
+import { M3FilterChip } from "../components/m3_filter_chip.slint";
 export struct ControllerDetail {
     label: string,
     value: string,
@@ -32,6 +33,10 @@ export component ToolsView inherits M3ScrollView {
     in property <bool> flash-busy;
     in property <string> flash-status;
     in property <string> firmware-mode: "none";
+    in property <string> unlock-checks: "";
+    in property <string> unlock-verdict: "not_in_sdp";
+    in property <bool> unlock-acknowledged: false;
+    callback unlock-acknowledged-changed(bool);
     in property <bool> can-flash;
     callback check-file();
     callback install-firmware();
@@ -46,11 +51,13 @@ export component ToolsView inherits M3ScrollView {
     in property <int> image-index;
     private property <bool> mode-custom: root.firmware-mode == "custom_usb" || root.firmware-mode == "custom_ble";
     private property <bool> mode-locked: root.firmware-mode == "sdp_locked";
+    private property <bool> mode-unknown: root.firmware-mode == "sdp_unknown";
     private property <string> mode-label:
         root.firmware-mode == "custom_usb" ? @tr("Custom firmware · USB connected") :
         root.firmware-mode == "custom_ble" ? @tr("Custom firmware · Bluetooth (use USB to flash)") :
         root.firmware-mode == "sdp_unlocked" ? @tr("SDP mode · FR Blank — permanently unlocked") :
         root.firmware-mode == "sdp_locked" ? @tr("SDP mode · SP/SE Blank — locked (secure boot)") :
+        root.firmware-mode == "sdp_unknown" ? @tr("SDP mode · lock state unknown") :
         root.firmware-mode == "flashloader" ? @tr("Flashloader ready (15A2:0073)") :
         root.firmware-mode == "bootloader" ? @tr("Bootloader mode (18D1:946B)") :
         root.firmware-mode == "stock" ? @tr("Stock or other firmware · update from SDP") :
@@ -257,6 +264,20 @@ export component ToolsView inherits M3ScrollView {
                     text: @tr("FIELD_RETURN eFuse");
                     font-size: 12px;
                     font-weight: 600;
+                }
+
+                if root.unlock-checks != "": DetailNote {
+                    text: root.unlock-checks;
+                    color: root.unlock-verdict == "blocked" ? M3Theme.error : M3Theme.on-surface-variant;
+                }
+
+                if root.mode-locked || root.mode-unknown: HorizontalLayout {
+                    alignment: start;
+                    M3FilterChip {
+                        label: @tr("I understand: the unlock is one-time and irreversible");
+                        checked: root.unlock-acknowledged;
+                        toggled(acknowledged) => { root.unlock-acknowledged-changed(acknowledged); }
+                    }
                 }
 
                 if root.mode-locked && root.image-ready && !root.image-official: DetailNote {

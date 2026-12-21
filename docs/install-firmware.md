@@ -31,7 +31,11 @@ stock, skip to [Install](#2-install-the-firmware).
 ## 1. Unlock (one time)
 
 Stadia+ shows whether a controller is locked, but unlocking itself
-is done with one of the community tools:
+is done with one of the community tools. The desktop app's Firmware tab
+runs the checks around it — update mode, locked/unlocked/unknown state,
+the `91`–`94` serial guard, battery, and confirming you understand the
+unlock is irreversible — and confirms `FR Blank` after you reconnect.
+It never burns the fuse itself:
 
 No WSL is needed for any of this. What you need depends on the tool:
 
@@ -48,6 +52,9 @@ restarts into update mode with a new name:
 
 - `SP Blank RT Family` — locked, secure boot on
 - `FR Blank RT Family` — unlocked, ready for custom firmware
+- Anything else in update mode — lock state unknown; the app treats it
+  as not unlocked and will not install custom firmware until the state
+  can be read
 
 If the name is already `FR`, the controller is unlocked and you never
 need to do this again. On Windows the name in Device Manager can be
