@@ -1,8 +1,14 @@
-# Stadia+
+<p align="center">
+  <img src="assets/logo.svg" width="160" alt="Stadia+ logo">
+</p>
 
-[![Desktop](https://github.com/gdlbo/stadia-plus/actions/workflows/desktop.yml/badge.svg)](https://github.com/gdlbo/stadia-plus/actions/workflows/desktop.yml)
-[![Android](https://github.com/gdlbo/stadia-plus/actions/workflows/android.yml/badge.svg)](https://github.com/gdlbo/stadia-plus/actions/workflows/android.yml)
-[![Firmware](https://github.com/gdlbo/stadia-plus/actions/workflows/firmware.yml/badge.svg)](https://github.com/gdlbo/stadia-plus/actions/workflows/firmware.yml)
+<h1 align="center">Stadia+</h1>
+
+<p align="center">
+  <a href="https://github.com/gdlbo/stadia-plus/actions/workflows/desktop.yml"><img src="https://github.com/gdlbo/stadia-plus/actions/workflows/desktop.yml/badge.svg" alt="Desktop"></a>
+  <a href="https://github.com/gdlbo/stadia-plus/actions/workflows/android.yml"><img src="https://github.com/gdlbo/stadia-plus/actions/workflows/android.yml/badge.svg" alt="Android"></a>
+  <a href="https://github.com/gdlbo/stadia-plus/actions/workflows/firmware.yml"><img src="https://github.com/gdlbo/stadia-plus/actions/workflows/firmware.yml/badge.svg" alt="Firmware"></a>
+</p>
 
 Custom firmware and companion apps for the Google Stadia Controller.
 One controller, five profiles — Switch Pro, Xbox, Stadia Classic,
