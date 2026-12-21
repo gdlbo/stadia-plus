@@ -56,9 +56,21 @@ USB and Bluetooth, and the choice is stored on the controller.
 |---|---|---|
 | Switch Pro | Bluetooth Classic | Tested on Nintendo Switch OLED, recognized as an original Pro Controller; 250 Hz over USB |
 | Xbox | Bluetooth LE + XUSB over USB | Xbox identity on both transports, headset audio |
-| Stadia Classic | Bluetooth Classic | Original Stadia identity, USB audio |
-| Stadia BLE | Bluetooth LE | Original Stadia identity over BLE, USB audio |
+| Stadia Classic | Bluetooth Classic | Shows up as "Stadia Controller" — for hosts that expect a classic Bluetooth gamepad |
+| Stadia BLE | Bluetooth LE | Shows up as "Stadia BLE" — for hosts that use low-energy Bluetooth |
 | DualSense | USB | DualSense identity, USB audio |
+
+**Stadia Classic or Stadia BLE?** Both are the same Stadia gamepad —
+same buttons, sticks, triggers and rumble, and over USB they are
+identical, including USB audio. The only difference is the wireless
+connection. Classic uses the older Bluetooth that many computers, TVs
+and adapters expect from a gamepad. BLE uses the newer low-energy
+Bluetooth, like the official Google Bluetooth mode; it uses less
+power, and the apps can change settings over it wirelessly, while
+Classic settings are changed over USB. Neither is noticeably faster —
+how quickly input arrives depends mostly on the host. If one profile
+will not pair, or a game does not see the controller, try the other.
+Each profile pairs separately, so pair again after switching.
 
 Switch profiles from either app, or on the controller itself:
 double-tap **Assistant** — two quick taps, one right after the other —
