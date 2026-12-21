@@ -50,8 +50,10 @@ is installed and which `.bin` file you are about to install.
 
 Use the desktop app's Firmware tab. Flashing needs no WSL and no
 extra driver (on Linux, install the udev rule from
-`desktop/packaging/linux/` first); the one-time unlock before it may
-need a driver install or VirtualBox on Windows, depending on the tool.
+`desktop/packaging/linux/` first); the one-time unlock before it is
+done only from the desktop app (Windows or Linux) and may need a
+driver install or VirtualBox on Windows, depending on the tool.
+Android and web can check the lock status, but cannot unlock.
 Custom firmware needs that unlock first; official stock firmware works
 on a locked controller. Installing is at your own risk.
 

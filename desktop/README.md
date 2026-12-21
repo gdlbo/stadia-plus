@@ -14,8 +14,10 @@ Windows and Linux.
   range calibration, export/import of settings as a code
 - **Input** — live pad visualization, raw vs tuned values, observed
   report rate, stick drift diagnostics
-- **Firmware** — install firmware over USB, with a file check before
-  writing and step-by-step progress. See
+- **Firmware** — check the bootloader status, do the one-time unlock
+  (desktop-only; Android and web only check the status) and install
+  firmware over USB, with a file check before writing and
+  step-by-step progress. See
   [Installing firmware](../docs/install-firmware.md)
 - **Log** — activity log with copy/clear, also written to a file
 

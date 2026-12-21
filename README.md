@@ -130,20 +130,23 @@ idle, calibration).
 ## Apps
 
 **Desktop** (Windows and Linux) — switch profiles, tune the
-controller, test input and install firmware. See
+controller, test input, unlock the bootloader and install firmware.
+Unlocking is desktop-only See
 [desktop/README.md](desktop/README.md)
 
-**Android** — switch profiles, tune the controller and test input
-over USB or Bluetooth. See [android/README.md](android/README.md)
+**Android** — switch profiles, tune the controller, test input and
+check the bootloader status over USB or Bluetooth. Unlocking itself
+is desktop-only See [android/README.md](android/README.md)
 
 ## Installing firmware
 
 Short version:
 
-1. **Unlock once** — permanent, cannot be undone. Stadia+ does not
-   unlock controllers itself; use one of the tools linked in the guide.
-   On Windows that means either a one-time driver install or
-   VirtualBox, depending on the tool — WSL is not needed
+1. **Unlock once** — permanent, cannot be undone. Checking whether a
+   controller is locked works everywhere (desktop, Android, web), but
+   the unlock itself is done only from the desktop app (Windows or
+   Linux), following the guide. On Windows that may mean a one-time
+   driver install or VirtualBox — WSL is not needed
 2. **Install from the desktop app** — Firmware tab, choose an image,
    press **Install firmware**. Flashing itself needs no WSL and no
    extra driver
