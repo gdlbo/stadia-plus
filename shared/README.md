@@ -1,18 +1,21 @@
 # Shared code
 
-Used by both the desktop (`desktop/`) and the Android (`android/rust/`) apps.
+Used by both the desktop (`desktop/`) and Android (`android/rust/`) apps,
+so the two behave the same where it matters.
 
-- `core/` (`stadia-core`, Rust) — the controller configuration protocol (frames,
-  opcodes, tuning validation, firmware build stamp) and the runtime
-  localization layer. Each app registers its own Russian `.po` catalog.
+- `core/` (`stadia-core`, Rust) — the controller configuration protocol
+  (frames, opcodes, profiles, tuning validation, settings export/import,
+  firmware build stamp), the tuning math used for live previews
+  (`shaping.rs`: deadzones, curves, trigger windows — the same algorithm
+  the firmware applies), and the runtime localization layer. Each app
+  registers its own English/Russian gettext catalog.
 - `ui/` (Slint) — pieces that look and behave the same everywhere:
-  - `motion.slint`: motion tokens (`M3Motion`) and the `SmoothAxis` / `SmoothLevel`
-    helpers that glide sticks, triggers and bars between input samples;
-  - `m3_icon.slint`: theme-colored [Material Symbols Rounded](ui/assets/material-symbols/README.md)
-    for app navigation and actions;
-  - `stadia_pad.slint`, `pad_glyph.slint`, `assets/`: the controller drawing used by
-    both input testers (theme-free, platform differences are properties).
+  - `stadia_pad.slint`, `pad_glyph.slint`, `pad_guide.slint`, `assets/` —
+    the controller drawing and button guide used by both input testers
+  - `motion.slint` — motion tokens and helpers that glide sticks,
+    triggers and bars between input samples
+  - `m3_icon.slint` — theme-colored
+    [Material Symbols Rounded](ui/assets/material-symbols/README.md)
 
-The remaining Material components stay per app. The touch layout uses larger
-targets and Material You colours, while the desktop layout is denser. They share
-the motion tokens through each app's `theme.slint`.
+The remaining Material components stay per app: touch layouts use larger
+targets and Material You colors, the desktop layout is denser.
