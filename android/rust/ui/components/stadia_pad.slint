@@ -19,7 +19,7 @@ component PadKey inherits Rectangle {
     in property <color> idle-ink: PadColors.glyph;
     private property <color> ink: root.down ? PadColors.on-accent : root.idle-ink;
 
-    border-radius: M3Shape.radius-full;
+    border-radius: self.width / 2;
     background: root.down ? PadColors.accent : root.idle;
     animate background, ink { duration: M3Motion.input; easing: ease-out; }
 
@@ -104,7 +104,7 @@ component PadStick inherits Rectangle {
     private property <float> axis-y: clamp(root.vertical, -1, 1);
     // Limit the cap to circular travel within the well, even at full diagonal input.
     private property <float> axis-scale: max(1, sqrt(root.axis-x * root.axis-x + root.axis-y * root.axis-y));
-    private property <length> travel: 5 * root.unit;
+    private property <length> travel: 8 * root.unit;
 
     width: 60 * root.unit;
     height: self.width;
@@ -113,7 +113,7 @@ component PadStick inherits Rectangle {
 
     Rectangle {
         x: (parent.width - self.width) / 2 + root.axis-x / root.axis-scale * root.travel;
-        y: (parent.height - self.height) / 2 - root.axis-y / root.axis-scale * root.travel;
+        y: (parent.height - self.height) / 2 + root.axis-y / root.axis-scale * root.travel;
         width: 48 * root.unit;
         height: self.width;
         border-radius: self.width / 2;

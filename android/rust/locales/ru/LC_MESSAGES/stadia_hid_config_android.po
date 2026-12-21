@@ -302,7 +302,7 @@ msgid "Tuned"
 msgstr "С настройками"
 
 msgid "Tuning"
-msgstr "Настройка"
+msgstr "Тюнинг"
 
 msgid "Tuning unavailable · {}"
 msgstr "Настройка недоступна · {}"
@@ -405,3 +405,9 @@ msgstr "{} · мёртвая зона {}% · кривая {} · диапазон
 
 msgid "{} · use Save to persist"
 msgstr "{} · нажмите «Сохранить», чтобы закрепить"
+
+msgid "Reset to defaults"
+msgstr "Сбросить"
+
+msgid "rumble test sent"
+msgstr "тест вибрации отправлен"

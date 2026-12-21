@@ -404,3 +404,9 @@ msgstr "{} · deadzone {}% · curve {} · trigger range {}–{}"
 
 msgid "{} · use Save to persist"
 msgstr "{} · use Save to persist"
+
+msgid "Reset to defaults"
+msgstr "Reset to defaults"
+
+msgid "rumble test sent"
+msgstr "rumble test sent"

@@ -17,7 +17,7 @@ export component M3Snackbar inherits Rectangle {
         expiry.running = true;
     }
 
-    height: max(48px, label.preferred-height + 28px);
+    height: max(40px, label.preferred-height + 20px);
     visible: root.opacity > 0.01;
     opacity: root.showing ? max(0, 1 - abs(root.drag) / 160px) : 0;
     border-radius: M3Shape.radius-sm;

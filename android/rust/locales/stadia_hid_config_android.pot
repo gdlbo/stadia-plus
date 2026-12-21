@@ -403,3 +403,9 @@ msgstr ""
 
 msgid "{} · use Save to persist"
 msgstr ""
+
+msgid "Reset to defaults"
+msgstr ""
+
+msgid "rumble test sent"
+msgstr ""

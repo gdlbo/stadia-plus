@@ -144,6 +144,7 @@ export component AppWindow inherits Window {
     callback calibrate-clicked();
     callback rumble-clicked(int);
     callback tuning-changed(int, int);
+    callback tuning-reset();
     callback remap-changed(int, int);
     callback language-chosen(int);
 
@@ -256,19 +257,25 @@ export component AppWindow inherits Window {
         Page {
             index: 0;
             current: root.page;
-            bottom-space: 24px;
+            bottom-space: 80px;
 
             if !root.connected : M3Card {
                 height: connect-card.preferred-height;
                 connect-card := VerticalLayout {
                     padding: 16px;
                     spacing: 12px;
-                    HorizontalLayout {
-                        alignment: center;
-                        StadiaPad {
-                            max-width: 240px;
-                            height: self.preferred-height;
-                            opacity: 0.7;
+                    Rectangle {
+                        height: hero-backing.preferred-height;
+                        border-radius: 16px;
+                        background: M3Theme.surface-container;
+                        hero-backing := HorizontalLayout {
+                            padding: 8px;
+                            alignment: center;
+                            StadiaPad {
+                                max-width: 240px;
+                                height: self.preferred-height;
+                                opacity: 0.7;
+                            }
                         }
                     }
                     Text {
@@ -317,9 +324,9 @@ export component AppWindow inherits Window {
                     { icon: Icon.chip, text: @tr("Reboot into firmware update mode") },
                 ] : HorizontalLayout {
                     spacing: 12px;
-                    height: 32px;
+                    min-height: 32px;
                     M3Icon { y: 4px; width: 24px; height: 24px; icon: item.icon; ink: M3Theme.on-surface-variant; }
-                    M3Body { text: item.text; vertical-alignment: center; }
+                    M3Body { text: item.text; vertical-alignment: center; horizontal-stretch: 1; wrap: word-wrap; }
                 }
             }
 
@@ -330,7 +337,7 @@ export component AppWindow inherits Window {
                     spacing: 12px;
                     HorizontalLayout {
                         spacing: 12px;
-                        IconTile { icon: Icon.stadia; y: 0px; }
+                        IconTile { icon: Icon.gamepad; y: 0px; }
                         VerticalLayout {
                             alignment: center;
                             horizontal-stretch: 1;
@@ -384,7 +391,7 @@ export component AppWindow inherits Window {
                         M3Button {
                             control-height: 40px;
                             label: @tr("Reconnect");
-                            icon: Icon.link;
+                            icon: Icon.swap;
                             variant: ButtonVariant.outlined;
                             enabled: !root.ble-busy;
                             clicked => { root.connect-open = true; }
@@ -471,10 +478,10 @@ export component AppWindow inherits Window {
         Page {
             index: 1;
             current: root.page;
-            bottom-space: root.unsaved && root.connected ? 96px : 24px;
+            bottom-space: root.unsaved && root.connected ? 136px : 80px;
 
             if !root.connected : Rectangle {
-                height: banner.preferred-height + 24px;
+                height: banner.preferred-height;
                 border-radius: M3Shape.radius-lg;
                 background: M3Theme.secondary-container;
                 banner := HorizontalLayout {
@@ -495,9 +502,12 @@ export component AppWindow inherits Window {
                 }
             }
             if root.connected : HorizontalLayout {
-                height: 32px;
+                height: 40px;
+                spacing: 8px;
                 alignment: start;
                 Rectangle {
+                    y: 4px;
+                    height: 32px;
                     width: profile-label.preferred-width + 24px;
                     border-radius: 8px;
                     background: M3Theme.secondary-container;
@@ -509,6 +519,14 @@ export component AppWindow inherits Window {
                         horizontal-alignment: center;
                         vertical-alignment: center;
                     }
+                }
+                M3Button {
+                    control-height: 40px;
+                    label: @tr("Reset to defaults");
+                    variant: ButtonVariant.text;
+                    icon: Icon.restore;
+                    enabled: root.ready && root.has-tuning;
+                    clicked => { root.unsaved = true; root.tuning-reset(); }
                 }
             }
 
@@ -532,9 +550,9 @@ export component AppWindow inherits Window {
                                 x: (parent.width - self.width) / 2;
                                 y: (parent.height - self.height) / 2;
                                 border-radius: self.width / 2;
-                                background: M3Theme.primary.with-alpha(0.25);
+                                background: (root.connected ? M3Theme.primary : M3Theme.outline).with-alpha(root.connected ? 0.25 : 0.12);
                                 border-width: 1px;
-                                border-color: M3Theme.primary;
+                                border-color: root.connected ? M3Theme.primary : M3Theme.outline;
                                 animate width { duration: M3Motion.spatial-fast; easing: M3Motion.standard-ease; }
                             }
                         }
@@ -554,7 +572,7 @@ export component AppWindow inherits Window {
                                 height: parent.height;
                                 viewbox-width: 100;
                                 viewbox-height: 100;
-                                stroke: M3Theme.primary;
+                                stroke: root.connected ? M3Theme.primary : M3Theme.outline;
                                 stroke-width: 3px;
                                 stroke-line-cap: round;
                                 fill: transparent;
@@ -606,34 +624,28 @@ export component AppWindow inherits Window {
                     enabled: root.ready && root.has-tuning;
                     released(v) => { root.edit(0, v); }
                 }
-                M3Slider {
-                    label: @tr("Rumble strength");
-                    unit: "%";
-                    minimum: 0;
-                    maximum: 100;
-                    value: root.tuning-value(5);
-                    enabled: root.ready && root.has-tuning;
-                    released(v) => { root.edit(5, v); }
-                }
                 HorizontalLayout {
-                    spacing: 8px;
-                    M3Button {
-                        control-height: 40px;
+                    spacing: 12px;
+                    M3Slider {
                         horizontal-stretch: 1;
-                        label: @tr("Test left");
-                        icon: Icon.vibration;
-                        variant: ButtonVariant.outlined;
-                        enabled: root.ready;
-                        clicked => { root.rumble-clicked(0); }
+                        label: @tr("Rumble strength");
+                        unit: "%";
+                        minimum: 0;
+                        maximum: 100;
+                        value: root.tuning-value(5);
+                        enabled: root.ready && root.has-tuning;
+                        released(v) => { root.edit(5, v); }
                     }
-                    M3Button {
-                        control-height: 40px;
-                        horizontal-stretch: 1;
-                        label: @tr("Test right");
-                        icon: Icon.vibration;
-                        variant: ButtonVariant.outlined;
-                        enabled: root.ready;
-                        clicked => { root.rumble-clicked(1); }
+                    VerticalLayout {
+                        alignment: end;
+                        M3Button {
+                            control-height: 40px;
+                            label: @tr("Test");
+                            icon: Icon.vibration;
+                            variant: ButtonVariant.tonal;
+                            enabled: root.ready;
+                            clicked => { root.rumble-clicked(2); }
+                        }
                     }
                 }
                 M3Slider {
@@ -725,7 +737,7 @@ export component AppWindow inherits Window {
         Page {
             index: 2;
             current: root.page;
-            bottom-space: 24px;
+            bottom-space: 80px;
 
             M3Segmented {
                 height: 40px;
@@ -742,6 +754,12 @@ export component AppWindow inherits Window {
                 height: pad-card.preferred-height;
                 pad-card := VerticalLayout {
                     padding: 16px;
+                    Rectangle {
+                      height: pad-backing.preferred-height;
+                      border-radius: 16px;
+                      background: M3Theme.surface-container;
+                      pad-backing := VerticalLayout {
+                        padding: 8px;
                     StadiaPad {
                         height: self.preferred-height;
                         lx: root.tuned-view && root.has-tuning ? root.preview-axis(root.pad-lx) : root.pad-lx;
@@ -756,6 +774,8 @@ export component AppWindow inherits Window {
                         press-start: root.pad-start; press-back: root.pad-back; press-guide: root.pad-guide;
                         press-up: root.pad-up; press-down: root.pad-down; press-left: root.pad-left; press-right: root.pad-right;
                         press-capture: root.pad-capture; press-assistant: root.pad-assistant;
+                    }
+                      }
                     }
                 }
             }

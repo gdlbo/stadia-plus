@@ -990,7 +990,7 @@ fn android_main(app: slint::android::AndroidApp) {
         let log = log.clone();
         move |motor: i32| {
             let Some(ui) = weak.upgrade() else { return };
-            if !(0..=1).contains(&motor) { return; }
+            if !(0..=2).contains(&motor) { return; }
             spawn_ble(&ui, &log, move || {
                 let info = if usb_is_open() { usb_cmd(OP_INFO, &[])? } else { ble_open()?.cmd(OP_INFO, &[])? };
                 if info.status != 0 || info.payload.len() < 8 {
@@ -1000,13 +1000,16 @@ fn android_main(app: slint::android::AndroidApp) {
                 if caps & CAP_RUMBLE == 0 {
                     return Err(t("Firmware does not support rumble tests"));
                 }
-                let reply = if usb_is_open() {
-                    usb_cmd(OP_TEST_RUMBLE, &[motor as u8])?
-                } else {
-                    ble_open()?.cmd(OP_TEST_RUMBLE, &[motor as u8])?
-                };
-                if reply.status != 0 { return Err(tf("rumble status {}", &[&reply.status])); }
-                Ok(BleOutcome::Log(t(if motor == 0 { "left rumble test sent" } else { "right rumble test sent" })))
+                let motors: &[u8] = if motor == 2 { &[0, 1] } else { &[motor as u8] };
+                for m in motors {
+                    let reply = if usb_is_open() {
+                        usb_cmd(OP_TEST_RUMBLE, &[*m])?
+                    } else {
+                        ble_open()?.cmd(OP_TEST_RUMBLE, &[*m])?
+                    };
+                    if reply.status != 0 { return Err(tf("rumble status {}", &[&reply.status])); }
+                }
+                Ok(BleOutcome::Log(t(match motor { 0 => "left rumble test sent", 1 => "right rumble test sent", _ => "rumble test sent" })))
             });
         }
     });
@@ -1033,6 +1036,29 @@ fn android_main(app: slint::android::AndroidApp) {
                     "{} · use Save to persist",
                     &[&tuning_summary(profile, confirmed)],
                 ), Some(confirmed)))
+            });
+        }
+    });
+    ui.on_tuning_reset({
+        let weak = ui.as_weak();
+        let log = log.clone();
+        move || {
+            let Some(ui) = weak.upgrade() else { return };
+            let profile = ui.get_current_profile();
+            if !(0..5).contains(&profile) { return; }
+            spawn_ble(&ui, &log, move || {
+                let mut command = |op, payload: &[u8]| if usb_is_open() { usb_cmd(op, payload) } else { ble_open()?.cmd(op, payload) };
+                // Firmware defaults (a20_tuning.h): tuning keys 0..8 then identity remap.
+                let defaults: [u8; 8] = [4, 0, 0, 0, 100, 100, 3, 10];
+                let mut record = None;
+                for (key, value) in defaults.iter().enumerate() {
+                    record = Some(set_profile_tuning(&mut command, profile as u8, key as u8, *value)?);
+                }
+                for button in 0..17u8 {
+                    record = Some(set_profile_tuning(&mut command, profile as u8, button + 8, button)?);
+                }
+                let record = record.ok_or_else(|| t("firmware INFO unavailable"))?;
+                Ok(BleOutcome::Tuning(tf("{} · use Save to persist", &[&tuning_summary(profile, record)]), Some(record)))
             });
         }
     });
