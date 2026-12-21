@@ -145,6 +145,7 @@ export component AppWindow inherits Window {
     callback rumble-clicked(int);
     callback tuning-changed(int, int);
     callback tuning-reset();
+    callback open-github();
     callback remap-changed(int, int);
     callback language-chosen(int);
 
@@ -394,6 +395,7 @@ export component AppWindow inherits Window {
                         spacing: 8px;
                         M3Button {
                             control-height: 40px;
+                            horizontal-stretch: 1;
                             label: @tr("Reconnect");
                             icon: Icon.swap;
                             variant: ButtonVariant.outlined;
@@ -402,6 +404,7 @@ export component AppWindow inherits Window {
                         }
                         M3Button {
                             control-height: 40px;
+                            horizontal-stretch: 1;
                             label: @tr("Refresh");
                             icon: Icon.refresh;
                             variant: ButtonVariant.tonal;
@@ -1025,17 +1028,26 @@ export component AppWindow inherits Window {
             chosen(i) => { root.language-chosen(i == 0 ? 1 : 0); }
         }
         VerticalLayout {
+            spacing: 2px;
             M3ListItem {
                 first: true;
-                last: true;
+                last: false;
                 icon: Icon.list;
                 label: @tr("Activity log");
                 supporting: @tr("{} entries", root.log-lines.length);
                 clicked => { root.settings-open = false; root.log-open = true; }
             }
+            M3ListItem {
+                first: false;
+                last: true;
+                icon: Icon.link;
+                label: @tr("Open on GitHub");
+                supporting: "github.com/gdlbo/stadia-plus";
+                clicked => { root.open-github(); }
+            }
         }
         M3Label {
-            text: @tr("Stadia Plus {} · github.com/gdlbo/stadia-plus", root.app-version);
+            text: @tr("Stadia Plus {}", root.app-version);
             wrap: word-wrap;
         }
     }

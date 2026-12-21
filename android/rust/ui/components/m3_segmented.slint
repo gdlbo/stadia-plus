@@ -7,6 +7,9 @@ component M3Segment inherits M3Control {
     in property <bool> selected;
     in property <bool> first;
     in property <bool> last;
+    horizontal-stretch: 1;
+    preferred-width: 0px;
+    min-width: 40px;
     private property <length> outer: 24px;
     private property <length> inner: root.is-pressed ? M3Shape.radius-xs : M3Shape.radius-sm;
 

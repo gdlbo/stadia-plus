@@ -61,23 +61,36 @@ public final class UsbHid {
         return null;
     }
 
+    /** The system must add EXTRA_DEVICE, so the intent is mutable on Android 12+ but explicit (Android 14). */
     private static void requestPermission(UsbDevice d) {
         int flags = Build.VERSION.SDK_INT >= 31 ? PendingIntent.FLAG_MUTABLE : 0;
-        PendingIntent pi = PendingIntent.getBroadcast(
-                ctx, 0,
-                new Intent(ACTION_USB_PERMISSION).setPackage(ctx.getPackageName()),
-                flags);
+        Intent intent = new Intent(ACTION_USB_PERMISSION).setPackage(ctx.getPackageName());
+        PendingIntent pi = PendingIntent.getBroadcast(ctx, 0, intent, flags);
         usb.requestPermission(d, pi);
     }
 
+    /** Never throws: every failure is reported as a message the UI can translate. */
     public static synchronized String open() {
+        try {
+            return openInternal();
+        } catch (Throwable t) {
+            close();
+            return "USB access failed";
+        }
+    }
+
+    private static String openInternal() {
         close();
-        if (usb == null || ctx == null) return "USB host not initialized";
+        if (ctx == null) return "USB host not initialized";
+        if (usb == null || !ctx.getPackageManager().hasSystemFeature(
+                android.content.pm.PackageManager.FEATURE_USB_HOST)) {
+            return "USB host mode is not supported on this device";
+        }
         UsbDevice d = candidate();
         if (d == null) return "Stadia controller not found on USB";
         if (!usb.hasPermission(d)) {
             requestPermission(d);
-            return "USB permission requested - tap Connect USB again";
+            return "USB permission requested. Tap USB again after allowing it";
         }
         for (int i = 0; i < d.getInterfaceCount(); i++) {
             UsbInterface itf = d.getInterface(i);
@@ -126,7 +139,16 @@ public final class UsbHid {
         iface = null;
     }
 
+    /** Returns null (never throws) when the transfer fails, e.g. after unplugging. */
     public static synchronized byte[] command(byte[] frame) {
+        try {
+            return commandInternal(frame);
+        } catch (Throwable t) {
+            return null;
+        }
+    }
+
+    private static byte[] commandInternal(byte[] frame) {
         if (conn == null || iface == null) throw new IllegalStateException("USB not open");
         int reqOp = frame.length > 1 ? (frame[1] & 0xFF) : 0;
         byte[] data = new byte[65];

@@ -422,3 +422,45 @@ msgstr "Stadia"
 
 msgid "System"
 msgstr "System"
+
+msgid "Stadia Plus {}"
+msgstr "Stadia Plus {}"
+
+msgid "Open on GitHub"
+msgstr "Open on GitHub"
+
+msgid "Bluetooth permission is required. Allow it in the system dialog or in the app settings."
+msgstr "Bluetooth permission is required. Allow it in the system dialog or in the app settings."
+
+msgid "Bluetooth is turned off. Turn it on and try again."
+msgstr "Bluetooth is turned off. Turn it on and try again."
+
+msgid "This device does not support Bluetooth LE."
+msgstr "This device does not support Bluetooth LE."
+
+msgid "Turn on location services so Android can scan for the controller."
+msgstr "Turn on location services so Android can scan for the controller."
+
+msgid "USB access failed"
+msgstr "USB access failed"
+
+msgid "USB connection lost. Reconnect the controller."
+msgstr "USB connection lost. Reconnect the controller."
+
+msgid "Unexpected error while talking to the controller."
+msgstr "Unexpected error while talking to the controller."
+
+msgid "USB host not initialized"
+msgstr "USB host not initialized"
+
+msgid "USB host mode is not supported on this device"
+msgstr "USB host mode is not supported on this device"
+
+msgid "Stadia controller not found on USB"
+msgstr "Stadia controller not found on USB"
+
+msgid "USB permission requested. Tap USB again after allowing it"
+msgstr "USB permission requested. Tap USB again after allowing it"
+
+msgid "configuration HID interface not found"
+msgstr "configuration HID interface not found"

@@ -20,8 +20,9 @@ export component M3Button inherits M3Control {
 
     accessible-label: root.label;
     min-height: root.control-height;
-    min-width: caption.preferred-width + root.icon-slot + 32px;
-    preferred-width: self.min-width;
+    min-width: root.horizontal-stretch > 0 ? 40px : caption.preferred-width + root.icon-slot + 32px;
+    // Buttons sharing a row (horizontal-stretch > 0) get identical widths.
+    preferred-width: root.horizontal-stretch > 0 ? 0px : self.min-width;
     border-top-left-radius: root.leading-radius;
     border-bottom-left-radius: root.leading-radius;
     border-top-right-radius: root.trailing-radius;

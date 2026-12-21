@@ -189,7 +189,61 @@ fn try_open(peripheral: &btleplug::platform::Peripheral) -> Result<Ble, String> 
     })
 }
 
+/// Asks `MainActivity.blePreflight` whether Bluetooth can be used right now
+/// (permissions, radio, location services on old Android) and turns each
+/// failure into a readable message before any btleplug/JNI call can fail hard.
+fn ble_preflight() -> Result<(), String> {
+    let ctx = ndk_context::android_context();
+    let Ok(vm) = (unsafe { jni::JavaVM::from_raw(ctx.vm().cast()) }) else { return Ok(()) };
+    let Ok(env) = vm.attach_current_thread() else { return Ok(()) };
+    let Ok(class) = env.find_class("dev/stadia/hidconfig/MainActivity") else {
+        let _ = env.exception_clear();
+        return Ok(());
+    };
+    let Ok(res) = env.call_static_method(class, "blePreflight", "()Ljava/lang/String;", &[]) else {
+        let _ = env.exception_clear();
+        return Ok(());
+    };
+    let Ok(obj) = res.l() else { return Ok(()) };
+    if obj.is_null() {
+        return Ok(());
+    }
+    let Ok(code) = env.get_string(jni::objects::JString::from(obj)) else { return Ok(()) };
+    let code: String = code.into();
+    match code.as_str() {
+        "permission" => Err(t("Bluetooth permission is required. Allow it in the system dialog or in the app settings.")),
+        "bt-off" => Err(t("Bluetooth is turned off. Turn it on and try again.")),
+        "no-ble" => Err(t("This device does not support Bluetooth LE.")),
+        "location-off" => Err(t("Turn on location services so Android can scan for the controller.")),
+        _ => Ok(()),
+    }
+}
+
+/// Opens a web page in the browser via `MainActivity.openUrl`.
+fn open_url(url: &str) {
+    let ctx = ndk_context::android_context();
+    let Ok(vm) = (unsafe { jni::JavaVM::from_raw(ctx.vm().cast()) }) else { return };
+    let Ok(env) = vm.attach_current_thread() else { return };
+    let Ok(class) = env.find_class("dev/stadia/hidconfig/MainActivity") else {
+        let _ = env.exception_clear();
+        return;
+    };
+    let Ok(arg) = env.new_string(url) else { return };
+    if env
+        .call_static_method(
+            class,
+            "openUrl",
+            "(Ljava/lang/String;)V",
+            &[jni::objects::JValue::Object(jni::objects::JObject::from(arg))],
+        )
+        .is_err()
+    {
+        let _ = env.exception_clear();
+    }
+}
+
 fn ble_open() -> Result<Ble, String> {
+    ble_preflight()?;
     // btleplug's Android backend requires the calling thread to be attached
     // to the JVM (`ThreadDetached` otherwise). Keep the guard alive for the
     // duration of all GATT calls on this worker thread.
@@ -678,8 +732,14 @@ fn usb_open() -> Result<(), String> {
         .map_err(|e| format!("UsbHid class: {e:?}"))?;
     let res = env
         .call_static_method(class, "open", "()Ljava/lang/String;", &[])
-        .map_err(|e| format!("usb open: {e:?}"))?;
+        .map_err(|e| {
+            let _ = env.exception_clear();
+            format!("usb open: {e:?}")
+        })?;
     let obj = res.l().map_err(|e| format!("usb result: {e:?}"))?;
+    if obj.is_null() {
+        return Err(t("USB access failed"));
+    }
     let js = jni::objects::JString::from(obj);
     let s: String = env
         .get_string(js)
@@ -689,7 +749,7 @@ fn usb_open() -> Result<(), String> {
         USB_OPEN.store(true, std::sync::atomic::Ordering::SeqCst);
         Ok(())
     } else {
-        Err(s)
+        Err(t(&s))
     }
 }
 
@@ -718,8 +778,16 @@ fn usb_cmd(op: u8, payload: &[u8]) -> Result<Rsp, String> {
             "([B)[B",
             &[jni::objects::JValue::Object(arg)],
         )
-        .map_err(|e| format!("usb command: {e:?}"))?;
+        .map_err(|e| {
+            let _ = env.exception_clear();
+            format!("usb command: {e:?}")
+        })?;
     let obj = res.l().map_err(|e| format!("usb result: {e:?}"))?;
+    if obj.is_null() {
+        // The transfer failed (e.g. the cable was pulled): drop the stale handle.
+        USB_OPEN.store(false, std::sync::atomic::Ordering::SeqCst);
+        return Err(t("USB connection lost. Reconnect the controller."));
+    }
     let jb = obj.into_inner();
     let bytes = env
         .convert_byte_array(jb)
@@ -790,7 +858,10 @@ where
             let ctx = ndk_context::android_context();
             let vm = unsafe { jni::JavaVM::from_raw(ctx.vm().cast()) }.ok();
             let _guard = vm.as_ref().and_then(|vm| vm.attach_current_thread().ok());
-            let _ = tx.send(f());
+            // A panic here must not take the whole app down.
+            let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(f))
+                .unwrap_or_else(|_| Err(t("Unexpected error while talking to the controller.")));
+            let _ = tx.send(result);
         });
         let res = match rx.recv_timeout(Duration::from_secs(30)) {
             Ok(r) => r,
@@ -874,6 +945,7 @@ fn android_main(app: slint::android::AndroidApp) {
     ui.set_app_version(env!("CARGO_PKG_VERSION").into());
     ui.global::<M3Theme>().set_system_dark(SYSTEM_DARK.load(Ordering::Relaxed));
     ui.global::<M3Haptics>().on_perform(perform_haptic);
+    ui.on_open_github(|| open_url("https://github.com/gdlbo/stadia-plus"));
     ui.on_language_chosen({
         let weak = ui.as_weak();
         move |index: i32| {

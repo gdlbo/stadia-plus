@@ -70,3 +70,8 @@ The Rust library uses Cargo's size-oriented release profile with `opt-level = "z
 - Gamepad input events are observed while the app is active. The input tester reports Android-delivered controls and does not read the desktop HID/XInput device catalog.
 
 Third-party Rust sources and license notices are kept in `rust/vendor/`.
+
+
+## Robustness
+
+Before any Bluetooth call Rust asks `MainActivity.blePreflight`, which checks the BLE feature, the runtime permissions for the running Android version (`BLUETOOTH_SCAN`/`BLUETOOTH_CONNECT` on 12+, location on 8–11), the radio state and, on 8–11 without a bonded controller, location services. Each failure becomes a translated message and opens the matching system prompt or settings page. USB access never throws into native code (`UsbHid.open`/`command` catch everything), pending JNI exceptions are cleared, and the release profile unwinds so a panic on the BLE worker thread becomes an error instead of closing the app.
