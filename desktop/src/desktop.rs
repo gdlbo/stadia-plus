@@ -1,6 +1,7 @@
 #![cfg_attr(windows, windows_subsystem = "windows")]
 
 fn main() -> std::process::ExitCode {
+    stadia_hid_config::i18n::init();
     match stadia_hid_config::gui::run() {
         Ok(()) => std::process::ExitCode::SUCCESS,
         Err(error) => {
@@ -22,7 +23,10 @@ fn show_startup_error(error: &str) {
         ) -> i32;
     }
 
-    let text: Vec<u16> = format!("Stadia Controller could not start.\n\n{error}")
+    let text: Vec<u16> = stadia_hid_config::i18n::tf(
+        "Stadia Controller could not start.\n\n{}",
+        &[&error],
+    )
         .encode_utf16()
         .chain([0])
         .collect();
@@ -33,5 +37,8 @@ fn show_startup_error(error: &str) {
 
 #[cfg(not(windows))]
 fn show_startup_error(error: &str) {
-    eprintln!("Stadia Controller could not start: {error}");
+    eprintln!(
+        "{}",
+        stadia_hid_config::i18n::tf("Stadia Controller could not start: {}", &[&error])
+    );
 }

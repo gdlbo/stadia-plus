@@ -1,3 +1,4 @@
+pub mod i18n;
 pub mod protocol;
 
 #[cfg(any(feature = "cli", feature = "gui"))]

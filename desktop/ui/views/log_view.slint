@@ -12,10 +12,10 @@ export component LogView inherits Rectangle {
         spacing: 12px;
         HorizontalLayout {
             spacing: 8px;
-            M3Label { text: "Activity log"; horizontal-stretch: 1; vertical-alignment: center; }
+            M3Label { text: @tr("Activity log"); horizontal-stretch: 1; vertical-alignment: center; }
             M3Button {
                 width: 64px;
-                label: "Clear";
+                label: @tr("Clear");
                 variant: ButtonVariant.text;
                 enabled: root.active && root.lines.length > 0;
                 clicked => { root.clear(); }
@@ -51,7 +51,7 @@ export component LogView inherits Rectangle {
             }
 
             if root.lines.length == 0 : M3Body {
-                text: "No log entries yet";
+                text: @tr("No log entries yet");
                 horizontal-alignment: center;
                 vertical-alignment: center;
             }

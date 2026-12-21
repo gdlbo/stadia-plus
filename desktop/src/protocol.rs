@@ -1,5 +1,7 @@
 //! Stadia HID configuration protocol v1 (see docs/hid-config-protocol.md).
 
+use crate::i18n::t;
+
 pub const MAGIC: u8 = 0x5A;
 pub const REPORT_ID: u8 = 0x10;
 pub const REPORT_SIZE: usize = 64;
@@ -40,6 +42,7 @@ pub const PROFILES: [&str; 5] = [
     "DualSense",
 ];
 
+/// English profile descriptions; profile names themselves are not translated.
 pub const PROFILE_DETAILS: [&str; 5] = [
     "Switch Pro layout · classic Bluetooth · no USB audio",
     "Xbox BLE identity · XUSB input · BLE settings",
@@ -47,6 +50,17 @@ pub const PROFILE_DETAILS: [&str; 5] = [
     "Stadia BLE HID · BLE settings · USB audio",
     "DualSense-compatible USB input · USB audio",
 ];
+
+/// Profile descriptions in the current language, in [`PROFILES`] order.
+pub fn profile_details() -> [String; 5] {
+    [
+        t("Switch Pro layout · classic Bluetooth · no USB audio"),
+        t("Xbox BLE identity · XUSB input · BLE settings"),
+        t("Stadia Classic HID · wired settings · USB audio"),
+        t("Stadia BLE HID · BLE settings · USB audio"),
+        t("DualSense-compatible USB input · USB audio"),
+    ]
+}
 
 pub fn status_name(s: u8) -> &'static str {
     match s {
@@ -59,6 +73,16 @@ pub fn status_name(s: u8) -> &'static str {
         6 => "NOT_SUPPORTED",
         7 => "Pair the controller in Bluetooth settings, then reconnect",
         _ => "ERROR",
+    }
+}
+
+/// Status for display: machine-readable codes stay as-is, the one
+/// human-readable status (7) is translated.
+pub fn status_message(s: u8) -> String {
+    if s == 7 {
+        t("Pair the controller in Bluetooth settings, then reconnect")
+    } else {
+        status_name(s).to_owned()
     }
 }
 
@@ -127,7 +151,7 @@ impl Response {
         if self.status == 0 {
             Ok(&self.payload)
         } else {
-            Err(status_name(self.status).into())
+            Err(status_message(self.status))
         }
     }
 }

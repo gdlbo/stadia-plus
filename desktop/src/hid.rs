@@ -1,5 +1,6 @@
 //! HID transport for the vendor configuration interface (usage page 0xFF00).
 
+use crate::i18n::{t, tf};
 use crate::protocol::*;
 use hidapi::{DeviceInfo, HidApi, HidDevice};
 use std::ffi::{CStr, CString};
@@ -32,15 +33,19 @@ fn is_configuration_interface(info: &DeviceInfo) -> bool {
 fn describe(info: &DeviceInfo) -> String {
     let revision = info.release_number();
     let serial = info.serial_number().filter(|serial| !serial.is_empty());
-    format!(
-        "{} · {:04X}:{:04X} · HID rev {:04X}{}",
-        info.product_string().unwrap_or("Stadia configuration"),
-        info.vendor_id(),
-        info.product_id(),
-        revision,
-        serial
-            .map(|serial| format!(" · S/N {serial}"))
-            .unwrap_or_default()
+    tf(
+        "{} · {} · HID rev {}{}",
+        &[
+            &info
+                .product_string()
+                .map(str::to_owned)
+                .unwrap_or_else(|| t("Stadia configuration")),
+            &format!("{:04X}:{:04X}", info.vendor_id(), info.product_id()),
+            &format!("{revision:04X}"),
+            &serial
+                .map(|serial| format!(" · S/N {serial}"))
+                .unwrap_or_default(),
+        ],
     )
 }
 
@@ -89,7 +94,7 @@ impl Controller {
                 });
             }
         }
-        Err("configuration HID interface (0xFF00/0x01) not found".into())
+        Err(t("configuration HID interface (0xFF00/0x01) not found"))
     }
 
     pub fn description(&self) -> &str {
@@ -156,19 +161,19 @@ impl Controller {
                 std::thread::sleep(std::time::Duration::from_millis(2));
             }
         }
-        Err(format!("no reply for op 0x{op:02X}"))
+        Err(tf("no reply for op {}", &[&format!("0x{op:02X}")]))
     }
 
     pub fn info(&self) -> Result<Info, String> {
         let r = self.command(OP_INFO, &[])?;
         if r.status != 0 {
-            return Err(status_name(r.status).into());
+            return Err(status_message(r.status));
         }
-        let i = Info::parse(&r.payload).ok_or_else(|| "short INFO payload".to_string())?;
+        let i = Info::parse(&r.payload).ok_or_else(|| t("short INFO payload"))?;
         if i.proto != 1 || i.profile_count == 0 || i.profile >= i.profile_count {
-            return Err(format!(
+            return Err(tf(
                 "invalid INFO (proto {}, profile {}/{})",
-                i.proto, i.profile, i.profile_count
+                &[&i.proto, &i.profile, &i.profile_count],
             ));
         }
         Ok(i)
@@ -177,9 +182,9 @@ impl Controller {
     pub fn settings(&self) -> Result<Settings, String> {
         let r = self.command(OP_GET, &[])?;
         if r.status != 0 {
-            return Err(status_name(r.status).into());
+            return Err(status_message(r.status));
         }
-        Settings::parse(&r.payload).ok_or_else(|| "short SETTINGS payload".to_string())
+        Settings::parse(&r.payload).ok_or_else(|| t("short SETTINGS payload"))
     }
 
     pub fn set_profile(&self, profile: u8) -> Result<u8, String> {

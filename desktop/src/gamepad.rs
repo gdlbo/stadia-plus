@@ -9,6 +9,8 @@
 use hidapi::{HidApi, HidDevice};
 use std::time::Duration;
 
+use crate::i18n::{t, tf};
+
 #[derive(Clone, Debug)]
 pub struct PadState {
     pub connected: bool,
@@ -284,6 +286,27 @@ pub struct DeviceInfo {
     pub xinput_slot: Option<u32>,
 }
 
+/// Pad kind for display: product names stay as-is, only the generic
+/// "Unknown" is translated. The stored `kind` remains the English key.
+pub fn kind_text(kind: &str) -> String {
+    if kind == "Unknown" {
+        t("Unknown")
+    } else {
+        kind.to_owned()
+    }
+}
+
+/// Transport name for display.
+pub fn transport_text(transport: &str) -> String {
+    match transport {
+        "USB" => t("USB"),
+        "Bluetooth" => t("Bluetooth"),
+        "I2C" => t("I2C"),
+        "SPI" => t("SPI"),
+        other => other.to_owned(),
+    }
+}
+
 fn hid_info(info: &hidapi::DeviceInfo) -> Option<DeviceInfo> {
     if !known_vendor(info.vendor_id())
         || (info.vendor_id() == 0x18D1 && info.product_id() == 0x4EE7)
@@ -322,8 +345,8 @@ fn hid_info(info: &hidapi::DeviceInfo) -> Option<DeviceInfo> {
         name: info
             .product_string()
             .filter(|name| !name.is_empty())
-            .unwrap_or("Controller")
-            .to_owned(),
+            .map(str::to_owned)
+            .unwrap_or_else(|| t("Controller")),
         transport,
         xinput_slot: None,
     })
@@ -337,7 +360,7 @@ fn xinput_info(slot: u32) -> DeviceInfo {
         vid: None,
         pid: None,
         bcd_device: None,
-        name: format!("Xbox controller {}", slot + 1),
+        name: tf("Xbox controller {}", &[&(slot + 1)]),
         transport: None,
         xinput_slot: Some(slot),
     }
@@ -499,9 +522,9 @@ pub fn pressed_names(s: &PadState) -> String {
     add!(s.capture, "Capture");
     add!(s.assistant, "Assistant");
     if n.is_empty() {
-        "Pressed: —".to_string()
+        t("Pressed: —")
     } else {
-        format!("Pressed: {}", n.join(" "))
+        tf("Pressed: {}", &[&n.join(" ")])
     }
 }
 

@@ -3,7 +3,7 @@
 use std::collections::VecDeque;
 use std::io::Write;
 use std::path::PathBuf;
-use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::mpsc::{self, SyncSender};
 use std::sync::{Arc, Mutex, OnceLock};
 use std::time::{Duration, Instant};
@@ -13,7 +13,8 @@ use std::time::{SystemTime, UNIX_EPOCH};
 use slint::{ModelRc, SharedString, VecModel};
 
 use crate::gamepad::{self, DeviceInfo, PadState};
-use crate::protocol::{parse_tuning, DEFAULT_TUNING, PROFILES, PROFILE_DETAILS, TUNING_LEN};
+use crate::i18n::{self, t, tf};
+use crate::protocol::{parse_tuning, profile_details, DEFAULT_TUNING, PROFILES, TUNING_LEN};
 use crate::tools_data::{self, CatalogEntry, Diagnostics, Verification};
 use device_tools::Request;
 
@@ -212,7 +213,7 @@ impl UiHeartbeat {
 
 fn apply_pad(ui: &AppWindow, s: &crate::gamepad::PadState) {
     ui.set_pad_connected(s.connected);
-    ui.set_pad_kind(s.kind.into());
+    ui.set_pad_kind(gamepad::kind_text(s.kind).into());
     ui.set_lx(s.lx);
     ui.set_ly(s.ly);
     ui.set_rx(s.rx);
@@ -290,10 +291,10 @@ impl ReportRate {
 
     fn summary(&self) -> String {
         let Some(hz) = self.hz else {
-            return "Observed input rate: measuring…".into();
+            return t("Observed input rate: measuring…");
         };
         if self.intervals_us.is_empty() {
-            return format!("Observed input rate: {hz} reports/s");
+            return tf("Observed input rate: {} reports/s", &[&hz]);
         }
         let mut sorted = self.intervals_us.iter().copied().collect::<Vec<_>>();
         sorted.sort_unstable();
@@ -303,18 +304,26 @@ impl ReportRate {
         let p95 = percentile(95);
         let p99 = percentile(99);
         let interpretation = if sorted.len() < 30 {
-            "Collecting samples"
+            t("Collecting samples")
         } else if p95.saturating_sub(median) <= median / 2 {
-            "Steady delivery"
+            t("Steady delivery")
         } else if p95 <= median.saturating_mul(2) {
-            "Some timing variation"
+            t("Some timing variation")
         } else {
-            "Large timing spikes"
+            t("Large timing spikes")
         };
-        format!(
-            "Observed input benchmark · {hz} reports/s · {} samples · interval median {:.2} ms · p95 {:.2} ms · p99 {:.2} ms · min/max {:.2}/{:.2} ms\n{interpretation}. Measures report arrival at this app. Host, transport, and controller scheduling all affect it, so compare the same controller and connection across runs.",
-            sorted.len(), median as f64 / 1000.0, p95 as f64 / 1000.0, p99 as f64 / 1000.0,
-            sorted[0] as f64 / 1000.0, sorted[sorted.len() - 1] as f64 / 1000.0
+        tf(
+            "Observed input benchmark · {} reports/s · {} samples · interval median {} ms · p95 {} ms · p99 {} ms · min/max {}/{} ms\n{}. Measures report arrival at this app. Host, transport, and controller scheduling all affect it, so compare the same controller and connection across runs.",
+            &[
+                &hz,
+                &sorted.len(),
+                &format!("{:.2}", median as f64 / 1000.0),
+                &format!("{:.2}", p95 as f64 / 1000.0),
+                &format!("{:.2}", p99 as f64 / 1000.0),
+                &format!("{:.2}", sorted[0] as f64 / 1000.0),
+                &format!("{:.2}", sorted[sorted.len() - 1] as f64 / 1000.0),
+                &interpretation,
+            ],
         )
     }
 
@@ -427,7 +436,12 @@ fn spawn_pad(feed: Arc<Mutex<PadFeed>>) {
 fn input_description(device: &DeviceInfo) -> String {
     device.transport.map_or_else(
         || device.name.clone(),
-        |transport| format!("{} · {transport}", device.name),
+        |transport| {
+            tf(
+                "{} · {}",
+                &[&device.name, &gamepad::transport_text(transport)],
+            )
+        },
     )
 }
 
@@ -438,7 +452,9 @@ fn publish_preview(
     tuning: &[u8; TUNING_LEN],
 ) {
     if !pad.connected {
-        ui.set_preview_result("Connect an input device to compare raw and preview values.".into());
+        ui.set_preview_result(
+            t("Connect an input device to compare raw and preview values.").into(),
+        );
         ui.set_preview_axes(ModelRc::default());
         ui.set_preview_extent(ModelRc::default());
         return;
@@ -447,10 +463,12 @@ fn publish_preview(
     ui.set_preview_axes(ModelRc::new(VecModel::from(vec![
         preview.lx, preview.ly, preview.rx, preview.ry, preview.lt, preview.rt,
     ])));
-    let mut result = format!(
+    let mut result = tf(
         "Preview · {}\n{}",
-        gamepad::values_text(&preview),
-        gamepad::pressed_names(&preview),
+        &[
+            &gamepad::values_text(&preview),
+            &gamepad::pressed_names(&preview),
+        ],
     );
     if let Some(summary) = diagnostics.summary() {
         ui.set_preview_extent(ModelRc::new(VecModel::from(
@@ -460,9 +478,10 @@ fn publish_preview(
                 .chain(summary.max)
                 .collect::<Vec<_>>(),
         )));
-        result.push_str(&format!(
-            "\n{}\nCenter estimates include the sampled motion. Release sticks to check drift.",
-            summary.text()
+        result.push('\n');
+        result.push_str(&tf(
+            "{}\nCenter estimates include the sampled motion. Release sticks to check drift.",
+            &[&summary.text()],
         ));
     }
     ui.set_preview_result(result.into());
@@ -470,10 +489,10 @@ fn publish_preview(
 
 fn show_catalog_entry(ui: &AppWindow, entry: &CatalogEntry, index: i32) {
     let verification = match entry.verification {
-        Verification::Verified => "Catalog SHA-256 matches",
-        Verification::Missing => "Image file unavailable",
-        Verification::Corrupt => "Image does not match the packaged release",
-        Verification::Unknown => "Image could not be verified",
+        Verification::Verified => t("Catalog SHA-256 matches"),
+        Verification::Missing => t("Image file unavailable"),
+        Verification::Corrupt => t("Image does not match the packaged release"),
+        Verification::Unknown => t("Image could not be verified"),
     };
     let location = entry
         .path
@@ -481,11 +500,17 @@ fn show_catalog_entry(ui: &AppWindow, entry: &CatalogEntry, index: i32) {
         .map(|path| path.display().to_string())
         .unwrap_or_else(|| format!("builds/firmware/{}", entry.filename));
     ui.set_tools_image_index(index);
-    ui.set_tools_firmware_summary(verification.into());
+    ui.set_tools_firmware_summary(verification.clone().into());
     ui.set_tools_firmware(
-        format!(
+        tf(
             "{}\n{} · {} bytes\n{}\n{}",
-            entry.flavor, verification, entry.size, location, entry.sha256,
+            &[
+                &tools_data::flavor_text(entry.flavor),
+                &verification,
+                &entry.size,
+                &location,
+                &entry.sha256,
+            ],
         )
         .into(),
     );
@@ -514,18 +539,22 @@ mod report_rate_tests {
     }
 }
 
+fn catalog_images(entries: &[CatalogEntry]) -> ModelRc<SharedString> {
+    strings(entries.iter().map(|entry| {
+        if entry.recommended {
+            tf("{} · Recommended", &[&tools_data::flavor_text(entry.flavor)])
+        } else {
+            tools_data::flavor_text(entry.flavor)
+        }
+    }))
+}
+
 fn refresh_catalog(weak: slint::Weak<AppWindow>, catalog: Arc<Mutex<Vec<CatalogEntry>>>) {
     std::thread::spawn(move || {
         let found = tools_data::catalog();
         post(&weak, move |ui| {
             let selection = ui.get_tools_image_index().max(0) as usize;
-            ui.set_tools_images(strings(found.iter().map(|entry| {
-                if entry.recommended {
-                    format!("{} · Recommended", entry.flavor)
-                } else {
-                    entry.flavor.to_owned()
-                }
-            })));
+            ui.set_tools_images(catalog_images(&found));
             if let Some(entry) = found.get(selection) {
                 show_catalog_entry(&ui, entry, selection as i32);
             }
@@ -535,18 +564,20 @@ fn refresh_catalog(weak: slint::Weak<AppWindow>, catalog: Arc<Mutex<Vec<CatalogE
 }
 
 fn show_info(ui: &AppWindow, i: &crate::protocol::Info, s: &crate::protocol::Settings, how: &str) {
-    ui.set_status_text(format!("Connected via {how}").into());
+    ui.set_status_text(tf("Connected via {}", &[&gamepad::transport_text(how)]).into());
     ui.set_connected(true);
     let xbox_ble = s.xbox_ble && s.profile == 3;
     ui.set_info_text(
-        format!(
+        tf(
             "FW {}.{} · NVM {} · profile {}/{}{}",
-            i.fw.0,
-            i.fw.1,
-            if i.nvm_loaded { "ok" } else { "empty" },
-            i.profile,
-            i.profile_count,
-            if xbox_ble { " · Xbox BLE" } else { "" }
+            &[
+                &i.fw.0,
+                &i.fw.1,
+                &if i.nvm_loaded { t("ok") } else { t("empty") },
+                &i.profile,
+                &i.profile_count,
+                &if xbox_ble { " · Xbox BLE" } else { "" },
+            ],
         )
         .into(),
     );
@@ -555,11 +586,15 @@ fn show_info(ui: &AppWindow, i: &crate::protocol::Info, s: &crate::protocol::Set
 }
 
 pub fn run() -> Result<(), slint::PlatformError> {
+    i18n::init();
     slint::BackendSelector::new()
         .backend_name("winit".into())
         .renderer_name("skia".into())
         .select()?;
     let ui = AppWindow::new()?;
+    // Bundled @tr translations follow the same language as the Rust strings.
+    let _ = slint::select_bundled_translation(i18n::language());
+    ui.set_language_index(i18n::language_index());
     let log: Log = Arc::new(Mutex::new(Vec::new()));
     let log_path = start_file_logger();
     push_log(&ui, &log, "Renderer · Winit + Skia");
@@ -569,10 +604,38 @@ pub fn run() -> Result<(), slint::PlatformError> {
     let selected_image: Arc<Mutex<Option<PathBuf>>> = Arc::new(Mutex::new(None));
     let preview = std::rc::Rc::new(std::cell::Cell::new(DEFAULT_TUNING));
     ui.set_profiles(strings(PROFILES.map(str::to_owned)));
-    ui.set_profile_details(strings(PROFILE_DETAILS.map(str::to_owned)));
+    ui.set_profile_details(strings(profile_details()));
+    // Set by the language selector; the input timer then republishes the
+    // input sources, pad text, benchmark and preview in the new language.
+    let language_dirty = Arc::new(AtomicBool::new(false));
     ui.set_preview_settings(tuning_model(Some(&DEFAULT_TUNING)));
 
     let request = device_tools::spawn(weak.clone(), log.clone());
+    ui.on_language_chosen({
+        let request = request.clone();
+        let weak = weak.clone();
+        let catalog = catalog.clone();
+        let language_dirty = language_dirty.clone();
+        move |index| {
+            i18n::set_language(if index == 1 { "ru" } else { "en" });
+            let _ = slint::select_bundled_translation(i18n::language());
+            if let Some(ui) = weak.upgrade() {
+                ui.set_language_index(i18n::language_index());
+                ui.set_profiles(strings(PROFILES.map(str::to_owned)));
+                ui.set_profile_details(strings(profile_details()));
+                let entries = catalog.lock().unwrap().clone();
+                if !entries.is_empty() {
+                    let selection = ui.get_tools_image_index().max(0) as usize;
+                    ui.set_tools_images(catalog_images(&entries));
+                    if let Some(entry) = entries.get(selection) {
+                        show_catalog_entry(&ui, entry, selection as i32);
+                    }
+                }
+            }
+            language_dirty.store(true, Ordering::Relaxed);
+            let _ = request.send(Request::LanguageChanged);
+        }
+    });
     ui.on_connect_clicked({
         let request = request.clone();
         move || {
@@ -724,8 +787,9 @@ pub fn run() -> Result<(), slint::PlatformError> {
             if ui.get_checking_file() || ui.get_flash_busy() {
                 return;
             }
+            let filter_name = t("Firmware");
             let Some(path) = rfd::FileDialog::new()
-                .add_filter("Firmware", &["bin"])
+                .add_filter(&filter_name, &["bin"])
                 .pick_file()
             else {
                 return;
@@ -747,7 +811,7 @@ pub fn run() -> Result<(), slint::PlatformError> {
                         Err(err) => {
                             let name = path.file_name().unwrap_or_default().to_string_lossy();
                             (
-                                format!("{name}\nNot installable: {err}"),
+                                tf("{}\nNot installable: {}", &[&name, &err]),
                                 false,
                                 String::new(),
                                 false,
@@ -780,7 +844,7 @@ pub fn run() -> Result<(), slint::PlatformError> {
                 return;
             };
             ui.set_flash_busy(true);
-            ui.set_flash_status("Starting firmware install…".into());
+            ui.set_flash_status(t("Starting firmware install…").into());
             let _ = request.send(Request::Flash(path));
         }
     });
@@ -817,7 +881,7 @@ pub fn run() -> Result<(), slint::PlatformError> {
     let input_timer = slint::Timer::default();
     let heartbeat = UiHeartbeat::start(&ui);
     let mut last_revision = None;
-    let mut last_devices = Vec::new();
+    let mut last_devices: Option<Vec<DeviceInfo>> = None;
     let mut last_selected = None;
     let initial_size = ui.window().size();
     let mut last_window_size = (initial_size.width, initial_size.height);
@@ -826,6 +890,7 @@ pub fn run() -> Result<(), slint::PlatformError> {
     let mut resize_events = 0u32;
     let mut last_ui_tick = Instant::now();
     let mut maximum_ui_tick_ms = 0u128;
+    let language_dirty = language_dirty.clone();
     input_timer.start(
         slint::TimerMode::Repeated,
         Duration::from_millis(33),
@@ -865,11 +930,16 @@ pub fn run() -> Result<(), slint::PlatformError> {
             if resize_started.is_some() {
                 return;
             }
+            if language_dirty.swap(false, Ordering::Relaxed) {
+                last_revision = None;
+                last_devices = None;
+            }
             let (sources, input, messages) = {
                 let Ok(mut state) = feed.try_lock() else {
                     return;
                 };
-                let sources = (state.available != last_devices || state.selected != last_selected)
+                let sources = (last_devices.as_ref() != Some(&state.available)
+                    || state.selected != last_selected)
                     .then(|| (state.available.clone(), state.selected.clone()));
                 let input = (last_revision != Some(state.revision)).then(|| {
                     last_revision = Some(state.revision);
@@ -890,21 +960,21 @@ pub fn run() -> Result<(), slint::PlatformError> {
                         .map_or(devices.len() + 1, |index| index + 1),
                     None => 0,
                 };
-                let mut choices = vec![String::from("Automatic gamepad")];
+                let mut choices = vec![t("Automatic gamepad")];
                 choices.extend(devices.iter().map(input_description));
                 if active == choices.len() {
-                    choices.push("Selected gamepad unavailable".into());
+                    choices.push(t("Selected gamepad unavailable"));
                 }
                 ui.set_tools_input_sources(strings(choices));
                 ui.set_tools_input_index(active as i32);
-                last_devices = devices;
+                last_devices = Some(devices);
                 last_selected = selected;
             }
             if let Some((device, pad, rate, diagnostics)) = input {
                 let description = device
                     .as_ref()
                     .map(input_description)
-                    .unwrap_or_else(|| "Waiting for a controller".into());
+                    .unwrap_or_else(|| t("Waiting for a controller"));
                 ui.set_tools_input_details(description.into());
                 apply_pad(&ui, &pad);
                 ui.set_pad_values(

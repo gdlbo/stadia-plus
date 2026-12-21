@@ -18,9 +18,12 @@ export component SettingsView inherits M3ScrollView {
     in property <[string]> profiles;
     in property <[string]> profile-details;
     in property <int> current-profile;
+    // 0 = English, 1 = Русский (endonyms below are intentionally not @tr).
+    in property <int> language-index;
     out property <bool> device-ready: root.connected && !root.ble-busy;
 
     callback connect();
+    callback language-chosen(int);
     callback scan();
     callback choose-profile(int);
     callback save();
@@ -53,12 +56,12 @@ export component SettingsView inherits M3ScrollView {
 
         connection := VerticalLayout {
             spacing: 8px;
-            M3Label { text: "Connection"; }
+            M3Label { text: @tr("Connection"); }
             connection-buttons := HorizontalLayout {
                 spacing: 2px;
                 usb := M3Button {
                     width: (connection-buttons.width - 2px) / 2;
-                    label: "Connect (USB HID)";
+                    label: @tr("Connect (USB HID)");
                     shape: ButtonShape.leading;
                     enabled: root.active && !root.ble-busy;
                     changed has-focus => {
@@ -68,7 +71,7 @@ export component SettingsView inherits M3ScrollView {
                 }
                 M3Button {
                     width: (connection-buttons.width - 2px) / 2;
-                    label: root.ble-busy ? "Scanning Bluetooth…" : "Connect Bluetooth";
+                    label: root.ble-busy ? @tr("Scanning Bluetooth…") : @tr("Connect Bluetooth");
                     variant: ButtonVariant.tonal;
                     shape: ButtonShape.trailing;
                     enabled: root.active && !root.ble-busy;
@@ -89,12 +92,12 @@ export component SettingsView inherits M3ScrollView {
         modes-section := VerticalLayout {
             spacing: 8px;
             SectionDivider {}
-            M3Label { text: "Controller modes"; }
+            M3Label { text: @tr("Controller modes"); }
             modes := VerticalLayout {
                 spacing: 2px;
                 if root.profiles.length == 0 : M3Label {
                     height: 40px;
-                    text: "Connect controller to load modes";
+                    text: @tr("Connect controller to load modes");
                     font-weight: 400;
                     vertical-alignment: center;
                 }
@@ -119,12 +122,12 @@ export component SettingsView inherits M3ScrollView {
         actions := VerticalLayout {
             spacing: 8px;
             SectionDivider {}
-            M3Label { text: "Device & firmware"; }
+            M3Label { text: @tr("Device & firmware"); }
             HorizontalLayout {
                 spacing: 8px;
                 M3Button {
                     horizontal-stretch: 1;
-                    label: "Save to flash";
+                    label: @tr("Save to flash");
                     control-height: 38px;
                     variant: ButtonVariant.tonal;
                     enabled: root.active && root.device-ready;
@@ -135,7 +138,7 @@ export component SettingsView inherits M3ScrollView {
                 }
                 reboot := M3Button {
                     horizontal-stretch: 1;
-                    label: "Reboot to SDP";
+                    label: @tr("Reboot to SDP");
                     control-height: 38px;
                     variant: ButtonVariant.outlined;
                     enabled: root.active && root.device-ready;
@@ -146,7 +149,7 @@ export component SettingsView inherits M3ScrollView {
                 }
                 reset := M3Button {
                     horizontal-stretch: 1;
-                    label: "Factory reset";
+                    label: @tr("Factory reset");
                     control-height: 38px;
                     variant: ButtonVariant.danger;
                     enabled: root.active && root.device-ready;
@@ -154,6 +157,37 @@ export component SettingsView inherits M3ScrollView {
                         if (self.has-focus) { root.reveal(actions.y, actions.y + actions.height); }
                     }
                     clicked => { root.request-confirmation(DeviceAction.reset); }
+                }
+            }
+        }
+
+        language-section := VerticalLayout {
+            spacing: 8px;
+            SectionDivider {}
+            M3Label { text: @tr("Language"); }
+            language-buttons := HorizontalLayout {
+                spacing: 2px;
+                M3Button {
+                    width: (language-buttons.width - 2px) / 2;
+                    label: "English";
+                    variant: root.language-index == 0 ? ButtonVariant.filled : ButtonVariant.tonal;
+                    shape: ButtonShape.leading;
+                    enabled: root.active;
+                    changed has-focus => {
+                        if (self.has-focus) { root.reveal(language-section.y, language-section.y + language-section.height); }
+                    }
+                    clicked => { root.language-chosen(0); }
+                }
+                M3Button {
+                    width: (language-buttons.width - 2px) / 2;
+                    label: "Русский";
+                    variant: root.language-index == 1 ? ButtonVariant.filled : ButtonVariant.tonal;
+                    shape: ButtonShape.trailing;
+                    enabled: root.active;
+                    changed has-focus => {
+                        if (self.has-focus) { root.reveal(language-section.y, language-section.y + language-section.height); }
+                    }
+                    clicked => { root.language-chosen(1); }
                 }
             }
         }

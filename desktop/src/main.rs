@@ -1,35 +1,50 @@
 use std::io::{self, Write};
 
 use stadia_hid_config::hid::Controller;
-use stadia_hid_config::protocol::{status_name, OP_GET, PROFILES};
+use stadia_hid_config::i18n::{self, t, tf};
+use stadia_hid_config::protocol::{status_message, OP_GET, PROFILES};
 
 fn usage() {
+    // Command names are not translated; only their descriptions are.
+    println!("stadia-hid-config-cli [command]\n");
     println!(
-        "stadia-hid-config-cli [command]\n\
-         \n\
-         no command          open the native GUI when built with --features gui\n\
-         \n\
-         commands:\n\
-           info                 read controller info\n\
-           get                  read current settings\n\
-           get-raw              raw GET_SETTINGS reply (debug)\n\
-           bonds                NVM/bond diagnostics (0x7F)\n\
-           set-profile <0..4>   apply a profile (0 Switch, 1 Xbox, 2 Stadia, 3 Stadia BLE, 4 DualSense)\n\
-           save                 persist settings to flash\n\
-           reset                erase persisted settings\n\
-           interactive          menu-driven session\n\
-           pad [seconds]        dump decoded gamepad input (HID/XInput)\n\
-           hid-list             list HID interfaces (VID/PID/usage) for debugging\n\
-           hid-dump [op]        dump raw feature reports for an opcode (debug)\n\
-           gui                  native GUI\n\
-           ble-info             read controller info over BLE\n\
-           ble-scan             list nearby Stadia BLE devices\n\
-           ble-get              read settings over BLE\n\
-           ble-set-profile <n>  apply a profile over BLE\n\
-           ble-save             persist settings over BLE\n\
-           ble-reset            erase persisted settings over BLE\n\
-           ble-sdp              reboot to SDP over BLE\n"
+        "{:<21}{}",
+        "no command",
+        t("open the native GUI when built with --features gui")
     );
+    println!("\n{}", t("commands:"));
+    for (command, description) in [
+        ("info", t("read controller info")),
+        ("get", t("read current settings")),
+        ("get-raw", t("raw GET_SETTINGS reply (debug)")),
+        ("bonds", t("NVM/bond diagnostics (0x7F)")),
+        (
+            "set-profile <0..4>",
+            t("apply a profile (0 Switch, 1 Xbox, 2 Stadia, 3 Stadia BLE, 4 DualSense)"),
+        ),
+        ("save", t("persist settings to flash")),
+        ("reset", t("erase persisted settings")),
+        ("interactive", t("menu-driven session")),
+        ("pad [seconds]", t("dump decoded gamepad input (HID/XInput)")),
+        (
+            "hid-list",
+            t("list HID interfaces (VID/PID/usage) for debugging"),
+        ),
+        (
+            "hid-dump [op]",
+            t("dump raw feature reports for an opcode (debug)"),
+        ),
+        ("gui", t("native GUI")),
+        ("ble-info", t("read controller info over BLE")),
+        ("ble-scan", t("list nearby Stadia BLE devices")),
+        ("ble-get", t("read settings over BLE")),
+        ("ble-set-profile <n>", t("apply a profile over BLE")),
+        ("ble-save", t("persist settings over BLE")),
+        ("ble-reset", t("erase persisted settings over BLE")),
+        ("ble-sdp", t("reboot to SDP over BLE")),
+    ] {
+        println!("{command:<21}{description}");
+    }
 }
 
 #[cfg(all(feature = "cli", feature = "ble"))]
@@ -48,34 +63,44 @@ fn run_ble(cmd: &str, args: &[String]) -> Result<(), String> {
                 s.profile, s.xbox_ble, s.load_rc);
         }
         "ble-set-profile" => {
-            let p: u8 = args.get(1).ok_or("usage: ble-set-profile <0..4>")?.parse()
-                .map_err(|_| "profile must be 0..4")?;
+            let p: u8 = args
+                .get(1)
+                .ok_or_else(|| t("usage: ble-set-profile <0..4>"))?
+                .parse()
+                .map_err(|_| t("profile must be 0..4"))?;
             if p as usize >= PROFILES.len() {
-                return Err("profile must be 0..4".into());
+                return Err(t("profile must be 0..4"));
             }
             let st = c.command(OP_SET_PROFILE, &[p])?.status;
-            println!("ble profile -> {}: {}", PROFILES[p as usize], status_name(st));
+            println!("ble profile -> {}: {}", PROFILES[p as usize], status_message(st));
         }
         "ble-save" => {
             let st = c.command(OP_SAVE, &[])?.status;
-            println!("ble save: {}", status_name(st));
+            println!("ble save: {}", status_message(st));
         }
         "ble-reset" => {
             let st = c.command(OP_RESET, &[])?.status;
-            println!("ble reset: {}", status_name(st));
+            println!("ble reset: {}", status_message(st));
         }
         "ble-sdp" => {
             let st = c.command(OP_SDP, &[])?.status;
-            println!("ble sdp: {}", if st == 0 { "entering serial download" } else { status_name(st) });
+            println!(
+                "ble sdp: {}",
+                if st == 0 {
+                    t("entering serial download")
+                } else {
+                    status_message(st)
+                }
+            );
         }
-        other => return Err(format!("unknown BLE command '{other}'")),
+        other => return Err(tf("unknown BLE command '{}'", &[&other])),
     }
     Ok(())
 }
 
 fn interactive() -> Result<(), String> {
     let c = Controller::open()?;
-    println!("connected; type 'help' for commands");
+    println!("{}", t("connected; type 'help' for commands"));
     loop {
         print!("> ");
         io::stdout().flush().ok();
@@ -97,16 +122,18 @@ fn interactive() -> Result<(), String> {
             "set-profile" | "profile" => match arg.parse::<u8>() {
                 Ok(p) if (p as usize) < PROFILES.len() => c
                     .set_profile(p)
-                    .map(|st| println!("profile -> {}: {}", PROFILES[p as usize], status_name(st))),
-                _ => Err("usage: set-profile <0..4>".into()),
+                    .map(|st| {
+                        println!("profile -> {}: {}", PROFILES[p as usize], status_message(st))
+                    }),
+                _ => Err(t("usage: set-profile <0..4>")),
             },
-            "save" => c.save().map(|st| println!("save: {}", status_name(st))),
-            "reset" => c.reset().map(|st| println!("reset: {}", status_name(st))),
+            "save" => c.save().map(|st| println!("save: {}", status_message(st))),
+            "reset" => c.reset().map(|st| println!("reset: {}", status_message(st))),
             "quit" | "exit" => break,
-            other => Err(format!("unknown command '{other}'")),
+            other => Err(tf("unknown command '{}'", &[&other])),
         };
         if let Err(e) = res {
-            eprintln!("error: {e}");
+            eprintln!("{}", tf("error: {}", &[&e]));
         }
     }
     Ok(())
@@ -144,7 +171,7 @@ fn run(args: &[String]) -> Result<(), String> {
             }
             #[cfg(not(feature = "gui"))]
             {
-                Err("rebuild with --features gui".into())
+                Err(t("rebuild with --features gui"))
             }
         }
         "hid-list" => {
@@ -181,7 +208,7 @@ fn run(args: &[String]) -> Result<(), String> {
                     break;
                 }
             }
-            let dev = dev.ok_or("config HID not found")?;
+            let dev = dev.ok_or_else(|| t("config HID not found"))?;
             let f = stadia_hid_config::protocol::frame(
                 args.get(1).and_then(|s| u8::from_str_radix(s.trim_start_matches("0x"), 16).ok()).unwrap_or(0x01),
                 &[],
@@ -235,9 +262,15 @@ fn run(args: &[String]) -> Result<(), String> {
         "pad" => {
             let secs: u64 = args.get(1).and_then(|s| s.parse().ok()).unwrap_or(10);
             let Some(g) = stadia_hid_config::gamepad::open() else {
-                return Err("no gamepad found (HID or XInput)".into());
+                return Err(t("no gamepad found (HID or XInput)"));
             };
-            println!("reading {} for {secs}s (press buttons / move sticks)...", g.desc);
+            println!(
+                "{}",
+                tf(
+                    "reading {} for {}s (press buttons / move sticks)...",
+                    &[&g.desc, &secs]
+                )
+            );
             let start = std::time::Instant::now();
             let mut prev = stadia_hid_config::gamepad::PadState::default();
             let mut seen = 0u32;
@@ -249,20 +282,20 @@ fn run(args: &[String]) -> Result<(), String> {
                         prev = state.clone();
                         println!(
                             "{} | {} | {} | {}",
-                            state.kind,
+                            stadia_hid_config::gamepad::kind_text(state.kind),
                             stadia_hid_config::gamepad::values_text(&state),
                             stadia_hid_config::gamepad::pressed_names(&state),
                             state.raw
                         );
                         for c in changes {
-                            println!("  event: {c}");
+                            println!("  {}", tf("event: {}", &[&c]));
                         }
                     }
                     Ok(None) => {}
-                    Err(()) => return Err("gamepad read error (disconnected?)".into()),
+                    Err(()) => return Err(t("gamepad read error (disconnected?)")),
                 }
             }
-            println!("reports: {seen}");
+            println!("{}", tf("reports: {}", &[&seen]));
             Ok(())
         }
         cmd => {
@@ -305,40 +338,51 @@ fn run(args: &[String]) -> Result<(), String> {
                     Ok(())
                 }
                 "set-profile" => {
-                    let p: u8 = args.get(1).ok_or("usage: set-profile <0..4>")?.parse()
-                        .map_err(|_| "profile must be 0..4")?;
+                    let p: u8 = args
+                        .get(1)
+                        .ok_or_else(|| t("usage: set-profile <0..4>"))?
+                        .parse()
+                        .map_err(|_| t("profile must be 0..4"))?;
                     if p as usize >= PROFILES.len() {
-                        return Err("profile must be 0..4".into());
+                        return Err(t("profile must be 0..4"));
                     }
                     let st = c.set_profile(p)?;
-                    println!("profile -> {}: {}", PROFILES[p as usize], status_name(st));
+                    println!("profile -> {}: {}", PROFILES[p as usize], status_message(st));
                     Ok(())
                 }
                 "save" => {
                     let st = c.save()?;
-                    println!("save: {}", status_name(st));
+                    println!("save: {}", status_message(st));
                     Ok(())
                 }
                 "reset" => {
                     let st = c.reset()?;
-                    println!("reset: {}", status_name(st));
+                    println!("reset: {}", status_message(st));
                     Ok(())
                 }
                 "sdp" => {
                     let st = c.enter_sdp()?;
-                    println!("sdp: {}", if st == 0 { "entering serial download" } else { status_name(st) });
+                    println!(
+                        "sdp: {}",
+                        if st == 0 {
+                            t("entering serial download")
+                        } else {
+                            status_message(st)
+                        }
+                    );
                     Ok(())
                 }
-                other => Err(format!("unknown command '{other}'")),
+                other => Err(tf("unknown command '{}'", &[&other])),
             }
         }
     }
 }
 
 fn main() {
+    i18n::init();
     let args: Vec<String> = std::env::args().skip(1).collect();
     if let Err(e) = run(&args) {
-        eprintln!("error: {e}");
+        eprintln!("{}", tf("error: {}", &[&e]));
         std::process::exit(1);
     }
 }
