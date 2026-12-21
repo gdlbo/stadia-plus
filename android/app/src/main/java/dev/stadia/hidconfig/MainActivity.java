@@ -12,6 +12,9 @@ import android.content.pm.PackageManager;
 import android.os.Build;
 import android.os.LocaleList;
 import android.net.Uri;
+import android.content.ClipData;
+import android.content.ClipboardManager;
+import android.content.SharedPreferences;
 import android.os.Bundle;
 import android.provider.Settings;
 import android.location.LocationManager;
@@ -40,6 +43,7 @@ public class MainActivity extends NativeActivity {
     private static native void setSystemLanguage(String language);
     private static native void setSystemDark(boolean dark);
     private static native void setSystemAccents(int[] colors);
+    private static native void setSavedPrefs(int theme, int accent, int language);
 
     private static MainActivity instance;
     private volatile boolean bondedFound;
@@ -298,6 +302,48 @@ public class MainActivity extends NativeActivity {
         return "ok";
     }
 
+    private SharedPreferences prefs() {
+        return getSharedPreferences("ui", Context.MODE_PRIVATE);
+    }
+
+    /** Persists a UI preference (theme, accent, lang); called from Rust. */
+    public static void savePref(final String key, final int value) {
+        MainActivity a = instance;
+        if (a == null || key == null) return;
+        try {
+            a.prefs().edit().putInt(key, value).apply();
+        } catch (Throwable t) {
+            Log.w("StadiaHidConfig", "cannot save " + key, t);
+        }
+    }
+
+    private void publishSavedPrefs() {
+        SharedPreferences p = prefs();
+        setSavedPrefs(p.getInt("theme", 0), p.getInt("accent", 0), p.getInt("lang", -1));
+    }
+
+    /** Local wall-clock time for log lines; called from Rust. */
+    public static String timestamp() {
+        return new java.text.SimpleDateFormat("HH:mm:ss", java.util.Locale.ROOT).format(new java.util.Date());
+    }
+
+    /** Copies text to the clipboard; Android 13+ shows its own confirmation. */
+    public static void copyText(final String text) {
+        final MainActivity a = instance;
+        if (a == null || text == null) return;
+        a.runOnUiThread(new Runnable() {
+            @Override
+            public void run() {
+                try {
+                    ClipboardManager cm = (ClipboardManager) a.getSystemService(Context.CLIPBOARD_SERVICE);
+                    if (cm != null) cm.setPrimaryClip(ClipData.newPlainText("Stadia Plus log", text));
+                } catch (Throwable t) {
+                    Log.w("StadiaHidConfig", "clipboard unavailable", t);
+                }
+            }
+        });
+    }
+
     /** Opens a web page in the user's browser; called from Rust. */
     public static void openUrl(final String url) {
         final MainActivity a = instance;
@@ -372,6 +418,7 @@ public class MainActivity extends NativeActivity {
         instance = this;
         try {
             setSystemLanguage(preferredLanguage());
+            publishSavedPrefs();
             publishNightMode();
             publishDynamicColors();
         } catch (Throwable t) {

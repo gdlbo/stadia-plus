@@ -218,7 +218,7 @@ msgid "Reboot to update mode?"
 msgstr "Перезагрузить в режим обновления?"
 
 msgid "Reconnect"
-msgstr "Переподключить"
+msgstr "Подключение"
 
 msgid "Refresh"
 msgstr "Обновить"
@@ -465,3 +465,24 @@ msgstr "Запрошено разрешение USB. Разрешите и на�
 
 msgid "configuration HID interface not found"
 msgstr "Конфигурационный HID-интерфейс не найден"
+
+msgid "Undo"
+msgstr "Отменить"
+
+msgid "Log"
+msgstr "Журнал"
+
+msgid "Copy"
+msgstr "Копировать"
+
+msgid "Reset to defaults?"
+msgstr "Сбросить настройки?"
+
+msgid "Sticks, triggers, vibration and button remapping of this profile return to firmware defaults. Press Save to keep them."
+msgstr "Стики, триггеры, вибрация и переназначение кнопок этого профиля вернутся к значениям прошивки. Чтобы оставить их, нажмите «Сохранить»."
+
+msgid "Changes undone"
+msgstr "Изменения отменены"
+
+msgid "Log copied"
+msgstr "Журнал скопирован"

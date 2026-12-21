@@ -464,3 +464,24 @@ msgstr "USB permission requested. Tap USB again after allowing it"
 
 msgid "configuration HID interface not found"
 msgstr "configuration HID interface not found"
+
+msgid "Undo"
+msgstr "Undo"
+
+msgid "Log"
+msgstr "Log"
+
+msgid "Copy"
+msgstr "Copy"
+
+msgid "Reset to defaults?"
+msgstr "Reset to defaults?"
+
+msgid "Sticks, triggers, vibration and button remapping of this profile return to firmware defaults. Press Save to keep them."
+msgstr "Sticks, triggers, vibration and button remapping of this profile return to firmware defaults. Press Save to keep them."
+
+msgid "Changes undone"
+msgstr "Changes undone"
+
+msgid "Log copied"
+msgstr "Log copied"

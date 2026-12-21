@@ -5,7 +5,7 @@ import { M3Button, ButtonVariant, ButtonShape } from "components/m3_button.slint
 import { M3IconButton } from "components/m3_icon_button.slint";
 import { Icon, M3Icon } from "components/m3_icon.slint";
 import { M3Card, M3Section, M3Divider } from "components/m3_card.slint";
-import { M3NavigationBar } from "components/m3_navigation_bar.slint";
+import { M3NavigationBar, M3NavigationRail } from "components/m3_navigation_bar.slint";
 import { M3Slider } from "components/m3_slider.slint";
 import { M3RangeSlider } from "components/m3_range_slider.slint";
 import { M3Segmented } from "components/m3_segmented.slint";
@@ -132,6 +132,7 @@ export component AppWindow inherits Window {
     in-out property <bool> info-open: false;
     in-out property <bool> report-open: false;
     in-out property <bool> unsaved: false;
+    in-out property <bool> reset-defaults-armed: false;
 
     callback connect-clicked();
     callback ble-connect-clicked();
@@ -146,11 +147,19 @@ export component AppWindow inherits Window {
     callback tuning-changed(int, int);
     callback tuning-reset();
     callback open-github();
+    callback tuning-revert();
+    callback copy-log();
     callback remap-changed(int, int);
     callback language-chosen(int);
 
     changed connected => { root.unsaved = false; }
 
+    // Tablets and landscape phones: navigation rail on the left, centred column.
+    private property <bool> wide: root.width >= 700px;
+    private property <length> rail: root.wide ? 80px : 0px;
+    private property <length> content-width: min(root.width - root.rail, 672px);
+    private property <length> content-x: root.rail + (root.width - root.rail - root.content-width) / 2;
+    private property <length> bottom-edge: root.wide ? root.height - root.inset-bottom : nav.y;
     private property <bool> ready: root.connected && !root.ble-busy;
     private property <bool> has-tuning: root.tuning-values.length == 25;
     private property <bool> tuned-view: false;
@@ -160,9 +169,9 @@ export component AppWindow inherits Window {
     private property <string> link-name: !root.connected ? @tr("Not connected") : root.transport == "BLE" ? "BLE" : "USB";
     private property <int> remap-count: root.current-profile == 2 || root.current-profile == 3 ? 17 : 16;
 
-    // Show the newest activity line as a toast.
-    changed log-lines => {
-        if (root.log-lines.length > 0) { toast.show-message(root.log-lines[0]); }
+    // Short, user-facing result messages (the full text goes to the log).
+    public function show-toast(text: string, is-error: bool) {
+        toast.show-message(text, is-error);
     }
 
     function tuning-value(key: int) -> int {
@@ -200,9 +209,9 @@ export component AppWindow inherits Window {
 
     // ───────────────────────── App bar ─────────────────────────
     header := VerticalLayout {
-        x: 0px;
+        x: root.content-x;
         y: 0px;
-        width: root.width;
+        width: root.content-width;
         padding-top: root.inset-top;
         padding-left: 16px;
         padding-right: 8px;
@@ -244,18 +253,18 @@ export component AppWindow inherits Window {
     }
 
     progress := M3LinearProgress {
-        x: 0px;
+        x: root.rail;
         y: header.preferred-height;
-        width: root.width;
+        width: root.width - root.rail;
         active: root.ble-busy;
     }
 
     // ───────────────────────── Pages ─────────────────────────
     pages := Rectangle {
-        x: 0px;
+        x: root.content-x;
         y: header.preferred-height + 4px;
-        width: root.width;
-        height: root.height - header.preferred-height - 4px - nav.height - root.inset-bottom;
+        width: root.content-width;
+        height: root.height - header.preferred-height - 4px - (root.wide ? 0px : nav.height) - root.inset-bottom;
         clip: true;
 
         // ── Controller ──
@@ -302,6 +311,7 @@ export component AppWindow inherits Window {
                             label: @tr("USB");
                             icon: Icon.usb;
                             horizontal-stretch: 1;
+                fill: true;
                             shape: ButtonShape.leading;
                             variant: ButtonVariant.filled;
                             enabled: !root.ble-busy;
@@ -311,6 +321,7 @@ export component AppWindow inherits Window {
                             label: root.ble-busy ? @tr("Connecting…") : @tr("Bluetooth");
                             icon: Icon.bluetooth;
                             horizontal-stretch: 1;
+                fill: true;
                             shape: ButtonShape.trailing;
                             variant: ButtonVariant.tonal;
                             enabled: !root.ble-busy;
@@ -396,6 +407,7 @@ export component AppWindow inherits Window {
                         M3Button {
                             control-height: 40px;
                             horizontal-stretch: 1;
+                fill: true;
                             label: @tr("Reconnect");
                             icon: Icon.swap;
                             variant: ButtonVariant.outlined;
@@ -405,6 +417,7 @@ export component AppWindow inherits Window {
                         M3Button {
                             control-height: 40px;
                             horizontal-stretch: 1;
+                fill: true;
                             label: @tr("Refresh");
                             icon: Icon.refresh;
                             variant: ButtonVariant.tonal;
@@ -542,7 +555,7 @@ export component AppWindow inherits Window {
                     variant: ButtonVariant.text;
                     icon: Icon.restore;
                     enabled: root.ready && root.has-tuning;
-                    clicked => { root.unsaved = true; root.tuning-reset(); }
+                    clicked => { root.reset-defaults-armed = true; }
                 }
             }
 
@@ -874,10 +887,10 @@ export component AppWindow inherits Window {
 
     // ───────────────────────── Save bar & navigation ─────────────────────────
     save-bar := Rectangle {
-        x: 16px;
-        width: root.width - 32px;
+        x: root.content-x + 16px;
+        width: root.content-width - 32px;
         height: 56px;
-        y: nav.y - self.height - 12px + (shown ? 0px : 16px);
+        y: root.bottom-edge - self.height - 12px + (shown ? 0px : 16px);
         private property <bool> shown: root.page == 1 && root.unsaved && root.connected;
         visible: self.opacity > 0.01;
         opacity: self.shown ? 1 : 0;
@@ -901,6 +914,16 @@ export component AppWindow inherits Window {
                 alignment: center;
                 M3Button {
                     control-height: 40px;
+                    label: @tr("Undo");
+                    variant: ButtonVariant.text;
+                    enabled: root.ready;
+                    clicked => { root.unsaved = false; root.tuning-revert(); }
+                }
+            }
+            VerticalLayout {
+                alignment: center;
+                M3Button {
+                    control-height: 40px;
                     label: @tr("Save");
                     icon: Icon.save;
                     enabled: root.ready;
@@ -911,13 +934,23 @@ export component AppWindow inherits Window {
     }
 
     Rectangle {
+        visible: !root.wide;
         x: 0px;
         y: nav.y;
         width: root.width;
         height: root.height - nav.y;
         background: M3Theme.surface-container;
     }
+    if root.wide : M3NavigationRail {
+        x: 0px;
+        y: 0px;
+        height: root.height;
+        top-inset: root.inset-top;
+        selected: root.page;
+        chosen(i) => { root.page = i; }
+    }
     nav := M3NavigationBar {
+        visible: !root.wide;
         x: 0px;
         y: root.height - root.inset-bottom - self.height;
         width: root.width;
@@ -926,9 +959,11 @@ export component AppWindow inherits Window {
     }
 
     toast := M3Snackbar {
-        x: 16px;
-        y: nav.y - self.height - 12px - (save-bar.visible ? 68px : 0px);
-        width: min(root.width - 32px, 560px);
+        x: root.content-x + 16px;
+        y: root.bottom-edge - self.height - 12px - (save-bar.visible ? 68px : 0px);
+        width: root.content-width - 32px;
+        action-label: @tr("Log");
+        action => { root.log-open = true; }
     }
 
     // ───────────────────────── Activity log screen ─────────────────────────
@@ -965,6 +1000,15 @@ export component AppWindow inherits Window {
                     font-size: 22px;
                     font-weight: 600;
                     vertical-alignment: center;
+                }
+                VerticalLayout {
+                    alignment: center;
+                    M3IconButton {
+                        icon: Icon.copy;
+                        label: @tr("Copy");
+                        enabled: root.log-lines.length > 0;
+                        clicked => { root.copy-log(); }
+                    }
                 }
                 VerticalLayout {
                     alignment: center;
@@ -1071,6 +1115,7 @@ export component AppWindow inherits Window {
                 icon: Icon.usb;
                 control-height: 56px;
                 horizontal-stretch: 1;
+                fill: true;
                 shape: ButtonShape.leading;
                 enabled: !root.ble-busy;
                 clicked => { root.connect-open = false; root.connect-clicked(); }
@@ -1080,6 +1125,7 @@ export component AppWindow inherits Window {
                 icon: Icon.bluetooth;
                 control-height: 56px;
                 horizontal-stretch: 1;
+                fill: true;
                 shape: ButtonShape.trailing;
                 variant: ButtonVariant.tonal;
                 enabled: !root.ble-busy;
@@ -1128,6 +1174,17 @@ export component AppWindow inherits Window {
         ready: root.ready;
         cancelled => { root.reset-armed = false; }
         confirmed => { root.reset-armed = false; root.reset-clicked(); }
+    }
+    if root.reset-defaults-armed : M3Dialog {
+        width: root.width;
+        height: root.height;
+        heading: @tr("Reset to defaults?");
+        detail: @tr("Sticks, triggers, vibration and button remapping of this profile return to firmware defaults. Press Save to keep them.");
+        confirm-label: @tr("Reset");
+        icon: Icon.restore;
+        ready: root.ready;
+        cancelled => { root.reset-defaults-armed = false; }
+        confirmed => { root.reset-defaults-armed = false; root.unsaved = true; root.tuning-reset(); }
     }
     if root.sdp-armed : M3Dialog {
         width: root.width;

@@ -12,6 +12,8 @@ export component M3Button inherits M3Control {
     in property <ButtonVariant> variant: ButtonVariant.filled;
     in property <ButtonShape> shape: ButtonShape.standard;
     in property <length> control-height: 48px;
+    // Share the row equally with sibling buttons.
+    in property <bool> fill: false;
     private property <length> round: root.control-height / 2;
     private property <length> pressed-radius: root.control-height < 52px ? M3Shape.radius-md : M3Shape.radius-lg;
     private property <length> leading-radius: root.is-pressed || root.shape == ButtonShape.trailing ? root.pressed-radius : root.round;
@@ -20,9 +22,9 @@ export component M3Button inherits M3Control {
 
     accessible-label: root.label;
     min-height: root.control-height;
-    min-width: root.horizontal-stretch > 0 ? 40px : caption.preferred-width + root.icon-slot + 32px;
+    min-width: root.fill ? 40px : caption.preferred-width + root.icon-slot + 32px;
     // Buttons sharing a row (horizontal-stretch > 0) get identical widths.
-    preferred-width: root.horizontal-stretch > 0 ? 0px : self.min-width;
+    preferred-width: root.fill ? 0px : self.min-width;
     border-top-left-radius: root.leading-radius;
     border-bottom-left-radius: root.leading-radius;
     border-top-right-radius: root.trailing-radius;

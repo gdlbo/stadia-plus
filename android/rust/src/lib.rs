@@ -354,6 +354,20 @@ pub extern "system" fn Java_dev_stadia_hidconfig_MainActivity_setSystemAccents(
     ACCENTS_DIRTY.store(true, Ordering::Relaxed);
 }
 
+/// Called from `MainActivity` with the saved theme, accent source and language.
+#[no_mangle]
+pub extern "system" fn Java_dev_stadia_hidconfig_MainActivity_setSavedPrefs(
+    _env: jni::JNIEnv,
+    _class: jni::objects::JClass,
+    theme: jni::sys::jint,
+    accent: jni::sys::jint,
+    language: jni::sys::jint,
+) {
+    SAVED_THEME.store(theme, Ordering::Relaxed);
+    SAVED_ACCENT.store(accent, Ordering::Relaxed);
+    SAVED_LANG.store(language, Ordering::Relaxed);
+}
+
 /// Called from `MainActivity` with the address of the bonded Stadia controller.
 #[no_mangle]
 pub extern "system" fn Java_dev_stadia_hidconfig_MainActivity_setBleAddress(
@@ -420,10 +434,14 @@ impl Ble {
 type Log = Arc<Mutex<Vec<SharedString>>>;
 
 fn push_log(ui: &AppWindow, log: &Log, text: impl Into<SharedString>) {
-    let text = text.into();
+    let text: SharedString = text.into();
     eprintln!("ui-log: {}", text.as_str());
+    let stamped: SharedString = match main_static("timestamp", "()Ljava/lang/String;", &[]) {
+        Some(now) => format!("{now}  {text}").into(),
+        None => text,
+    };
     let mut guard = log.lock().unwrap();
-    guard.insert(0, text);
+    guard.insert(0, stamped);
     if guard.len() > 400 {
         guard.truncate(400);
     }
@@ -443,6 +461,7 @@ enum BleOutcome {
     Diagnostics(String),
     Tuning(String, Option<[u8; 25]>),
     Log(String),
+    Reverted([u8; 25]),
 }
 
 fn tuning_summary(profile: i32, bytes: [u8; 25]) -> String {
@@ -526,6 +545,110 @@ static BATTERY_PERCENT: std::sync::atomic::AtomicI32 = std::sync::atomic::Atomic
 static BATTERY_CHARGING: AtomicBool = AtomicBool::new(false);
 /// Whether Android is in night mode, pushed by `MainActivity`.
 static SYSTEM_DARK: AtomicBool = AtomicBool::new(true);
+/// Saved UI preferences pushed by Java before the UI starts (language -1 = follow the system).
+static SAVED_THEME: std::sync::atomic::AtomicI32 = std::sync::atomic::AtomicI32::new(0);
+static SAVED_ACCENT: std::sync::atomic::AtomicI32 = std::sync::atomic::AtomicI32::new(0);
+static LAST_THEME: std::sync::atomic::AtomicI32 = std::sync::atomic::AtomicI32::new(0);
+static LAST_ACCENT: std::sync::atomic::AtomicI32 = std::sync::atomic::AtomicI32::new(0);
+static SAVED_LANG: std::sync::atomic::AtomicI32 = std::sync::atomic::AtomicI32::new(-1);
+/// Tuning of the current profile as last read from, or saved to, the controller.
+static SAVED_TUNING: Mutex<Option<[u8; 25]>> = Mutex::new(None);
+
+/// Calls a no-argument-or-string static `MainActivity` method; errors are swallowed.
+fn main_static(name: &str, sig: &str, args: &[jni::objects::JValue]) -> Option<String> {
+    let ctx = ndk_context::android_context();
+    let vm = unsafe { jni::JavaVM::from_raw(ctx.vm().cast()) }.ok()?;
+    let env = vm.attach_current_thread().ok()?;
+    let class = match env.find_class("dev/stadia/hidconfig/MainActivity") {
+        Ok(c) => c,
+        Err(_) => {
+            let _ = env.exception_clear();
+            return None;
+        }
+    };
+    let res = match env.call_static_method(class, name, sig, args) {
+        Ok(r) => r,
+        Err(_) => {
+            let _ = env.exception_clear();
+            return None;
+        }
+    };
+    let obj = res.l().ok()?;
+    if obj.is_null() {
+        return None;
+    }
+    env.get_string(jni::objects::JString::from(obj)).ok().map(Into::into)
+}
+
+fn save_pref(key: &str, value: i32) {
+    let ctx = ndk_context::android_context();
+    let Ok(vm) = (unsafe { jni::JavaVM::from_raw(ctx.vm().cast()) }) else { return };
+    let Ok(env) = vm.attach_current_thread() else { return };
+    let Ok(class) = env.find_class("dev/stadia/hidconfig/MainActivity") else {
+        let _ = env.exception_clear();
+        return;
+    };
+    let Ok(jkey) = env.new_string(key) else { return };
+    if env
+        .call_static_method(
+            class,
+            "savePref",
+            "(Ljava/lang/String;I)V",
+            &[jni::objects::JValue::Object(jni::objects::JObject::from(jkey)), jni::objects::JValue::Int(value)],
+        )
+        .is_err()
+    {
+        let _ = env.exception_clear();
+    }
+}
+
+fn copy_text(text: &str) {
+    let ctx = ndk_context::android_context();
+    let Ok(vm) = (unsafe { jni::JavaVM::from_raw(ctx.vm().cast()) }) else { return };
+    let Ok(env) = vm.attach_current_thread() else { return };
+    let Ok(class) = env.find_class("dev/stadia/hidconfig/MainActivity") else {
+        let _ = env.exception_clear();
+        return;
+    };
+    let Ok(jtext) = env.new_string(text) else { return };
+    if env
+        .call_static_method(
+            class,
+            "copyText",
+            "(Ljava/lang/String;)V",
+            &[jni::objects::JValue::Object(jni::objects::JObject::from(jtext))],
+        )
+        .is_err()
+    {
+        let _ = env.exception_clear();
+    }
+}
+
+fn capitalize(s: &str) -> String {
+    let mut chars = s.chars();
+    match chars.next() {
+        Some(first) => first.to_uppercase().collect::<String>() + chars.as_str(),
+        None => String::new(),
+    }
+}
+
+fn toast(ui: &AppWindow, text: &str, error: bool) {
+    ui.invoke_show_toast(capitalize(text).into(), error);
+}
+
+fn tuning_from_ui(ui: &AppWindow) -> Option<[u8; 25]> {
+    use slint::Model;
+    let model = ui.get_tuning_values();
+    if model.row_count() != 25 {
+        return None;
+    }
+    let mut out = [0u8; 25];
+    for (i, slot) in out.iter_mut().enumerate() {
+        *slot = model.row_data(i)?.clamp(0, 255) as u8;
+    }
+    Some(out)
+}
+
 /// Material You accent palette (12 ARGB colours) and a flag set when it changes.
 static SYSTEM_ACCENTS: Mutex<Vec<u32>> = Mutex::new(Vec::new());
 static ACCENTS_DIRTY: AtomicBool = AtomicBool::new(false);
@@ -881,6 +1004,8 @@ where
                     ui.set_tuning_values(ModelRc::new(VecModel::from(tuning.map(|values| values.into_iter().map(i32::from).collect::<Vec<_>>()).unwrap_or_default())));
                     ui.set_diagnostics_text(diagnostics.into());
                     sync_battery(&ui);
+                    *SAVED_TUNING.lock().unwrap() = tuning_from_ui(&ui);
+                    toast(&ui, &tf("connected ({})", &[&transport]), false);
                 }
                 Ok(BleOutcome::Profile(idx, msg, tuning, tuning_text, diagnostics)) => {
                     ui.set_current_profile(idx);
@@ -888,6 +1013,8 @@ where
                     ui.set_tuning_values(ModelRc::new(VecModel::from(tuning.map(|values| values.into_iter().map(i32::from).collect::<Vec<_>>()).unwrap_or_default())));
                     ui.set_diagnostics_text(diagnostics.into());
                     sync_battery(&ui);
+                    *SAVED_TUNING.lock().unwrap() = tuning_from_ui(&ui);
+                    toast(&ui, &msg, false);
                     push_log(&ui, &log, msg);
                 }
                 Ok(BleOutcome::Diagnostics(text)) => {
@@ -900,13 +1027,24 @@ where
                         ui.set_tuning_values(ModelRc::new(VecModel::from(values.into_iter().map(i32::from).collect::<Vec<_>>())));
                     }
                 }
-                Ok(BleOutcome::Log(msg)) => push_log(&ui, &log, msg),
+                Ok(BleOutcome::Log(msg)) => {
+                    toast(&ui, &msg, false);
+                    push_log(&ui, &log, msg);
+                }
+                Ok(BleOutcome::Reverted(values)) => {
+                    ui.set_tuning_values(ModelRc::new(VecModel::from(values.into_iter().map(i32::from).collect::<Vec<_>>())));
+                    ui.set_unsaved(false);
+                    let msg = t("Changes undone");
+                    toast(&ui, &msg, false);
+                    push_log(&ui, &log, msg);
+                }
                 Err(e) => {
                     ui.set_connected(false);
                     ui.set_transport("".into());
                     BATTERY_PERCENT.store(-1, Ordering::Relaxed);
                     sync_battery(&ui);
                     ui.set_status_text(t("Not connected").into());
+                    toast(&ui, &e, true);
                     push_log(&ui, &log, tf("error: {}", &[&e]));
                 }
             }
@@ -937,6 +1075,11 @@ fn android_main(app: slint::android::AndroidApp) {
     // Start in the system language (Russian or English) and let the header
     // toggle override it. Bundled translations are selected by language code.
     i18n::set_language(&SYSTEM_LANGUAGE.lock().unwrap());
+    match SAVED_LANG.load(Ordering::Relaxed) {
+        0 => i18n::set_language("en"),
+        1 => i18n::set_language("ru"),
+        _ => {}
+    }
 
     let ui = AppWindow::new().expect("ui");
     // Slint requires a component to exist before a bundled language is selected.
@@ -945,11 +1088,14 @@ fn android_main(app: slint::android::AndroidApp) {
     ui.set_app_version(env!("CARGO_PKG_VERSION").into());
     ui.global::<M3Theme>().set_system_dark(SYSTEM_DARK.load(Ordering::Relaxed));
     ui.global::<M3Haptics>().on_perform(perform_haptic);
+    ui.global::<M3Theme>().set_mode(SAVED_THEME.load(Ordering::Relaxed).clamp(0, 2));
+    ui.global::<M3Theme>().set_use_system_colors(SAVED_ACCENT.load(Ordering::Relaxed) == 1);
     ui.on_open_github(|| open_url("https://github.com/gdlbo/stadia-plus"));
     ui.on_language_chosen({
         let weak = ui.as_weak();
         move |index: i32| {
             i18n::set_language(if index == 1 { "ru" } else { "en" });
+            save_pref("lang", if index == 1 { 1 } else { 0 });
             let _ = slint::select_bundled_translation(i18n::language());
             let Some(ui) = weak.upgrade() else { return };
             ui.set_language_index(i18n::language_index());
@@ -973,6 +1119,15 @@ fn android_main(app: slint::android::AndroidApp) {
                 .map(|argb| slint::Color::from_argb_encoded(*argb))
                 .collect();
             ui.global::<M3Theme>().set_system_accents(ModelRc::new(VecModel::from(colors)));
+        }
+        // Persist theme and accent choices whenever they change.
+        let mode = ui.global::<M3Theme>().get_mode();
+        if LAST_THEME.swap(mode, Ordering::Relaxed) != mode {
+            save_pref("theme", mode);
+        }
+        let accent = ui.global::<M3Theme>().get_use_system_colors() as i32;
+        if LAST_ACCENT.swap(accent, Ordering::Relaxed) != accent {
+            save_pref("accent", accent);
         }
         let dark = SYSTEM_DARK.load(Ordering::Relaxed);
         if ui.global::<M3Theme>().get_system_dark() != dark {
@@ -1060,11 +1215,20 @@ fn android_main(app: slint::android::AndroidApp) {
         let log = log.clone();
         move || {
             let Some(ui) = weak.upgrade() else { return };
-            if usb_is_open() {
-                spawn_ble(&ui, &log, || usb_action(OP_SAVE, "save: OK"));
-            } else {
-                spawn_ble(&ui, &log, || ble_action(OP_SAVE, "save: OK"));
-            }
+            // After a successful save the current values become the undo baseline.
+            let snapshot = tuning_from_ui(&ui);
+            let use_usb = usb_is_open();
+            spawn_ble(&ui, &log, move || {
+                let result = if use_usb {
+                    usb_action(OP_SAVE, "save: OK")
+                } else {
+                    ble_action(OP_SAVE, "save: OK")
+                };
+                if result.is_ok() {
+                    *SAVED_TUNING.lock().unwrap() = snapshot;
+                }
+                result
+            });
         }
     });
     ui.on_diagnostics_clicked({
@@ -1157,6 +1321,40 @@ fn android_main(app: slint::android::AndroidApp) {
                     &[&tuning_summary(profile, confirmed)],
                 ), Some(confirmed)))
             });
+        }
+    });
+    ui.on_tuning_revert({
+        let weak = ui.as_weak();
+        let log = log.clone();
+        move || {
+            let Some(ui) = weak.upgrade() else { return };
+            let profile = ui.get_current_profile();
+            if !(0..5).contains(&profile) { return; }
+            let Some(saved) = *SAVED_TUNING.lock().unwrap() else { return };
+            let current = tuning_from_ui(&ui);
+            spawn_ble(&ui, &log, move || {
+                let mut command = |op, payload: &[u8]| if usb_is_open() { usb_cmd(op, payload) } else { ble_open()?.cmd(op, payload) };
+                // The firmware has no "reload from flash" operation, so write back
+                // every value that differs from the last read or saved state.
+                let mut record = saved;
+                for key in 0..25usize {
+                    if current.map_or(true, |c| c[key] != saved[key]) {
+                        record = set_profile_tuning(&mut command, profile as u8, key as u8, saved[key])?;
+                    }
+                }
+                Ok(BleOutcome::Reverted(record))
+            });
+        }
+    });
+    ui.on_copy_log({
+        let log = log.clone();
+        let weak = ui.as_weak();
+        move || {
+            let lines: Vec<String> = log.lock().unwrap().iter().rev().map(|l| l.to_string()).collect();
+            copy_text(&lines.join("\n"));
+            if let Some(ui) = weak.upgrade() {
+                toast(&ui, &t("Log copied"), false);
+            }
         }
     });
     ui.on_tuning_reset({

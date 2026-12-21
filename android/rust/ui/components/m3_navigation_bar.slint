@@ -2,7 +2,7 @@ import { M3Theme, M3Haptics, M3Shape, M3Type, M3Motion } from "../theme.slint";
 import { M3Control } from "m3_control.slint";
 import { Icon, M3Icon } from "m3_icon.slint";
 
-component M3NavItem inherits M3Control {
+export component M3NavItem inherits M3Control {
     in property <string> label;
     in property <Icon> icon;
     in property <bool> selected;
@@ -64,6 +64,39 @@ export component M3NavigationBar inherits Rectangle {
             { label: @tr("Tuning"), icon: Icon.tune },
             { label: @tr("Test"), icon: Icon.sticks },
         ] : M3NavItem {
+            label: item.label;
+            icon: item.icon;
+            selected: i == root.selected;
+            clicked => {
+                if (i != root.selected) { M3Haptics.perform(0); }
+                root.selected = i;
+                root.chosen(i);
+            }
+        }
+    }
+}
+
+// Navigation rail for wide screens (tablets, landscape): the same destinations, stacked.
+export component M3NavigationRail inherits Rectangle {
+    in-out property <int> selected: 0;
+    in property <length> top-inset: 0px;
+    callback chosen(int);
+
+    width: 80px;
+    background: M3Theme.surface-container;
+    accessible-role: tab-list;
+    accessible-label: @tr("Sections");
+
+    VerticalLayout {
+        padding-top: root.top-inset + 16px;
+        spacing: 12px;
+        alignment: start;
+        for item[i] in [
+            { label: @tr("Controller"), icon: Icon.gamepad },
+            { label: @tr("Tuning"), icon: Icon.tune },
+            { label: @tr("Test"), icon: Icon.sticks },
+        ] : M3NavItem {
+            height: 64px;
             label: item.label;
             icon: item.icon;
             selected: i == root.selected;

@@ -463,3 +463,24 @@ msgstr ""
 
 msgid "configuration HID interface not found"
 msgstr ""
+
+msgid "Undo"
+msgstr ""
+
+msgid "Log"
+msgstr ""
+
+msgid "Copy"
+msgstr ""
+
+msgid "Reset to defaults?"
+msgstr ""
+
+msgid "Sticks, triggers, vibration and button remapping of this profile return to firmware defaults. Press Save to keep them."
+msgstr ""
+
+msgid "Changes undone"
+msgstr ""
+
+msgid "Log copied"
+msgstr ""

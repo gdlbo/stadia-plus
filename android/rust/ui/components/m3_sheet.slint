@@ -22,8 +22,8 @@ export component M3Sheet inherits Rectangle {
     }
 
     panel := Rectangle {
-        x: 0px;
-        width: root.width;
+        width: min(root.width, 640px);
+        x: (root.width - self.width) / 2;
         height: min(panel-content.preferred-height, root.height * 0.9);
         y: root.open ? root.height - self.height : root.height;
         background: M3Theme.surface-container;

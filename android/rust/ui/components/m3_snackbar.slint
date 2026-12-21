@@ -2,19 +2,25 @@ import { M3Theme, M3Shape, M3Motion, M3Type } from "../theme.slint";
 import { Icon, M3Icon } from "m3_icon.slint";
 
 // Transient message: hides on its own after a few seconds, or on tap/swipe.
+// Errors use the error container, stay a little longer and offer an action.
 export component M3Snackbar inherits Rectangle {
+    in property <string> action-label;
     out property <bool> showing;
+    callback action();
     private property <string> message;
+    private property <bool> error;
     private property <length> drag;
     accessible-role: region;
     accessible-label: root.message;
     accessible-live-region: polite;
 
-    public function show-message(value: string) {
+    public function show-message(value: string, is-error: bool) {
         expiry.running = false;
         root.drag = 0px;
         root.message = value;
+        root.error = is-error;
         root.showing = true;
+        expiry.interval = is-error ? 5000ms : 2800ms;
         expiry.running = true;
     }
 
@@ -22,8 +28,9 @@ export component M3Snackbar inherits Rectangle {
     visible: root.opacity > 0.01;
     opacity: root.showing ? max(0, 1 - abs(root.drag) / 160px) : 0;
     border-radius: M3Shape.radius-lg;
-    background: M3Theme.inverse-surface;
+    background: root.error ? M3Theme.error-container : M3Theme.inverse-surface;
     animate opacity { duration: M3Motion.effects; easing: M3Motion.standard-ease; }
+    animate background { duration: M3Motion.effects; easing: M3Motion.standard-ease; }
 
     expiry := Timer {
         interval: 2800ms;
@@ -31,32 +38,6 @@ export component M3Snackbar inherits Rectangle {
         triggered => {
             self.running = false;
             root.showing = false;
-        }
-    }
-
-    content := HorizontalLayout {
-        x: root.drag;
-        padding-left: 16px;
-        padding-right: 16px;
-        padding-top: 12px;
-        padding-bottom: 12px;
-        spacing: 12px;
-        VerticalLayout {
-            alignment: center;
-            M3Icon {
-                width: 20px;
-                height: 20px;
-                icon: Icon.info;
-                ink: M3Theme.inverse-on-surface;
-            }
-        }
-        label := Text {
-            horizontal-stretch: 1;
-            text: root.message;
-            color: M3Theme.inverse-on-surface;
-            font-size: M3Type.body-medium;
-            vertical-alignment: center;
-            wrap: word-wrap;
         }
     }
 
@@ -75,5 +56,51 @@ export component M3Snackbar inherits Rectangle {
             }
         }
         moved => { root.drag = self.mouse-x - self.start; }
+    }
+
+    content := HorizontalLayout {
+        x: root.drag;
+        padding-left: 16px;
+        padding-right: 8px;
+        padding-top: 12px;
+        padding-bottom: 12px;
+        spacing: 12px;
+        VerticalLayout {
+            alignment: center;
+            M3Icon {
+                width: 20px;
+                height: 20px;
+                icon: root.error ? Icon.warning : Icon.info;
+                ink: root.error ? M3Theme.on-error-container : M3Theme.inverse-on-surface;
+            }
+        }
+        Text {
+            horizontal-stretch: 1;
+            text: root.message;
+            color: root.error ? M3Theme.on-error-container : M3Theme.inverse-on-surface;
+            font-size: M3Type.body-medium;
+            vertical-alignment: center;
+            wrap: word-wrap;
+        }
+        if root.error && root.action-label != "" : VerticalLayout {
+            alignment: center;
+            Rectangle {
+                height: 36px;
+                width: action-text.preferred-width + 24px;
+                border-radius: 18px;
+                background: action-touch.has-hover ? M3Theme.on-error-container.with-alpha(0.12) : transparent;
+                action-text := Text {
+                    text: root.action-label;
+                    color: M3Theme.on-error-container;
+                    font-size: M3Type.label-large;
+                    font-weight: 700;
+                    horizontal-alignment: center;
+                    vertical-alignment: center;
+                }
+                action-touch := TouchArea {
+                    clicked => { expiry.running = false; root.showing = false; root.action(); }
+                }
+            }
+        }
     }
 }
