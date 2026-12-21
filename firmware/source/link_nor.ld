@@ -60,6 +60,10 @@ SECTIONS
         *(.audio_buffers*)
     } > AUDIO
 
+    /* The image runs freestanding without unwind tables. Leaving orphan
+     * .ARM.exidx sections after the fixed IVT extends the binary past 1 MiB. */
+    /DISCARD/ : { *(.ARM.exidx*) *(.ARM.extab*) }
+
     /* The IVT is an XIP object. Do not let the location counter inherit the
      * separate AUDIO/DTCM address space when calculating its VMA. */
     /* Bruce's application IVT is trailing at slot+0xff000. The bootloader
@@ -69,7 +73,10 @@ SECTIONS
     {
         KEEP(*(.ivt))
         KEEP(*(.boot_data))
-        . = ALIGN(0x1000);
+        /* Keep the section end at the 1 MiB payload boundary. ALIGN() here
+         * rounds the section-relative offset and can append an extra page
+         * after the 8-byte IVT/boot-data pair. */
+        . = 0x1000;
     } > XIP
 
     /* Bruce reserves the top 4 KiB of its 384 KiB DTCM image for MSP. */

@@ -455,6 +455,16 @@ static void ble_poll(void) {
 #endif
     if(g_ble.smp>BLE_SMP_IDLE&&g_ble.smp<BLE_SMP_BONDED&&
        (uint32_t)(ble_clock()-g_ble.pairing_at)>30000000u)ble_pair_fail(8);
+    /* Ask the central for a short connection interval once input reports are
+     * enabled: hosts otherwise often keep 30-50 ms, which caps the input rate.
+     * 7.5-11.25 ms, slave latency 4 (idle events may be skipped to save
+     * battery), 2 s supervision timeout. A refusal is harmless. */
+    static uint8_t param_requested,param_id;
+    if(!g_ble.connected)param_requested=0;
+    else if(!param_requested&&g_ble.encrypted&&g_ble.cccd_input==1){
+        uint8_t s[12]={0x12,(uint8_t)(++param_id?param_id:++param_id),8,0, 6,0, 9,0, 4,0, 200,0};
+        ble_send(5,s,12);param_requested=1;
+    }
 }
 static void ble_adv_data(uint8_t adv[32]) {
     const uint8_t data[]={2,1,6,3,3,0x12,0x18,3,0x19,0xc4,3,

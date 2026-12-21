@@ -1,0 +1,67 @@
+import { M3Theme, M3Type, M3Motion } from "../theme.slint";
+import { M3Control } from "m3_control.slint";
+
+// Settings row with an M3 switch on the trailing edge: the whole row toggles.
+export component M3Switch inherits M3Control {
+    in property <string> label;
+    in property <string> description;
+    in property <bool> checked;
+    callback toggled(bool);
+
+    accessible-role: switch;
+    accessible-label: root.label;
+    accessible-description: root.description;
+    accessible-checkable: true;
+    accessible-checked: root.checked;
+    border-radius: 12px;
+    hover-layer: M3Theme.surface-container;
+    min-height: max(44px, text.preferred-height + 12px);
+    clicked => { root.toggled(!root.checked); }
+
+    HorizontalLayout {
+        padding-left: 4px;
+        padding-right: 4px;
+        spacing: 16px;
+        text := VerticalLayout {
+            alignment: center;
+            spacing: 2px;
+            horizontal-stretch: 1;
+            Text {
+                text: root.label;
+                color: root.enabled ? M3Theme.on-surface : M3Theme.disabled-label;
+                font-size: M3Type.body-medium;
+                wrap: word-wrap;
+            }
+            if root.description != "" : Text {
+                text: root.description;
+                color: M3Theme.on-surface-variant;
+                font-size: 11px;
+                wrap: word-wrap;
+            }
+        }
+        VerticalLayout {
+            alignment: center;
+            track := Rectangle {
+                width: 44px;
+                height: 26px;
+                border-radius: 13px;
+                background: !root.enabled ? M3Theme.disabled-container :
+                    root.checked ? M3Theme.primary : M3Theme.surface-container-highest;
+                border-width: root.checked ? 0px : 2px;
+                border-color: root.enabled ? M3Theme.outline : M3Theme.disabled-label;
+                animate background { duration: M3Motion.standard; easing: ease-out; }
+                Rectangle {
+                    property <length> size: root.checked ? 20px : (root.is-pressed ? 22px : 12px);
+                    width: self.size;
+                    height: self.size;
+                    border-radius: self.size / 2;
+                    x: root.checked ? parent.width - self.width - 3px : (parent.height - self.height) / 2;
+                    y: (parent.height - self.height) / 2;
+                    background: !root.enabled ? M3Theme.disabled-label :
+                        root.checked ? M3Theme.on-primary : M3Theme.outline;
+                    animate x, width, height { duration: M3Motion.spatial-fast; easing: M3Motion.spring; }
+                }
+            }
+        }
+    }
+}

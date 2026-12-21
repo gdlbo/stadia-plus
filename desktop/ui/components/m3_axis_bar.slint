@@ -1,3 +1,4 @@
+import { SmoothAxis } from "../../../shared/ui/motion.slint";
 import { M3Theme, M3Shape, M3Motion, M3Label, M3Code } from "../theme.slint";
 
 export component M3AxisBar inherits Rectangle {
@@ -6,6 +7,9 @@ export component M3AxisBar inherits Rectangle {
     in property <bool> bipolar: true;
     in property <bool> live: true;
     private property <float> reading: root.live ? clamp(root.value, root.bipolar ? -1 : 0, 1) : 0;
+    // The bar glides to each sample; the percentage text stays exact.
+    motion := SmoothAxis { target: root.reading; }
+    private property <float> shown: motion.value;
 
     height: 20px;
     HorizontalLayout {
@@ -32,8 +36,8 @@ export component M3AxisBar inherits Rectangle {
                 visible: root.bipolar;
             }
             Rectangle {
-                x: root.bipolar ? (0.5 + min(root.reading, 0) / 2) * parent.width : 0px;
-                width: abs(root.reading) * parent.width / (root.bipolar ? 2 : 1);
+                x: root.bipolar ? (0.5 + min(root.shown, 0) / 2) * parent.width : 0px;
+                width: abs(root.shown) * parent.width / (root.bipolar ? 2 : 1);
                 height: 8px;
                 border-radius: M3Shape.radius-xs;
                 background: M3Theme.primary;

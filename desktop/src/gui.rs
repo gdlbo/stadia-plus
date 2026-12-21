@@ -10,11 +10,14 @@ use std::time::{Duration, Instant};
 #[cfg(not(windows))]
 use std::time::{SystemTime, UNIX_EPOCH};
 
-use slint::{ModelRc, SharedString, VecModel};
+use slint::{Model, ModelRc, SharedString, VecModel};
 
 use crate::gamepad::{self, DeviceInfo, PadState};
 use crate::i18n::{self, t, tf};
-use crate::protocol::{parse_tuning, profile_details, DEFAULT_TUNING, PROFILES, TUNING_LEN};
+use crate::protocol::{
+    export_record, import_record, profile_details, record_valid, DEFAULT_RECORD, PROFILES,
+    RECORD_LEN, TUNING_LEN,
+};
 use crate::tools_data::{self, CatalogEntry, Diagnostics, Verification};
 use device_tools::Request;
 
@@ -35,7 +38,7 @@ fn strings(values: impl IntoIterator<Item = String>) -> ModelRc<SharedString> {
     ))
 }
 
-fn tuning_model(tuning: Option<&[u8; TUNING_LEN]>) -> ModelRc<i32> {
+fn tuning_model(tuning: Option<&[u8]>) -> ModelRc<i32> {
     let rows = tuning
         .into_iter()
         .flatten()
@@ -101,6 +104,14 @@ fn push_log(ui: &AppWindow, log: &Log, text: impl Into<SharedString>) {
     }
     let snapshot = guard.clone();
     drop(guard);
+    // Lines are stored newest first; the clipboard text reads oldest first.
+    let text = snapshot
+        .iter()
+        .rev()
+        .map(SharedString::as_str)
+        .collect::<Vec<_>>()
+        .join("\n");
+    ui.set_log_text(text.into());
     ui.set_log_lines(ModelRc::new(VecModel::from(snapshot)));
 }
 
@@ -114,12 +125,52 @@ fn trace_ui(message: impl std::fmt::Display) {
     write_log_line(format!("{} {message}", timestamp()));
 }
 
+/// Per-user data directory: `%LOCALAPPDATA%\StadiaController` on Windows,
+/// `$XDG_DATA_HOME/StadiaController` (default `~/.local/share`) elsewhere.
+fn data_dir() -> PathBuf {
+    let base = if cfg!(windows) {
+        std::env::var_os("LOCALAPPDATA").map(PathBuf::from)
+    } else {
+        std::env::var_os("XDG_DATA_HOME")
+            .filter(|path| !path.is_empty())
+            .map(PathBuf::from)
+            .or_else(|| {
+                std::env::var_os("HOME").map(|home| PathBuf::from(home).join(".local/share"))
+            })
+    };
+    base.unwrap_or_else(std::env::temp_dir).join("StadiaController")
+}
+
+/// Small `key=value` preferences file next to the logs (theme, language).
+fn settings_path() -> PathBuf {
+    data_dir().join("settings.ini")
+}
+
+fn load_setting(key: &str) -> Option<String> {
+    let text = std::fs::read_to_string(settings_path()).ok()?;
+    text.lines().find_map(|line| {
+        let (k, v) = line.split_once('=')?;
+        (k.trim() == key).then(|| v.trim().to_owned())
+    })
+}
+
+fn save_setting(key: &str, value: &str) {
+    let path = settings_path();
+    let mut lines: Vec<String> = std::fs::read_to_string(&path)
+        .unwrap_or_default()
+        .lines()
+        .filter(|line| line.split_once('=').map(|(k, _)| k.trim()) != Some(key))
+        .map(str::to_owned)
+        .collect();
+    lines.push(format!("{key}={value}"));
+    if let Some(parent) = path.parent() {
+        let _ = std::fs::create_dir_all(parent);
+    }
+    let _ = std::fs::write(path, lines.join("\n") + "\n");
+}
+
 fn start_file_logger() -> Option<PathBuf> {
-    let directory = std::env::var_os("LOCALAPPDATA")
-        .map(PathBuf::from)
-        .unwrap_or_else(std::env::temp_dir)
-        .join("StadiaController")
-        .join("logs");
+    let directory = data_dir().join("logs");
     std::fs::create_dir_all(&directory).ok()?;
     let path = directory.join("app.log");
     let mut file = std::fs::OpenOptions::new()
@@ -445,7 +496,7 @@ fn publish_preview(
     ui: &AppWindow,
     pad: &PadState,
     diagnostics: &Diagnostics,
-    tuning: &[u8; TUNING_LEN],
+    tuning: &[u8; RECORD_LEN],
 ) {
     if !pad.connected {
         ui.set_preview_result(
@@ -584,6 +635,13 @@ fn show_info(ui: &AppWindow, i: &crate::protocol::Info, s: &crate::protocol::Set
 
 pub fn run() -> Result<(), slint::PlatformError> {
     i18n::init();
+    // A language picked in the app wins over the system locale, but an
+    // explicit STADIA_LANG still overrides it.
+    if std::env::var_os("STADIA_LANG").is_none() {
+        if let Some(saved) = load_setting("language") {
+            i18n::set_language(&saved);
+        }
+    }
     slint::BackendSelector::new()
         .backend_name("winit".into())
         .renderer_name("skia".into())
@@ -592,6 +650,20 @@ pub fn run() -> Result<(), slint::PlatformError> {
     // Bundled @tr translations follow the same language as the Rust strings.
     let _ = slint::select_bundled_translation(i18n::language());
     ui.set_language_index(i18n::language_index());
+    if !cfg!(windows) {
+        // Consolas is Windows-only; fontconfig resolves the generic family.
+        ui.global::<M3Type>().set_code_family("monospace".into());
+    }
+    let theme_modes = ["auto", "light", "dark"];
+    let saved_mode = load_setting("theme")
+        .and_then(|name| theme_modes.iter().position(|mode| *mode == name))
+        .unwrap_or(0);
+    ui.global::<M3Theme>().invoke_apply_mode(saved_mode as i32);
+    ui.on_theme_toggled(move |mode| {
+        if let Some(name) = theme_modes.get(mode as usize) {
+            save_setting("theme", name);
+        }
+    });
     let log: Log = Arc::new(Mutex::new(Vec::new()));
     let log_path = start_file_logger();
     push_log(&ui, &log, "Renderer · Winit + Skia");
@@ -602,13 +674,13 @@ pub fn run() -> Result<(), slint::PlatformError> {
     // Last checked .bin (valid or not), so its report and flash target can
     // be regenerated in the new language instead of keeping the old text.
     let checked_image: Arc<Mutex<Option<PathBuf>>> = Arc::new(Mutex::new(None));
-    let preview = std::rc::Rc::new(std::cell::Cell::new(DEFAULT_TUNING));
+    let preview = std::rc::Rc::new(std::cell::Cell::new(DEFAULT_RECORD));
     ui.set_profiles(strings(PROFILES.map(str::to_owned)));
     ui.set_profile_details(strings(profile_details()));
     // Set by the language selector; the input timer then republishes the
     // input sources, pad text, benchmark and preview in the new language.
     let language_dirty = Arc::new(AtomicBool::new(false));
-    ui.set_preview_settings(tuning_model(Some(&DEFAULT_TUNING)));
+    ui.set_preview_settings(tuning_model(Some(&DEFAULT_RECORD)));
 
     let request = device_tools::spawn(weak.clone(), log.clone());
     ui.on_language_chosen({
@@ -619,6 +691,7 @@ pub fn run() -> Result<(), slint::PlatformError> {
         let language_dirty = language_dirty.clone();
         move |index| {
             i18n::set_language(if index == 1 { "ru" } else { "en" });
+            save_setting("language", i18n::language());
             let _ = slint::select_bundled_translation(i18n::language());
             if let Some(ui) = weak.upgrade() {
                 ui.set_language_index(i18n::language_index());
@@ -722,15 +795,79 @@ pub fn run() -> Result<(), slint::PlatformError> {
     ui.on_tools_change_setting({
         let request = request.clone();
         move |key, value| {
-            if (0..TUNING_LEN as i32).contains(&key) && (0..=u8::MAX.into()).contains(&value) {
+            if (0..RECORD_LEN as i32).contains(&key) && (0..=u8::MAX.into()).contains(&value) {
                 let _ = request.send(Request::Tune(key as u8, value as u8));
             }
+        }
+    });
+    ui.on_tools_undo_settings({
+        let request = request.clone();
+        move || {
+            let _ = request.send(Request::RevertTuning);
+        }
+    });
+    ui.on_tools_default_settings({
+        let request = request.clone();
+        move || {
+            let _ = request.send(Request::DefaultTuning);
         }
     });
     ui.on_tools_calibrate({
         let request = request.clone();
         move || {
             let _ = request.send(Request::Calibrate);
+        }
+    });
+    ui.on_tools_range_calibration({
+        let request = request.clone();
+        move |step| {
+            if (1..=4).contains(&step) {
+                let _ = request.send(Request::RangeCalibration(step as u8));
+            }
+        }
+    });
+    ui.on_tools_copy_to_profile({
+        let request = request.clone();
+        move |profile| {
+            if (0..PROFILES.len() as i32).contains(&profile) {
+                let _ = request.send(Request::CopyToProfile(profile as u8));
+            }
+        }
+    });
+    ui.on_tools_set_option({
+        let request = request.clone();
+        move |bit, on| {
+            if let Ok(bit) = u8::try_from(bit) {
+                let _ = request.send(Request::SetOption(bit, on));
+            }
+        }
+    });
+    ui.on_tools_reset_buttons({
+        let request = request.clone();
+        move || {
+            for i in 0..17u8 {
+                let _ = request.send(Request::Tune(8 + i, i));
+            }
+        }
+    });
+    ui.on_tools_export_record(|values| {
+        let mut record = DEFAULT_RECORD;
+        let values: Vec<u8> = values.iter().filter_map(|v| u8::try_from(v).ok()).collect();
+        if values.len() == TUNING_LEN {
+            record = crate::protocol::extend_record(&values.as_slice().try_into().unwrap());
+        } else if let Ok(full) = <[u8; RECORD_LEN]>::try_from(values.as_slice()) {
+            record = full;
+        }
+        export_record(&record).into()
+    });
+    ui.on_tools_import_record({
+        let request = request.clone();
+        move |text| match import_record(text.as_str()) {
+            Some(record) => {
+                let _ = request.send(Request::ApplyRecord(record));
+                true
+            }
+            None => false,
         }
     });
     ui.on_tools_rumble({
@@ -751,11 +888,11 @@ pub fn run() -> Result<(), slint::PlatformError> {
             let mut tuning = preview.get();
             if let (Some(slot), Ok(value)) = (tuning.get_mut(key as usize), u8::try_from(value)) {
                 *slot = value;
-                if let Some(validated) = parse_tuning(&tuning) {
-                    preview.set(validated);
+                if record_valid(&tuning) {
+                    preview.set(tuning);
                 }
             }
-            ui.set_preview_settings(tuning_model(Some(&preview.get())));
+            ui.set_preview_settings(tuning_model(Some(&preview.get()[..])));
             let (pad, diagnostics) = {
                 let state = feed.lock().unwrap();
                 (state.pad.clone(), state.diagnostics.clone())
@@ -769,15 +906,15 @@ pub fn run() -> Result<(), slint::PlatformError> {
         let feed = feed.clone();
         move || {
             let Some(ui) = weak.upgrade() else { return };
-            preview.set(DEFAULT_TUNING);
+            preview.set(DEFAULT_RECORD);
             let pad = {
                 let mut state = feed.lock().unwrap();
                 state.diagnostics.reset();
                 state.pad.clone()
             };
-            ui.set_preview_settings(tuning_model(Some(&DEFAULT_TUNING)));
+            ui.set_preview_settings(tuning_model(Some(&DEFAULT_RECORD)));
             ui.set_preview_extent(ModelRc::default());
-            publish_preview(&ui, &pad, &Diagnostics::default(), &DEFAULT_TUNING);
+            publish_preview(&ui, &pad, &Diagnostics::default(), &DEFAULT_RECORD);
         }
     });
     ui.on_tools_input_chosen({
@@ -894,6 +1031,7 @@ pub fn run() -> Result<(), slint::PlatformError> {
         move || {
             let Some(ui) = weak.upgrade() else { return };
             log.lock().unwrap().clear();
+            ui.set_log_text("".into());
             ui.set_log_lines(ModelRc::new(VecModel::from(Vec::<SharedString>::new())));
         }
     });

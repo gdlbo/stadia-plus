@@ -1,6 +1,10 @@
 //! Read-only firmware inventory and local input preview. No controller writes.
 use crate::gamepad::PadState;
+use stadia_core::shaping;
 use crate::i18n::{t, tf};
+use crate::protocol::RECORD_LEN;
+#[cfg(test)]
+use crate::protocol::DEFAULT_RECORD;
 use sha2::{Digest, Sha256};
 use std::{
     collections::VecDeque,
@@ -12,46 +16,18 @@ use std::{
 /// Applies tuning to a copy. Each map byte is the destination index for its
 /// physical source index (A, B, X, Y, LB, RB, LS, RS, Start, Back, Guide,
 /// Up, Down, Left, Right, Capture, Assistant); invalid destinations use identity.
-/// Multiple sources assigned to one destination are ORed. Invalid trigger ranges
-/// fall back to 0..100%; unknown curve values are linear. This is a local
-/// visualization, not a claim about behavior of installed firmware.
-pub fn preview(input: &PadState, tuning: &[u8; 25]) -> PadState {
+/// Multiple sources assigned to one destination are ORed. Sticks and triggers
+/// use the firmware's own shaping (`stadia_core::shaping`), so the preview
+/// matches what the controller sends with the same record.
+pub fn preview(input: &PadState, tuning: &[u8; RECORD_LEN]) -> PadState {
     let mut out = input.clone();
-    let axis = |v: f32| {
-        let v = if v.is_finite() {
-            v.clamp(-1.0, 1.0)
-        } else {
-            0.0
-        };
-        let dead = (tuning[1].min(40) as f32) / 100.0;
-        let n = ((v.abs() - dead) / (1.0 - dead)).clamp(0.0, 1.0);
-        let n = match tuning[2] {
-            1 => n * n,
-            2 => 1.0 - (1.0 - n) * (1.0 - n),
-            _ => n,
-        };
-        n.copysign(v)
-    };
-    out.lx = axis(input.lx);
-    out.ly = axis(input.ly);
-    out.rx = axis(input.rx);
-    out.ry = axis(input.ry);
-    let (min, max) = if tuning[3] < tuning[4] && tuning[4] <= 100 {
-        (tuning[3] as f32 / 100.0, tuning[4] as f32 / 100.0)
-    } else {
-        (0.0, 1.0)
-    };
-    let trigger = |v: f32| {
-        if v.is_finite() {
-            ((v - min) / (max - min)).clamp(0.0, 1.0)
-        } else {
-            0.0
-        }
-    };
-    out.lt = trigger(input.lt);
-    out.rt = trigger(input.rt);
-    out.lt_digital = out.lt > 0.2;
-    out.rt_digital = out.rt > 0.2;
+    let [lx, ly, rx, ry] = shaping::sticks([input.lx, input.ly, input.rx, input.ry], tuning);
+    (out.lx, out.ly, out.rx, out.ry) = (lx, ly, rx, ry);
+    out.lt = shaping::trigger(input.lt, tuning);
+    out.rt = shaping::trigger(input.rt, tuning);
+    // A single frame has no history: judge the press point from rest.
+    out.lt_digital = shaping::trigger_digital(out.lt, false, tuning);
+    out.rt_digital = shaping::trigger_digital(out.rt, false, tuning);
     let src = [
         input.a,
         input.b,
@@ -265,6 +241,8 @@ pub struct FlashImage {
     pub known: Option<&'static str>,
     /// True only for known Google-signed stock images; they do not need HAB/fuse unlock.
     pub official: bool,
+    /// Version and build time stamped into images built by `firmware/tools/build.ps1`.
+    pub build: Option<crate::protocol::BuildStamp>,
 }
 
 impl FlashImage {
@@ -286,7 +264,7 @@ impl FlashImage {
             || t("Custom image: not in the repository catalog"),
             known_text,
         );
-        tf(
+        let mut report = tf(
             "{}\n{} bytes\n{} ({})\nSHA-256: {}",
             &[
                 &label,
@@ -295,7 +273,15 @@ impl FlashImage {
                 &format!("0x{:08x}", self.offset),
                 &self.sha256,
             ],
-        )
+        );
+        if let Some(build) = &self.build {
+            report.push('\n');
+            report.push_str(&tf(
+                "Build {} · {} · {}",
+                &[&build.version, &build.commit, &build.built],
+            ));
+        }
+        report
     }
 }
 
@@ -354,6 +340,7 @@ fn image_from_bytes(bytes: &[u8], filename: String) -> io::Result<FlashImage> {
         slot,
         known,
         official,
+        build: crate::protocol::BuildStamp::from_image(bytes),
     })
 }
 
@@ -519,12 +506,12 @@ pub fn catalog_in(roots: &[PathBuf]) -> Vec<CatalogEntry> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    fn identity() -> [u8; 25] {
-        let mut t = [0; 25];
-        t[4] = 100;
-        for i in 0..17 {
-            t[8 + i] = i as u8;
-        }
+    fn identity() -> [u8; RECORD_LEN] {
+        let mut t = DEFAULT_RECORD;
+        t[0] = 0;
+        t[5] = 0;
+        t[6] = 0;
+        t[7] = 0;
         t
     }
     #[test]
@@ -552,6 +539,8 @@ mod tests {
     fn fast_curve_and_deadzone_bound() {
         let mut t = identity();
         t[2] = 2;
+        // Per-axis shaping: each axis on its own, like the old firmware.
+        t[31] = 1;
         let p = PadState {
             lx: 0.5,
             ly: -0.5,
@@ -560,10 +549,14 @@ mod tests {
         let v = preview(&p, &t);
         assert!((v.lx - 0.75).abs() < 0.0001);
         assert!((v.ly + 0.75).abs() < 0.0001);
-        t[1] = 100;
+        t[1] = 40;
         t[2] = 0;
         let v = preview(&p, &t);
         assert!((v.lx - 1.0 / 6.0).abs() < 0.0001);
+        // Round (default) shaping keeps the diagonal direction.
+        t[31] = 0;
+        let v = preview(&p, &t);
+        assert!((v.lx + v.ly).abs() < 0.0001);
     }
     #[test]
     fn diagnostics_is_bounded_and_resettable() {

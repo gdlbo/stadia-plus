@@ -73,6 +73,15 @@ def main() -> int:
         return 1
     print("NOR IMAGE STATIC CHECKS OK")
     print(f"size={len(data)} bytes slot_base={SLOT_BASE:#x} ivt={ivt_addr:#x}")
+    marker = b"@STADIA-BUILD@"
+    at = data.find(marker)
+    if at < 0:
+        print("build=unstamped (no @STADIA-BUILD@ marker)")
+    else:
+        end = at + len(marker)
+        while end < len(data) and 0x21 <= data[end] <= 0x7E:
+            end += 1
+        print(f"build={data[at + len(marker):end].decode('ascii')}")
     print(f"sha256={__import__('hashlib').sha256(data).hexdigest()}")
     return 0
 

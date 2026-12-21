@@ -330,26 +330,16 @@ msgstr "Input telemetry"
 msgid "Input tester"
 msgstr "Input tester"
 
-msgid "Install failed while waiting for the helper: {}"
-msgstr "Install failed while waiting for the helper: {}"
 
 msgid "Install failed. Reconnect the controller over USB and retry. {}"
 msgstr "Install failed. Reconnect the controller over USB and retry. {}"
 
-msgid "Install failed: Python could not be started ({}). Install Python 3 with pyusb and hidapi."
-msgstr "Install failed: Python could not be started ({}). Install Python 3 with pyusb and hidapi."
 
 msgid "Install failed: USB connection required. Bluetooth cannot be used for flashing."
 msgstr "Install failed: USB connection required. Bluetooth cannot be used for flashing."
 
-msgid "Install failed: Windows flash dependencies are unavailable. {}"
-msgstr "Install failed: Windows flash dependencies are unavailable. {}"
 
-msgid "Install failed: could not start the flash helper: {}"
-msgstr "Install failed: could not start the flash helper: {}"
 
-msgid "Install failed: firmware helper was not found. Build the app inside the repository (firmware/tools/flash_win.py is required)."
-msgstr "Install failed: firmware helper was not found. Build the app inside the repository (firmware/tools/flash_win.py is required)."
 
 msgid "Install failed: {}"
 msgstr "Install failed: {}"
@@ -1010,3 +1000,528 @@ msgstr "{}: {}"
 
 msgid "{}; Bluetooth scan: {}"
 msgstr "{}; Bluetooth scan: {}"
+
+msgid "Stick deadzone"
+msgstr "Stick deadzone"
+
+msgid "Trigger minimum"
+msgstr "Trigger minimum"
+
+msgid "Trigger maximum"
+msgstr "Trigger maximum"
+
+msgid "Rumble strength"
+msgstr "Rumble strength"
+
+msgid "Disconnected idle"
+msgstr "Disconnected idle"
+
+msgid "Connected idle"
+msgstr "Connected idle"
+
+msgid "Save failed"
+msgstr "Save failed"
+
+msgid "Could not connect to the controller"
+msgstr "Could not connect to the controller"
+
+msgid "Firmware build"
+msgstr "Firmware build"
+
+msgid "Built"
+msgstr "Built"
+
+msgid "Build {} · {} · {}"
+msgstr "Build {} · {} · {}"
+
+msgid "Waiting for the controller in update mode…"
+msgstr "Waiting for the controller in update mode…"
+
+msgid "Update mode: unlocked controller (FR Blank)."
+msgstr "Update mode: unlocked controller (FR Blank)."
+
+msgid "Update mode: locked controller, official image · no unlock needed."
+msgstr "Update mode: locked controller, official image · no unlock needed."
+
+msgid "Loading the flashloader…"
+msgstr "Loading the flashloader…"
+
+msgid "Flashloader ready."
+msgstr "Flashloader ready."
+
+msgid "Target {} at {} · {} bytes"
+msgstr "Target {} at {} · {} bytes"
+
+msgid "Detecting the processor…"
+msgstr "Detecting the processor…"
+
+msgid "Detecting the flash chip…"
+msgstr "Detecting the flash chip…"
+
+msgid "Writing the bootloader region…"
+msgstr "Writing the bootloader region…"
+
+msgid "Erased {} of {} bytes"
+msgstr "Erased {} of {} bytes"
+
+msgid "Wrote {} of {} bytes"
+msgstr "Wrote {} of {} bytes"
+
+msgid "Restarting the controller…"
+msgstr "Restarting the controller…"
+
+msgid "The controller did not enter update mode. Keep it connected over USB and retry."
+msgstr "The controller did not enter update mode. Keep it connected over USB and retry."
+
+msgid "Controller is locked (SP/SE Blank). Unsigned or custom firmware needs the one-time, permanent FIELD_RETURN eFuse unlock first."
+msgstr "Controller is locked (SP/SE Blank). Unsigned or custom firmware needs the one-time, permanent FIELD_RETURN eFuse unlock first."
+
+msgid "The flashloader did not appear after loading it."
+msgstr "The flashloader did not appear after loading it."
+
+msgid "Undo changes"
+msgstr "Undo changes"
+
+msgid "Reset to defaults"
+msgstr "Reset to defaults"
+
+msgid "Reset tuning?"
+msgstr "Reset tuning?"
+
+msgid "Reset tuning"
+msgstr "Reset tuning"
+
+msgid "Every tuning value and button mapping returns to its default. Nothing is saved to the controller until you save."
+msgstr "Every tuning value and button mapping returns to its default. Nothing is saved to the controller until you save."
+
+msgid "Nothing to undo"
+msgstr "Nothing to undo"
+
+msgid "Tuning reset to defaults"
+msgstr "Tuning reset to defaults"
+
+msgid "Changes undone"
+msgstr "Changes undone"
+
+msgid "Copy"
+msgstr "Copy"
+
+msgid "Log copied"
+msgstr "Log copied"
+
+msgid "Tuning"
+msgstr "Tuning"
+
+msgid "No settings connection (for example Xbox over USB on Windows)? Change the mode on the controller itself: tap Assistant, then hold it 3 s. See Controller gestures below."
+msgstr "No settings connection (for example Xbox over USB on Windows)? Change the mode on the controller itself: tap Assistant, then hold it 3 s. See Controller gestures below."
+
+msgid "Controller options"
+msgstr "Controller options"
+
+msgid "Low battery warning"
+msgstr "Low battery warning"
+
+msgid "Short vibrations and amber flashes at 15% and 5%."
+msgstr "Short vibrations and amber flashes at 15% and 5%."
+
+msgid "Debug mode"
+msgstr "Debug mode"
+
+msgid "A USB serial console (COM port) with logs is active. Turn off for everyday play."
+msgstr "A USB serial console (COM port) with logs is active. Turn off for everyday play."
+
+msgid "Adds a USB serial console with logs for troubleshooting. The controller reconnects when you switch it."
+msgstr "Adds a USB serial console with logs for troubleshooting. The controller reconnects when you switch it."
+
+msgid "Controller gestures"
+msgstr "Controller gestures"
+
+msgid "In mode selection press:"
+msgstr "In mode selection press:"
+
+msgid "Update mode"
+msgstr "Update mode"
+
+msgid "Deadzone shape"
+msgstr "Deadzone shape"
+
+msgid "Round"
+msgstr "Round"
+
+msgid "Per axis"
+msgstr "Per axis"
+
+msgid "Round keeps diagonals smooth; best for most games."
+msgstr "Round keeps diagonals smooth; best for most games."
+
+msgid "Per axis makes straight lines easier to hold, at the cost of diagonals."
+msgstr "Per axis makes straight lines easier to hold, at the cost of diagonals."
+
+msgid "Left stick deadzone"
+msgstr "Left stick deadzone"
+
+msgid "Right stick deadzone"
+msgstr "Right stick deadzone"
+
+msgid "Left stick curve"
+msgstr "Left stick curve"
+
+msgid "Right stick curve"
+msgstr "Right stick curve"
+
+msgid "Edge zone"
+msgstr "Edge zone"
+
+msgid "Full deflection is reached this much before the physical edge."
+msgstr "Full deflection is reached this much before the physical edge."
+
+msgid "Anti-deadzone"
+msgstr "Anti-deadzone"
+
+msgid "Skips a game's own deadzone so small movements register."
+msgstr "Skips a game's own deadzone so small movements register."
+
+msgid "Invert and swap"
+msgstr "Invert and swap"
+
+msgid "Left X"
+msgstr "Left X"
+
+msgid "Left Y"
+msgstr "Left Y"
+
+msgid "Right X"
+msgstr "Right X"
+
+msgid "Right Y"
+msgstr "Right Y"
+
+msgid "Swap sticks"
+msgstr "Swap sticks"
+
+msgid "Trigger start"
+msgstr "Trigger start"
+
+msgid "Pull ignored before the trigger starts to register."
+msgstr "Pull ignored before the trigger starts to register."
+
+msgid "Trigger full press"
+msgstr "Trigger full press"
+
+msgid "Lower it for a hair trigger: full output before the end of travel."
+msgstr "Lower it for a hair trigger: full output before the end of travel."
+
+msgid "Click point"
+msgstr "Click point"
+
+msgid "Where LT and RT count as pressed for games that read them as buttons."
+msgstr "Where LT and RT count as pressed for games that read them as buttons."
+
+msgid "{} sends"
+msgstr "{} sends"
+
+msgid "Nothing"
+msgstr "Nothing"
+
+msgid "Reset"
+msgstr "Reset"
+
+msgid "Tuning · {}"
+msgstr "Tuning · {}"
+
+msgid "Connect the controller in the Controller tab to change its settings."
+msgstr "Connect the controller in the Controller tab to change its settings."
+
+msgid "This firmware has no tuning. Install the latest firmware from the Firmware tab."
+msgstr "This firmware has no tuning. Install the latest firmware from the Firmware tab."
+
+msgid "Each mode keeps its own settings. Changes apply at once; Save keeps them after power off."
+msgstr "Each mode keeps its own settings. Changes apply at once; Save keeps them after power off."
+
+msgid "Save"
+msgstr "Save"
+
+msgid "Undo"
+msgstr "Undo"
+
+msgid "Defaults"
+msgstr "Defaults"
+
+msgid "Export"
+msgstr "Export"
+
+msgid "Import"
+msgstr "Import"
+
+msgid "Copy these settings to another mode"
+msgstr "Copy these settings to another mode"
+
+msgid "Copy to…"
+msgstr "Copy to…"
+
+msgid "Share this code or keep it as a backup. Import it on any controller to get the same settings."
+msgstr "Share this code or keep it as a backup. Import it on any controller to get the same settings."
+
+msgid "That code is not valid. Paste the whole code, starting with STADIA1-."
+msgstr "That code is not valid. Paste the whole code, starting with STADIA1-."
+
+msgid "Paste a settings code. It replaces this mode's settings except light brightness."
+msgstr "Paste a settings code. It replaces this mode's settings except light brightness."
+
+msgid "Settings code"
+msgstr "Settings code"
+
+msgid "Copy code"
+msgstr "Copy code"
+
+msgid "Settings code copied"
+msgstr "Settings code copied"
+
+msgid "Paste"
+msgstr "Paste"
+
+msgid "Apply"
+msgstr "Apply"
+
+msgid "Per-stick settings, click point, turbo, import and copy need the latest firmware."
+msgstr "Per-stick settings, click point, turbo, import and copy need the latest firmware."
+
+msgid "Sticks"
+msgstr "Sticks"
+
+msgid "Calibration"
+msgstr "Calibration"
+
+msgid "Center: let go of both sticks, then press Center. Range: press Start, roll both sticks around their edges a few times, then Finish. Save to keep the result."
+msgstr "Center: let go of both sticks, then press Center. Range: press Start, roll both sticks around their edges a few times, then Finish. Save to keep the result."
+
+msgid "Center"
+msgstr "Center"
+
+msgid "Range: Start"
+msgstr "Range: Start"
+
+msgid "Finish"
+msgstr "Finish"
+
+msgid "Forget range"
+msgstr "Forget range"
+
+msgid "Recording… the light alternates amber and white"
+msgstr "Recording… the light alternates amber and white"
+
+msgid "Range calibrated"
+msgstr "Range calibrated"
+
+msgid "Factory range"
+msgstr "Factory range"
+
+msgid "Triggers"
+msgstr "Triggers"
+
+msgid "Buttons"
+msgstr "Buttons"
+
+msgid "Names follow the {} mode"
+msgstr "Names follow the {} mode"
+
+msgid "Pick what each Stadia button sends. Two buttons may send the same output. Controller gestures (Assistant, Stadia chords) keep working."
+msgstr "Pick what each Stadia button sends. Two buttons may send the same output. Controller gestures (Assistant, Stadia chords) keep working."
+
+msgid "Swap A / B"
+msgstr "Swap A / B"
+
+msgid "Swap X / Y"
+msgstr "Swap X / Y"
+
+msgid "Reset buttons"
+msgstr "Reset buttons"
+
+msgid "Turbo"
+msgstr "Turbo"
+
+msgid "Held turbo buttons repeat on their own. Chosen by output, so a remapped button keeps its turbo."
+msgstr "Held turbo buttons repeat on their own. Chosen by output, so a remapped button keeps its turbo."
+
+msgid "Turbo speed"
+msgstr "Turbo speed"
+
+msgid " per s"
+msgstr " per s"
+
+msgid "Light, vibration and sleep"
+msgstr "Light, vibration and sleep"
+
+msgid "Light brightness"
+msgstr "Light brightness"
+
+msgid "Shared by all modes. Also Assistant + D-pad up/down on the controller."
+msgstr "Shared by all modes. Also Assistant + D-pad up/down on the controller."
+
+msgid "Vibration strength"
+msgstr "Vibration strength"
+
+msgid "Test left motor"
+msgstr "Test left motor"
+
+msgid "Test right motor"
+msgstr "Test right motor"
+
+msgid "Sleep when not connected"
+msgstr "Sleep when not connected"
+
+msgid "0 never sleeps."
+msgstr "0 never sleeps."
+
+msgid " min"
+msgstr " min"
+
+msgid "Sleep when idle while connected"
+msgstr "Sleep when idle while connected"
+
+msgid "No buttons or sticks touched for this long. 0 never sleeps."
+msgstr "No buttons or sticks touched for this long. 0 never sleeps."
+
+msgid "Menu"
+msgstr "Menu"
+
+msgid "Options"
+msgstr "Options"
+
+msgid "D-pad up"
+msgstr "D-pad up"
+
+msgid "D-pad down"
+msgstr "D-pad down"
+
+msgid "D-pad left"
+msgstr "D-pad left"
+
+msgid "D-pad right"
+msgstr "D-pad right"
+
+msgid "Capture"
+msgstr "Capture"
+
+msgid "L stick"
+msgstr "L stick"
+
+msgid "R stick"
+msgstr "R stick"
+
+msgid "View"
+msgstr "View"
+
+msgid "Share"
+msgstr "Share"
+
+msgid "Cross"
+msgstr "Cross"
+
+msgid "Circle"
+msgstr "Circle"
+
+msgid "Square"
+msgstr "Square"
+
+msgid "Triangle"
+msgstr "Triangle"
+
+msgid "Create"
+msgstr "Create"
+
+msgid "Touchpad"
+msgstr "Touchpad"
+
+msgid "Hold Assistant 1 s"
+msgstr "Hold Assistant 1 s"
+
+msgid "Show the current mode on the light: 1 pulse Stadia Classic or Switch, 2 Xbox or Stadia BLE, 3 DualSense"
+msgstr "Show the current mode on the light: 1 pulse Stadia Classic or Switch, 2 Xbox or Stadia BLE, 3 DualSense"
+
+msgid "Tap Assistant, then hold it 3 s"
+msgstr "Tap Assistant, then hold it 3 s"
+
+msgid "Choose a mode: the light blinks amber, then press a face button (list below). Stadia or Capture cancels; it times out after 15 s"
+msgstr "Choose a mode: the light blinks amber, then press a face button (list below). Stadia or Capture cancels; it times out after 15 s"
+
+msgid "Assistant three times"
+msgstr "Assistant three times"
+
+msgid "Disconnect from the current host (the pairing is kept)"
+msgstr "Disconnect from the current host (the pairing is kept)"
+
+msgid "Stadia + Y"
+msgstr "Stadia + Y"
+
+msgid "Forget the pairing of this mode and pair again"
+msgstr "Forget the pairing of this mode and pair again"
+
+msgid "Assistant + D-pad up / down"
+msgstr "Assistant + D-pad up / down"
+
+msgid "Assistant + Capture + Stadia 1 s"
+msgstr "Assistant + Capture + Stadia 1 s"
+
+msgid "Calibrate stick centers: let go of the sticks. Save in the app to keep it"
+msgstr "Calibrate stick centers: let go of the sticks. Save in the app to keep it"
+
+msgid "Assistant + Options + Menu 5 s"
+msgstr "Assistant + Options + Menu 5 s"
+
+msgid "Power off"
+msgstr "Power off"
+
+msgid "Assistant alone"
+msgstr "Assistant alone"
+
+msgid "Sends Assistant in Stadia modes; in other modes remap it to any button in the app"
+msgstr "Sends Assistant in Stadia modes; in other modes remap it to any button in the app"
+
+msgid "D-pad right + B"
+msgstr "D-pad right + B"
+
+msgid "Hold Options while plugging in USB, then hold Options + Assistant + A + Y about 1 s. The light stays off; the update tool finds the controller."
+msgstr "Hold Options while plugging in USB, then hold Options + Assistant + A + Y about 1 s. The light stays off; the update tool finds the controller."
+
+msgid "Stick range"
+msgstr "Stick range"
+
+msgid "Recording · move both sticks around"
+msgstr "Recording · move both sticks around"
+
+msgid "Calibrated"
+msgstr "Calibrated"
+
+msgid "Update the controller firmware to use this setting"
+msgstr "Update the controller firmware to use this setting"
+
+msgid "These settings are already applied"
+msgstr "These settings are already applied"
+
+msgid "Settings applied · Save to keep them"
+msgstr "Settings applied · Save to keep them"
+
+msgid "Move both sticks around their full circle a few times, then press Finish"
+msgstr "Move both sticks around their full circle a few times, then press Finish"
+
+msgid "Stick range calibrated · Save to keep it"
+msgstr "Stick range calibrated · Save to keep it"
+
+msgid "Stick range calibration removed · Save to keep it"
+msgstr "Stick range calibration removed · Save to keep it"
+
+msgid "Stick range calibration cancelled"
+msgstr "Stick range calibration cancelled"
+
+msgid "Not enough stick movement recorded. Move both sticks to every edge and try again"
+msgstr "Not enough stick movement recorded. Move both sticks to every edge and try again"
+
+msgid "Debug mode on · the controller reconnects with a serial console"
+msgstr "Debug mode on · the controller reconnects with a serial console"
+
+msgid "Debug mode off · the controller reconnects"
+msgstr "Debug mode off · the controller reconnects"
+
+msgid "Copied to {} · Save to keep it"
+msgstr "Copied to {} · Save to keep it"

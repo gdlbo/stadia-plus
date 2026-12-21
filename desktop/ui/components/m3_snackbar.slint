@@ -1,17 +1,29 @@
 import { M3Theme, M3Shape, M3Motion, M3Body } from "../theme.slint";
 import { M3Button, ButtonVariant } from "m3_button.slint";
+import { Icon, M3Icon } from "m3_icon.slint";
 
 export component M3Snackbar inherits Rectangle {
     out property <bool> showing;
     private property <string> message;
+    private property <bool> error;
     accessible-role: region;
     accessible-label: root.message;
     accessible-live-region: polite;
 
     public function show-message(value: string) {
+        root.present(value, false);
+    }
+
+    public function show-error(value: string) {
+        root.present(value, true);
+    }
+
+    function present(value: string, is-error: bool) {
         expiry.running = false;
         root.message = value;
+        root.error = is-error;
         root.showing = true;
+        expiry.interval = is-error ? 7s : 4s;
         expiry.running = true;
     }
 
@@ -20,7 +32,7 @@ export component M3Snackbar inherits Rectangle {
     visible: root.opacity > 0;
     opacity: root.showing ? 1 : 0;
     border-radius: M3Shape.radius-md;
-    background: M3Theme.surface-container-high;
+    background: root.error ? M3Theme.error-container : M3Theme.inverse-surface;
     animate opacity, background { duration: M3Motion.standard; easing: ease-out; }
 
     expiry := Timer {
@@ -38,9 +50,18 @@ export component M3Snackbar inherits Rectangle {
         padding-top: 6px;
         padding-bottom: 6px;
         spacing: 12px;
+        VerticalLayout {
+            alignment: center;
+            M3Icon {
+                width: 18px;
+                height: 18px;
+                icon: root.error ? Icon.warning : Icon.info;
+                ink: root.error ? M3Theme.on-error-container : M3Theme.inverse-on-surface;
+            }
+        }
         M3Body {
             text: root.message;
-            color: M3Theme.on-surface;
+            color: root.error ? M3Theme.on-error-container : M3Theme.inverse-on-surface;
             vertical-alignment: center;
             min-width: 0px;
             wrap: word-wrap;
@@ -50,6 +71,7 @@ export component M3Snackbar inherits Rectangle {
             y: (parent.height - self.height) / 2;
             label: @tr("Dismiss");
             variant: ButtonVariant.text;
+            ink: root.error ? M3Theme.on-error-container : M3Theme.inverse-primary;
             enabled: root.showing;
             clicked => {
                 expiry.running = false;

@@ -12,9 +12,21 @@ static __attribute__((noinline)) void watchdog_model_poll(uint32_t now_us) {
 #include "usb_cdc.h"
 #include "led_control.h"
 #include "assistant_ux.h"
+#include "report_pacer.h"
+#include "battery_alert.h"
+static battery_alert_t g_battery_alert;
+/* Wireless report pacing (see report_pacer.h). */
+#define REPORT_CLASSIC_MIN_US 8000u
+#define REPORT_BLE_MIN_US 7500u
+#define REPORT_SWITCH_US 15000u
+#define REPORT_KEEPALIVE_US 20000u
+static report_pacer_t g_report_pacer;
 #if STADIA_A20
 #include "a20_tuning.h"
 static uint8_t g_a20_cal_request;
+static uint8_t g_a20_led_refresh;           /* calibration state changed: redraw LED */
+static volatile uint8_t g_usb_restart_req;  /* re-enumerate USB (debug mode change) */
+static volatile uint16_t g_usb_restart_wait;
 static uint8_t g_a20_battery_flags;
 static uint8_t g_a20_transaction;
 #endif
@@ -2193,13 +2205,23 @@ typedef struct {
     uint8_t  pad2;
 #if STADIA_A20
     uint32_t tuning_magic;
-    uint8_t tuning[A20_TUNING_SIZE];
+    uint8_t tuning[A20_BASE_SIZE];
     uint32_t tuning_crc;
     a20_centers_record_t centers;
     /* New extension tail. Old records end before this field. */
     uint32_t profile_tuning_magic;
-    uint8_t profile_tuning[PROFILE_COUNT][A20_TUNING_SIZE];
+    uint8_t profile_tuning[PROFILE_COUNT][A20_BASE_SIZE];
     uint32_t profile_tuning_crc;
+    /* Tuning extension (keys 25..), stick range calibration and global
+     * options. Each record has its own magic and CRC; older blobs end before
+     * them and read as erased flash, which falls back to defaults. */
+    uint32_t profile_ext_magic;
+    uint8_t profile_ext[PROFILE_COUNT][A20_EXT_SIZE];
+    uint32_t profile_ext_crc;
+    a20_range_record_t range;
+    uint32_t options_magic;
+    uint8_t options, options_pad[3];
+    uint32_t options_crc;
 #endif
 } nvm_blob_t;
 _Static_assert(sizeof(nvm_blob_t) <= 4096u, "application settings exceed NVM sector");
@@ -2240,8 +2262,8 @@ static void nvm_capture(void) {
     g_nvm.pad2 = 0u;
 #if STADIA_A20
     g_nvm.tuning_magic=0x30325441u;
-    for(unsigned i=0;i<A20_TUNING_SIZE;i++) g_nvm.tuning[i]=g_a20_committed.tuning[i];
-    g_nvm.tuning_crc=nvm_crc32(g_nvm.tuning,A20_TUNING_SIZE);
+    for(unsigned i=0;i<A20_BASE_SIZE;i++) g_nvm.tuning[i]=g_a20_committed.tuning[i];
+    g_nvm.tuning_crc=nvm_crc32(g_nvm.tuning,A20_BASE_SIZE);
     g_nvm.centers.magic=0x314c4143u;
     for(unsigned i=0;i<4;i++) g_nvm.centers.centers[i]=g_a20_committed.centers[i];
     g_nvm.centers.valid=g_a20_committed.centers_valid;
@@ -2249,11 +2271,21 @@ static void nvm_capture(void) {
     g_nvm.centers.crc=nvm_crc32(&g_nvm.centers,(uint32_t)offsetof(a20_centers_record_t,crc));
     g_nvm.profile_tuning_magic=0x31505441u;
     for(unsigned p=0;p<PROFILE_COUNT;p++) {
-        for(unsigned i=0;i<A20_TUNING_SIZE;i++)
+        for(unsigned i=0;i<A20_BASE_SIZE;i++)
             g_nvm.profile_tuning[p][i]=g_a20_committed_profiles[p][i];
         g_nvm.profile_tuning[p][0]=g_a20_committed.tuning[0];
+        for(unsigned i=0;i<A20_EXT_SIZE;i++)
+            g_nvm.profile_ext[p][i]=g_a20_committed_profiles[p][A20_BASE_SIZE+i];
     }
     g_nvm.profile_tuning_crc=nvm_crc32(g_nvm.profile_tuning,sizeof(g_nvm.profile_tuning));
+    g_nvm.profile_ext_magic=0x32505441u;
+    g_nvm.profile_ext_crc=nvm_crc32(g_nvm.profile_ext,sizeof(g_nvm.profile_ext));
+    a20_range_store(&g_nvm.range,&g_stick_range_committed);
+    g_nvm.range.crc=nvm_crc32(&g_nvm.range,(uint32_t)offsetof(a20_range_record_t,crc));
+    g_nvm.options_magic=0x3154504fu;
+    g_nvm.options=g_options;
+    g_nvm.options_pad[0]=g_nvm.options_pad[1]=g_nvm.options_pad[2]=0u;
+    g_nvm.options_crc=nvm_crc32(&g_nvm.options_magic,8u);
 #endif
     g_nvm.crc = nvm_crc32(&g_nvm, (uint32_t)offsetof(nvm_blob_t, crc));
 }
@@ -2264,16 +2296,29 @@ static void nvm_apply(void) {
 #if STADIA_XBOX_BLE
     g_xbox_ble=g_nvm.xbox_ble?1u:0u;
 #endif
-    if(a20_load(g_nvm.tuning_magic,g_nvm.tuning,g_nvm.tuning_crc,nvm_crc32(g_nvm.tuning,A20_TUNING_SIZE))) {
+    if(a20_load(g_nvm.tuning_magic,g_nvm.tuning,g_nvm.tuning_crc,nvm_crc32(g_nvm.tuning,A20_BASE_SIZE))) {
         g_led_level=g_a20_tuning[0];
     }
     int profile_records_ok=g_nvm.profile_tuning_magic==0x31505441u &&
         g_nvm.profile_tuning_crc==nvm_crc32(g_nvm.profile_tuning,sizeof(g_nvm.profile_tuning));
+    int ext_records_ok=profile_records_ok && g_nvm.profile_ext_magic==0x32505441u &&
+        g_nvm.profile_ext_crc==nvm_crc32(g_nvm.profile_ext,sizeof(g_nvm.profile_ext));
     for(unsigned p=0;p<PROFILE_COUNT;p++) {
+        static const uint8_t defaults[A20_TUNING_SIZE]={A20_DEFAULT_VALUES};
+        uint8_t rec[A20_TUNING_SIZE];
         const uint8_t *src=profile_records_ok?g_nvm.profile_tuning[p]:g_a20_tuning;
-        if(a20_valid(src)) for(unsigned i=0;i<A20_TUNING_SIZE;i++) g_a20_profile_tuning[p][i]=src[i];
-        else for(unsigned i=0;i<A20_TUNING_SIZE;i++) g_a20_profile_tuning[p][i]=(const uint8_t[]){A20_DEFAULT_VALUES}[i];
+        for(unsigned i=0;i<A20_BASE_SIZE;i++) rec[i]=src[i];
+        if(ext_records_ok && a20_ext_valid(g_nvm.profile_ext[p]))
+            for(unsigned i=0;i<A20_EXT_SIZE;i++) rec[A20_BASE_SIZE+i]=g_nvm.profile_ext[p][i];
+        else a20_ext_defaults(rec);
+        const uint8_t *use=a20_valid(rec)?rec:defaults;
+        for(unsigned i=0;i<A20_TUNING_SIZE;i++) g_a20_profile_tuning[p][i]=use[i];
     }
+    if(a20_range_load(&g_stick_range_committed,&g_nvm.range,
+                      nvm_crc32(&g_nvm.range,(uint32_t)offsetof(a20_range_record_t,crc))))
+        g_stick_range=g_stick_range_committed;
+    if(g_nvm.options_magic==0x3154504fu && g_nvm.options_crc==nvm_crc32(&g_nvm.options_magic,8u))
+        g_options=g_nvm.options&STADIA_OPTIONS_MASK;
     g_controller_profile=g_nvm.profile<PROFILE_COUNT?g_nvm.profile:0u;
     a20_profile_select(a20_tuning_profile(g_controller_profile,g_xbox_ble));
     g_a20_tuning[0]=g_led_level; /* LED brightness is shared across profiles. */
@@ -2336,6 +2381,11 @@ static int nvm_load(void) {
     return 0;
 }
 
+static int nvm_save(void);
+/* Options are saved on their own, without promoting unsaved tuning edits:
+ * nvm_capture() writes the committed tuning snapshot, not the live one. */
+static int nvm_save_options(void) { return nvm_save(); }
+
 static int nvm_save(void) {
 #if STADIA_NOR && STADIA_NVM_ENABLE
     nvm_capture();
@@ -2357,6 +2407,8 @@ static int nvm_save(void) {
  * committed snapshot, so later automatic saves cannot commit pending edits. */
 static int nvm_save_a20_user(void) {
     a20_snapshot_t previous=g_a20_committed;
+    a20_range_t previous_range=g_stick_range_committed;
+    g_stick_range_committed=g_stick_range;
     uint8_t previous_profiles[PROFILE_COUNT][A20_TUNING_SIZE];
     for(unsigned p=0;p<PROFILE_COUNT;p++)
         for(unsigned i=0;i<A20_TUNING_SIZE;i++) previous_profiles[p][i]=g_a20_committed_profiles[p][i];
@@ -2368,6 +2420,7 @@ static int nvm_save_a20_user(void) {
     int rc=nvm_save();
     if(rc!=0) {
         g_a20_committed=previous;
+        g_stick_range_committed=previous_range;
         for(unsigned p=0;p<PROFILE_COUNT;p++)
             for(unsigned i=0;i<A20_TUNING_SIZE;i++) g_a20_committed_profiles[p][i]=previous_profiles[p][i];
     }
@@ -2414,6 +2467,7 @@ static int a20_has_pending_changes(void) {
         for(unsigned i=0;i<A20_TUNING_SIZE;i++)
             if(g_a20_profile_tuning[p][i]!=g_a20_committed_profiles[p][i]) return 1;
     if(g_led_level!=g_a20_committed.tuning[0]) return 1;
+    if(!a20_range_equal(&g_stick_range,&g_stick_range_committed)) return 1;
     if(!!g_stick_center_calibrated!=!!g_a20_committed.centers_valid) return 1;
     if(g_stick_center_calibrated)
         for(unsigned i=0;i<4;i++)
@@ -2427,6 +2481,20 @@ static int nvm_erase_sector(void) {
     if (!d) return -1;
     return d->erase(0u, (void *)0x60000000u,
                     NVM_SECTOR_ADDR & 0x00FFFFFFu, 0x1000u);
+}
+
+#if STADIA_A16
+static void wired_release(void);
+#endif
+static void usb_reenumerate(void) {
+#if STADIA_A16
+    wired_release();
+#endif
+    g_usb_holdoff = 20000u;
+    usb_cdc_suspend();
+    for (uint32_t i = 0u; i < 60u; ++i) delay_cycles(200000u);
+    usb_cdc_init();
+    g_usb_holdoff = 20000u;
 }
 
 static void hid_cfg_reply(uint8_t op, const uint8_t *payload, uint8_t len,
@@ -2443,7 +2511,7 @@ static void hid_cfg_reply(uint8_t op, const uint8_t *payload, uint8_t len,
     }
     b[0] = HID_CFG_MAGIC;
 #if STADIA_A20
-    if(op==0x05u || (op>=0x20u && op<=0x27u)) b[62]=g_a20_transaction;
+    if(op==0x05u || (op>=0x20u && op<=0x2Bu)) b[62]=g_a20_transaction;
 #endif
     for (uint32_t i = 0u; i < 63u; ++i) x ^= b[i];
     b[63] = x;
@@ -2454,6 +2522,8 @@ static void hid_cfg_reply(uint8_t op, const uint8_t *payload, uint8_t len,
     }
 }
 
+/* Drop off the bus and come back so the host reads the descriptors again
+ * (debug mode adds or removes the CDC console interfaces). */
 static void hid_cfg_poll(void) {
     if (g_ble_bond_dirty || g_bt_link_dirty) {
         g_ble_bond_dirty = 0u;
@@ -2466,6 +2536,10 @@ static void hid_cfg_poll(void) {
     uint8_t c[64], r[59];
     uint8_t op, n, x = 0u;
     if (g_hid_profile_wait) g_hid_profile_wait--;
+    if (g_usb_restart_req) {
+        if (g_usb_restart_wait) g_usb_restart_wait--;
+        else { g_usb_restart_req = 0u; usb_reenumerate(); }
+    }
     if (g_hid_sdp_req) {
         if (g_hid_sdp_wait) g_hid_sdp_wait--;
         else { g_hid_sdp_req = 0u; nvm_diag_enter_sdp(); }
@@ -2491,17 +2565,20 @@ static void hid_cfg_poll(void) {
     switch (op) {
 #if STADIA_A20
     case 0x20u: {
-        static const char id[]=STADIA_BUILD_ID;
+        /* The identifier lives once, after the marker that host tools scan for. */
+        const char *id=stadia_build_stamp+(sizeof(STADIA_BUILD_STAMP_MARKER)-1u);
         if(n!=0u) { hid_cfg_reply(op,0,0u,4u); break; }
-        r[0]=1u; r[1]=31u; r[2]=0u;
-        unsigned len=sizeof(id)-1u; if(len>56u)len=56u;
+        /* Caps: tuning, telemetry, calibration, rumble, per-profile tuning,
+         * extended record (0x28/0x29), range calibration, options (0x2A/0x2B). */
+        r[0]=1u; r[1]=0xFFu; r[2]=0u;
+        unsigned len=sizeof(STADIA_BUILD_ID)-1u; if(len>56u)len=56u;
         for(unsigned i=0;i<len;i++) r[3+i]=(uint8_t)id[i];
         hid_cfg_reply(op,r,(uint8_t)(3u+len),0u); break;
     }
     case 0x21u:
         if(n!=0u) { hid_cfg_reply(op,0,0u,4u); break; }
         g_a20_tuning[0]=g_led_level;
-        hid_cfg_reply(op,g_a20_tuning,A20_TUNING_SIZE,0u); break;
+        hid_cfg_reply(op,g_a20_tuning,A20_BASE_SIZE,0u); break;
     case 0x22u:
         if(g_hid_cfg_from_ble && !a20_cfg_ble_paired()) { hid_cfg_reply(op,0,0u,7u); break; }
         g_a20_tuning[0]=g_led_level;
@@ -2511,18 +2588,32 @@ static void hid_cfg_poll(void) {
         a20_profile_store_live(a20_tuning_profile(g_controller_profile,g_xbox_ble));
         if(c[3]==0u)
             for(unsigned p=0;p<PROFILE_COUNT;p++) g_a20_profile_tuning[p][0]=g_led_level;
-        hid_cfg_reply(op,g_a20_tuning,A20_TUNING_SIZE,0u); break;
+        hid_cfg_reply(op,g_a20_tuning,A20_BASE_SIZE,0u); break;
     case 0x23u:
         if(n!=0u) { hid_cfg_reply(op,0,0u,4u); break; }
         r[0]=g_a20_battery_flags; r[1]=(uint8_t)g_bat_soc;
         r[2]=(uint8_t)g_bat_mv; r[3]=(uint8_t)(g_bat_mv>>8);
         r[4]=(uint8_t)g_bat_ma; r[5]=(uint8_t)((uint16_t)g_bat_ma>>8);
         r[6]=g_stick_calibrating?1u:(g_stick_center_calibrated?2u:0u);
+        r[7]=g_range_capture.active?1u:(g_stick_range.valid?2u:0u);
         for(unsigned i=0;i<4;i++) { unsigned axis=(i+2u)%4u; r[8+i*2]=(uint8_t)g_stick_center_cal[axis]; r[9+i*2]=(uint8_t)(g_stick_center_cal[axis]>>8); }
         hid_cfg_reply(op,r,16u,0u); break;
     case 0x24u:
         if(g_hid_cfg_from_ble && !a20_cfg_ble_paired()) { hid_cfg_reply(op,0,0u,7u); break; }
-        if(n!=0u || g_stick_calibrating || g_a20_cal_request) { hid_cfg_reply(op,0,0u,4u); break; }
+        if(n==1u) {
+            /* Range calibration: 1 start, 2 finish, 3 cancel, 4 forget. */
+            if(c[3]==1u && !g_stick_calibrating) { a20_range_capture_start(&g_range_capture); g_a20_led_refresh=1u; }
+            else if(c[3]==2u && g_range_capture.active) {
+                int ok=a20_range_capture_finish(&g_range_capture,&g_stick_range); g_a20_led_refresh=1u;
+                if(!ok) { hid_cfg_reply(op,0,0u,4u); break; }
+            }
+            else if(c[3]==3u) { g_range_capture.active=0u; g_a20_led_refresh=1u; }
+            else if(c[3]==4u) { g_stick_range.valid=0u; }
+            else { hid_cfg_reply(op,0,0u,4u); break; }
+            r[0]=g_range_capture.active?1u:(g_stick_range.valid?2u:0u);
+            hid_cfg_reply(op,r,1u,0u); break;
+        }
+        if(n!=0u || g_stick_calibrating || g_a20_cal_request || g_range_capture.active) { hid_cfg_reply(op,0,0u,4u); break; }
         g_a20_cal_request=1u; hid_cfg_reply(op,0,0u,0u); break;
     case 0x25u:
         if(g_hid_cfg_from_ble && !a20_cfg_ble_paired()) { hid_cfg_reply(op,0,0u,7u); break; }
@@ -2533,8 +2624,8 @@ static void hid_cfg_poll(void) {
     case 0x26u: /* GET_PROFILE_TUNING: UI index, then index + record. */
         if(n!=1u || c[3]>=5u) { hid_cfg_reply(op,0,0u,4u); break; }
         r[0]=c[3];
-        for(unsigned i=0;i<A20_TUNING_SIZE;i++) r[1u+i]=g_a20_profile_tuning[c[3]][i];
-        hid_cfg_reply(op,r,(uint8_t)(A20_TUNING_SIZE+1u),0u); break;
+        for(unsigned i=0;i<A20_BASE_SIZE;i++) r[1u+i]=g_a20_profile_tuning[c[3]][i];
+        hid_cfg_reply(op,r,(uint8_t)(A20_BASE_SIZE+1u),0u); break;
     case 0x27u: /* SET_PROFILE_TUNING: UI index, key, value. */
         if(g_hid_cfg_from_ble && !a20_cfg_ble_paired()) { hid_cfg_reply(op,0,0u,7u); break; }
         if(n!=3u || c[3]>=5u || c[4]>=A20_TUNING_SIZE) {
@@ -2555,9 +2646,56 @@ static void hid_cfg_poll(void) {
             g_a20_profile_tuning[c[3]][0]=g_led_level;
         }
         r[0]=c[3];
-        for(unsigned i=0;i<A20_TUNING_SIZE;i++) r[1u+i]=g_a20_profile_tuning[c[3]][i];
-        hid_cfg_reply(op,r,(uint8_t)(A20_TUNING_SIZE+1u),0u); break;
+        for(unsigned i=0;i<A20_BASE_SIZE;i++) r[1u+i]=g_a20_profile_tuning[c[3]][i];
+        hid_cfg_reply(op,r,(uint8_t)(A20_BASE_SIZE+1u),0u); break;
         }
+    case 0x28u: /* GET_PROFILE_RECORD: UI index -> index, size, whole record. */
+        if(n!=1u || c[3]>=5u) { hid_cfg_reply(op,0,0u,4u); break; }
+        if(c[3]==a20_tuning_profile(g_controller_profile,g_xbox_ble)) {
+            g_a20_tuning[0]=g_led_level; a20_profile_store_live(c[3]);
+        }
+        r[0]=c[3]; r[1]=A20_TUNING_SIZE;
+        for(unsigned i=0;i<A20_TUNING_SIZE;i++) r[2u+i]=g_a20_profile_tuning[c[3]][i];
+        hid_cfg_reply(op,r,(uint8_t)(A20_TUNING_SIZE+2u),0u); break;
+    case 0x29u: { /* SET_PROFILE_RECORD: UI index, first key, count, values.
+                   * Applied only if the whole resulting record is valid, so a
+                   * preset or an import never leaves a half-written profile. */
+        if(g_hid_cfg_from_ble && !a20_cfg_ble_paired()) { hid_cfg_reply(op,0,0u,7u); break; }
+        uint8_t ui=c[3], first=c[4], count=c[5];
+        if(n<3u || ui>=5u || count==0u || (unsigned)count+3u!=n ||
+           (unsigned)first+count>A20_TUNING_SIZE) { hid_cfg_reply(op,0,0u,4u); break; }
+        uint8_t rec[A20_TUNING_SIZE];
+        for(unsigned i=0;i<A20_TUNING_SIZE;i++) rec[i]=g_a20_profile_tuning[ui][i];
+        for(unsigned i=0;i<count;i++) rec[first+i]=c[6u+i];
+        if(!a20_valid(rec)) { hid_cfg_reply(op,0,0u,4u); break; }
+        for(unsigned i=0;i<A20_TUNING_SIZE;i++) g_a20_profile_tuning[ui][i]=rec[i];
+        if(first==0u) {
+            g_led_level=rec[0]; g_req_led_level=g_led_level;
+            for(unsigned p=0;p<PROFILE_COUNT;p++) g_a20_profile_tuning[p][0]=g_led_level;
+        }
+        if(ui==a20_tuning_profile(g_controller_profile,g_xbox_ble)) {
+            a20_profile_select(ui); g_a20_tuning[0]=g_led_level;
+        }
+        r[0]=ui; r[1]=A20_TUNING_SIZE;
+        for(unsigned i=0;i<A20_TUNING_SIZE;i++) r[2u+i]=g_a20_profile_tuning[ui][i];
+        hid_cfg_reply(op,r,(uint8_t)(A20_TUNING_SIZE+2u),0u); break;
+    }
+    case 0x2Au: /* GET_OPTIONS: options, options the image supports. */
+        if(n!=0u) { hid_cfg_reply(op,0,0u,4u); break; }
+        r[0]=g_options; r[1]=(uint8_t)(STADIA_OPT_BATTERY_ALERT|(STADIA_PRODUCTION_NO_CDC?STADIA_OPT_DEBUG:0u));
+        r[2]=usb_no_cdc()?0u:1u; /* CDC console enumerated right now */
+        hid_cfg_reply(op,r,3u,0u); break;
+    case 0x2Bu: { /* SET_OPTIONS: mask, value. Saved at once; a debug-mode
+                   * change re-enumerates USB after the reply is read. */
+        if(g_hid_cfg_from_ble && !a20_cfg_ble_paired()) { hid_cfg_reply(op,0,0u,7u); break; }
+        if(n!=2u || (c[3]&~STADIA_OPTIONS_MASK)) { hid_cfg_reply(op,0,0u,4u); break; }
+        uint8_t before=g_options;
+        g_options=(uint8_t)((g_options&~c[3])|(c[4]&c[3]));
+        if(!STADIA_PRODUCTION_NO_CDC) g_options&=(uint8_t)~STADIA_OPT_DEBUG;
+        int rc=nvm_save_options();
+        if((before^g_options)&STADIA_OPT_DEBUG) { g_usb_restart_req=1u; g_usb_restart_wait=400u; }
+        r[0]=g_options; hid_cfg_reply(op,r,1u,rc==0?0u:5u); break;
+    }
 #endif
     case 0x01u:   /* GET_INFO */
         r[0] = 1u;
@@ -2609,6 +2747,7 @@ static void hid_cfg_poll(void) {
         if(rc==0) { a20_reset(); a20_reset_profiles(); g_led_level=g_a20_tuning[0]; g_req_led_level=g_led_level;
             a20_profile_select(a20_tuning_profile(g_controller_profile,g_xbox_ble));
             g_stick_center_calibrated=0u; g_stick_calibrating=0u; g_a20_cal_request=0u;
+            g_range_capture.active=0u; g_stick_range.valid=0u; g_stick_range_committed.valid=0u;
             g_a20_reset_centers=1u;
             a20_snapshot_live(&g_a20_committed,g_stick_center_cal,0u); }
 #endif
@@ -3821,11 +3960,17 @@ static void lp5562_render(uint32_t base,uint8_t addr) {
         g_led_retry_wait=0u;
     }
     uint8_t desired[4],orange=0u,white=0u;
+    int overlay=0;
 #if STADIA_A20
-    if(g_stick_calibrating){orange=((ux_now_us()/250000u)&1u)?255u:0u;white=0u;}
+    /* Centre calibration blinks amber; range capture alternates amber and
+     * white so the two procedures can be told apart. */
+    if(g_stick_calibrating){orange=((ux_now_us()/250000u)&1u)?255u:0u;white=0u;overlay=1;}
+    else if(g_range_capture.active){uint8_t ph=(uint8_t)((ux_now_us()/250000u)&1u);orange=ph?255u:0u;white=ph?0u:255u;overlay=1;}
     else
 #endif
-    if(assistant_ui_led(&g_assistant_ui,ux_now_us(),&orange,&white)){
+    if((g_options&STADIA_OPT_BATTERY_ALERT)&&g_ux_timer_ready&&battery_alert_led(&g_battery_alert,ux_now_us(),&orange)){white=0u;overlay=1;}
+    else overlay=assistant_ui_led(&g_assistant_ui,ux_now_us(),&orange,&white);
+    if(overlay){
         uint32_t scale=g_led_level<LED_LEVEL_COUNT?k_led_pwm[g_led_level]:0u;
         if(scale<64u)scale=64u; /* Explicit UX stays visible at ordinary brightness 0. */
         desired[0]=desired[2]=0u;
@@ -4823,6 +4968,7 @@ static void __attribute__((used, noinline)) app_entry(void) {
         usb_cdc_poll();
         hid_cfg_poll();
 #if STADIA_A20
+        if(g_a20_led_refresh) { g_a20_led_refresh=0u; last_led_state=0xffu; }
         if(g_a20_reset_centers) {
             g_a20_reset_centers=0u;
             a20_reset_centers(idle_sticks,g_stick_center_cal,g_a20_adc_baseline);
@@ -4953,6 +5099,23 @@ static void __attribute__((used, noinline)) app_entry(void) {
                     usb_cdc_puts("RUMBLE WDOG STOP\r\n");
                 }
             }
+        }
+
+        /* Low-battery warning: haptic pattern once per level, LED overlay in
+         * lp5562_render. Runs only on battery and when the option is on. */
+        if (g_ux_timer_ready) {
+            int on_batt = !g_usb_cfg && g_chg_reg08 != 0xFFu && (g_chg_reg08 & 0x04u) == 0u;
+            uint32_t now = ux_now_us();
+            if (!(g_options & STADIA_OPT_BATTERY_ALERT)) on_batt = 0;
+            (void)battery_alert_update(&g_battery_alert, g_bat_soc, on_batt, now);
+            static uint8_t alert_motor;
+            int done = 0, motor = battery_alert_motor(&g_battery_alert, now, &done);
+            if ((uint8_t)motor != alert_motor && g_rumble_wdog == 0u) {
+                alert_motor = (uint8_t)motor;
+                haptics_set_motor(0, motor ? 60u : 0u);
+                haptics_set_motor(1, motor ? 60u : 0u);
+            }
+            if (done && alert_motor) { alert_motor = 0u; haptics_stop_all(); }
         }
 
         /* Periodic battery poll (~5.5 s interval @ ~12k ticks/s) */
@@ -5411,10 +5574,18 @@ static void __attribute__((used, noinline)) app_entry(void) {
         if (zl_pressed)       in.btn_left |= (1u << 7); /* ZL (L2) */
 
         /* Center 12-bit stick values around idle_sticks */
-        int32_t rx_s = 2048 + ((int32_t)stick_val[0] - (int32_t)idle_sticks[0]);
-        int32_t ry_s = 2048 + ((int32_t)stick_val[1] - (int32_t)idle_sticks[1]);
-        int32_t lx_s = 2048 + ((int32_t)stick_val[2] - (int32_t)idle_sticks[2]);
-        int32_t ly_s = 2048 + ((int32_t)stick_val[3] - (int32_t)idle_sticks[3]);
+        int32_t stick_d[4];
+        for (unsigned axis = 0u; axis < 4u; ++axis) {
+            stick_d[axis] = (int32_t)stick_val[axis] - (int32_t)idle_sticks[axis];
+#if STADIA_A20
+            a20_range_capture_sample(&g_range_capture, axis, stick_d[axis]);
+            stick_d[axis] = a20_range_scale(&g_stick_range, axis, stick_d[axis], XBOX_STICK_SPAN);
+#endif
+        }
+        int32_t rx_s = 2048 + stick_d[0];
+        int32_t ry_s = 2048 + stick_d[1];
+        int32_t lx_s = 2048 + stick_d[2];
+        int32_t ly_s = 2048 + stick_d[3];
         in.rx = (uint16_t)(rx_s < 0 ? 0 : (rx_s > 4095 ? 4095 : rx_s));
         in.ry = (uint16_t)(ry_s < 0 ? 0 : (ry_s > 4095 ? 4095 : ry_s));
         in.lx = (uint16_t)(lx_s < 0 ? 0 : (lx_s > 4095 ? 4095 : lx_s));
@@ -5429,8 +5600,18 @@ static void __attribute__((used, noinline)) app_entry(void) {
         a20_remap(&in,g_controller_profile);
         /* Switch reports have no Assistant button; do not set reserved bits. */
         if(g_controller_profile==PROFILE_SWITCH) in.btn_shared&=(uint8_t)~64u;
-        in.lx=a20_axis(in.lx); in.ly=a20_axis(in.ly); in.rx=a20_axis(in.rx); in.ry=a20_axis(in.ry);
+        a20_sticks(&in, XBOX_STICK_SPAN);
         in.lt=a20_trigger(in.lt); in.rt=a20_trigger(in.rt);
+        /* Digital LT/RT from the processed analog value and the player's press
+         * point; this replaces the fixed raw-count hysteresis above. */
+        {
+            static uint8_t lt_digital, rt_digital;
+            lt_digital=a20_trigger_digital(in.lt,lt_digital);
+            rt_digital=a20_trigger_digital(in.rt,rt_digital);
+            in.btn_left=(uint8_t)((in.btn_left&0x7fu)|(lt_digital?0x80u:0u));
+            in.btn_right=(uint8_t)((in.btn_right&0x7fu)|(rt_digital?0x80u:0u));
+        }
+        if(g_ux_timer_ready) a20_turbo(&in, ux_now_us());
 #endif
         if(g_assistant_ui.selecting||g_assistant_ui.consume_inputs)
             in=(pro_input_t){.lx=2048u,.ly=2048u,.rx=2048u,.ry=2048u};
@@ -5439,24 +5620,43 @@ static void __attribute__((used, noinline)) app_entry(void) {
         uint32_t btn_packed = (uint32_t)in.btn_right |
                               ((uint32_t)in.btn_shared << 8) |
                               ((uint32_t)in.btn_left << 16);
+        /* Input fingerprint for change detection: buttons plus the axes and
+         * triggers at 8-bit precision, so ADC noise does not count as input. */
+        uint8_t in_sig[9]={in.btn_right,in.btn_shared,in.btn_left,
+            (uint8_t)(in.lx>>4),(uint8_t)(in.ly>>4),(uint8_t)(in.rx>>4),(uint8_t)(in.ry>>4),
+            (uint8_t)(in.lt>>2),(uint8_t)(in.rt>>2)};
+        uint32_t report_now=g_ux_timer_ready?ux_now_us():DIAG_STATUS->ticks*83u;
 #if STADIA_BLE_PROFILE
         if(has_bt&&g_controller_profile==PROFILE_STADIA_BLE){
             ble_poll();g_bt.hid_ready=g_ble.connected&&g_ble.encrypted&&g_ble.cccd_input==1;
+            if(!g_bt.hid_ready)report_pacer_reset(&g_report_pacer);
             /* While a USB host is taking our input, stay off the radio: the
              * game must not see the same controller twice. */
-            if(!g_wired_input&&(DIAG_STATUS->ticks&127u)==0u&&g_bt.acl_in_flight<g_acl_limit)ble_input(&in);
+            if(!g_wired_input&&g_bt.acl_in_flight<g_acl_limit&&
+               report_pacer_due(&g_report_pacer,report_now,in_sig,sizeof(in_sig),
+                                REPORT_BLE_MIN_US,REPORT_KEEPALIVE_US)){
+                ble_input(&in);
+                report_pacer_sent(&g_report_pacer,report_now,in_sig,sizeof(in_sig));
+            }
         }else
 #endif
         if (has_bt && g_bt.hid_ready && !g_wired_input) {
             if (g_bt.report_mode == 0x30u || g_controller_profile != PROFILE_SWITCH) {
-                if ((DIAG_STATUS->ticks & 255u) == 0u) {
+                /* Switch full mode is a fixed 15 ms stream like a real Pro
+                 * Controller; other identities report on change. */
+                int sw=g_controller_profile==PROFILE_SWITCH;
+                if(g_bt.l2cap_open[2]&&g_bt.acl_in_flight<4u&&
+                   report_pacer_due(&g_report_pacer,report_now,in_sig,sizeof(in_sig),
+                                    sw?REPORT_SWITCH_US:REPORT_CLASSIC_MIN_US,
+                                    sw?REPORT_SWITCH_US:REPORT_KEEPALIVE_US)){
                     hid_send_input_report(&in);
+                    report_pacer_sent(&g_report_pacer,report_now,in_sig,sizeof(in_sig));
                 }
             } else if (btn_packed != prev_btn_packed) {
                 /* 0x3F simple mode: only emit on button change (no unsolicited flood on pairing) */
                 hid_send_input_report(&in);
             }
-        }
+        } else report_pacer_reset(&g_report_pacer);
         prev_btn_packed = btn_packed;
 
         if (has_led) {

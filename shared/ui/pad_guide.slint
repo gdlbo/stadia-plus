@@ -1,0 +1,71 @@
+// Names and gestures both apps show, from one place so they cannot drift.
+// Order of button lists = firmware remap order (a20_tuning.h): A B X Y,
+// L1 R1, L3 R3, Menu Options, Stadia, D-pad up down left right, Capture,
+// Assistant. Profile indices are the apps' UI order:
+// 0 Switch Pro, 1 Xbox, 2 Stadia Classic, 3 Stadia BLE, 4 DualSense.
+
+export struct Hotkey {
+    chord: string,
+    action: string,
+}
+
+export struct ModeKey {
+    key: string,
+    mode: string,
+}
+
+export global PadGuide {
+    // Physical buttons as printed on the Stadia controller.
+    out property <[string]> physical-names: [
+        "A", "B", "X", "Y", "L1", "R1", "L3", "R3",
+        @tr("Menu"), @tr("Options"), "Stadia",
+        @tr("D-pad up"), @tr("D-pad down"), @tr("D-pad left"), @tr("D-pad right"),
+        @tr("Capture"), "Assistant",
+    ];
+
+    // Output buttons in the host's own terms. Switch faces follow position:
+    // the bottom button is Switch B, like a real Pro Controller.
+    pure public function output-names(profile: int) -> [string] {
+        if (profile == 0) {
+            return ["B", "A", "Y", "X", "L", "R", @tr("L stick"), @tr("R stick"), "+", "−", "Home",
+                @tr("D-pad up"), @tr("D-pad down"), @tr("D-pad left"), @tr("D-pad right"), @tr("Capture")];
+        }
+        if (profile == 1) {
+            return ["A", "B", "X", "Y", "LB", "RB", "LS", "RS", @tr("Menu"), @tr("View"), "Xbox",
+                @tr("D-pad up"), @tr("D-pad down"), @tr("D-pad left"), @tr("D-pad right"), @tr("Share")];
+        }
+        if (profile == 4) {
+            return [@tr("Cross"), @tr("Circle"), @tr("Square"), @tr("Triangle"), "L1", "R1", "L3", "R3",
+                @tr("Options"), @tr("Create"), "PS",
+                @tr("D-pad up"), @tr("D-pad down"), @tr("D-pad left"), @tr("D-pad right"), @tr("Touchpad")];
+        }
+        return root.physical-names;
+    }
+
+    // Outputs the profile can send: only Stadia modes have an Assistant button.
+    pure public function output-count(profile: int) -> int {
+        return profile == 2 || profile == 3 ? 17 : 16;
+    }
+
+    out property <[Hotkey]> hotkeys: [
+        { chord: @tr("Hold Assistant 1 s"), action: @tr("Show the current mode on the light: 1 pulse Stadia Classic or Switch, 2 Xbox or Stadia BLE, 3 DualSense") },
+        { chord: @tr("Tap Assistant, then hold it 3 s"), action: @tr("Choose a mode: the light blinks amber, then press a face button (list below). Stadia or Capture cancels; it times out after 15 s") },
+        { chord: @tr("Assistant three times"), action: @tr("Disconnect from the current host (the pairing is kept)") },
+        { chord: @tr("Stadia + Y"), action: @tr("Forget the pairing of this mode and pair again") },
+        { chord: @tr("Assistant + D-pad up / down"), action: @tr("Light brightness") },
+        { chord: @tr("Assistant + Capture + Stadia 1 s"), action: @tr("Calibrate stick centers: let go of the sticks. Save in the app to keep it") },
+        { chord: @tr("Assistant + Options + Menu 5 s"), action: @tr("Power off") },
+        { chord: @tr("Assistant alone"), action: @tr("Sends Assistant in Stadia modes; in other modes remap it to any button in the app") },
+    ];
+
+    out property <[ModeKey]> mode-keys: [
+        { key: "A", mode: "Stadia BLE" },
+        { key: "B", mode: "Stadia Classic" },
+        { key: "X", mode: "Xbox" },
+        { key: "Y", mode: "Switch Pro" },
+        { key: @tr("D-pad right + B"), mode: "DualSense" },
+    ];
+
+    // Firmware update (SDP) gesture, for the help screens.
+    out property <string> update-mode: @tr("Hold Options while plugging in USB, then hold Options + Assistant + A + Y about 1 s. The light stays off; the update tool finds the controller.");
+}

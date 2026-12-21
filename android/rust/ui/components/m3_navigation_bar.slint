@@ -1,0 +1,110 @@
+import { M3Theme, M3Haptics, M3Shape, M3Type, M3Motion } from "../theme.slint";
+import { M3Control } from "m3_control.slint";
+import { Icon, M3Icon } from "m3_icon.slint";
+
+export component M3NavItem inherits M3Control {
+    in property <string> label;
+    in property <Icon> icon;
+    in property <bool> selected;
+
+    background: transparent;
+    hover-layer: transparent;
+    ink: root.selected ? M3Theme.on-surface : M3Theme.on-surface-variant;
+    accessible-role: tab;
+    accessible-label: root.label;
+    accessible-item-selectable: true;
+    accessible-item-selected: root.selected;
+
+    // Active indicator: grows from the centre of the icon when selected.
+    indicator := Rectangle {
+        x: (parent.width - self.width) / 2;
+        y: 6px;
+        width: root.selected ? 64px : 32px;
+        height: 32px;
+        border-radius: 16px;
+        background: root.selected ? M3Theme.secondary-container :
+            root.is-pressed ? M3Theme.on-surface.with-alpha(0.12) :
+            root.is-hovered ? M3Theme.on-surface.with-alpha(0.08) : transparent;
+        animate width { duration: M3Motion.spatial-fast; easing: M3Motion.spring; }
+        animate background { duration: M3Motion.effects; easing: M3Motion.standard-ease; }
+        M3Icon {
+            x: (parent.width - self.width) / 2;
+            y: 4px;
+            width: 24px;
+            height: 24px;
+            icon: root.icon;
+            ink: root.selected ? M3Theme.on-secondary-container : M3Theme.on-surface-variant;
+        }
+    }
+    Text {
+        y: 6px + 32px + 3px;
+        width: parent.width;
+        text: root.label;
+        color: root.ink;
+        font-size: M3Type.label-medium;
+        font-weight: root.selected ? 700 : 500;
+        horizontal-alignment: center;
+        overflow: elide;
+    }
+}
+
+// Docked Material 3 navigation bar with four top-level destinations.
+export component M3NavigationBar inherits Rectangle {
+    in-out property <int> selected: 0;
+    callback chosen(int);
+
+    height: 64px;
+    background: M3Theme.surface-container;
+    accessible-role: tab-list;
+    accessible-label: @tr("Sections");
+
+    HorizontalLayout {
+        for item[i] in [
+            { label: @tr("Controller"), icon: Icon.gamepad },
+            { label: @tr("Tuning"), icon: Icon.tune },
+            { label: @tr("Test"), icon: Icon.sticks },
+        ] : M3NavItem {
+            label: item.label;
+            icon: item.icon;
+            selected: i == root.selected;
+            clicked => {
+                if (i != root.selected) { M3Haptics.perform(0); }
+                root.selected = i;
+                root.chosen(i);
+            }
+        }
+    }
+}
+
+// Navigation rail for wide screens (tablets, landscape): the same destinations, stacked.
+export component M3NavigationRail inherits Rectangle {
+    in-out property <int> selected: 0;
+    in property <length> top-inset: 0px;
+    callback chosen(int);
+
+    width: 80px;
+    background: M3Theme.surface-container;
+    accessible-role: tab-list;
+    accessible-label: @tr("Sections");
+
+    VerticalLayout {
+        padding-top: root.top-inset + 16px;
+        spacing: 12px;
+        alignment: start;
+        for item[i] in [
+            { label: @tr("Controller"), icon: Icon.gamepad },
+            { label: @tr("Tuning"), icon: Icon.tune },
+            { label: @tr("Test"), icon: Icon.sticks },
+        ] : M3NavItem {
+            height: 64px;
+            label: item.label;
+            icon: item.icon;
+            selected: i == root.selected;
+            clicked => {
+                if (i != root.selected) { M3Haptics.perform(0); }
+                root.selected = i;
+                root.chosen(i);
+            }
+        }
+    }
+}

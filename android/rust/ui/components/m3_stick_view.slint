@@ -1,0 +1,79 @@
+import { SmoothAxis } from "../../../../shared/ui/motion.slint";
+import { M3Theme, M3Shape, M3Motion, M3Label, M3Code } from "../theme.slint";
+
+// Round stick radar. The dot follows the stick; the faint ring marks the raw
+// position, and the inner circle the configured deadzone, when tuned.
+export component M3StickView inherits Rectangle {
+    in property <string> label;
+    in property <float> x-value;
+    in property <float> y-value;
+    in property <float> raw-x;
+    in property <float> raw-y;
+    in property <float> deadzone: 0;
+    in property <bool> show-tuned;
+    in property <bool> pressed;
+    x-motion := SmoothAxis { target: root.x-value; }
+    y-motion := SmoothAxis { target: root.y-value; }
+    raw-x-motion := SmoothAxis { target: root.raw-x; }
+    raw-y-motion := SmoothAxis { target: root.raw-y; }
+    private property <length> travel: (root.width - 28px) / 2;
+
+    height: self.width + 48px;
+
+    VerticalLayout {
+        spacing: 8px;
+        Rectangle {
+            height: root.width;
+            border-radius: self.width / 2;
+            background: M3Theme.surface-container;
+            border-width: 2px;
+            border-color: root.pressed ? M3Theme.primary : M3Theme.outline-variant;
+            animate border-color { duration: M3Motion.effects; }
+
+            Rectangle {
+                x: (parent.width - 1px) / 2;
+                width: 1px;
+                background: M3Theme.outline-variant;
+            }
+            Rectangle {
+                y: (parent.height - 1px) / 2;
+                height: 1px;
+                background: M3Theme.outline-variant;
+            }
+            Rectangle {
+                width: root.show-tuned ? max(2 * root.travel * root.deadzone, 4px) : 0px;
+                height: self.width;
+                x: (parent.width - self.width) / 2;
+                y: (parent.height - self.height) / 2;
+                border-radius: self.width / 2;
+                background: M3Theme.primary.with-alpha(0.16);
+                border-width: 1px;
+                border-color: M3Theme.primary.with-alpha(0.6);
+                animate width { duration: M3Motion.spatial-fast; easing: M3Motion.standard-ease; }
+            }
+            if root.show-tuned : Rectangle {
+                width: 20px;
+                height: 20px;
+                border-radius: 10px;
+                border-width: 2px;
+                border-color: M3Theme.on-surface-variant.with-alpha(0.6);
+                x: (parent.width - self.width) / 2 + raw-x-motion.value * root.travel;
+                y: (parent.height - self.height) / 2 + raw-y-motion.value * root.travel;
+            }
+            Rectangle {
+                width: 20px;
+                height: 20px;
+                border-radius: 10px;
+                background: M3Theme.primary;
+                x: (parent.width - self.width) / 2 + x-motion.value * root.travel;
+                y: (parent.height - self.height) / 2 + y-motion.value * root.travel;
+            }
+        }
+        M3Label { text: root.label; horizontal-alignment: center; font-weight: 700; }
+        M3Code {
+            text: "X " + (root.x-value >= 0 ? "+" : "") + root.x-value.to-fixed(2) + " · Y " + (root.y-value >= 0 ? "+" : "") + root.y-value.to-fixed(2);
+            horizontal-alignment: center;
+            font-size: 11px;
+        }
+    }
+}

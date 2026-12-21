@@ -1,28 +1,76 @@
-import { M3Theme, M3Shape, M3Label } from "../theme.slint";
+import { M3Theme, M3Shape, M3Type, M3Motion } from "../theme.slint";
+import { M3Control } from "m3_control.slint";
 
-export component M3Status inherits Rectangle {
+// Compact connection pill for the app bar: dot plus transport. Tapping it
+// opens connection options.
+export component M3StatusPill inherits M3Control {
     in property <string> label;
     in property <bool> connected;
-    in property <length> width-limit: 416px;
 
-    height: 28px;
-    width: min(content.preferred-width, root.width-limit, 416px);
+    height: 32px;
+    width: caption.preferred-width + 14px + 10px + 10px + 8px;
+    border-top-left-radius: 16px;
+    border-top-right-radius: 16px;
+    border-bottom-left-radius: 16px;
+    border-bottom-right-radius: 16px;
+    background: M3Theme.surface-container-high;
+    ink: M3Theme.on-surface;
+    accessible-label: root.label;
+    animate width { duration: M3Motion.spatial-fast; easing: M3Motion.standard-ease; }
 
-    content := HorizontalLayout {
-        spacing: 8px;
-        Rectangle {
-            y: (parent.height - self.height) / 2;
-            width: 6px;
-            height: 6px;
-            border-radius: M3Shape.radius-full;
-            background: root.connected ? M3Theme.success : M3Theme.error;
-        }
-        M3Label {
-            text: root.label;
-            min-width: 0px;
-            font-weight: 400;
-            vertical-alignment: center;
-            overflow: elide;
-        }
+    Rectangle {
+        x: 10px;
+        y: (parent.height - self.height) / 2;
+        width: 8px;
+        height: 8px;
+        border-radius: 4px;
+        background: root.connected ? M3Theme.success : transparent;
+        border-width: root.connected ? 0px : 2px;
+        border-color: M3Theme.outline;
+    }
+    caption := Text {
+        x: 26px;
+        y: (parent.height - self.height) / 2;
+        text: root.label;
+        color: root.connected ? M3Theme.on-surface : M3Theme.on-surface-variant;
+        font-size: M3Type.label-medium;
+        font-weight: 700;
+    }
+}
+
+// Expressive loading indicator: a single shape that continuously morphs
+// between a rounded square and a circle while it pulses in size.
+export component M3LoadingIndicator inherits Rectangle {
+    private property <float> t: mod(animation-tick() / 1800ms, 1.0);
+    // 0..1..0 three times per cycle, eased with a sine.
+    private property <float> wave: 0.5 - 0.5 * cos(root.t * 6 * 360deg);
+    width: 32px;
+    height: 32px;
+    accessible-role: progress-indicator;
+    accessible-label: @tr("Working…");
+    Rectangle {
+        width: 16px + 12px * (0.5 + 0.5 * sin(root.t * 2 * 360deg));
+        height: self.width;
+        x: (parent.width - self.width) / 2;
+        y: (parent.height - self.height) / 2;
+        border-radius: 3px + (self.width / 2 - 3px) * root.wave;
+        background: M3Theme.primary;
+    }
+}
+
+// Indeterminate linear progress for a pending controller operation.
+export component M3LinearProgress inherits Rectangle {
+    in property <bool> active;
+    height: 4px;
+    background: root.active ? M3Theme.secondary-container : transparent;
+    clip: true;
+    accessible-role: progress-indicator;
+    accessible-label: @tr("Working…");
+    if root.active : Rectangle {
+        private property <float> t: mod(animation-tick() / 1400ms, 1.0);
+        x: -root.width * 0.4 + (root.width * 1.4) * self.t;
+        width: root.width * 0.4;
+        background: M3Theme.primary;
+        border-radius: 2px;
     }
 }

@@ -6,9 +6,20 @@ import android.bluetooth.BluetoothAdapter;
 import android.bluetooth.BluetoothDevice;
 import android.bluetooth.BluetoothManager;
 import android.content.Context;
+import android.content.Intent;
+import android.content.res.Configuration;
 import android.content.pm.PackageManager;
 import android.os.Build;
+import android.os.LocaleList;
+import android.net.Uri;
+import android.content.ClipData;
+import android.content.ClipboardManager;
+import android.content.SharedPreferences;
 import android.os.Bundle;
+import android.provider.Settings;
+import android.location.LocationManager;
+import android.view.HapticFeedbackConstants;
+import android.content.res.Resources;
 import android.util.Log;
 import android.view.InputDevice;
 import android.view.KeyEvent;
@@ -20,6 +31,7 @@ import android.view.MotionEvent;
  */
 public class MainActivity extends NativeActivity {
     private static final int REQ_BLE = 1;
+    private static final int REQ_ENABLE_BT = 2;
 
     static {
         System.loadLibrary("stadia_hid_config_android");
@@ -28,6 +40,14 @@ public class MainActivity extends NativeActivity {
     /** Implemented in the Rust cdylib; must run on the Java thread. */
     private static native void initBle();
     private static native void setBleAddress(String address);
+    private static native void setSystemLanguage(String language);
+    private static native void setSystemDark(boolean dark);
+    private static native void setSystemAccents(int[] colors);
+    private static native void setSavedPrefs(int theme, int accent, int language);
+
+    private static MainActivity instance;
+    private volatile boolean bondedFound;
+    private boolean userAskedPermission;
     private static native void updateGamepad(float lx, float ly, float rx, float ry,
             float lt, float rt, long buttons, boolean connected);
 
@@ -105,17 +125,259 @@ public class MainActivity extends NativeActivity {
             if (adapter == null) {
                 return;
             }
+            bondedFound = false;
             for (BluetoothDevice device : adapter.getBondedDevices()) {
                 String name = device.getName();
                 if (name != null && name.startsWith("Stadia")) {
+                    bondedFound = true;
                     setBleAddress(device.getAddress());
                     Log.i("StadiaHidConfig", "bonded controller: " + device.getAddress());
                     return;
                 }
             }
             setBleAddress(""); // no bonded controller: clear the cached address
-        } catch (SecurityException e) {
-            Log.w("StadiaHidConfig", "no BLUETOOTH_CONNECT for bonded scan", e);
+        } catch (Throwable e) {
+            Log.w("StadiaHidConfig", "bonded controller lookup failed", e);
+        }
+    }
+
+    /**
+     * Language the user prefers for this app. On Android 13+ this reflects the
+     * per-app language chosen in system settings (see locales_config.xml);
+     * earlier versions use the first system locale.
+     */
+    private String preferredLanguage() {
+        LocaleList locales = getResources().getConfiguration().getLocales();
+        return locales.isEmpty() ? "en" : locales.get(0).getLanguage();
+    }
+
+    /**
+     * Publishes the Material You accent palette (Android 12+) as light/dark
+     * pairs: primary, on-primary, primary container, on-primary container,
+     * secondary container, on-secondary container.
+     */
+    private void publishDynamicColors() {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return;
+        Resources r = getResources();
+        Resources.Theme th = getTheme();
+        int white = 0xFFFFFFFF;
+        int[] colors = {
+            r.getColor(android.R.color.system_accent1_600, th), r.getColor(android.R.color.system_accent1_200, th),
+            white, r.getColor(android.R.color.system_accent1_800, th),
+            r.getColor(android.R.color.system_accent1_100, th), r.getColor(android.R.color.system_accent1_700, th),
+            r.getColor(android.R.color.system_accent1_900, th), r.getColor(android.R.color.system_accent1_100, th),
+            r.getColor(android.R.color.system_accent2_100, th), r.getColor(android.R.color.system_accent2_700, th),
+            r.getColor(android.R.color.system_accent2_900, th), r.getColor(android.R.color.system_accent2_100, th),
+        };
+        setSystemAccents(colors);
+    }
+
+    /**
+     * Called from Rust (UI thread of Slint, not the Java UI thread): kind 0 =
+     * tick, 1 = confirm, 2 = segment switch.
+     */
+    public static void haptic(final int kind) {
+        final MainActivity a = instance;
+        if (a == null) return;
+        a.runOnUiThread(new Runnable() {
+            @Override
+            public void run() {
+                int c;
+                if (kind == 1) {
+                    c = Build.VERSION.SDK_INT >= 30 ? HapticFeedbackConstants.CONFIRM
+                            : HapticFeedbackConstants.KEYBOARD_TAP;
+                } else if (kind == 2) {
+                    c = Build.VERSION.SDK_INT >= 34 ? HapticFeedbackConstants.SEGMENT_TICK
+                            : HapticFeedbackConstants.CLOCK_TICK;
+                } else {
+                    c = HapticFeedbackConstants.CLOCK_TICK;
+                }
+                a.getWindow().getDecorView().performHapticFeedback(c);
+            }
+        });
+    }
+
+    @Override
+    protected void onDestroy() {
+        if (instance == this) instance = null;
+        super.onDestroy();
+    }
+
+    private void publishNightMode() {
+        int night = getResources().getConfiguration().uiMode & Configuration.UI_MODE_NIGHT_MASK;
+        setSystemDark(night == Configuration.UI_MODE_NIGHT_YES);
+    }
+
+    @Override
+    public void onConfigurationChanged(Configuration newConfig) {
+        super.onConfigurationChanged(newConfig);
+        publishNightMode();
+        publishDynamicColors();
+    }
+
+    private boolean hasBlePermissions() {
+        if (Build.VERSION.SDK_INT >= 31) {
+            return checkSelfPermission(Manifest.permission.BLUETOOTH_SCAN) == PackageManager.PERMISSION_GRANTED
+                    && checkSelfPermission(Manifest.permission.BLUETOOTH_CONNECT) == PackageManager.PERMISSION_GRANTED;
+        }
+        return checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED;
+    }
+
+    private void requestBlePermissions() {
+        if (Build.VERSION.SDK_INT >= 31) {
+            requestPermissions(new String[] {
+                    Manifest.permission.BLUETOOTH_SCAN,
+                    Manifest.permission.BLUETOOTH_CONNECT
+            }, REQ_BLE);
+        } else {
+            // Android 8..11: BLE scanning needs location permission.
+            requestPermissions(new String[] { Manifest.permission.ACCESS_FINE_LOCATION }, REQ_BLE);
+        }
+    }
+
+    private boolean locationServicesOn() {
+        try {
+            if (Build.VERSION.SDK_INT >= 28) {
+                LocationManager lm = (LocationManager) getSystemService(Context.LOCATION_SERVICE);
+                return lm == null || lm.isLocationEnabled();
+            }
+            return Settings.Secure.getInt(getContentResolver(), Settings.Secure.LOCATION_MODE,
+                    Settings.Secure.LOCATION_MODE_OFF) != Settings.Secure.LOCATION_MODE_OFF;
+        } catch (Throwable t) {
+            return true;
+        }
+    }
+
+    /**
+     * Checked from Rust before any BLE call so a missing permission or a switched-off
+     * radio becomes a readable message instead of a crash. Returns "ok", "no-ble",
+     * "permission", "bt-off" or "location-off", and starts the matching system prompt.
+     */
+    public static String blePreflight() {
+        final MainActivity a = instance;
+        if (a == null) return "ok";
+        try {
+            if (!a.getPackageManager().hasSystemFeature(PackageManager.FEATURE_BLUETOOTH_LE)) {
+                return "no-ble";
+            }
+            if (!a.hasBlePermissions()) {
+                a.runOnUiThread(new Runnable() {
+                    @Override
+                    public void run() {
+                        a.userAskedPermission = true;
+                        a.requestBlePermissions();
+                    }
+                });
+                return "permission";
+            }
+            BluetoothManager bm = (BluetoothManager) a.getSystemService(Context.BLUETOOTH_SERVICE);
+            BluetoothAdapter adapter = bm != null ? bm.getAdapter() : null;
+            if (adapter == null) return "no-ble";
+            if (!adapter.isEnabled()) {
+                a.runOnUiThread(new Runnable() {
+                    @Override
+                    public void run() {
+                        a.ensureBluetoothEnabled();
+                    }
+                });
+                return "bt-off";
+            }
+            // Android 8..11 only deliver scan results while location services are on;
+            // a bonded controller connects by address and does not need a scan.
+            if (Build.VERSION.SDK_INT < 31 && !a.bondedFound && !a.locationServicesOn()) {
+                a.runOnUiThread(new Runnable() {
+                    @Override
+                    public void run() {
+                        try {
+                            a.startActivity(new Intent(Settings.ACTION_LOCATION_SOURCE_SETTINGS));
+                        } catch (Throwable ignored) {
+                        }
+                    }
+                });
+                return "location-off";
+            }
+        } catch (Throwable t) {
+            Log.w("StadiaHidConfig", "BLE preflight failed", t);
+        }
+        return "ok";
+    }
+
+    private SharedPreferences prefs() {
+        return getSharedPreferences("ui", Context.MODE_PRIVATE);
+    }
+
+    /** Persists a UI preference (theme, accent, lang); called from Rust. */
+    public static void savePref(final String key, final int value) {
+        MainActivity a = instance;
+        if (a == null || key == null) return;
+        try {
+            a.prefs().edit().putInt(key, value).apply();
+        } catch (Throwable t) {
+            Log.w("StadiaHidConfig", "cannot save " + key, t);
+        }
+    }
+
+    private void publishSavedPrefs() {
+        SharedPreferences p = prefs();
+        setSavedPrefs(p.getInt("theme", 0), p.getInt("accent", 0), p.getInt("lang", -1));
+    }
+
+    /** Local wall-clock time for log lines; called from Rust. */
+    public static String timestamp() {
+        return new java.text.SimpleDateFormat("HH:mm:ss", java.util.Locale.ROOT).format(new java.util.Date());
+    }
+
+    /** Copies text to the clipboard; Android 13+ shows its own confirmation. */
+    public static void copyText(final String text) {
+        final MainActivity a = instance;
+        if (a == null || text == null) return;
+        a.runOnUiThread(new Runnable() {
+            @Override
+            public void run() {
+                try {
+                    ClipboardManager cm = (ClipboardManager) a.getSystemService(Context.CLIPBOARD_SERVICE);
+                    if (cm != null) cm.setPrimaryClip(ClipData.newPlainText("Stadia Plus log", text));
+                } catch (Throwable t) {
+                    Log.w("StadiaHidConfig", "clipboard unavailable", t);
+                }
+            }
+        });
+    }
+
+    /** Opens a web page in the user's browser; called from Rust. */
+    public static void openUrl(final String url) {
+        final MainActivity a = instance;
+        if (a == null || url == null) return;
+        a.runOnUiThread(new Runnable() {
+            @Override
+            public void run() {
+                try {
+                    Intent i = new Intent(Intent.ACTION_VIEW, Uri.parse(url));
+                    i.addCategory(Intent.CATEGORY_BROWSABLE);
+                    a.startActivity(i);
+                } catch (Throwable t) {
+                    Log.w("StadiaHidConfig", "no app can open " + url, t);
+                }
+            }
+        });
+    }
+
+    /** Ask the user to turn Bluetooth on instead of failing silently later. */
+    private void ensureBluetoothEnabled() {
+        if (Build.VERSION.SDK_INT >= 31
+                && checkSelfPermission(Manifest.permission.BLUETOOTH_CONNECT)
+                        != PackageManager.PERMISSION_GRANTED) {
+            return;
+        }
+        if (isFinishing()) return;
+        try {
+            BluetoothManager bm = (BluetoothManager) getSystemService(Context.BLUETOOTH_SERVICE);
+            BluetoothAdapter adapter = bm != null ? bm.getAdapter() : null;
+            if (adapter != null && !adapter.isEnabled()) {
+                startActivityForResult(new Intent(BluetoothAdapter.ACTION_REQUEST_ENABLE), REQ_ENABLE_BT);
+            }
+        } catch (Throwable e) {
+            Log.w("StadiaHidConfig", "cannot request Bluetooth enable", e);
         }
     }
 
@@ -128,18 +390,50 @@ public class MainActivity extends NativeActivity {
     @Override
     public void onRequestPermissionsResult(int requestCode, String[] permissions, int[] grantResults) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults);
+        if (requestCode == REQ_BLE && !hasBlePermissions()) {
+            // Permanently denied: the system shows no dialog any more, so send the
+            // user to the app settings, but only after they tapped a connect button.
+            boolean canAsk = false;
+            for (String p : permissions) {
+                if (shouldShowRequestPermissionRationale(p)) canAsk = true;
+            }
+            if (userAskedPermission && !canAsk) {
+                try {
+                    startActivity(new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                            Uri.parse("package:" + getPackageName())));
+                } catch (Throwable ignored) {
+                }
+            }
+            userAskedPermission = false;
+            return;
+        }
+        userAskedPermission = false;
         updateBleAddress();
+        ensureBluetoothEnabled();
     }
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+        instance = this;
+        try {
+            setSystemLanguage(preferredLanguage());
+            publishSavedPrefs();
+            publishNightMode();
+            publishDynamicColors();
+        } catch (Throwable t) {
+            Log.w("StadiaHidConfig", "language hint unavailable", t);
+        }
         try {
             initBle();
         } catch (Throwable t) {
             android.util.Log.e("StadiaHidConfig", "btleplug init failed", t);
         }
-        UsbHid.init(getApplicationContext());
+        try {
+            UsbHid.init(getApplicationContext());
+        } catch (Throwable t) {
+            Log.w("StadiaHidConfig", "USB init failed", t);
+        }
         if (Build.VERSION.SDK_INT >= 31) {
             boolean scan = checkSelfPermission(Manifest.permission.BLUETOOTH_SCAN)
                     == PackageManager.PERMISSION_GRANTED;
@@ -150,6 +444,8 @@ public class MainActivity extends NativeActivity {
                         Manifest.permission.BLUETOOTH_SCAN,
                         Manifest.permission.BLUETOOTH_CONNECT
                 }, REQ_BLE);
+            } else {
+                ensureBluetoothEnabled();
             }
         } else if (checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION)
                 != PackageManager.PERMISSION_GRANTED) {
@@ -157,6 +453,8 @@ public class MainActivity extends NativeActivity {
             requestPermissions(new String[] {
                     Manifest.permission.ACCESS_FINE_LOCATION
             }, REQ_BLE);
+        } else {
+            ensureBluetoothEnabled();
         }
     }
 }

@@ -48,6 +48,14 @@
 #ifndef STADIA_PRODUCTION_NO_CDC
 #define STADIA_PRODUCTION_NO_CDC 0
 #endif
+/* Global options persisted in NVM (op 0x2A/0x2B). Debug mode brings the CDC
+ * diagnostic console back on a production image without reflashing: the USB
+ * layout is chosen at enumeration time from this flag. */
+#define STADIA_OPT_BATTERY_ALERT 1u
+#define STADIA_OPT_DEBUG 2u
+#define STADIA_OPTIONS_MASK 3u
+static uint8_t g_options = STADIA_OPT_BATTERY_ALERT;
+static int usb_no_cdc(void) { return STADIA_PRODUCTION_NO_CDC && !(g_options & STADIA_OPT_DEBUG); }
 enum { PROFILE_DS=4u };
 static int profile_has_audio(uint8_t profile) {
     return profile==1u || (STADIA_JACK_AUDIO && (profile==2u || (STADIA_DS_PC && profile==PROFILE_DS)));

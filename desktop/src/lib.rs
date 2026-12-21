@@ -16,6 +16,9 @@ pub mod gui;
 #[cfg(feature = "gui")]
 mod tools_data;
 
+#[cfg(feature = "gui")]
+mod flasher;
+
 #[cfg(any(feature = "cli", feature = "gui"))]
 pub mod gamepad;
 

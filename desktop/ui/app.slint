@@ -11,9 +11,13 @@ import { TesterView, PadInput } from "views/tester_view.slint";
 import { SettingsView, DeviceAction } from "views/settings_view.slint";
 import { InputView } from "views/input_view.slint";
 import { ToolsView, ControllerDetail } from "views/tools_view.slint";
+import { TuningView } from "views/tuning_view.slint";
 import { LogView } from "views/log_view.slint";
 
+export { M3Theme, M3Type }
+
 export component AppWindow inherits Window {
+    callback theme-toggled(int);
     title: @tr("Stadia Controller");
     min-width: 480px;
     min-height: 340px;
@@ -21,7 +25,10 @@ export component AppWindow inherits Window {
     preferred-height: 640px;
     background: M3Theme.surface;
     default-font-size: M3Type.body-medium;
-    init => { Palette.color-scheme = ColorScheme.dark; }
+    init => {
+        M3Theme.system-dark = Palette.color-scheme != ColorScheme.light;
+        Palette.color-scheme = ColorScheme.dark;
+    }
     animate background { duration: M3Motion.standard; easing: ease-out; }
 
     in-out property <string> status-text: @tr("not connected");
@@ -31,6 +38,7 @@ export component AppWindow inherits Window {
     in-out property <[string]> profile-details;
     in-out property <int> current-profile: 2;
     in-out property <[string]> log-lines;
+    in-out property <string> log-text;
     in-out property <bool> ble-busy: false;
     // 0 = English, 1 = Русский; Rust owns persistence + select_bundled_translation.
     in property <int> language-index;
@@ -54,6 +62,11 @@ export component AppWindow inherits Window {
     in property <[int]> tools-settings: [];
     in property <bool> tools-can-calibrate: false;
     in property <bool> tools-can-rumble: false;
+    // -1 unsupported, 0 factory range, 1 recording, 2 calibrated.
+    in property <int> tools-range-status: -1;
+    in property <int> tools-options: -1;
+    in property <int> tools-options-supported: 0;
+    in property <bool> tools-console-active: false;
     in property <string> tools-input-details: "";
     in property <[string]> tools-input-sources: [@tr("Automatic")];
     in property <int> tools-input-index: 0;
@@ -64,7 +77,7 @@ export component AppWindow inherits Window {
     in property <[float]> preview-axes: [];
     in property <[float]> preview-extent: [];
     in property <string> preview-result: "";
-    in property <[int]> preview-settings: [4, 0, 0, 0, 100, 100, 3, 10, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16];
+    in property <[int]> preview-settings: [4, 0, 0, 0, 100, 100, 3, 10, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 0, 0, 0, 0, 0, 30, 0, 0, 0, 0, 10];
 
     in property <bool> pad-connected: false;
     in property <string> pad-kind: "";
@@ -106,7 +119,15 @@ export component AppWindow inherits Window {
     callback tools-refresh();
     callback tools-change-setting(int, int);
     callback tools-calibrate();
+    callback tools-undo-settings();
+    callback tools-default-settings();
     callback tools-rumble(int);
+    callback tools-range-calibration(int);
+    callback tools-copy-to-profile(int);
+    callback tools-set-option(int, bool);
+    callback tools-reset-buttons();
+    callback tools-export-record([int]) -> string;
+    callback tools-import-record(string) -> bool;
     callback tools-input-chosen(int);
     callback tools-config-chosen(int);
     callback tools-image-chosen(int);
@@ -120,8 +141,8 @@ export component AppWindow inherits Window {
     private property <length> tester-min-height: root.single-pane ? 345px : 410px;
 
     changed single-pane => {
-        if (!root.single-pane && root.selected-view == 4) {
-            root.selected-view = 1;
+        if (!root.single-pane && root.selected-view == 5) {
+            root.selected-view = 2;
             tabs.focus-input();
         }
     }
@@ -144,6 +165,10 @@ export component AppWindow inherits Window {
         snackbar.show-message(message);
     }
 
+    public function show-error-notification(message: string) {
+        snackbar.show-error(message);
+    }
+
     function finish-confirmation(proceed: bool) {
         let action = root.pending-action;
         if (action != DeviceAction.none) {
@@ -151,9 +176,12 @@ export component AppWindow inherits Window {
             root.pending-action = DeviceAction.none;
             if (proceed && root.device-ready) {
                 if (action == DeviceAction.reset) { root.reset-clicked(); }
+                else if (action == DeviceAction.defaults) { root.tools-default-settings(); }
                 else { root.sdp-clicked(); }
             }
-            settings.focus-action(action);
+            if (action != DeviceAction.defaults) {
+                settings.focus-action(action);
+            }
         }
     }
 
@@ -188,7 +216,11 @@ export component AppWindow inherits Window {
                     y: (parent.height - self.height) / 2;
                     label: M3Theme.is-dark ? @tr("Switch to light theme") : @tr("Switch to dark theme");
                     icon: M3Theme.is-dark ? Icon.sun : Icon.moon;
-                    clicked => { M3Theme.is-dark = !M3Theme.is-dark; }
+                    clicked => {
+                        // The first launch follows the system; a manual switch pins the choice.
+                        M3Theme.apply-mode(M3Theme.is-dark ? 1 : 2);
+                        root.theme-toggled(M3Theme.mode);
+                    }
                 }
             }
         }
@@ -209,7 +241,7 @@ export component AppWindow inherits Window {
                     width: root.single-pane ? parent.width :
                         min(parent.width - root.pane-gap - 404px, 492px + max(0px, parent.width - 968px) * 0.4);
                     height: parent.height - self.y;
-                    visible: !root.single-pane || root.selected-view == 4;
+                    visible: !root.single-pane || root.selected-view == 5;
                     enabled: self.visible;
                     content-height: tester.height;
 
@@ -236,7 +268,7 @@ export component AppWindow inherits Window {
 
                     Rectangle {
                         vertical-stretch: 1;
-                        visible: root.selected-view != 4;
+                        visible: root.selected-view != 5;
                         settings := SettingsView {
                             width: parent.width;
                             height: parent.height;
@@ -253,6 +285,10 @@ export component AppWindow inherits Window {
                             current-profile: root.current-profile;
                             language-index: root.language-index;
                             language-chosen(index) => { root.language-chosen(index); }
+                            options: root.tools-options;
+                            options-supported: root.tools-options-supported;
+                            console-active: root.tools-console-active;
+                            set-option(bit, on) => { if (root.device-ready) { root.tools-set-option(bit, on); } }
                             connect => { if (!root.ble-busy) { root.connect-clicked(); } }
                             scan => { if (!root.ble-busy) { root.ble-connect-clicked(); } }
                             choose-profile(i) => {
@@ -273,10 +309,45 @@ export component AppWindow inherits Window {
                             }
                         }
 
-                        InputView {
+                        TuningView {
                             width: parent.width;
                             height: parent.height;
                             visible: root.selected-view == 1;
+                            enabled: self.visible;
+                            opacity: self.visible ? 1 : 0;
+                            animate opacity { duration: M3Motion.standard; easing: ease-out; }
+
+                            settings: root.tools-settings;
+                            profile-index: root.current-profile;
+                            profiles: root.profiles;
+                            connected: root.connected;
+                            can-calibrate: root.tools-can-calibrate;
+                            can-rumble: root.tools-can-rumble;
+                            range-status: root.tools-range-status;
+                            status: root.tools-status;
+                            change-setting(key, value) => { root.tools-change-setting(key, value); }
+                            undo-settings => { root.tools-undo-settings(); }
+                            default-settings => {
+                                if (root.device-ready && root.pending-action == DeviceAction.none) {
+                                    root.pending-action = DeviceAction.defaults;
+                                    confirmation.show();
+                                }
+                            }
+                            save => { if (root.device-ready) { root.save-clicked(); } }
+                            calibrate => { root.tools-calibrate(); }
+                            range-calibration(step) => { root.tools-range-calibration(step); }
+                            rumble(motor) => { root.tools-rumble(motor); }
+                            copy-to-profile(profile) => { root.tools-copy-to-profile(profile); }
+                            reset-buttons => { root.tools-reset-buttons(); }
+                            export-record(values) => { return root.tools-export-record(values); }
+                            import-record(text) => { return root.tools-import-record(text); }
+                            notify(message) => { snackbar.show-message(message); }
+                        }
+
+                        InputView {
+                            width: parent.width;
+                            height: parent.height;
+                            visible: root.selected-view == 2;
                             enabled: self.visible;
                             opacity: self.visible ? 1 : 0;
                             animate opacity { duration: M3Motion.standard; easing: ease-out; }
@@ -320,10 +391,6 @@ export component AppWindow inherits Window {
                             }
                             firmware-summary: root.tools-firmware-summary;
                             status: root.tools-status;
-                            settings: root.tools-settings;
-                            profile-index: root.current-profile;
-                            can-calibrate: root.tools-can-calibrate;
-                            can-rumble: root.tools-can-rumble;
                             input-details: root.tools-input-details;
                             input-sources: root.tools-input-sources;
                             input-index: root.tools-input-index;
@@ -332,25 +399,23 @@ export component AppWindow inherits Window {
                             images: root.tools-images;
                             image-index: root.tools-image-index;
                             refresh => { root.tools-refresh(); }
-                            change-setting(key, value) => { root.tools-change-setting(key, value); }
-                            calibrate => { root.tools-calibrate(); }
-                            rumble(motor) => { root.tools-rumble(motor); }
                             input-chosen(index) => { root.tools-input-chosen(index); }
                             config-chosen(index) => { root.tools-config-chosen(index); }
                             image-chosen(index) => { root.tools-image-chosen(index); }
-                            save => { root.save-clicked(); }
                         }
 
                         LogView {
                             width: parent.width;
                             height: parent.height;
                             x: 0;
-                            active: root.selected-view == 2;
+                            active: root.selected-view == 4;
                             visible: self.active;
                             opacity: self.active ? 1 : 0;
                             animate opacity { duration: M3Motion.standard; easing: ease-out; }
 
                             lines: root.log-lines;
+                            text: root.log-text;
+                            copied => { snackbar.show-message(@tr("Log copied")); }
                             clear => {
                                 if (root.log-lines.length > 0) {
                                     root.clear-log-clicked();
@@ -381,11 +446,15 @@ export component AppWindow inherits Window {
         M3Dialog {
             width: parent.width;
             height: parent.height;
-            heading: root.pending-action == DeviceAction.reset ? @tr("Factory reset?") : @tr("Reboot to SDP?");
+            heading: root.pending-action == DeviceAction.reset ? @tr("Factory reset?") :
+                (root.pending-action == DeviceAction.defaults ? @tr("Reset tuning?") : @tr("Reboot to SDP?"));
             detail: root.pending-action == DeviceAction.reset ?
                 @tr("This restores the controller’s factory settings and replaces your saved configuration.") :
-                @tr("The controller will disconnect and enter Serial Download Protocol mode for firmware updates.");
-            confirm-label: root.pending-action == DeviceAction.reset ? @tr("Factory reset") : @tr("Reboot to SDP");
+                (root.pending-action == DeviceAction.defaults ?
+                    @tr("Every tuning value and button mapping returns to its default. Nothing is saved to the controller until you save.") :
+                    @tr("The controller will disconnect and enter Serial Download Protocol mode for firmware updates."));
+            confirm-label: root.pending-action == DeviceAction.reset ? @tr("Factory reset") :
+                (root.pending-action == DeviceAction.defaults ? @tr("Reset tuning") : @tr("Reboot to SDP"));
             ready: root.device-ready;
 
             cancelled => { root.finish-confirmation(false); }

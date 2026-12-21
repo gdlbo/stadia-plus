@@ -1,10 +1,14 @@
-import { M3Theme, M3Shape, M3Motion, M3Title, M3Body } from "../theme.slint";
+import { M3Theme, M3Shape, M3Motion, M3Type } from "../theme.slint";
 import { M3Button, ButtonVariant } from "m3_button.slint";
+import { Icon, M3Icon } from "m3_icon.slint";
 
+// Basic dialog: icon, headline, supporting text and two text actions.
 export component M3Dialog inherits Rectangle {
     in property <string> heading;
     in property <string> detail;
     in property <string> confirm-label;
+    in property <Icon> icon: Icon.warning;
+    in property <bool> destructive: false;
     in property <bool> ready: true;
     private property <bool> entered;
 
@@ -24,6 +28,9 @@ export component M3Dialog inherits Rectangle {
             cancel.focus();
         }
     }
+
+    // Tapping the scrim dismisses the dialog.
+    TouchArea { clicked => { root.cancelled(); } }
 
     FocusScope {
         width: parent.width;
@@ -46,30 +53,59 @@ export component M3Dialog inherits Rectangle {
         }
 
         Rectangle {
-            width: min(416px, parent.width - 32px);
+            width: min(312px, parent.width - 48px);
             height: dialog-content.preferred-height;
+            x: (parent.width - self.width) / 2;
+            y: (parent.height - self.height) / 2;
             border-radius: M3Shape.radius-xl;
             background: M3Theme.surface-container-high;
             opacity: root.entered ? 1 : 0;
-            y: (parent.height - self.height) / 2 + (root.entered ? 0px : 12px);
-            animate opacity { duration: M3Motion.standard; easing: ease-out; }
+            animate opacity { duration: M3Motion.effects; easing: M3Motion.standard-ease; }
+
+            // Swallow taps on the dialog body so they do not reach the scrim.
+            TouchArea { }
 
             dialog-content := VerticalLayout {
                 padding: 24px;
-                spacing: 12px;
-                M3Title { text: root.heading; horizontal-alignment: center; }
-                M3Body { text: root.detail; wrap: word-wrap; }
+                spacing: 16px;
+                Rectangle {
+                    height: 24px;
+                    M3Icon {
+                        x: (parent.width - self.width) / 2;
+                        width: 24px;
+                        height: 24px;
+                        icon: root.icon;
+                        ink: root.destructive ? M3Theme.error : M3Theme.secondary;
+                    }
+                }
+                Text {
+                    text: root.heading;
+                    color: M3Theme.on-surface;
+                    font-size: M3Type.headline-small;
+                    horizontal-alignment: center;
+                    wrap: word-wrap;
+                }
+                Text {
+                    text: root.detail;
+                    color: M3Theme.on-surface-variant;
+                    font-size: M3Type.body-medium;
+                    wrap: word-wrap;
+                }
                 HorizontalLayout {
                     alignment: end;
                     spacing: 8px;
+                    padding-top: 8px;
                     cancel := M3Button {
-                        label: "Cancel";
+                        label: @tr("Cancel");
                         variant: ButtonVariant.text;
+                        ink: M3Theme.on-surface-variant;
                         clicked => { root.cancelled(); }
                     }
                     confirm := M3Button {
                         label: root.confirm-label;
-                        variant: ButtonVariant.danger;
+                        variant: root.destructive ? ButtonVariant.filled : ButtonVariant.text;
+                        background: !root.ready ? M3Theme.disabled-container : root.destructive ? M3Theme.error : transparent;
+                        ink: !root.ready ? M3Theme.disabled-label : root.destructive ? M3Theme.on-error : M3Theme.primary;
                         enabled: root.ready;
                         clicked => { root.confirmed(); }
                     }

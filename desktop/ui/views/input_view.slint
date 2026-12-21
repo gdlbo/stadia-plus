@@ -1,7 +1,8 @@
 import { M3ScrollView } from "../components/m3_scroll_view.slint";
+import { SmoothAxis } from "../../../shared/ui/motion.slint";
 import { M3Theme, M3Shape, M3Body, M3Title } from "../theme.slint";
 import { M3Card } from "../components/m3_card.slint";
-import { TuningEditor } from "tools_view.slint";
+import { StickSettings, TriggerSettings } from "tuning_view.slint";
 import { M3Button, ButtonVariant } from "../components/m3_button.slint";
 import { M3AxisBar } from "../components/m3_axis_bar.slint";
 
@@ -15,6 +16,11 @@ component StickPlot inherits Rectangle {
     in property <float> preview-x; in property <float> preview-y;
     in property <float> min-x; in property <float> min-y;
     in property <float> max-x; in property <float> max-y;
+    in property <float> deadzone;
+    raw-x-motion := SmoothAxis { target: root.raw-x; }
+    raw-y-motion := SmoothAxis { target: root.raw-y; }
+    preview-x-motion := SmoothAxis { target: root.preview-x; }
+    preview-y-motion := SmoothAxis { target: root.preview-y; }
     private property <length> margin: 7px;
     private property <length> span: max(0px, min(root.width, root.height) - 2 * root.margin);
     background: M3Theme.surface-container;
@@ -26,6 +32,16 @@ component StickPlot inherits Rectangle {
 
     Rectangle { x: root.margin; y: root.height / 2; width: root.span; height: 1px; background: M3Theme.outline-variant; }
     Rectangle { x: root.width / 2; y: root.margin; width: 1px; height: root.span; background: M3Theme.outline-variant; }
+    if root.deadzone > 0.005 : Rectangle {
+        width: root.span * root.deadzone;
+        height: self.width;
+        x: (root.width - self.width) / 2;
+        y: (root.height - self.height) / 2;
+        border-radius: self.width / 2;
+        border-width: 1px;
+        border-color: M3Theme.primary.with-alpha(0.7);
+        background: M3Theme.primary.with-alpha(0.12);
+    }
     if root.live && root.has-extent : Rectangle {
         x: root.margin + (clamp(min(root.min-x, root.max-x), -1, 1) + 1) * root.span / 2;
         y: root.margin + (1 - clamp(max(root.min-y, root.max-y), -1, 1)) * root.span / 2;
@@ -36,15 +52,15 @@ component StickPlot inherits Rectangle {
         background: M3Theme.success.with-alpha(0.10);
     }
     if root.live : Rectangle {
-        x: root.margin + (clamp(root.raw-x, -1, 1) + 1) * root.span / 2 - self.width / 2;
-        y: root.margin + (1 - clamp(root.raw-y, -1, 1)) * root.span / 2 - self.height / 2;
+        x: root.margin + (raw-x-motion.value + 1) * root.span / 2 - self.width / 2;
+        y: root.margin + (1 - raw-y-motion.value) * root.span / 2 - self.height / 2;
         width: 12px; height: 12px; border-radius: 6px;
         background: M3Theme.surface-container;
         border-color: M3Theme.on-surface; border-width: 2px;
     }
     if root.live && root.has-preview : Rectangle {
-        x: root.margin + (clamp(root.preview-x, -1, 1) + 1) * root.span / 2 - self.width / 2;
-        y: root.margin + (1 - clamp(root.preview-y, -1, 1)) * root.span / 2 - self.height / 2;
+        x: root.margin + (preview-x-motion.value + 1) * root.span / 2 - self.width / 2;
+        y: root.margin + (1 - preview-y-motion.value) * root.span / 2 - self.height / 2;
         width: 7px; height: 7px; border-radius: 4px;
         background: M3Theme.primary;
     }
@@ -167,6 +183,7 @@ export component InputView inherits M3ScrollView {
                             height: 88px;
                             label: title;
                             live: root.live;
+                            deadzone: root.preview-settings.length >= 36 ? root.preview-settings[i == 0 ? 1 : 25] / 100 : 0;
                             has-preview: root.preview-axes.length == 6;
                             has-extent: root.preview-extent.length == 8;
                             raw-x: i == 0 ? root.lx : root.rx;
@@ -204,8 +221,11 @@ export component InputView inherits M3ScrollView {
                     font-size: 11px;
                     wrap: word-wrap;
                 }
-                TuningEditor {
-                    preview: true;
+                StickSettings {
+                    settings: root.preview-settings;
+                    change-setting(key, value) => { root.preview-change-setting(key, value); }
+                }
+                TriggerSettings {
                     settings: root.preview-settings;
                     change-setting(key, value) => { root.preview-change-setting(key, value); }
                 }
