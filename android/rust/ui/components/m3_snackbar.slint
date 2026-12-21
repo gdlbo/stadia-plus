@@ -1,4 +1,5 @@
 import { M3Theme, M3Shape, M3Motion, M3Type } from "../theme.slint";
+import { Icon, M3Icon } from "m3_icon.slint";
 
 // Transient message: hides on its own after a few seconds, or on tap/swipe.
 export component M3Snackbar inherits Rectangle {
@@ -17,10 +18,10 @@ export component M3Snackbar inherits Rectangle {
         expiry.running = true;
     }
 
-    height: max(40px, label.preferred-height + 20px);
+    height: max(48px, content.preferred-height);
     visible: root.opacity > 0.01;
     opacity: root.showing ? max(0, 1 - abs(root.drag) / 160px) : 0;
-    border-radius: M3Shape.radius-sm;
+    border-radius: M3Shape.radius-lg;
     background: M3Theme.inverse-surface;
     animate opacity { duration: M3Motion.effects; easing: M3Motion.standard-ease; }
 
@@ -33,14 +34,30 @@ export component M3Snackbar inherits Rectangle {
         }
     }
 
-    label := Text {
-        x: 16px + root.drag;
-        y: 14px;
-        width: parent.width - 32px;
-        text: root.message;
-        color: M3Theme.inverse-on-surface;
-        font-size: M3Type.body-medium;
-        wrap: word-wrap;
+    content := HorizontalLayout {
+        x: root.drag;
+        padding-left: 16px;
+        padding-right: 16px;
+        padding-top: 12px;
+        padding-bottom: 12px;
+        spacing: 12px;
+        VerticalLayout {
+            alignment: center;
+            M3Icon {
+                width: 20px;
+                height: 20px;
+                icon: Icon.info;
+                ink: M3Theme.inverse-on-surface;
+            }
+        }
+        label := Text {
+            horizontal-stretch: 1;
+            text: root.message;
+            color: M3Theme.inverse-on-surface;
+            font-size: M3Type.body-medium;
+            vertical-alignment: center;
+            wrap: word-wrap;
+        }
     }
 
     touch := TouchArea {
