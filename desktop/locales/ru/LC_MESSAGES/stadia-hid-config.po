@@ -1029,3 +1029,9 @@ msgstr "Простой без подключения"
 
 msgid "Connected idle"
 msgstr "Простой при подключении"
+
+msgid "Save failed"
+msgstr "Не удалось сохранить"
+
+msgid "Could not connect to the controller"
+msgstr "Не удалось подключиться к контроллеру"

@@ -437,6 +437,14 @@ impl Worker {
         });
     }
 
+    /// Short error toast; the full detail goes to the log and status line.
+    fn notify_error(&self, text: impl Into<String>) {
+        let text = text.into();
+        post(&self.weak, move |ui| {
+            ui.invoke_show_error_notification(text.into())
+        });
+    }
+
     fn reconnect_after_profile_change(&mut self) {
         self.disconnect("Profile changed · reconnecting");
         self.status(t("Checking controller settings after profile change"));
@@ -483,7 +491,7 @@ impl Worker {
         let status = status.into();
         let detail = detail.into();
         self.log(format!("Firmware install failed: {detail}"));
-        self.notify(t("Firmware install failed"));
+        self.notify_error(t("Firmware install failed"));
         self.status(t("Firmware install failed"));
         self.set_flash_state(false, status);
     }
@@ -875,6 +883,7 @@ impl Worker {
                     "Settings disconnected"
                 });
                 self.log(format!("Connect: {}", err.message));
+                self.notify_error(t("Could not connect to the controller"));
                 self.status_key(if via_ble {
                     if err.paired_unavailable {
                         "Controller is paired, but its Bluetooth settings link is offline. Reconnect it in Windows Bluetooth and retry."
@@ -1081,7 +1090,7 @@ impl Worker {
                     self.status(tf("{}: {}", &[&action_text, &err]));
                 }
                 if op == OP_SAVE {
-                    self.notify(tf("Save failed · {}", &[&err]));
+                    self.notify_error(t("Save failed"));
                 }
             }
         }

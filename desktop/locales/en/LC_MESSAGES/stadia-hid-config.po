@@ -1028,3 +1028,9 @@ msgstr "Disconnected idle"
 
 msgid "Connected idle"
 msgstr "Connected idle"
+
+msgid "Save failed"
+msgstr "Save failed"
+
+msgid "Could not connect to the controller"
+msgstr "Could not connect to the controller"

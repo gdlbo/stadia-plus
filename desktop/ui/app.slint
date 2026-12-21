@@ -13,7 +13,10 @@ import { InputView } from "views/input_view.slint";
 import { ToolsView, ControllerDetail } from "views/tools_view.slint";
 import { LogView } from "views/log_view.slint";
 
+export { M3Theme }
+
 export component AppWindow inherits Window {
+    callback theme-toggled(bool);
     title: @tr("Stadia Controller");
     min-width: 480px;
     min-height: 340px;
@@ -144,6 +147,10 @@ export component AppWindow inherits Window {
         snackbar.show-message(message);
     }
 
+    public function show-error-notification(message: string) {
+        snackbar.show-error(message);
+    }
+
     function finish-confirmation(proceed: bool) {
         let action = root.pending-action;
         if (action != DeviceAction.none) {
@@ -188,7 +195,10 @@ export component AppWindow inherits Window {
                     y: (parent.height - self.height) / 2;
                     label: M3Theme.is-dark ? @tr("Switch to light theme") : @tr("Switch to dark theme");
                     icon: M3Theme.is-dark ? Icon.sun : Icon.moon;
-                    clicked => { M3Theme.is-dark = !M3Theme.is-dark; }
+                    clicked => {
+                        M3Theme.is-dark = !M3Theme.is-dark;
+                        root.theme-toggled(M3Theme.is-dark);
+                    }
                 }
             }
         }

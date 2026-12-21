@@ -387,4 +387,39 @@ fn desktop_workflow() {
         LIGHT_ACCENT,
         "live tester state survives resize"
     );
+
+    // Notifications: the error style uses its own container colour. Sampling the
+    // dominant colour of the bottom-right corner does not depend on font metrics.
+    let dominant = |ui: &AppWindow| {
+        let size = ui.window().size();
+        let stride = size.width as usize;
+        let mut pixels = vec![Rgb8Pixel::default(); stride * size.height as usize];
+        for _ in 0..3 {
+            clock.set(clock.get() + Duration::from_millis(175));
+            platform::update_timers_and_animations();
+            ui.window().request_redraw();
+            window.draw_if_needed(|renderer| {
+                renderer.render(&mut pixels, stride);
+            });
+        }
+        let mut counts = std::collections::HashMap::new();
+        for y in (size.height as usize - 80)..(size.height as usize - 20) {
+            for x in (size.width as usize - 90)..(size.width as usize - 24) {
+                let p = pixels[y * stride + x];
+                *counts.entry([p.r, p.g, p.b]).or_insert(0u32) += 1;
+            }
+        }
+        counts.into_iter().max_by_key(|(_, n)| *n).unwrap().0
+    };
+    let idle = dominant(&ui);
+    assert_eq!(idle, LIGHT_SURFACE, "no snackbar before a notification");
+    ui.invoke_show_notification("Saved".into());
+    let normal = dominant(&ui);
+    assert_ne!(normal, idle, "snackbar appears for a notification");
+    ui.invoke_show_error_notification("Save failed".into());
+    let error = dominant(&ui);
+    assert_ne!(error, idle, "error snackbar appears");
+    assert_ne!(error, normal, "error snackbar uses the error container colour");
+    ui.invoke_show_notification("Saved".into());
+    assert_eq!(dominant(&ui), normal, "normal style returns after an error");
 }

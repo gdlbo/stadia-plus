@@ -114,6 +114,38 @@ fn trace_ui(message: impl std::fmt::Display) {
     write_log_line(format!("{} {message}", timestamp()));
 }
 
+/// Small `key=value` preferences file next to the logs (theme, language).
+fn settings_path() -> PathBuf {
+    std::env::var_os("LOCALAPPDATA")
+        .map(PathBuf::from)
+        .unwrap_or_else(std::env::temp_dir)
+        .join("StadiaController")
+        .join("settings.ini")
+}
+
+fn load_setting(key: &str) -> Option<String> {
+    let text = std::fs::read_to_string(settings_path()).ok()?;
+    text.lines().find_map(|line| {
+        let (k, v) = line.split_once('=')?;
+        (k.trim() == key).then(|| v.trim().to_owned())
+    })
+}
+
+fn save_setting(key: &str, value: &str) {
+    let path = settings_path();
+    let mut lines: Vec<String> = std::fs::read_to_string(&path)
+        .unwrap_or_default()
+        .lines()
+        .filter(|line| line.split_once('=').map(|(k, _)| k.trim()) != Some(key))
+        .map(str::to_owned)
+        .collect();
+    lines.push(format!("{key}={value}"));
+    if let Some(parent) = path.parent() {
+        let _ = std::fs::create_dir_all(parent);
+    }
+    let _ = std::fs::write(path, lines.join("\n") + "\n");
+}
+
 fn start_file_logger() -> Option<PathBuf> {
     let directory = std::env::var_os("LOCALAPPDATA")
         .map(PathBuf::from)
@@ -584,6 +616,13 @@ fn show_info(ui: &AppWindow, i: &crate::protocol::Info, s: &crate::protocol::Set
 
 pub fn run() -> Result<(), slint::PlatformError> {
     i18n::init();
+    // A language picked in the app wins over the system locale, but an
+    // explicit STADIA_LANG still overrides it.
+    if std::env::var_os("STADIA_LANG").is_none() {
+        if let Some(saved) = load_setting("language") {
+            i18n::set_language(&saved);
+        }
+    }
     slint::BackendSelector::new()
         .backend_name("winit".into())
         .renderer_name("skia".into())
@@ -592,6 +631,10 @@ pub fn run() -> Result<(), slint::PlatformError> {
     // Bundled @tr translations follow the same language as the Rust strings.
     let _ = slint::select_bundled_translation(i18n::language());
     ui.set_language_index(i18n::language_index());
+    if load_setting("theme").as_deref() == Some("light") {
+        ui.global::<M3Theme>().set_is_dark(false);
+    }
+    ui.on_theme_toggled(|dark| save_setting("theme", if dark { "dark" } else { "light" }));
     let log: Log = Arc::new(Mutex::new(Vec::new()));
     let log_path = start_file_logger();
     push_log(&ui, &log, "Renderer · Winit + Skia");
@@ -619,6 +662,7 @@ pub fn run() -> Result<(), slint::PlatformError> {
         let language_dirty = language_dirty.clone();
         move |index| {
             i18n::set_language(if index == 1 { "ru" } else { "en" });
+            save_setting("language", i18n::language());
             let _ = slint::select_bundled_translation(i18n::language());
             if let Some(ui) = weak.upgrade() {
                 ui.set_language_index(i18n::language_index());
