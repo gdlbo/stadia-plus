@@ -17,10 +17,35 @@ use windows::Devices::Enumeration::DeviceInformation;
 use windows::Foundation::TypedEventHandler;
 use windows::Storage::Streams::{DataReader, DataWriter};
 
+use crate::i18n::{t, tf};
 use crate::protocol::{
     parse, request_frame, BuildInfo, Info, Response, Settings, OP_BUILD, OP_GET, OP_INFO,
     REPORT_SIZE,
 };
+
+/// Why opening a paired controller failed. Callers match on the variant
+/// instead of the message text, so localization cannot break the logic.
+pub enum OpenPairedError {
+    /// No paired Xbox/Stadia controller exists.
+    NotFound(String),
+    /// A paired controller exists, but its settings link is unavailable.
+    Unavailable(String),
+}
+
+impl From<String> for OpenPairedError {
+    /// Enumeration failures before any paired controller is identified.
+    fn from(message: String) -> Self {
+        Self::NotFound(message)
+    }
+}
+
+impl OpenPairedError {
+    pub fn message(&self) -> &str {
+        match self {
+            Self::NotFound(message) | Self::Unavailable(message) => message,
+        }
+    }
+}
 
 const CONFIG_SERVICE: GUID = GUID::from_u128(0x0000ff10_0000_1000_8000_00805f9b34fb);
 const CONFIG_RX: GUID = GUID::from_u128(0x0000ff11_0000_1000_8000_00805f9b34fb);
@@ -37,7 +62,7 @@ pub struct WinRtController {
 }
 
 impl WinRtController {
-    pub fn open_paired() -> Result<Self, String> {
+    pub fn open_paired() -> Result<Self, OpenPairedError> {
         let selector =
             BluetoothLEDevice::GetDeviceSelectorFromPairingState(true).map_err(win_error)?;
         let operation = DeviceInformation::FindAllAsyncAqsFilter(&selector).map_err(win_error)?;
@@ -58,12 +83,14 @@ impl WinRtController {
         }
 
         if errors.is_empty() {
-            Err("No paired Xbox or Stadia Bluetooth controller was found".into())
+            Err(OpenPairedError::NotFound(t(
+                "No paired Xbox or Stadia Bluetooth controller was found",
+            )))
         } else {
-            Err(format!(
+            Err(OpenPairedError::Unavailable(tf(
                 "Paired controller settings unavailable: {}",
-                errors.join("; ")
-            ))
+                &[&errors.join("; ")],
+            )))
         }
     }
 
@@ -75,9 +102,9 @@ impl WinRtController {
             .map_err(win_error)?;
         let services = wait(operation).map_err(win_error)?;
         if services.Status().map_err(win_error)? != GattCommunicationStatus::Success {
-            return Err(format!(
-                "GATT service discovery status {:?}",
-                services.Status().map_err(win_error)?
+            return Err(tf(
+                "GATT service discovery status {}",
+                &[&format!("{:?}", services.Status().map_err(win_error)?)],
             ));
         }
         let service = services
@@ -91,14 +118,16 @@ impl WinRtController {
         while session.SessionStatus().map_err(win_error)? != GattSessionStatus::Active {
             if Instant::now() >= deadline {
                 let _ = session.SetMaintainConnection(false);
-                return Err("Windows could not establish a Bluetooth settings connection".into());
+                return Err(t(
+                    "Windows could not establish a Bluetooth settings connection",
+                ));
             }
             std::thread::sleep(Duration::from_millis(100));
         }
         let operation = service.GetCharacteristicsAsync().map_err(win_error)?;
         let characteristics = wait(operation).map_err(win_error)?;
         if characteristics.Status().map_err(win_error)? != GattCommunicationStatus::Success {
-            return Err("Could not enumerate controller settings characteristics".into());
+            return Err(t("Could not enumerate controller settings characteristics"));
         }
         let characteristics = characteristics.Characteristics().map_err(win_error)?;
         let mut rx = None;
@@ -111,8 +140,9 @@ impl WinRtController {
                 _ => {}
             }
         }
-        let rx = rx.ok_or("Controller settings write characteristic is missing")?;
-        let tx = tx.ok_or("Controller settings notification characteristic is missing")?;
+        let rx = rx.ok_or_else(|| t("Controller settings write characteristic is missing"))?;
+        let tx = tx
+            .ok_or_else(|| t("Controller settings notification characteristic is missing"))?;
 
         let (notification_tx, notification_rx) = mpsc::channel();
         let handler = TypedEventHandler::<GattCharacteristic, GattValueChangedEventArgs>::new(
@@ -132,8 +162,9 @@ impl WinRtController {
         let subscribed = wait(operation).map_err(win_error)?;
         if subscribed != GattCommunicationStatus::Success {
             let _ = tx.RemoveValueChanged(notification_token);
-            return Err(format!(
-                "Could not subscribe to controller replies: {subscribed:?}"
+            return Err(tf(
+                "Could not subscribe to controller replies: {}",
+                &[&format!("{subscribed:?}")],
             ));
         }
 
@@ -174,9 +205,9 @@ impl WinRtController {
                 .map_err(win_error)?;
             let result = wait(operation).map_err(win_error)?;
             if result.Status().map_err(win_error)? != GattCommunicationStatus::Success {
-                return Err(format!(
-                    "Bluetooth write failed: {:?}",
-                    result.Status().map_err(win_error)?
+                return Err(tf(
+                    "Bluetooth write failed: {}",
+                    &[&format!("{:?}", result.Status().map_err(win_error)?)],
                 ));
             }
         }
@@ -186,12 +217,12 @@ impl WinRtController {
         loop {
             let remaining = deadline.saturating_duration_since(Instant::now());
             if remaining.is_zero() {
-                return Err("Bluetooth response timed out".into());
+                return Err(t("Bluetooth response timed out"));
             }
             let part = self
                 .notification_rx
                 .recv_timeout(remaining)
-                .map_err(|_| "Bluetooth response timed out".to_string())?;
+                .map_err(|_| t("Bluetooth response timed out"))?;
             data.extend_from_slice(&part);
             while data.len() >= REPORT_SIZE {
                 let response_frame: Vec<u8> = data.drain(..REPORT_SIZE).collect();
@@ -207,9 +238,9 @@ impl WinRtController {
     pub fn info(&self) -> Result<Info, String> {
         let response = self.command(OP_INFO, &[])?;
         response.checked_payload()?;
-        let info = Info::parse(&response.payload).ok_or("short INFO")?;
+        let info = Info::parse(&response.payload).ok_or_else(|| t("short INFO"))?;
         if info.proto != 1 || info.profile_count == 0 || info.profile >= info.profile_count {
-            return Err("invalid controller INFO".into());
+            return Err(t("invalid controller INFO"));
         }
         Ok(info)
     }
@@ -217,13 +248,13 @@ impl WinRtController {
     pub fn settings(&self) -> Result<Settings, String> {
         let response = self.command(OP_GET, &[])?;
         response.checked_payload()?;
-        Settings::parse(&response.payload).ok_or_else(|| "short SETTINGS".into())
+        Settings::parse(&response.payload).ok_or_else(|| t("short SETTINGS"))
     }
 
     pub fn build(&self) -> Result<BuildInfo, String> {
         let response = self.command(OP_BUILD, &[])?;
         response.checked_payload()?;
-        BuildInfo::parse(&response.payload).ok_or_else(|| "invalid BUILD reply".into())
+        BuildInfo::parse(&response.payload).ok_or_else(|| t("invalid BUILD reply"))
     }
 }
 

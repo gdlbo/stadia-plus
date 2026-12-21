@@ -22,7 +22,7 @@ component StickPlot inherits Rectangle {
     border-width: 1px;
     border-radius: M3Shape.radius-sm;
     accessible-role: image;
-    accessible-label: root.label + ". Hollow dot is the controller. Solid dot is the preview. The outline shows the movement range.";
+    accessible-label: @tr("{}. Hollow dot is the controller. Solid dot is the preview. The outline shows the movement range.", root.label);
 
     Rectangle { x: root.margin; y: root.height / 2; width: root.span; height: 1px; background: M3Theme.outline-variant; }
     Rectangle { x: root.width / 2; y: root.margin; width: 1px; height: root.span; background: M3Theme.outline-variant; }
@@ -90,13 +90,13 @@ export component InputView inherits M3ScrollView {
                 HorizontalLayout {
                     spacing: 8px;
                     M3Title {
-                        text: "Input telemetry";
+                        text: @tr("Input telemetry");
                         font-size: 13px;
                         vertical-alignment: center;
                         horizontal-stretch: 0;
                     }
                     M3Body {
-                        text: root.live && root.pressed != "" ? root.pressed : "Pressed: —";
+                        text: root.live && root.pressed != "" ? root.pressed : @tr("Pressed: —");
                         font-size: 12px;
                         horizontal-alignment: right;
                         vertical-alignment: center;
@@ -104,7 +104,7 @@ export component InputView inherits M3ScrollView {
                         horizontal-stretch: 1;
                     }
                 }
-                M3Body { text: "Sticks & triggers"; font-size: 11px; }
+                M3Body { text: @tr("Sticks & triggers"); font-size: 11px; }
                 HorizontalLayout {
                     spacing: 16px;
                     VerticalLayout {
@@ -123,7 +123,7 @@ export component InputView inherits M3ScrollView {
                     }
                 }
                 if !root.live : M3Body {
-                    text: "Connect a controller to test its buttons and sticks.";
+                    text: @tr("Connect a controller to test its buttons and sticks.");
                     font-size: 11px;
                     wrap: word-wrap;
                 }
@@ -138,13 +138,13 @@ export component InputView inherits M3ScrollView {
                 spacing: 6px;
                 HorizontalLayout {
                     M3Title {
-                        text: "Stick response";
+                        text: @tr("Stick response");
                         font-size: 13px;
                         vertical-alignment: center;
                         horizontal-stretch: 1;
                     }
                     M3Button {
-                        label: root.tuning-open ? "Hide preview settings" : "Preview settings";
+                        label: root.tuning-open ? @tr("Hide preview settings") : @tr("Preview settings");
                         variant: ButtonVariant.text;
                         control-height: 28px;
                         horizontal-stretch: 0;
@@ -153,13 +153,13 @@ export component InputView inherits M3ScrollView {
                     }
                 }
                 M3Body {
-                    text: root.live ? "Move either stick to see how it responds." : "Stick movement will appear here when a controller is connected.";
+                    text: root.live ? @tr("Move either stick to see how it responds.") : @tr("Stick movement will appear here when a controller is connected.");
                     font-size: 11px;
                     wrap: word-wrap;
                 }
                 if root.live : HorizontalLayout {
                     spacing: 12px;
-                    for title[i] in ["Left stick", "Right stick"] : HorizontalLayout {
+                    for title[i] in [@tr("Left stick"), @tr("Right stick")] : HorizontalLayout {
                         spacing: 6px;
                         horizontal-stretch: 1;
                         StickPlot {
@@ -187,7 +187,7 @@ export component InputView inherits M3ScrollView {
                     }
                 }
                 if root.live : M3Body {
-                    text: "Hollow dot: controller  ·  Solid dot: preview  ·  Outline: movement range";
+                    text: @tr("Hollow dot: controller  ·  Solid dot: preview  ·  Outline: movement range");
                     font-size: 11px;
                     wrap: word-wrap;
                 }
@@ -198,9 +198,9 @@ export component InputView inherits M3ScrollView {
             tuning := VerticalLayout {
                 padding: 16px;
                 spacing: 8px;
-                M3Title { text: "Preview settings"; font-size: 13px; }
+                M3Title { text: @tr("Preview settings"); font-size: 13px; }
                 M3Body {
-                    text: "Try adjustments here before changing your controller settings.";
+                    text: @tr("Try adjustments here before changing your controller settings.");
                     font-size: 11px;
                     wrap: word-wrap;
                 }
@@ -210,7 +210,7 @@ export component InputView inherits M3ScrollView {
                     change-setting(key, value) => { root.preview-change-setting(key, value); }
                 }
                 M3Button {
-                    label: "Reset preview";
+                    label: @tr("Reset preview");
                     variant: ButtonVariant.outlined;
                     clicked => { root.preview-reset(); }
                 }

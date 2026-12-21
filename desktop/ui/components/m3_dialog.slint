@@ -63,7 +63,7 @@ export component M3Dialog inherits Rectangle {
                     alignment: end;
                     spacing: 8px;
                     cancel := M3Button {
-                        label: "Cancel";
+                        label: @tr("Cancel");
                         variant: ButtonVariant.text;
                         clicked => { root.cancelled(); }
                     }

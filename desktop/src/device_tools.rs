@@ -4,6 +4,7 @@ use std::process::{Command, Stdio};
 use std::sync::mpsc::{self, Receiver, RecvTimeoutError, Sender};
 use std::time::{Duration, Instant};
 
+use crate::i18n::{t, tf};
 use crate::protocol::*;
 use crate::{ble, hid};
 
@@ -25,6 +26,25 @@ pub enum Request {
     Tune(u8, u8),
     Calibrate,
     Rumble(u8),
+    /// UI language changed: republish translated models and status.
+    LanguageChanged,
+}
+
+/// Connection failure plus whether a paired controller exists but its
+/// Bluetooth settings link is offline. Matched structurally, never by
+/// comparing (localized) message text.
+struct ConnectError {
+    message: String,
+    paired_unavailable: bool,
+}
+
+impl From<String> for ConnectError {
+    fn from(message: String) -> Self {
+        Self {
+            message,
+            paired_unavailable: false,
+        }
+    }
 }
 
 enum Transport {
@@ -96,6 +116,19 @@ impl Transport {
             #[cfg(windows)]
             Self::WinRtBle(_) => None,
         }
+    }
+}
+
+/// Build status for display. The stored status stays the English key so a
+/// language switch can re-render it.
+fn build_status_text(status: &str) -> String {
+    match status {
+        "This controller supports profile changes." => {
+            t("This controller supports profile changes.")
+        }
+        "Controller settings are ready." => t("Controller settings are ready."),
+        "Only profile settings could be read." => t("Only profile settings could be read."),
+        other => other.to_owned(),
     }
 }
 
@@ -203,28 +236,28 @@ impl Session {
 
     fn details(&self) -> Vec<ControllerDetail> {
         let active = if self.settings.xbox_ble && self.settings.profile == 3 {
-            "Xbox Bluetooth"
+            t("Xbox Bluetooth")
         } else {
             PROFILES
                 .get(self.settings.profile as usize)
-                .copied()
-                .unwrap_or("Unknown")
+                .map(|profile| (*profile).to_owned())
+                .unwrap_or_else(|| t("Unknown"))
         };
         let connection = self.transport.label();
         let device = self.transport.description();
         let name = device.split_once(" · ").map_or(device, |(name, _)| name);
-        let firmware = format!("Version {}.{}", self.info.fw.0, self.info.fw.1);
+        let firmware = tf("Version {}.{}", &[&self.info.fw.0, &self.info.fw.1]);
         let saved = if self.unapplied_edit {
-            "Last change could not be applied"
+            t("Last change could not be applied")
         } else if self
             .diagnostics
             .is_some_and(|[_, _, _, _, ble, classic]| ble != 0 || classic != 0)
         {
-            "Pairings waiting to be saved"
+            t("Pairings waiting to be saved")
         } else if self.info.nvm_loaded {
-            "Loaded from controller"
+            t("Loaded from controller")
         } else {
-            "No saved settings loaded"
+            t("No saved settings loaded")
         };
 
         let percent = self
@@ -232,36 +265,46 @@ impl Session {
             .and_then(|telemetry| telemetry.percent)
             .or(self.battery_percent);
         let mut battery =
-            percent.map_or_else(|| "Unavailable".to_owned(), |percent| format!("{percent}%"));
+            percent.map_or_else(|| t("Unavailable"), |percent| format!("{percent}%"));
         if self.telemetry.and_then(|telemetry| telemetry.charging) == Some(true) {
-            if percent.is_some() {
-                battery.push_str(" · Charging");
+            battery = if percent.is_some() {
+                tf("{} · Charging", &[&battery])
             } else {
-                battery = "Charging".to_owned();
-            }
+                t("Charging")
+            };
         }
 
         let calibration = self.telemetry.map(|reading| match reading.calibration {
-            1 => "Calibrating · keep both sticks centered".to_owned(),
-            2 => format!(
+            1 => t("Calibrating · keep both sticks centered"),
+            2 => tf(
                 "Ready · center readings L({},{}) R({},{})",
-                reading.centers[0], reading.centers[1], reading.centers[2], reading.centers[3]
+                &[
+                    &reading.centers[0],
+                    &reading.centers[1],
+                    &reading.centers[2],
+                    &reading.centers[3],
+                ],
             ),
-            _ => format!(
+            _ => tf(
                 "Not calibrated · center readings L({},{}) R({},{})",
-                reading.centers[0], reading.centers[1], reading.centers[2], reading.centers[3]
+                &[
+                    &reading.centers[0],
+                    &reading.centers[1],
+                    &reading.centers[2],
+                    &reading.centers[3],
+                ],
             ),
         });
         [
-            ("Connection", connection.to_owned()),
-            ("Device", name.to_owned()),
-            ("Firmware", firmware),
-            ("Profile", active.to_owned()),
-            ("Saved settings", saved.to_owned()),
-            ("Battery", battery),
+            (t("Connection"), crate::gamepad::transport_text(connection)),
+            (t("Device"), name.to_owned()),
+            (t("Firmware"), firmware),
+            (t("Profile"), active),
+            (t("Saved settings"), saved),
+            (t("Battery"), battery),
         ]
         .into_iter()
-        .chain(calibration.map(|value| ("Stick health", value)))
+        .chain(calibration.map(|value| (t("Stick health"), value)))
         .map(|(label, value)| ControllerDetail {
             label: label.into(),
             value: value.into(),
@@ -270,10 +313,12 @@ impl Session {
     }
 
     fn tune(&mut self, changes: &[(u8, u8)]) -> Result<(), String> {
-        let mut confirmed = self.tuning.ok_or("Live settings unavailable")?;
+        let mut confirmed = self.tuning.ok_or_else(|| t("Live settings unavailable"))?;
         let profile = self.settings.ui_profile_index();
         for &(key, value) in changes {
-            let slot = confirmed.get(key as usize).ok_or("Unknown setting")?;
+            let slot = confirmed
+                .get(key as usize)
+                .ok_or_else(|| t("Unknown setting"))?;
             if *slot == value {
                 continue;
             }
@@ -286,16 +331,19 @@ impl Session {
             let payload = reply.checked_payload()?;
             let record = if self.supports(CAP_PROFILE_TUNING) {
                 if payload.first().copied() != Some(profile) {
-                    return Err("Controller confirmed a different profile".into());
+                    return Err(t("Controller confirmed a different profile"));
                 }
-                payload.get(1..).ok_or("Invalid settings readback")?
+                payload
+                    .get(1..)
+                    .ok_or_else(|| t("Invalid settings readback"))?
             } else {
                 payload
             };
-            confirmed = parse_tuning(record).ok_or("Invalid settings readback")?;
+            confirmed =
+                parse_tuning(record).ok_or_else(|| t("Invalid settings readback"))?;
             self.tuning = Some(confirmed);
             if confirmed[key as usize] != value {
-                return Err("Controller reported a different value".into());
+                return Err(t("Controller reported a different value"));
             }
         }
         Ok(())
@@ -355,11 +403,24 @@ struct Worker {
     target: Option<TargetId>,
     calibrating_since: Option<Instant>,
     firmware_mode: FirmwareMode,
+    /// Msgids of the last static status texts, so a language switch can
+    /// re-render them (notably after a failed connect, when there is no
+    /// session to republish from). Dynamic texts clear the key.
+    status_msgid: Option<&'static str>,
+    tools_msgid: Option<&'static str>,
 }
 
 impl Worker {
-    fn status(&self, text: impl Into<String>) {
+    fn status(&mut self, text: impl Into<String>) {
+        self.tools_msgid = None;
         let text = text.into();
+        post(&self.weak, move |ui| ui.set_tools_status(text.into()));
+    }
+
+    /// Tools status from a static msgid; remembered for language switches.
+    fn status_key(&mut self, msgid: &'static str) {
+        self.tools_msgid = Some(msgid);
+        let text = t(msgid);
         post(&self.weak, move |ui| ui.set_tools_status(text.into()));
     }
 
@@ -378,7 +439,7 @@ impl Worker {
 
     fn reconnect_after_profile_change(&mut self) {
         self.disconnect("Profile changed · reconnecting");
-        self.status("Checking controller settings after profile change");
+        self.status(t("Checking controller settings after profile change"));
         self.target = None;
         std::thread::sleep(Duration::from_secs(2));
         self.connect(false);
@@ -418,12 +479,12 @@ impl Worker {
         self.set_firmware_mode(mode);
     }
 
-    fn flash_failed(&self, status: impl Into<String>, detail: impl Into<String>) {
+    fn flash_failed(&mut self, status: impl Into<String>, detail: impl Into<String>) {
         let status = status.into();
         let detail = detail.into();
         self.log(format!("Firmware install failed: {detail}"));
-        self.notify("Firmware install failed");
-        self.status("Firmware install failed");
+        self.notify(t("Firmware install failed"));
+        self.status(t("Firmware install failed"));
         self.set_flash_state(false, status);
     }
 
@@ -434,13 +495,13 @@ impl Worker {
             Ok(image) => image,
             Err(err) => {
                 let message = err.to_string();
-                self.flash_failed(format!("Install failed: {message}"), message);
+                self.flash_failed(tf("Install failed: {}", &[&message]), message);
                 return;
             }
         };
         let Some(helper) = find_flash_helper() else {
             self.flash_failed(
-                "Install failed: firmware helper was not found. Build the app inside the repository (firmware/tools/flash_win.py is required).",
+                t("Install failed: firmware helper was not found. Build the app inside the repository (firmware/tools/flash_win.py is required)."),
                 "firmware/tools/flash_win.py not found near the executable or working directory",
             );
             return;
@@ -448,7 +509,7 @@ impl Worker {
         let session_is_usb = match self.session.as_ref() {
             Some(session) if session.transport.label() != "USB" => {
                 self.flash_failed(
-                    "Install failed: USB connection required. Bluetooth cannot be used for flashing.",
+                    t("Install failed: USB connection required. Bluetooth cannot be used for flashing."),
                     "session is not USB",
                 );
                 return;
@@ -465,7 +526,7 @@ impl Worker {
             self.set_firmware_mode(mode);
             if mode == FirmwareMode::SdpLocked && !image.official {
                 self.flash_failed(
-                    "Locked controller (SP/SE Blank): unsigned/custom firmware needs a one-time permanent FIELD_RETURN eFuse unlock. This app does not burn fuses — use a trusted fuse tool first, then return here. FR Blank controllers need no unlock, and official signed stock images can be flashed without unlocking.",
+                    t("Locked controller (SP/SE Blank): unsigned/custom firmware needs a one-time permanent FIELD_RETURN eFuse unlock. This app does not burn fuses — use a trusted fuse tool first, then return here. FR Blank controllers need no unlock, and official signed stock images can be flashed without unlocking."),
                     "controller is locked and the selected image is not a known Google-signed stock image",
                 );
                 return;
@@ -483,15 +544,19 @@ impl Worker {
             Ok(output) => {
                 let err = String::from_utf8_lossy(&output.stderr).trim().to_string();
                 self.flash_failed(
-                    format!("Install failed: Windows flash dependencies are unavailable. {err}"),
+                    tf(
+                        "Install failed: Windows flash dependencies are unavailable. {}",
+                        &[&err],
+                    ),
                     format!("helper self-test failed: {err}"),
                 );
                 return;
             }
             Err(err) => {
                 self.flash_failed(
-                    format!(
-                        "Install failed: Python could not be started ({err}). Install Python 3 with pyusb and hidapi."
+                    tf(
+                        "Install failed: Python could not be started ({}). Install Python 3 with pyusb and hidapi.",
+                        &[&err],
                     ),
                     format!("python launch failed: {err}"),
                 );
@@ -505,23 +570,23 @@ impl Worker {
             image.sha256
         ));
         if session_is_usb {
-            self.set_flash_state(true, "Preparing controller for update mode…");
+            self.set_flash_state(true, t("Preparing controller for update mode…"));
             self.action(OP_SDP, &[]);
             if self.session.is_some() {
                 self.set_flash_state(
                     false,
-                    "Could not enter update mode. Keep the controller connected over USB and retry.",
+                    t("Could not enter update mode. Keep the controller connected over USB and retry."),
                 );
                 self.refresh_firmware_mode();
                 return;
             }
             self.log("Update mode requested · waiting for SDP / flashloader");
-            self.set_flash_state(true, "Controller is restarting into update mode…");
+            self.set_flash_state(true, t("Controller is restarting into update mode…"));
         } else {
             self.log("No custom settings session · waiting for manual SDP / flashloader mode");
             self.set_flash_state(
                 true,
-                "Waiting for SDP mode. Follow the update-mode steps while the app watches for the controller…",
+                t("Waiting for SDP mode. Follow the update-mode steps while the app watches for the controller…"),
             );
         }
 
@@ -546,7 +611,7 @@ impl Worker {
             Ok(child) => child,
             Err(err) => {
                 self.flash_failed(
-                    format!("Install failed: could not start the flash helper: {err}"),
+                    tf("Install failed: could not start the flash helper: {}", &[&err]),
                     format!("helper launch failed: {err}"),
                 );
                 return;
@@ -580,7 +645,7 @@ impl Worker {
             Ok(status) if status.success() => {
                 self.set_flash_state(
                     true,
-                    "Firmware written. Waiting for the controller to restart…",
+                    t("Firmware written. Waiting for the controller to restart…"),
                 );
                 let deadline = Instant::now() + Duration::from_secs(15);
                 while Instant::now() < deadline {
@@ -594,22 +659,22 @@ impl Worker {
                     "Firmware written successfully · {}",
                     image.target()
                 ));
-                self.status("Firmware installed · reconnecting");
+                self.status(t("Firmware installed · reconnecting"));
                 self.target = None;
                 self.connect(false);
                 self.refresh_firmware_mode();
                 if self.session.is_some() {
                     self.set_flash_state(
                         false,
-                        "Firmware installed successfully. Controller restarted and connected.",
+                        t("Firmware installed successfully. Controller restarted and connected."),
                     );
-                    self.notify("Firmware installed");
+                    self.notify(t("Firmware installed"));
                 } else {
                     self.set_flash_state(
                         false,
-                        "Firmware written. Reconnect the controller over USB and click Connect to verify.",
+                        t("Firmware written. Reconnect the controller over USB and click Connect to verify."),
                     );
-                    self.notify("Firmware written · reconnect controller");
+                    self.notify(t("Firmware written · reconnect controller"));
                 }
             }
             Ok(status) => {
@@ -619,8 +684,9 @@ impl Worker {
                     last_error
                 };
                 self.flash_failed(
-                    format!(
-                        "Install failed. Reconnect the controller over USB and retry. {detail}"
+                    tf(
+                        "Install failed. Reconnect the controller over USB and retry. {}",
+                        &[&detail],
                     ),
                     format!("helper exit {status}: {detail}"),
                 );
@@ -628,7 +694,7 @@ impl Worker {
             }
             Err(err) => {
                 self.flash_failed(
-                    format!("Install failed while waiting for the helper: {err}"),
+                    tf("Install failed while waiting for the helper: {}", &[&err]),
                     err.to_string(),
                 );
                 self.refresh_firmware_mode();
@@ -641,7 +707,7 @@ impl Worker {
             post(&self.weak, |ui| {
                 ui.set_connected(false);
                 ui.set_info_text("".into());
-                ui.set_tools_details("Connect a controller to see its details.".into());
+                ui.set_tools_details(t("Connect a controller to see its details.").into());
                 ui.set_tools_detail_rows(slint::ModelRc::default());
                 ui.set_tools_settings(tuning_model(None));
                 ui.set_tools_can_calibrate(false);
@@ -680,13 +746,13 @@ impl Worker {
             .map(|target| {
                 (
                     TargetId::Usb(target.path.clone()),
-                    format!("USB · {}", target.description),
+                    tf("{} · {}", &[&t("USB"), &target.description]),
                 )
             })
             .chain(self.ble.iter().map(|target| {
                 (
                     TargetId::Ble(target.id.clone()),
-                    format!("Bluetooth · {}", target.description),
+                    tf("{} · {}", &[&t("Bluetooth"), &target.description]),
                 )
             }))
             .collect()
@@ -701,10 +767,10 @@ impl Worker {
                 .map_or(found.len() + 1, |index| index + 1),
             None => 0,
         };
-        let mut choices = vec![String::from("Automatic")];
+        let mut choices = vec![t("Automatic")];
         choices.extend(found.into_iter().map(|(_, name)| name));
         if selected == choices.len() {
-            choices.push("Selected controller unavailable".into());
+            choices.push(t("Selected controller unavailable"));
         }
         post(&self.weak, move |ui| {
             ui.set_tools_config_sources(strings(choices));
@@ -726,8 +792,10 @@ impl Worker {
     fn disconnect(&mut self, status: &'static str) {
         self.session = None;
         self.calibrating_since = None;
+        self.status_msgid = Some(status);
         self.publish(false);
-        post(&self.weak, move |ui| ui.set_status_text(status.into()));
+        let text = t(status);
+        post(&self.weak, move |ui| ui.set_status_text(text.into()));
     }
 
     fn connect(&mut self, via_ble: bool) {
@@ -736,14 +804,18 @@ impl Worker {
         self.publish(false);
         post(&self.weak, move |ui| {
             ui.set_ble_busy(via_ble);
-            ui.set_status_text(if via_ble {
-                "Scanning BLE".into()
-            } else {
-                "Opening USB".into()
-            });
+            ui.set_status_text(
+                if via_ble {
+                    t("Scanning BLE")
+                } else {
+                    t("Opening USB")
+                }
+                .into(),
+            );
         });
-        let result = if via_ble {
-            self.connect_ble().and_then(Session::inspect)
+        let result: Result<Session, ConnectError> = if via_ble {
+            self.connect_ble()
+                .and_then(|transport| Session::inspect(transport).map_err(ConnectError::from))
         } else {
             match self.connect_usb().and_then(Session::inspect) {
                 Ok(session) => Ok(session),
@@ -756,22 +828,29 @@ impl Worker {
                     post(&self.weak, |ui| {
                         ui.set_ble_busy(true);
                         ui.set_status_text(
-                            "Xbox USB detected · opening controller settings".into(),
+                            t("Xbox USB detected · opening controller settings").into(),
                         );
                     });
                     self.log(format!("USB settings unavailable, trying the Xbox Bluetooth settings channel: {usb_error}"));
                     self.connect_ble()
-                        .and_then(Session::inspect)
-                        .map_err(|ble_error| format!("USB settings unavailable ({usb_error}); Bluetooth settings unavailable ({ble_error})"))
+                        .and_then(|transport| {
+                            Session::inspect(transport).map_err(ConnectError::from)
+                        })
+                        .map_err(|ble_error| {
+                            ConnectError::from(tf(
+                                "USB settings unavailable ({}); Bluetooth settings unavailable ({})",
+                                &[&usb_error, &ble_error.message],
+                            ))
+                        })
                 }
-                Err(err) => Err(err),
+                Err(err) => Err(ConnectError::from(err)),
             }
         };
 
         post(&self.weak, |ui| ui.set_ble_busy(false));
         match result {
             Ok(session) => {
-                self.status(session.build_status);
+                self.status(build_status_text(session.build_status));
                 self.log(format!(
                     "Settings connected · {} · {}",
                     session.transport.label(),
@@ -784,7 +863,7 @@ impl Worker {
                 self.publish(true);
                 if !via_ble && crate::gamepad::xinput_available() {
                     post(&self.weak, |ui| {
-                        ui.set_status_text("Xbox USB · settings via Bluetooth".into())
+                        ui.set_status_text(t("Xbox USB · settings via Bluetooth").into())
                     });
                 }
             }
@@ -795,9 +874,9 @@ impl Worker {
                 } else {
                     "Settings disconnected"
                 });
-                self.log(format!("Connect: {err}"));
-                self.status(if via_ble {
-                    if err.starts_with("Paired controller settings unavailable") {
+                self.log(format!("Connect: {}", err.message));
+                self.status_key(if via_ble {
+                    if err.paired_unavailable {
                         "Controller is paired, but its Bluetooth settings link is offline. Reconnect it in Windows Bluetooth and retry."
                     } else {
                         "No controller found over Bluetooth."
@@ -817,38 +896,49 @@ impl Worker {
         let path = match &self.target {
             Some(TargetId::Usb(path)) => path,
             Some(TargetId::Ble(_)) => {
-                return Err("Select a USB settings target or use Connect BLE".into())
+                return Err(t("Select a USB settings target or use Connect BLE"))
             }
             None => match self.usb.as_slice() {
                 [target] => &target.path,
-                [] => return Err("USB settings interface unavailable".into()),
-                _ => return Err("Choose a USB settings target in Tools".into()),
+                [] => return Err(t("USB settings interface unavailable")),
+                _ => return Err(t("Choose a USB settings target in Tools")),
             },
         };
         hid::Controller::open_selected(Some(path)).map(Transport::Usb)
     }
 
-    fn connect_ble(&mut self) -> Result<Transport, String> {
-        let mut paired_error = None;
+    fn connect_ble(&mut self) -> Result<Transport, ConnectError> {
+        #[allow(unused_mut)] // mutated only on Windows
+        let mut paired_error: Option<ConnectError> = None;
         if self.target.is_none() {
             #[cfg(windows)]
             match crate::ble_winrt::WinRtController::open_paired() {
                 Ok(controller) => return Ok(Transport::WinRtBle(controller)),
                 Err(error) => {
-                    self.log(format!("Paired Bluetooth settings: {error}"));
-                    paired_error = Some(error);
+                    self.log(format!("Paired Bluetooth settings: {}", error.message()));
+                    paired_error = Some(ConnectError {
+                        paired_unavailable: matches!(
+                            error,
+                            crate::ble_winrt::OpenPairedError::Unavailable(_)
+                        ),
+                        message: error.message().to_owned(),
+                    });
                 }
             }
         }
         self.ble = match ble::config_targets() {
             Ok(targets) => targets,
             Err(error) if paired_error.is_some() => {
-                return Err(format!(
-                    "{}; Bluetooth scan: {error}",
-                    paired_error.unwrap()
-                ))
+                let paired = paired_error.unwrap();
+                return Err(ConnectError {
+                    message: tf(
+                        "{}; Bluetooth scan: {}",
+                        &[&paired.message, &error],
+                    ),
+                    paired_unavailable: paired.paired_unavailable,
+                });
             }
-            Err(error) => return Err(error),
+            Err(error) => return Err(ConnectError::from(error)),
         };
         self.publish_targets();
         let target = match &self.target {
@@ -856,28 +946,36 @@ impl Worker {
                 .ble
                 .iter()
                 .find(|target| target.id == *id)
-                .ok_or("Selected BLE controller unavailable")?,
+                .ok_or_else(|| ConnectError::from(t("Selected BLE controller unavailable")))?,
             Some(TargetId::Usb(_)) => {
-                return Err("Select a BLE settings target or use Connect USB".into())
+                return Err(ConnectError::from(t(
+                    "Select a BLE settings target or use Connect USB",
+                )))
             }
             None => match self.ble.as_slice() {
                 [target] => target,
                 [] => {
-                    return Err(
-                        paired_error.unwrap_or_else(|| "BLE settings controller not found".into())
-                    )
+                    return Err(paired_error.unwrap_or_else(|| {
+                        ConnectError::from(t("BLE settings controller not found"))
+                    }))
                 }
-                _ => return Err("Choose a BLE settings target in Tools".into()),
+                _ => {
+                    return Err(ConnectError::from(t(
+                        "Choose a BLE settings target in Tools",
+                    )))
+                }
             },
         };
-        ble::BleController::open_target(target).map(Transport::Ble)
+        ble::BleController::open_target(target)
+            .map(Transport::Ble)
+            .map_err(ConnectError::from)
     }
 
     fn tune(&mut self, changes: &[(u8, u8)]) {
         let result = self
             .session
             .as_mut()
-            .ok_or_else(|| "Connect a controller first".to_string())
+            .ok_or_else(|| t("Connect a controller first"))
             .and_then(|session| session.tune(changes));
         if let Some(session) = &mut self.session {
             session.unapplied_edit = result.is_err();
@@ -890,7 +988,7 @@ impl Worker {
             ui.set_tools_settings(tuning_model(confirmed.as_ref()))
         });
         match result {
-            Ok(()) => self.status("Changes applied. Save settings to keep them."),
+            Ok(()) => self.status(t("Changes applied. Save settings to keep them.")),
             Err(err) => {
                 self.log(format!("Live setting: {err}"));
                 self.status(err);
@@ -899,6 +997,7 @@ impl Worker {
     }
 
     fn action(&mut self, op: u8, arguments: &[u8]) {
+        // `action` stays English for the log; `action_text` is for the status.
         let action = match op {
             OP_SET_PROFILE => PROFILES[arguments[0] as usize],
             OP_SAVE => "save",
@@ -907,18 +1006,28 @@ impl Worker {
             OP_CALIBRATE => "calibration",
             _ => "rumble test",
         };
+        let action_text = match op {
+            OP_SET_PROFILE => PROFILES[arguments[0] as usize].to_owned(),
+            OP_SAVE => t("save"),
+            OP_RESET => t("reset"),
+            OP_SDP => t("update mode"),
+            OP_CALIBRATE => t("calibration"),
+            _ => t("rumble test"),
+        };
         let result = self
             .session
             .as_ref()
-            .ok_or_else(|| "Connect a controller first".to_string())
+            .ok_or_else(|| t("Connect a controller first"))
             .and_then(|session| {
                 if (op == OP_CALIBRATE && !session.supports(CAP_CALIBRATION))
                     || (op == OP_TEST_RUMBLE && !session.supports(CAP_RUMBLE))
                 {
-                    return Err("This firmware does not support the action".into());
+                    return Err(t("This firmware does not support the action"));
                 }
                 if op == OP_SAVE && session.unapplied_edit {
-                    return Err("Resolve the rejected edit or refresh details before saving".into());
+                    return Err(t(
+                        "Resolve the rejected edit or refresh details before saving",
+                    ));
                 }
                 session
                     .transport
@@ -934,8 +1043,8 @@ impl Worker {
                     } else {
                         "save: OK"
                     });
-                    self.status("Settings saved to the controller.");
-                    self.notify("Settings saved to the controller.");
+                    self.status(t("Settings saved to the controller."));
+                    self.notify(t("Settings saved to the controller."));
                     if let Some(session) = &mut self.session {
                         session.refresh_tools();
                     }
@@ -949,29 +1058,30 @@ impl Worker {
                     }
                     OP_RESET => {
                         self.disconnect("Reset requested · reconnect");
-                        self.status("Controller reset · reconnect to refresh settings");
+                        self.status_key("Controller reset · reconnect to refresh settings");
                     }
                     OP_SDP => self.disconnect("Update mode requested"),
                     OP_CALIBRATE => {
                         self.calibrating_since = Some(Instant::now());
-                        self.status("Calibrating · Keep both sticks centered");
+                        self.status(t("Calibrating · Keep both sticks centered"));
                     }
-                    OP_TEST_RUMBLE => self.status("Vibration test sent."),
+                    OP_TEST_RUMBLE => self.status(t("Vibration test sent.")),
                     _ => {}
                 }
             }
             Err(err) => {
                 self.log(format!("{action}: {err}"));
                 if op == OP_SET_PROFILE {
-                    self.status(format!(
-                        "Profile response interrupted · checking controller: {err}"
+                    self.status(tf(
+                        "Profile response interrupted · checking controller: {}",
+                        &[&err],
                     ));
                     self.reconnect_after_profile_change();
                 } else {
-                    self.status(format!("{action}: {err}"));
+                    self.status(tf("{}: {}", &[&action_text, &err]));
                 }
                 if op == OP_SAVE {
-                    self.notify(format!("Save failed · {err}"));
+                    self.notify(tf("Save failed · {}", &[&err]));
                 }
             }
         }
@@ -989,7 +1099,7 @@ impl Worker {
                             session.settings = settings;
                             session.refresh_tools();
                             self.publish(true);
-                            self.status("Controller details refreshed");
+                            self.status(t("Controller details refreshed"));
                         }
                         Err(err) => {
                             self.disconnect("Settings disconnected");
@@ -997,7 +1107,7 @@ impl Worker {
                         }
                     }
                 } else {
-                    self.status("Select a target and connect over USB or BLE");
+                    self.status_key("Select a target and connect over USB or BLE");
                 }
             }
             Request::SelectTarget(index) => {
@@ -1011,7 +1121,7 @@ impl Worker {
                 };
                 self.disconnect("Settings target changed");
                 self.publish_targets();
-                self.status("Connect to the selected settings target");
+                self.status_key("Connect to the selected settings target");
             }
             Request::Profile(profile) => self.action(OP_SET_PROFILE, &[profile]),
             Request::Save => self.action(OP_SAVE, &[]),
@@ -1020,6 +1130,23 @@ impl Worker {
             Request::Flash(path) => self.flash_firmware(path),
             Request::Calibrate => self.action(OP_CALIBRATE, &[]),
             Request::Rumble(motor) => self.action(OP_TEST_RUMBLE, &[motor]),
+            Request::LanguageChanged => {
+                self.publish_targets();
+                if let Some(session) = &self.session {
+                    self.status(build_status_text(session.build_status));
+                    self.publish(true);
+                } else {
+                    self.publish(false);
+                    if let Some(msgid) = self.status_msgid {
+                        let text = t(msgid);
+                        post(&self.weak, move |ui| ui.set_status_text(text.into()));
+                    }
+                    if let Some(msgid) = self.tools_msgid {
+                        let text = t(msgid);
+                        post(&self.weak, move |ui| ui.set_tools_status(text.into()));
+                    }
+                }
+            }
             Request::Tune(..) => unreachable!("tuning requests are batched by the worker"),
         }
     }
@@ -1029,7 +1156,7 @@ impl Worker {
             if let Err(err) = session.poll() {
                 self.disconnect("Settings disconnected");
                 self.log(format!("Controller disconnected: {err}"));
-                self.status("Reconnect to refresh settings");
+                self.status_key("Reconnect to refresh settings");
                 self.refresh_firmware_mode();
             } else {
                 let previous_tuning = session.tuning;
@@ -1044,10 +1171,10 @@ impl Worker {
                 if let Some(started) = self.calibrating_since {
                     if calibration == Some(2) {
                         self.calibrating_since = None;
-                        self.status("Calibration complete · Save to keep the centers");
+                        self.status(t("Calibration complete · Save to keep the centers"));
                     } else if started.elapsed() >= Duration::from_secs(10) {
                         self.calibrating_since = None;
-                        self.status("Calibration result unavailable · Refresh details");
+                        self.status(t("Calibration result unavailable · Refresh details"));
                     }
                 }
                 self.publish(false);
@@ -1173,6 +1300,8 @@ pub fn spawn(weak: slint::Weak<AppWindow>, log: Log) -> Sender<Request> {
             target: None,
             calibrating_since: None,
             firmware_mode: FirmwareMode::None,
+            status_msgid: None,
+            tools_msgid: None,
         };
         let mut pending = None;
         let mut last_poll = Instant::now();

@@ -48,7 +48,7 @@ export component M3Snackbar inherits Rectangle {
         M3Button {
             height: self.control-height;
             y: (parent.height - self.height) / 2;
-            label: "Dismiss";
+            label: @tr("Dismiss");
             variant: ButtonVariant.text;
             enabled: root.showing;
             clicked => {

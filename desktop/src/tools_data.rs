@@ -1,5 +1,6 @@
 //! Read-only firmware inventory and local input preview. No controller writes.
 use crate::gamepad::PadState;
+use crate::i18n::{t, tf};
 use sha2::{Digest, Sha256};
 use std::{
     collections::VecDeque,
@@ -162,14 +163,19 @@ impl DiagnosticSummary {
         let names = ["LX", "LY", "RX", "RY"];
         let axes = (0..4)
             .map(|i| {
-                format!(
-                    "{} [{:+.2},{:+.2}] center {:+.2} drift {:.2}",
-                    names[i], self.min[i], self.max[i], self.center[i], self.drift[i]
+                tf(
+                    "{} [{}] center {} drift {}",
+                    &[
+                        &names[i],
+                        &format!("{:+.2},{:+.2}", self.min[i], self.max[i]),
+                        &format!("{:+.2}", self.center[i]),
+                        &format!("{:.2}", self.drift[i]),
+                    ],
                 )
             })
             .collect::<Vec<_>>()
             .join(" | ");
-        format!("{} samples: {}", self.samples, axes)
+        tf("{} samples: {}", &[&self.samples, &axes])
     }
 }
 
@@ -210,6 +216,35 @@ const FILES: [(&str, &str, &str, bool); 3] = [
         false,
     ),
 ];
+/// Catalog flavor for display. The stored flavor stays the English key.
+pub fn flavor_text(flavor: &str) -> String {
+    match flavor {
+        "Start button fix" => t("Start button fix"),
+        "Previous release" => t("Previous release"),
+        "Diagnostic release" => t("Diagnostic release"),
+        other => other.to_owned(),
+    }
+}
+
+/// Known-image label for display (a catalog flavor or the stock label).
+fn known_text(known: &str) -> String {
+    match known {
+        "Official Google-signed stock image: Bruce PVT A" => {
+            t("Official Google-signed stock image: Bruce PVT A")
+        }
+        other => flavor_text(other),
+    }
+}
+
+/// Target partition for display. The stored name stays the English key.
+fn partition_text(partition: &str) -> String {
+    match partition {
+        "Application A" => t("Application A"),
+        "Application B" => t("Application B"),
+        other => other.to_owned(),
+    }
+}
+
 pub const IMAGE_SIZE: u64 = 1_050_984;
 
 /// Known Google-signed stock images (hashes from StadiaToolBox's firmware list).
@@ -235,19 +270,31 @@ pub struct FlashImage {
 impl FlashImage {
     /// Short description for the confirmation dialog.
     pub fn target(&self) -> String {
-        format!(
-            "{} → {} (slot {}, 0x{:08x})",
-            self.filename, self.partition, self.slot, self.offset
+        tf(
+            "{} → {} (slot {}, {})",
+            &[
+                &self.filename,
+                &partition_text(self.partition),
+                &self.slot,
+                &format!("0x{:08x}", self.offset),
+            ],
         )
     }
 
     pub fn report(&self) -> String {
-        let label = self
-            .known
-            .unwrap_or("Custom image: not in the repository catalog");
-        format!(
-            "{}\n{} bytes\n{} (0x{:08x})\nSHA-256: {}",
-            label, self.size, self.partition, self.offset, self.sha256
+        let label = self.known.map_or_else(
+            || t("Custom image: not in the repository catalog"),
+            known_text,
+        );
+        tf(
+            "{}\n{} bytes\n{} ({})\nSHA-256: {}",
+            &[
+                &label,
+                &self.size,
+                &partition_text(self.partition),
+                &format!("0x{:08x}", self.offset),
+                &self.sha256,
+            ],
         )
     }
 }
@@ -256,7 +303,7 @@ fn image_from_bytes(bytes: &[u8], filename: String) -> io::Result<FlashImage> {
     if bytes.len() as u64 != IMAGE_SIZE {
         return Err(io::Error::new(
             io::ErrorKind::InvalidData,
-            format!("Expected a {IMAGE_SIZE}-byte image"),
+            tf("Expected a {}-byte image", &[&IMAGE_SIZE]),
         ));
     }
     let hash = format!("{:x}", Sha256::digest(bytes));
@@ -264,7 +311,7 @@ fn image_from_bytes(bytes: &[u8], filename: String) -> io::Result<FlashImage> {
     if bootable {
         return Err(io::Error::new(
             io::ErrorKind::InvalidData,
-            "Bootloader images are not supported; choose an application image",
+            t("Bootloader images are not supported; choose an application image"),
         ));
     }
     let build_info = &bytes[0x400..0x500];
@@ -274,7 +321,7 @@ fn image_from_bytes(bytes: &[u8], filename: String) -> io::Result<FlashImage> {
     if header != 0x7473_15A2 || footer != 0x4786_CD88 || build_size != 0x100 {
         return Err(io::Error::new(
             io::ErrorKind::InvalidData,
-            "Not a Stadia Controller application image (invalid BuildInfo)",
+            t("Not a Stadia Controller application image (invalid BuildInfo)"),
         ));
     }
     let reset_handler = u32::from_le_bytes(bytes[4..8].try_into().unwrap());
@@ -284,8 +331,9 @@ fn image_from_bytes(bytes: &[u8], filename: String) -> io::Result<FlashImage> {
         _ => {
             return Err(io::Error::new(
                 io::ErrorKind::InvalidData,
-                format!(
-                    "Cannot determine target partition for reset handler 0x{reset_handler:08x}"
+                tf(
+                    "Cannot determine target partition for reset handler {}",
+                    &[&format!("0x{reset_handler:08x}")],
                 ),
             ))
         }
@@ -312,9 +360,10 @@ fn image_from_bytes(bytes: &[u8], filename: String) -> io::Result<FlashImage> {
 #[cfg(test)]
 fn identify_image(bytes: &[u8]) -> io::Result<String> {
     let image = image_from_bytes(bytes, String::new())?;
-    let label = image
-        .known
-        .map_or("Unknown image: no catalog match", |label| label);
+    let label = image.known.map_or_else(
+        || t("Unknown image: no catalog match"),
+        known_text,
+    );
     Ok(format!("{label}\nSHA-256: {}", image.sha256))
 }
 
@@ -323,7 +372,7 @@ pub fn validate_flash_image(path: &Path) -> io::Result<FlashImage> {
     if !file.metadata()?.is_file() {
         return Err(io::Error::new(
             io::ErrorKind::InvalidInput,
-            "Select a regular file",
+            t("Select a regular file"),
         ));
     }
     let mut bytes = Vec::new();
@@ -338,6 +387,7 @@ pub fn validate_flash_image(path: &Path) -> io::Result<FlashImage> {
 
 #[test]
 fn image_identity_requires_exact_size_and_hash() {
+    let _guard = crate::i18n::test_language_guard();
     let mut bytes = include_bytes!("../../firmware/base/bruce_pvt_a_prod_signed.bin").to_vec();
     assert!(identify_image(&bytes).unwrap().contains("Bruce PVT A"));
     bytes[0] ^= 1;
@@ -349,6 +399,7 @@ fn image_identity_requires_exact_size_and_hash() {
 
 #[test]
 fn flash_image_validation_detects_partition_and_corruption() {
+    let _guard = crate::i18n::test_language_guard();
     let path = std::env::temp_dir().join(format!("stadia-flash-{}.bin", std::process::id()));
     let mut bytes = include_bytes!("../../firmware/base/bruce_pvt_a_prod_signed.bin").to_vec();
     std::fs::write(&path, &bytes).unwrap();
@@ -376,7 +427,7 @@ fn verify(path: &Path, expected: &str) -> io::Result<bool> {
     if !file.metadata()?.is_file() {
         return Err(io::Error::new(
             io::ErrorKind::InvalidData,
-            "not a regular file",
+            t("not a regular file"),
         ));
     }
     let mut digest = Sha256::new();

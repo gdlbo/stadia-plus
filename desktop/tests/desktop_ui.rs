@@ -362,7 +362,9 @@ fn desktop_workflow() {
         delta_y: -1000.0,
     });
     pixel(0, 0);
-    click(&ui, 404.0, 308.0);
+    // The language section sits below the device actions, so after
+    // scrolling to the bottom the reset button is one section above it.
+    click(&ui, 404.0, 215.0);
     assert_ne!(
         pixel(0, 0),
         LIGHT_SURFACE,

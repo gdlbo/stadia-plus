@@ -22,7 +22,7 @@ export component TesterView inherits M3Card {
 
         HorizontalLayout {
             spacing: 8px;
-            M3Title { text: "Input tester"; vertical-alignment: center; }
+            M3Title { text: @tr("Input tester"); vertical-alignment: center; }
             M3Label {
                 text: root.input-source;
                 horizontal-stretch: 1;
@@ -52,7 +52,7 @@ export component TesterView inherits M3Card {
 
         VerticalLayout {
             spacing: 8px;
-            M3Label { text: "Digital inputs"; }
+            M3Label { text: @tr("Digital inputs"); }
             GridLayout {
                 spacing: 6px;
                 Row {

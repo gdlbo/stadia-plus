@@ -14,7 +14,7 @@ import { ToolsView, ControllerDetail } from "views/tools_view.slint";
 import { LogView } from "views/log_view.slint";
 
 export component AppWindow inherits Window {
-    title: "Stadia Controller";
+    title: @tr("Stadia Controller");
     min-width: 480px;
     min-height: 340px;
     preferred-width: 1000px;
@@ -24,7 +24,7 @@ export component AppWindow inherits Window {
     init => { Palette.color-scheme = ColorScheme.dark; }
     animate background { duration: M3Motion.standard; easing: ease-out; }
 
-    in-out property <string> status-text: "not connected";
+    in-out property <string> status-text: @tr("not connected");
     in-out property <bool> connected: false;
     in-out property <string> info-text: "";
     in-out property <[string]> profiles;
@@ -32,6 +32,9 @@ export component AppWindow inherits Window {
     in-out property <int> current-profile: 2;
     in-out property <[string]> log-lines;
     in-out property <bool> ble-busy: false;
+    // 0 = English, 1 = Русский; Rust owns persistence + select_bundled_translation.
+    in property <int> language-index;
+    callback language-chosen(int);
 
     in property <string> tools-details: "";
     in property <[ControllerDetail]> tools-detail-rows;
@@ -52,9 +55,9 @@ export component AppWindow inherits Window {
     in property <bool> tools-can-calibrate: false;
     in property <bool> tools-can-rumble: false;
     in property <string> tools-input-details: "";
-    in property <[string]> tools-input-sources: ["Automatic"];
+    in property <[string]> tools-input-sources: [@tr("Automatic")];
     in property <int> tools-input-index: 0;
-    in property <[string]> tools-config-sources: ["Automatic"];
+    in property <[string]> tools-config-sources: [@tr("Automatic")];
     in property <int> tools-config-index: 0;
     in property <int> tools-image-index: 0;
     in property <[string]> tools-images: [];
@@ -123,8 +126,8 @@ export component AppWindow inherits Window {
         }
     }
 
-    private property <string> input-source: !root.pad-connected ? "No HID input" :
-        root.pad-kind == "Xbox (XUSB)" ? "Xbox XInput" : root.pad-kind + " HID";
+    private property <string> input-source: !root.pad-connected ? @tr("No HID input") :
+        root.pad-kind == "Xbox (XUSB)" ? @tr("Xbox XInput") : @tr("{} HID", root.pad-kind);
     private property <DeviceAction> pending-action: DeviceAction.none;
     private property <bool> device-ready: root.connected && !root.ble-busy && !root.flash-busy;
     // The polling thread may retain its last report after unplugging the controller.
@@ -167,7 +170,7 @@ export component AppWindow inherits Window {
                 padding-right: 16px;
                 spacing: 16px;
                 app-title := Text {
-                    text: "Stadia Controller";
+                    text: @tr("Stadia Controller");
                     color: M3Theme.on-surface;
                     font-size: M3Type.title-large;
                     font-weight: M3Type.title-large-weight;
@@ -183,7 +186,7 @@ export component AppWindow inherits Window {
                 Rectangle { horizontal-stretch: 1; }
                 theme-button := M3IconButton {
                     y: (parent.height - self.height) / 2;
-                    label: M3Theme.is-dark ? "Switch to light theme" : "Switch to dark theme";
+                    label: M3Theme.is-dark ? @tr("Switch to light theme") : @tr("Switch to dark theme");
                     icon: M3Theme.is-dark ? Icon.sun : Icon.moon;
                     clicked => { M3Theme.is-dark = !M3Theme.is-dark; }
                 }
@@ -248,6 +251,8 @@ export component AppWindow inherits Window {
                             profiles: root.profiles;
                             profile-details: root.profile-details;
                             current-profile: root.current-profile;
+                            language-index: root.language-index;
+                            language-chosen(index) => { root.language-chosen(index); }
                             connect => { if (!root.ble-busy) { root.connect-clicked(); } }
                             scan => { if (!root.ble-busy) { root.ble-connect-clicked(); } }
                             choose-profile(i) => {
@@ -298,7 +303,7 @@ export component AppWindow inherits Window {
                             details: root.tools-details;
                             detail-rows: root.tools-detail-rows;
                             firmware: root.tools-firmware;
-                            installed: root.connected ? root.info-text : "Connect a controller to read its version";
+                            installed: root.connected ? root.info-text : @tr("Connect a controller to read its version");
                             file-report: root.file-report;
                             checking-file: root.checking-file;
                             image-ready: root.image-ready;
@@ -349,7 +354,7 @@ export component AppWindow inherits Window {
                             clear => {
                                 if (root.log-lines.length > 0) {
                                     root.clear-log-clicked();
-                                    snackbar.show-message("Log cleared");
+                                    snackbar.show-message(@tr("Log cleared"));
                                 }
                             }
                         }
@@ -376,11 +381,11 @@ export component AppWindow inherits Window {
         M3Dialog {
             width: parent.width;
             height: parent.height;
-            heading: root.pending-action == DeviceAction.reset ? "Factory reset?" : "Reboot to SDP?";
+            heading: root.pending-action == DeviceAction.reset ? @tr("Factory reset?") : @tr("Reboot to SDP?");
             detail: root.pending-action == DeviceAction.reset ?
-                "This restores the controller’s factory settings and replaces your saved configuration." :
-                "The controller will disconnect and enter Serial Download Protocol mode for firmware updates.";
-            confirm-label: root.pending-action == DeviceAction.reset ? "Factory reset" : "Reboot to SDP";
+                @tr("This restores the controller’s factory settings and replaces your saved configuration.") :
+                @tr("The controller will disconnect and enter Serial Download Protocol mode for firmware updates.");
+            confirm-label: root.pending-action == DeviceAction.reset ? @tr("Factory reset") : @tr("Reboot to SDP");
             ready: root.device-ready;
 
             cancelled => { root.finish-confirmation(false); }
@@ -398,9 +403,9 @@ export component AppWindow inherits Window {
         M3Dialog {
             width: parent.width;
             height: parent.height;
-            heading: "Install firmware?";
-            detail: "Write " + root.flash-target + "?\n\n" + (root.firmware-mode == "custom_usb" ? "The controller will restart into update mode automatically. " : "The app cannot reboot a stock controller by itself: follow the SDP steps in the guide now — it will wait for the controller. ") + "This erases the selected partition, writes the image and restarts the controller. Keep the USB cable connected until installation finishes.";
-            confirm-label: "Install firmware";
+            heading: @tr("Install firmware?");
+            detail: @tr("Write {}?\n\n{} This erases the selected partition, writes the image and restarts the controller. Keep the USB cable connected until installation finishes.", root.flash-target, root.firmware-mode == "custom_usb" ? @tr("The controller will restart into update mode automatically.") : @tr("The app cannot reboot a stock controller by itself: follow the SDP steps in the guide now — it will wait for the controller."));
+            confirm-label: @tr("Install firmware");
             ready: root.image-ready && !root.flash-busy;
 
             cancelled => { flash-confirmation.close(); }

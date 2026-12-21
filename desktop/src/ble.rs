@@ -12,8 +12,10 @@ use futures::executor::block_on;
 use futures::StreamExt;
 use uuid::Uuid;
 
+use crate::i18n::{t, tf};
 use crate::protocol::{
-    parse, request_frame, Response, OP_GET, OP_INFO, OP_RESET, OP_SAVE, OP_SET_PROFILE,
+    parse, request_frame, status_message, Response, OP_GET, OP_INFO, OP_RESET, OP_SAVE,
+    OP_SET_PROFILE,
 };
 
 pub const SERVICE_UUID: Uuid = Uuid::from_u128(0x0000ff10_0000_1000_8000_00805f9b34fb);
@@ -41,7 +43,7 @@ pub fn config_targets() -> Result<Vec<ConfigTarget>, String> {
     let manager = block_on(Manager::new()).map_err(|e| format!("ble manager: {e}"))?;
     let adapters = block_on(manager.adapters()).map_err(|e| format!("ble adapters: {e}"))?;
     if adapters.is_empty() {
-        return Err("no Bluetooth adapter available".into());
+        return Err(t("no Bluetooth adapter available"));
     }
 
     let mut found = Vec::new();
@@ -55,10 +57,9 @@ pub fn config_targets() -> Result<Vec<ConfigTarget>, String> {
     found.sort_by_key(Peripheral::id);
     found.dedup_by(|left, right| left.id() == right.id());
     if found.is_empty() && !scan_errors.is_empty() {
-        return Err(format!(
+        return Err(tf(
             "Bluetooth scan failed on {} adapter(s): {}",
-            adapters.len(),
-            scan_errors.join("; ")
+            &[&adapters.len(), &scan_errors.join("; ")],
         ));
     }
 
@@ -122,7 +123,7 @@ pub fn scan_list() -> Result<Vec<String>, String> {
     let manager = block_on(Manager::new()).map_err(|e| format!("ble manager: {e}"))?;
     let adapters = block_on(manager.adapters()).map_err(|e| format!("ble adapters: {e}"))?;
     if adapters.is_empty() {
-        return Err("no Bluetooth adapter available".into());
+        return Err(t("no Bluetooth adapter available"));
     }
     let mut out = Vec::new();
     for (adapter_index, central) in adapters.iter().enumerate() {
@@ -172,7 +173,7 @@ pub fn scan_list() -> Result<Vec<String>, String> {
 }
 
 pub fn open() -> Result<BleController, String> {
-    let mut last_err = String::from("Stadia Controller with BLE config service not found");
+    let mut last_err = t("Stadia Controller with BLE config service not found");
     for target in config_targets()? {
         match BleController::open_target(&target) {
             Ok(device) => return Ok(device),
@@ -194,11 +195,11 @@ impl BleController {
             .iter()
             .find(|c| c.uuid == RX_UUID)
             .cloned()
-            .ok_or("config RX characteristic not found")?;
+            .ok_or_else(|| t("config RX characteristic not found"))?;
         let tx = chars
             .iter()
             .find(|c| c.uuid == TX_UUID)
-            .ok_or("config TX characteristic not found")?;
+            .ok_or_else(|| t("config TX characteristic not found"))?;
         let battery = chars.iter().find(|c| c.uuid == BATTERY_UUID).cloned();
         let mut stream = block_on(peripheral.notifications())
             .map_err(|e| format!("notification stream: {e}"))?;
@@ -265,12 +266,12 @@ impl BleController {
         loop {
             let remaining = deadline.saturating_duration_since(std::time::Instant::now());
             if remaining.is_zero() {
-                return Err("ble notification timeout".into());
+                return Err(t("ble notification timeout"));
             }
             let part = self
                 .notifications
                 .recv_timeout(remaining)
-                .map_err(|_| "ble notification timeout".to_string())?;
+                .map_err(|_| t("ble notification timeout"))?;
             data.extend_from_slice(&part);
             while data.len() >= crate::protocol::REPORT_SIZE {
                 let frame: Vec<u8> = data.drain(..crate::protocol::REPORT_SIZE).collect();
@@ -286,13 +287,13 @@ impl BleController {
     pub fn info(&self) -> Result<crate::protocol::Info, String> {
         let r = self.command(OP_INFO, &[])?;
         if r.status != 0 {
-            return Err(crate::protocol::status_name(r.status).into());
+            return Err(status_message(r.status));
         }
-        let i = crate::protocol::Info::parse(&r.payload).ok_or_else(|| "short INFO".to_string())?;
+        let i = crate::protocol::Info::parse(&r.payload).ok_or_else(|| t("short INFO"))?;
         if i.proto != 1 || i.profile_count == 0 || i.profile >= i.profile_count {
-            return Err(format!(
+            return Err(tf(
                 "invalid INFO (proto {}, profile {}/{})",
-                i.proto, i.profile, i.profile_count
+                &[&i.proto, &i.profile, &i.profile_count],
             ));
         }
         Ok(i)
@@ -301,9 +302,9 @@ impl BleController {
     pub fn settings(&self) -> Result<crate::protocol::Settings, String> {
         let r = self.command(OP_GET, &[])?;
         if r.status != 0 {
-            return Err(crate::protocol::status_name(r.status).into());
+            return Err(status_message(r.status));
         }
-        crate::protocol::Settings::parse(&r.payload).ok_or_else(|| "short SETTINGS".to_string())
+        crate::protocol::Settings::parse(&r.payload).ok_or_else(|| t("short SETTINGS"))
     }
 
     pub fn set_profile(&self, profile: u8) -> Result<u8, String> {
