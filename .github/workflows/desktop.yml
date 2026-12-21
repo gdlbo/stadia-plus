@@ -2,6 +2,10 @@ name: Desktop
 
 on:
   push:
+    # main + tags only: a plain push trigger also fires for PR branches,
+    # so every PR push used to run this workflow twice (push + pull_request)
+    branches: [main]
+    tags: ["v*"]
     paths:
       - "desktop/**"
       - "shared/**"
@@ -16,9 +20,19 @@ on:
 permissions:
   contents: read
 
+# A newer PR push makes the previous run pointless; main builds always finish
+concurrency:
+  group: desktop-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  # Incremental artifacts are useless in CI and only bloat the cache
+  CARGO_INCREMENTAL: "0"
+
 jobs:
   windows:
     runs-on: windows-latest
+    timeout-minutes: 60
     defaults:
       run:
         working-directory: desktop
@@ -33,18 +47,16 @@ jobs:
         uses: Swatinem/rust-cache@v2.9.3
         with:
           workspaces: desktop
+          cache-on-failure: true
 
-      - name: Build desktop GUI
-        run: cargo build --locked --release --no-default-features --features gui --bin stadia-hid-config
+      # gui+cli in one invocation: the lib and deps compile once, both
+      # binaries link from the same build (was two separate cargo builds)
+      - name: Build desktop GUI and command-line tool
+        run: cargo build --locked --release --no-default-features --features gui,cli
 
-      - name: Build command-line tool
-        run: cargo build --locked --release --no-default-features --features cli --bin stadia-hid-config-cli
-
-      - name: Test desktop GUI
-        run: cargo test --locked --no-default-features --features gui
-
-      - name: Test command-line tool
-        run: cargo test --locked --no-default-features --features cli
+      # One test run instead of gui-then-cli, which ran the lib tests twice
+      - name: Test desktop GUI and command-line tool
+        run: cargo test --locked --no-default-features --features gui,cli
 
       - name: Include Material Symbols license
         run: Copy-Item ../shared/ui/licenses/material-symbols-LICENSE.txt target/release/
@@ -61,6 +73,7 @@ jobs:
 
   linux:
     runs-on: ubuntu-latest
+    timeout-minutes: 45
     defaults:
       run:
         working-directory: desktop
@@ -82,22 +95,18 @@ jobs:
         uses: Swatinem/rust-cache@v2.9.3
         with:
           workspaces: desktop
+          cache-on-failure: true
 
-      - name: Build desktop GUI
-        run: cargo build --locked --release --no-default-features --features gui --bin stadia-hid-config
-
-      - name: Build command-line tool
-        run: cargo build --locked --release --no-default-features --features cli --bin stadia-hid-config-cli
+      - name: Build desktop GUI and command-line tool
+        run: cargo build --locked --release --no-default-features --features gui,cli
 
       # desktop_ui checks glyph-exact pixels laid out with Windows fonts, so on
-      # Linux it is only compiled; every other test runs.
-      - name: Test desktop GUI
+      # Linux it is only compiled; every other test runs (lib/bins once, not
+      # once per feature set).
+      - name: Test desktop GUI and command-line tool
         run: |
-          cargo test --locked --no-default-features --features gui --lib --test desktop_notifications --test motion
-          cargo test --locked --no-default-features --features gui --test desktop_ui --no-run
-
-      - name: Test command-line tool
-        run: cargo test --locked --no-default-features --features cli
+          cargo test --locked --no-default-features --features gui,cli --lib --bins --test desktop_notifications --test motion
+          cargo test --locked --no-default-features --features gui,cli --test desktop_ui --no-run
 
       - name: Package
         run: |

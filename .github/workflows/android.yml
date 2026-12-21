@@ -2,6 +2,9 @@ name: Android
 
 on:
   push:
+    # main + tags only, otherwise PR branches build twice (push + pull_request)
+    branches: [main]
+    tags: ["v*"]
     paths:
       - "android/**"
       - "shared/**"
@@ -16,9 +19,14 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: android-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 jobs:
   build:
     runs-on: ubuntu-latest
+    timeout-minutes: 90
     env:
       # app/build.gradle.kts honours CARGO_TARGET_DIR; point it at the
       # workspace target dir so rust-cache can cache it. Without this the
@@ -58,6 +66,7 @@ jobs:
         uses: Swatinem/rust-cache@v2.9.3
         with:
           workspaces: android/rust
+          cache-on-failure: true
 
       - name: Install cargo-ndk
         uses: taiki-e/install-action@v2
