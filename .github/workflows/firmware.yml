@@ -2,6 +2,9 @@ name: Firmware
 
 on:
   push:
+    # main + tags only, otherwise PR branches build twice (push + pull_request)
+    branches: [main]
+    tags: ["v*"]
     paths:
       - "firmware/**"
       - ".github/workflows/firmware.yml"
@@ -14,9 +17,14 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: firmware-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 jobs:
   host-tests:
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     defaults:
       run:
         working-directory: firmware/source
@@ -39,7 +47,11 @@ jobs:
           for t in test_*.py; do python3 "$t"; done
 
   build:
-    runs-on: windows-latest
+    # Was windows-latest only because build.ps1 used Windows paths; the script
+    # is cross-platform now, and Ubuntu runners start faster and cost half the
+    # minutes. pwsh and python3 are preinstalled on the runner image.
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
     steps:
       - name: Check out repository
         uses: actions/checkout@v7.0.1
@@ -48,11 +60,6 @@ jobs:
         uses: carlosperate/arm-none-eabi-gcc-action@v1.15.0
         with:
           release: "16.2.Rel1"
-
-      - name: Set up Python
-        uses: actions/setup-python@v7.1.0
-        with:
-          python-version: "3.x"
 
       - name: Build and validate production NOR image
         shell: pwsh

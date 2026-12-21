@@ -2,6 +2,9 @@ name: Android
 
 on:
   push:
+    # main + tags only, otherwise PR branches build twice (push + pull_request)
+    branches: [main]
+    tags: ["v*"]
     paths:
       - "android/**"
       - "shared/**"
@@ -16,9 +19,20 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: android-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 jobs:
   build:
     runs-on: ubuntu-latest
+    timeout-minutes: 90
+    env:
+      # app/build.gradle.kts honours CARGO_TARGET_DIR; point it at the
+      # workspace target dir so rust-cache can cache it. Without this the
+      # artifacts land in android/app/build/rust-target and are thrown away
+      # with the runner every run (incl. Skia compiled from source).
+      CARGO_TARGET_DIR: ${{ github.workspace }}/android/rust/target
     defaults:
       run:
         working-directory: android
@@ -48,20 +62,31 @@ jobs:
         with:
           targets: aarch64-linux-android,armv7-linux-androideabi
 
+      - name: Cache Cargo build
+        uses: Swatinem/rust-cache@v2.9.3
+        with:
+          workspaces: android/rust
+          cache-on-failure: true
+
       - name: Install cargo-ndk
-        run: cargo install cargo-ndk --locked
+        uses: taiki-e/install-action@v2
+        with:
+          tool: cargo-ndk
 
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
 
+      # gradle.properties pins -Xmx768m, SerialGC and workers.max=1 (fine
+      # locally, slow on a 4-vCPU/16-GB runner); override for CI only.
+      # Dropping --no-daemon lets the three invocations share one daemon.
       - name: Run Android JVM tests and lint
-        run: ./gradlew --no-daemon --stacktrace testDebugUnitTest lintDebug
+        run: ./gradlew --stacktrace --max-workers=4 -Dorg.gradle.jvmargs="-Xmx4g -Dfile.encoding=UTF-8" testDebugUnitTest lintDebug
 
       - name: Build Rust debug crate and Android debug APK
-        run: ./gradlew --no-daemon --stacktrace assembleDebug -PrustProfile=debug
+        run: ./gradlew --stacktrace --max-workers=4 -Dorg.gradle.jvmargs="-Xmx4g -Dfile.encoding=UTF-8" assembleDebug -PrustProfile=debug
 
       - name: Build Rust release crate and minified Android release APK
-        run: ./gradlew --no-daemon --stacktrace assembleRelease -PrustProfile=release -PsignReleaseWithDebugKey=true
+        run: ./gradlew --stacktrace --max-workers=4 -Dorg.gradle.jvmargs="-Xmx4g -Dfile.encoding=UTF-8" assembleRelease -PrustProfile=release -PsignReleaseWithDebugKey=true
 
       - name: Upload Android debug APKs
         uses: actions/upload-artifact@v7.0.2
