@@ -11,8 +11,11 @@ export component M3IconButton inherits M3Control {
     accessible-label: root.label;
     width: root.size;
     height: root.size;
-    border-radius: root.is-pressed ? M3Shape.radius-md : root.size / 2;
-    animate border-radius { duration: M3Motion.spatial-fast; easing: M3Motion.spring; }
+    border-top-left-radius: root.is-pressed ? M3Shape.radius-md : root.size / 2;
+    border-top-right-radius: root.is-pressed ? M3Shape.radius-md : root.size / 2;
+    border-bottom-left-radius: root.is-pressed ? M3Shape.radius-md : root.size / 2;
+    border-bottom-right-radius: root.is-pressed ? M3Shape.radius-md : root.size / 2;
+    animate border-top-left-radius, border-top-right-radius, border-bottom-left-radius, border-bottom-right-radius { duration: M3Motion.spatial-fast; easing: M3Motion.spring; }
     background: !root.enabled ? transparent : root.tonal ? M3Theme.secondary-container : transparent;
     hover-layer: M3Theme.on-surface.with-alpha(0.08);
     ink: !root.enabled ? M3Theme.disabled-label : root.tonal ? M3Theme.on-secondary-container : M3Theme.on-surface-variant;

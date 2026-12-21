@@ -272,6 +272,16 @@ pub extern "system" fn Java_dev_stadia_hidconfig_MainActivity_setSystemLanguage(
     }
 }
 
+/// Called from `MainActivity` whenever the system night mode changes.
+#[no_mangle]
+pub extern "system" fn Java_dev_stadia_hidconfig_MainActivity_setSystemDark(
+    _env: jni::JNIEnv,
+    _class: jni::objects::JClass,
+    dark: jni::sys::jboolean,
+) {
+    SYSTEM_DARK.store(dark != 0, Ordering::Relaxed);
+}
+
 /// Called from `MainActivity` with the address of the bonded Stadia controller.
 #[no_mangle]
 pub extern "system" fn Java_dev_stadia_hidconfig_MainActivity_setBleAddress(
@@ -438,9 +448,23 @@ fn set_profile_tuning(
         .map_err(|_| "invalid tuning confirmation".into())
 }
 
+/// Battery level from the last telemetry read (-1 when unknown) and charging state,
+/// published by `read_diagnostics` and copied to the UI by `sync_battery`.
+static BATTERY_PERCENT: std::sync::atomic::AtomicI32 = std::sync::atomic::AtomicI32::new(-1);
+static BATTERY_CHARGING: AtomicBool = AtomicBool::new(false);
+/// Whether Android is in night mode, pushed by `MainActivity`.
+static SYSTEM_DARK: AtomicBool = AtomicBool::new(true);
+
+fn sync_battery(ui: &AppWindow) {
+    ui.set_battery_percent(BATTERY_PERCENT.load(Ordering::Relaxed));
+    ui.set_battery_charging(BATTERY_CHARGING.load(Ordering::Relaxed));
+}
+
 fn read_diagnostics(
     mut cmd: impl FnMut(u8, &[u8]) -> Result<Rsp, String>,
 ) -> Result<String, String> {
+    BATTERY_PERCENT.store(-1, Ordering::Relaxed);
+    BATTERY_CHARGING.store(false, Ordering::Relaxed);
     let info = cmd(OP_INFO, &[])?;
     if info.status != 0 || info.payload.len() < 8 {
         return Err(t("firmware INFO unavailable"));
@@ -455,6 +479,10 @@ fn read_diagnostics(
         if r.status == 0 && r.payload.len() >= 16 {
             let flags = r.payload[0];
             let pct = r.payload[1];
+            if flags & 1 != 0 && pct <= 100 {
+                BATTERY_PERCENT.store(i32::from(pct), Ordering::Relaxed);
+            }
+            BATTERY_CHARGING.store(flags & 8 != 0 && flags & 16 != 0, Ordering::Relaxed);
             let charging = if flags & 8 != 0 && flags & 16 != 0 {
                 t(" · charging")
             } else if flags & 8 != 0 && flags & 32 != 0 {
@@ -736,21 +764,27 @@ where
             match res {
                 Ok(BleOutcome::Connected(b, transport, tuning, tuning_text, diagnostics)) => {
                     ui.set_connected(true);
+                    ui.set_transport(transport.into());
                     ui.set_status_text(tf("connected ({})", &[&transport]).into());
                     ui.set_info_text(b.info.into());
                     ui.set_current_profile(b.profile);
                     ui.set_tuning_text(tuning_text.into());
                     ui.set_tuning_values(ModelRc::new(VecModel::from(tuning.map(|values| values.into_iter().map(i32::from).collect::<Vec<_>>()).unwrap_or_default())));
                     ui.set_diagnostics_text(diagnostics.into());
+                    sync_battery(&ui);
                 }
                 Ok(BleOutcome::Profile(idx, msg, tuning, tuning_text, diagnostics)) => {
                     ui.set_current_profile(idx);
                     ui.set_tuning_text(tuning_text.into());
                     ui.set_tuning_values(ModelRc::new(VecModel::from(tuning.map(|values| values.into_iter().map(i32::from).collect::<Vec<_>>()).unwrap_or_default())));
                     ui.set_diagnostics_text(diagnostics.into());
+                    sync_battery(&ui);
                     push_log(&ui, &log, msg);
                 }
-                Ok(BleOutcome::Diagnostics(text)) => ui.set_diagnostics_text(text.into()),
+                Ok(BleOutcome::Diagnostics(text)) => {
+                    ui.set_diagnostics_text(text.into());
+                    sync_battery(&ui);
+                }
                 Ok(BleOutcome::Tuning(text, tuning)) => {
                     ui.set_tuning_text(text.into());
                     if let Some(values) = tuning {
@@ -760,6 +794,9 @@ where
                 Ok(BleOutcome::Log(msg)) => push_log(&ui, &log, msg),
                 Err(e) => {
                     ui.set_connected(false);
+                    ui.set_transport("".into());
+                    BATTERY_PERCENT.store(-1, Ordering::Relaxed);
+                    sync_battery(&ui);
                     ui.set_status_text(t("Not connected").into());
                     push_log(&ui, &log, tf("error: {}", &[&e]));
                 }
@@ -796,6 +833,8 @@ fn android_main(app: slint::android::AndroidApp) {
     // Slint requires a component to exist before a bundled language is selected.
     let _ = slint::select_bundled_translation(i18n::language());
     ui.set_language_index(i18n::language_index());
+    ui.set_app_version(env!("CARGO_PKG_VERSION").into());
+    ui.global::<M3Theme>().set_system_dark(SYSTEM_DARK.load(Ordering::Relaxed));
     ui.on_language_chosen({
         let weak = ui.as_weak();
         move |index: i32| {
@@ -815,6 +854,10 @@ fn android_main(app: slint::android::AndroidApp) {
     let input_ui = ui.as_weak();
     input_timer.start(slint::TimerMode::Repeated, Duration::from_millis(33), move || {
         let Some(ui) = input_ui.upgrade() else { return };
+        let dark = SYSTEM_DARK.load(Ordering::Relaxed);
+        if ui.global::<M3Theme>().get_system_dark() != dark {
+            ui.global::<M3Theme>().set_system_dark(dark);
+        }
         let axes = std::array::from_fn::<_, 6, _>(|index| {
             f32::from_bits(PAD_AXES[index].load(Ordering::Relaxed))
         });

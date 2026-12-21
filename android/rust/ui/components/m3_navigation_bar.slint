@@ -6,7 +6,6 @@ component M3NavItem inherits M3Control {
     in property <string> label;
     in property <Icon> icon;
     in property <bool> selected;
-    in property <int> badge;
 
     background: transparent;
     hover-layer: transparent;
@@ -36,22 +35,6 @@ component M3NavItem inherits M3Control {
             icon: root.icon;
             ink: root.selected ? M3Theme.on-secondary-container : M3Theme.on-surface-variant;
         }
-        if root.badge > 0 : Rectangle {
-            x: parent.width / 2 + 2px;
-            y: -2px;
-            height: 16px;
-            width: max(16px, badge-text.preferred-width + 8px);
-            border-radius: 8px;
-            background: M3Theme.error;
-            badge-text := Text {
-                text: root.badge > 99 ? "99+" : root.badge;
-                color: M3Theme.on-error;
-                font-size: 11px;
-                font-weight: 500;
-                horizontal-alignment: center;
-                vertical-alignment: center;
-            }
-        }
     }
     Text {
         y: 12px + 32px + 4px;
@@ -68,7 +51,6 @@ component M3NavItem inherits M3Control {
 // Docked Material 3 navigation bar with four top-level destinations.
 export component M3NavigationBar inherits Rectangle {
     in-out property <int> selected: 0;
-    in property <int> activity-badge;
     callback chosen(int);
 
     height: 80px;
@@ -80,13 +62,11 @@ export component M3NavigationBar inherits Rectangle {
         for item[i] in [
             { label: @tr("Controller"), icon: Icon.gamepad },
             { label: @tr("Tuning"), icon: Icon.tune },
-            { label: @tr("Input"), icon: Icon.sticks },
-            { label: @tr("Activity"), icon: Icon.list },
+            { label: @tr("Test"), icon: Icon.sticks },
         ] : M3NavItem {
             label: item.label;
             icon: item.icon;
             selected: i == root.selected;
-            badge: i == 3 && i != root.selected ? root.activity-badge : 0;
             clicked => { root.selected = i; root.chosen(i); }
         }
     }

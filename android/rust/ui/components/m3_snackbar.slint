@@ -1,29 +1,31 @@
 import { M3Theme, M3Shape, M3Motion, M3Type } from "../theme.slint";
-import { M3Button, ButtonVariant } from "m3_button.slint";
 
+// Transient message: hides on its own after a few seconds, or on tap/swipe.
 export component M3Snackbar inherits Rectangle {
     out property <bool> showing;
     private property <string> message;
+    private property <length> drag;
     accessible-role: region;
     accessible-label: root.message;
     accessible-live-region: polite;
 
     public function show-message(value: string) {
         expiry.running = false;
+        root.drag = 0px;
         root.message = value;
         root.showing = true;
         expiry.running = true;
     }
 
-    height: max(48px, content.preferred-height);
-    visible: root.opacity > 0;
-    opacity: root.showing ? 1 : 0;
-    border-radius: M3Shape.radius-xs;
+    height: max(48px, label.preferred-height + 28px);
+    visible: root.opacity > 0.01;
+    opacity: root.showing ? max(0, 1 - abs(root.drag) / 160px) : 0;
+    border-radius: M3Shape.radius-sm;
     background: M3Theme.inverse-surface;
     animate opacity { duration: M3Motion.effects; easing: M3Motion.standard-ease; }
 
     expiry := Timer {
-        interval: 4s;
+        interval: 2800ms;
         running: false;
         triggered => {
             self.running = false;
@@ -31,32 +33,30 @@ export component M3Snackbar inherits Rectangle {
         }
     }
 
-    content := HorizontalLayout {
-        padding-left: 16px;
-        padding-right: 8px;
-        padding-top: 6px;
-        padding-bottom: 6px;
-        spacing: 8px;
-        Text {
-            text: root.message;
-            color: M3Theme.inverse-on-surface;
-            font-size: M3Type.body-medium;
-            vertical-alignment: center;
-            horizontal-stretch: 1;
-            min-width: 0px;
-            wrap: word-wrap;
-        }
-        M3Button {
-            control-height: 40px;
-            y: (parent.height - self.height) / 2;
-            label: @tr("OK");
-            variant: ButtonVariant.text;
-            ink: M3Theme.inverse-primary;
-            enabled: root.showing;
-            clicked => {
-                expiry.running = false;
-                root.showing = false;
+    label := Text {
+        x: 16px + root.drag;
+        y: 14px;
+        width: parent.width - 32px;
+        text: root.message;
+        color: M3Theme.inverse-on-surface;
+        font-size: M3Type.body-medium;
+        wrap: word-wrap;
+    }
+
+    touch := TouchArea {
+        property <length> start;
+        pointer-event(event) => {
+            if (event.kind == PointerEventKind.down) {
+                self.start = self.mouse-x;
+                root.drag = 0px;
+            } else if (event.kind == PointerEventKind.up || event.kind == PointerEventKind.cancel) {
+                if (abs(root.drag) > 56px || (event.kind == PointerEventKind.up && abs(root.drag) < 6px)) {
+                    expiry.running = false;
+                    root.showing = false;
+                }
+                root.drag = 0px;
             }
         }
+        moved => { root.drag = self.mouse-x - self.start; }
     }
 }

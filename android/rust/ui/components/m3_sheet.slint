@@ -1,0 +1,56 @@
+import { M3Theme, M3Shape, M3Motion } from "../theme.slint";
+
+// Modal bottom sheet: scrim, drag-handle surface, slides up with an emphasized ease.
+export component M3Sheet inherits Rectangle {
+    in-out property <bool> open;
+    in property <length> bottom-inset: 0px;
+    in property <string> label;
+    callback closed();
+
+    visible: scrim.opacity > 0.01;
+    accessible-role: region;
+    accessible-label: root.label;
+
+    scrim := Rectangle {
+        background: M3Theme.scrim;
+        opacity: root.open ? 1 : 0;
+        animate opacity { duration: M3Motion.effects; easing: M3Motion.standard-ease; }
+        TouchArea {
+            enabled: root.open;
+            clicked => { root.open = false; root.closed(); }
+        }
+    }
+
+    panel := Rectangle {
+        x: 0px;
+        width: root.width;
+        height: min(panel-content.preferred-height, root.height * 0.9);
+        y: root.open ? root.height - self.height : root.height;
+        background: M3Theme.surface-container;
+        border-top-left-radius: M3Shape.radius-xl;
+        border-top-right-radius: M3Shape.radius-xl;
+        animate y { duration: root.open ? 380ms : 220ms; easing: root.open ? M3Motion.emphasized : M3Motion.standard-ease; }
+
+        // Swallow taps on the sheet body.
+        TouchArea { }
+
+        panel-content := VerticalLayout {
+            padding-left: 16px;
+            padding-right: 16px;
+            padding-top: 12px;
+            padding-bottom: 16px + root.bottom-inset;
+            spacing: 16px;
+            Rectangle {
+                height: 4px;
+                Rectangle {
+                    x: (parent.width - self.width) / 2;
+                    width: 32px;
+                    height: 4px;
+                    border-radius: 2px;
+                    background: M3Theme.outline;
+                }
+            }
+            @children
+        }
+    }
+}

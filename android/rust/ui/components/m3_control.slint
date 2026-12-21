@@ -6,7 +6,6 @@ export component M3Control inherits Rectangle {
     in property <bool> enabled: true;
     in property <color> ink: M3Theme.on-surface;
     in property <bool> outlined;
-    in property <float> press-scale: 1.0;
     in property <color> hover-layer: root.ink.with-alpha(0.08);
     out property <bool> is-pressed: root.enabled && (pointer.pressed || root.key-down);
     out property <bool> has-focus: focus-target.has-focus;
@@ -24,11 +23,6 @@ export component M3Control inherits Rectangle {
     accessible-action-default => { if (root.enabled) { root.clicked(); } }
     border-width: root.keyboard-focus ? 2px : root.outlined && root.enabled ? 1px : 0px;
     border-color: root.keyboard-focus ? M3Theme.focus-indicator : M3Theme.outline;
-    transform-scale: root.is-pressed ? root.press-scale : 1.0;
-    animate transform-scale {
-        duration: root.is-pressed ? 90ms : M3Motion.spatial-fast;
-        easing: root.is-pressed ? M3Motion.standard-ease : M3Motion.spring;
-    }
     animate background { duration: M3Motion.effects; easing: M3Motion.standard-ease; }
 
     Rectangle {

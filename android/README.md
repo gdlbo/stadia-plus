@@ -1,8 +1,8 @@
 # Android app
 
-Native Android app built with Slint and Rust. The mobile UI follows Material 3 Expressive: solid tonal surfaces, a docked navigation bar, expressive shape morphing and spring motion only on buttons, selection and the connection state, and calm standard layouts elsewhere. It uses scrollable sections, 48 dp touch targets, and separate Controller, Tuning, Input, and Activity destinations.
+Native Android app built with Slint and Rust. The mobile UI follows Material 3 Expressive with the neutral palette shared with the desktop app: solid tonal surfaces, a docked navigation bar with three destinations (Controller, Tuning, Test), expressive shape morphing on buttons and selection, and calm standard layouts elsewhere. The app bar carries a connection pill and a settings button; settings (theme, language, activity log, about) open in a bottom sheet.
 
-The interface is localized in English and Russian. The language follows the Android per-app or system locale and can be switched from the app bar. UI strings use Slint `@tr` with bundled catalogs in `rust/locales/`; Rust-side messages go through `src/i18n.rs`.
+The interface is localized in English and Russian. The language follows the Android per-app or system locale and can be switched in settings. UI strings use Slint `@tr` with bundled catalogs in `rust/locales/`; Rust-side messages go through `src/i18n.rs`. The theme follows the system night mode unless set to Light or Dark.
 
 ## Features
 
@@ -11,7 +11,7 @@ The interface is localized in English and Russian. The language follows the Andr
 - Read firmware, battery, stick calibration, tuning, and NVM diagnostics.
 - Calibrate sticks and run left/right rumble tests when supported by firmware.
 - Adjust LED brightness, stick deadzone and response curve, trigger range, rumble strength, and idle timers.
-- Edit all 17 physical button mappings for the selected profile and save settings to flash.
+- Edit all 17 physical button mappings for the selected profile; a save bar appears while changes are not yet written to flash.
 - Preview live Android gamepad input on the controller illustration and compare raw input with tuned stick and trigger values.
 - Factory reset and enter NXP Serial Download Protocol mode, each behind a confirmation dialog.
 

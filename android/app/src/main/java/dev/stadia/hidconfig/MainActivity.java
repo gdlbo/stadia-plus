@@ -7,6 +7,7 @@ import android.bluetooth.BluetoothDevice;
 import android.bluetooth.BluetoothManager;
 import android.content.Context;
 import android.content.Intent;
+import android.content.res.Configuration;
 import android.content.pm.PackageManager;
 import android.os.Build;
 import android.os.LocaleList;
@@ -32,6 +33,7 @@ public class MainActivity extends NativeActivity {
     private static native void initBle();
     private static native void setBleAddress(String address);
     private static native void setSystemLanguage(String language);
+    private static native void setSystemDark(boolean dark);
     private static native void updateGamepad(float lx, float ly, float rx, float ry,
             float lt, float rt, long buttons, boolean connected);
 
@@ -133,6 +135,17 @@ public class MainActivity extends NativeActivity {
         return locales.isEmpty() ? "en" : locales.get(0).getLanguage();
     }
 
+    private void publishNightMode() {
+        int night = getResources().getConfiguration().uiMode & Configuration.UI_MODE_NIGHT_MASK;
+        setSystemDark(night == Configuration.UI_MODE_NIGHT_YES);
+    }
+
+    @Override
+    public void onConfigurationChanged(Configuration newConfig) {
+        super.onConfigurationChanged(newConfig);
+        publishNightMode();
+    }
+
     /** Ask the user to turn Bluetooth on instead of failing silently later. */
     private void ensureBluetoothEnabled() {
         if (Build.VERSION.SDK_INT >= 31
@@ -169,6 +182,7 @@ public class MainActivity extends NativeActivity {
         super.onCreate(savedInstanceState);
         try {
             setSystemLanguage(preferredLanguage());
+            publishNightMode();
         } catch (Throwable t) {
             Log.w("StadiaHidConfig", "language hint unavailable", t);
         }

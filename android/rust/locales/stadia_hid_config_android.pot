@@ -8,7 +8,28 @@ msgstr ""
 msgid " · charging"
 msgstr ""
 
-msgid "Activity"
+msgid "1. Release both sticks so they rest in the centre."
+msgstr ""
+
+msgid "2. Tap Start and keep them still until calibration completes."
+msgstr ""
+
+msgid "Activity log"
+msgstr ""
+
+msgid "After connecting"
+msgstr ""
+
+msgid "Applies deadzone, curve and trigger range"
+msgstr ""
+
+msgid "Auto"
+msgstr ""
+
+msgid "Axes and triggers"
+msgstr ""
+
+msgid "Back"
 msgstr ""
 
 msgid "Battery current {} mA"
@@ -29,16 +50,22 @@ msgstr ""
 msgid "Button remapping"
 msgstr ""
 
+msgid "By USB-C cable or Bluetooth LE"
+msgstr ""
+
 msgid "Calibrate sticks"
+msgstr ""
+
+msgid "Calibrate sticks and test input"
 msgstr ""
 
 msgid "Cancel"
 msgstr ""
 
-msgid "Clear"
+msgid "Choose the emulation mode"
 msgstr ""
 
-msgid "Connect firmware with tuning support to preview adjustments."
+msgid "Clear"
 msgstr ""
 
 msgid "Connect to read tuning for the selected profile."
@@ -50,28 +77,31 @@ msgstr ""
 msgid "Connect your controller"
 msgstr ""
 
+msgid "Connect your controller to change settings"
+msgstr ""
+
 msgid "Connected idle (minutes)"
 msgstr ""
 
 msgid "Connecting…"
 msgstr ""
 
+msgid "Connection"
+msgstr ""
+
 msgid "Controller"
 msgstr ""
 
-msgid "Controller health"
-msgstr ""
-
-msgid "Controller mode"
-msgstr ""
-
-msgid "Controller ready"
+msgid "Dark"
 msgstr ""
 
 msgid "Deadzone"
 msgstr ""
 
-msgid "Device maintenance"
+msgid "Device and service"
+msgstr ""
+
+msgid "Device information"
 msgstr ""
 
 msgid "Diagnostics unavailable: {}"
@@ -80,7 +110,7 @@ msgstr ""
 msgid "Disconnected idle (minutes)"
 msgstr ""
 
-msgid "Edits apply to the selected profile. Save to flash to keep them after restart."
+msgid "Emulation mode"
 msgstr ""
 
 msgid "FW {}.{} · NVM {} · profile {}/{}{}"
@@ -110,40 +140,22 @@ msgstr ""
 msgid "Firmware {}.{} · capabilities 0x{}"
 msgstr ""
 
-msgid "Gamepad input received"
-msgstr ""
-
-msgid "Input"
-msgstr ""
-
-msgid "Input tester"
-msgstr ""
-
-msgid "Keep both sticks centered while calibration runs."
-msgstr ""
-
 msgid "LED brightness"
 msgstr ""
 
 msgid "Language"
 msgstr ""
 
-msgid "Left rumble"
+msgid "Left stick"
 msgstr ""
 
-msgid "Left stick"
+msgid "Light"
 msgstr ""
 
 msgid "Linear"
 msgstr ""
 
 msgid "Live tuning is not supported by this firmware"
-msgstr ""
-
-msgid "Maximum"
-msgstr ""
-
-msgid "Minimum"
 msgstr ""
 
 msgid "NVM diagnostics unavailable"
@@ -158,10 +170,10 @@ msgstr ""
 msgid "Not connected"
 msgstr ""
 
-msgid "Nothing yet. Actions and results will appear here."
+msgid "Not saved to flash"
 msgstr ""
 
-msgid "OK"
+msgid "Nothing yet. Actions and results will appear here."
 msgstr ""
 
 msgid "Output {}"
@@ -182,16 +194,28 @@ msgstr ""
 msgid "Previous output"
 msgstr ""
 
+msgid "Profile: {}"
+msgstr ""
+
 msgid "Raw"
+msgstr ""
+
+msgid "Raw report"
 msgstr ""
 
 msgid "Reboot"
 msgstr ""
 
+msgid "Reboot into firmware update mode"
+msgstr ""
+
+msgid "Reboot to update mode"
+msgstr ""
+
 msgid "Reboot to update mode?"
 msgstr ""
 
-msgid "Recent activity"
+msgid "Reconnect"
 msgstr ""
 
 msgid "Refresh"
@@ -203,16 +227,13 @@ msgstr ""
 msgid "Response curve"
 msgstr ""
 
-msgid "Right rumble"
-msgstr ""
-
 msgid "Right stick"
 msgstr ""
 
 msgid "Rumble strength"
 msgstr ""
 
-msgid "Save to flash"
+msgid "Save"
 msgstr ""
 
 msgid "Sections"
@@ -221,10 +242,22 @@ msgstr ""
 msgid "Sends output"
 msgstr ""
 
+msgid "Settings"
+msgstr ""
+
 msgid "Stadia Controller"
 msgstr ""
 
+msgid "Stadia Plus {} · github.com/gdlbo/stadia-plus"
+msgstr ""
+
 msgid "Stadia controller not found over BLE"
+msgstr ""
+
+msgid "Start"
+msgstr ""
+
+msgid "Step-by-step guide"
 msgstr ""
 
 msgid "Stick calibration is not supported by this firmware"
@@ -236,28 +269,34 @@ msgstr ""
 msgid "Sticks"
 msgstr ""
 
-msgid "Sticks and triggers"
+msgid "Telemetry unavailable"
 msgstr ""
 
-msgid "Telemetry unavailable"
+msgid "Test"
+msgstr ""
+
+msgid "Test left"
+msgstr ""
+
+msgid "Test right"
 msgstr ""
 
 msgid "The controller disconnects and enters Serial Download Protocol mode."
 msgstr ""
 
-msgid "This clears saved controller settings. This cannot be undone."
+msgid "Theme"
 msgstr ""
 
-msgid "Toggle theme"
+msgid "This clears saved controller settings. This cannot be undone."
 msgstr ""
 
 msgid "Triggers"
 msgstr ""
 
-msgid "Tuned"
+msgid "Tune sticks, triggers and vibration"
 msgstr ""
 
-msgid "Tuned applies the selected profile's deadzone, curve, and trigger range."
+msgid "Tuned"
 msgstr ""
 
 msgid "Tuning"
@@ -275,10 +314,10 @@ msgstr ""
 msgid "USB not connected"
 msgstr ""
 
-msgid "Update mode"
+msgid "Working range"
 msgstr ""
 
-msgid "Use USB or Bluetooth to read and change its settings."
+msgid "Working…"
 msgstr ""
 
 msgid "bad USB reply"
@@ -350,6 +389,9 @@ msgstr ""
 msgid "tuning write status {}"
 msgstr ""
 
+msgid "{} entries"
+msgstr ""
+
 msgid "{} tuning · deadzone {}% · curve {}"
 msgstr ""
 
@@ -360,7 +402,4 @@ msgid "{} · deadzone {}% · curve {} · trigger range {}–{}"
 msgstr ""
 
 msgid "{} · use Save to persist"
-msgstr ""
-
-msgid "Working…"
 msgstr ""

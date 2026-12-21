@@ -1,0 +1,124 @@
+import { M3Theme, M3Shape, M3Type, M3Motion } from "../theme.slint";
+
+// Two-handle slider for a working range. Emits `released(which, value)` for the
+// handle that moved (0 = low, 1 = high) when the finger lifts.
+export component M3RangeSlider inherits Rectangle {
+    in property <string> label;
+    in property <string> unit: "";
+    in property <int> minimum: 0;
+    in property <int> maximum: 100;
+    in property <int> low;
+    in property <int> high;
+    in property <bool> enabled: true;
+    callback released(int, int);
+
+    private property <bool> dragging;
+    private property <bool> holding;
+    private property <int> active;
+    private property <float> low-ratio: 0;
+    private property <float> high-ratio: 1;
+    private property <float> span: max(1, root.maximum - root.minimum);
+    private property <float> shown-low: root.dragging || root.holding ? root.low-ratio :
+        clamp((root.low - root.minimum) / root.span, 0, 1);
+    private property <float> shown-high: root.dragging || root.holding ? root.high-ratio :
+        clamp((root.high - root.minimum) / root.span, 0, 1);
+    private property <length> usable: track.width - 6px;
+    private property <int> low-value: root.minimum + round(root.shown-low * root.span);
+    private property <int> high-value: root.minimum + round(root.shown-high * root.span);
+
+    changed low => { root.holding = false; }
+    changed high => { root.holding = false; }
+    changed enabled => { root.holding = false; }
+
+    function ratio-at(x: length) -> float { return clamp((x - 3px) / max(1px, root.usable), 0, 1); }
+    function begin(x: length) {
+        root.low-ratio = clamp((root.low - root.minimum) / root.span, 0, 1);
+        root.high-ratio = clamp((root.high - root.minimum) / root.span, 0, 1);
+        let r = root.ratio-at(x);
+        root.active = abs(r - root.low-ratio) <= abs(r - root.high-ratio) ? 0 : 1;
+        root.dragging = true;
+        root.move(x);
+    }
+    function move(x: length) {
+        let gap = 1 / root.span;
+        let r = root.ratio-at(x);
+        if (root.active == 0) { root.low-ratio = min(r, root.high-ratio - gap); }
+        else { root.high-ratio = max(r, root.low-ratio + gap); }
+    }
+
+    height: 62px;
+    accessible-role: slider;
+    accessible-label: root.label;
+    accessible-enabled: root.enabled;
+
+    Timer {
+        interval: 2500ms;
+        running: root.holding;
+        triggered => { root.holding = false; }
+    }
+
+    VerticalLayout {
+        spacing: 10px;
+        HorizontalLayout {
+            height: 20px;
+            Text {
+                text: root.label;
+                color: root.enabled ? M3Theme.on-surface : M3Theme.disabled-label;
+                font-size: M3Type.label-large;
+                font-weight: 600;
+                vertical-alignment: center;
+                horizontal-stretch: 1;
+                overflow: elide;
+            }
+            Text {
+                text: root.low-value + root.unit + " — " + root.high-value + root.unit;
+                color: root.enabled ? M3Theme.primary : M3Theme.disabled-label;
+                font-size: M3Type.label-large;
+                font-weight: 700;
+                font-family: M3Type.code-family;
+                vertical-alignment: center;
+            }
+        }
+        track := Rectangle {
+            height: 28px;
+            Rectangle {
+                y: (parent.height - self.height) / 2;
+                height: 16px;
+                border-radius: 8px;
+                background: root.enabled ? M3Theme.surface-container-high : M3Theme.disabled-container;
+                clip: true;
+                Rectangle {
+                    x: 3px + root.shown-low * root.usable;
+                    width: (root.shown-high - root.shown-low) * root.usable;
+                    background: root.enabled ? M3Theme.primary : M3Theme.disabled-content;
+                }
+            }
+            for ratio[i] in [root.shown-low, root.shown-high] : Rectangle {
+                x: 3px + ratio * root.usable - self.width / 2;
+                y: (parent.height - self.height) / 2;
+                width: root.dragging && root.active == i ? 3px : 5px;
+                height: 26px;
+                border-radius: 3px;
+                background: root.enabled ? M3Theme.primary : M3Theme.disabled-content;
+                border-width: 2px;
+                border-color: M3Theme.surface-container-low;
+                animate width { duration: M3Motion.spatial-fast; easing: M3Motion.spring; }
+            }
+            touch := TouchArea {
+                enabled: root.enabled;
+                pointer-event(event) => {
+                    if (event.kind == PointerEventKind.down) {
+                        root.begin(self.mouse-x);
+                    } else if ((event.kind == PointerEventKind.up || event.kind == PointerEventKind.cancel) && root.dragging) {
+                        root.dragging = false;
+                        if (event.kind == PointerEventKind.up) {
+                            root.holding = true;
+                            root.released(root.active, root.active == 0 ? root.low-value : root.high-value);
+                        }
+                    }
+                }
+                moved => { if (root.dragging) { root.move(self.mouse-x); } }
+            }
+        }
+    }
+}

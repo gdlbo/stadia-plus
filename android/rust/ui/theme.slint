@@ -3,54 +3,49 @@ import { Palette } from "std-widgets.slint";
 // Material 3 Expressive tokens for the Android app.
 // Tonal palette seeded from the Stadia orange; roles follow the M3 naming.
 export global M3Theme {
-    in-out property <bool> is-dark: true;
+    // Theme mode: 0 = follow the system, 1 = light, 2 = dark.
+    in-out property <int> mode: 0;
+    // Pushed from Android (`Configuration.uiMode`) because Slint cannot read it
+    // back once the palette is overridden.
+    in-out property <bool> system-dark: true;
+    out property <bool> is-dark: self.mode == 2 || (self.mode == 0 && self.system-dark);
     changed is-dark => { Palette.color-scheme = self.is-dark ? ColorScheme.dark : ColorScheme.light; }
 
-    // Surfaces
-    out property <color> surface: is-dark ? #141211 : #FFF8F6;
-    out property <color> surface-container-lowest: is-dark ? #0E0C0B : #FFFFFF;
-    out property <color> surface-container-low: is-dark ? #1C1917 : #FFF1ED;
-    out property <color> surface-container: is-dark ? #221E1B : #FCEAE5;
-    out property <color> surface-container-high: is-dark ? #2D2824 : #F6E4DF;
-    out property <color> surface-container-highest: is-dark ? #38322E : #F0DED9;
-    out property <color> on-surface: is-dark ? #EDE0DC : #231917;
-    out property <color> on-surface-variant: is-dark ? #D8C2BC : #54433F;
-    out property <color> outline: is-dark ? #A08C87 : #87726D;
-    out property <color> outline-variant: is-dark ? #53433F : #DBC1BA;
-    out property <color> focus-indicator: is-dark ? #FFB5A0 : #A63B1E;
+    // Neutral scheme shared with the desktop app; the orange primary is the only accent.
+    out property <color> surface: is-dark ? #111318 : #F5F6FA;
+    out property <color> surface-container-lowest: is-dark ? #0C0E12 : #FFFFFF;
+    out property <color> surface-container-low: is-dark ? #181B22 : #FFFFFF;
+    out property <color> surface-container: is-dark ? #1F232C : #ECEFF5;
+    out property <color> surface-container-high: is-dark ? #272C37 : #E2E6EF;
+    out property <color> surface-container-highest: is-dark ? #313745 : #D8DDE8;
+    out property <color> on-surface: is-dark ? #E6E8EE : #161920;
+    out property <color> on-surface-variant: is-dark ? #929AA8 : #5B6372;
+    out property <color> outline: is-dark ? #5C6575 : #7A8292;
+    out property <color> outline-variant: is-dark ? #323846 : #CDD3DF;
+    out property <color> focus-indicator: is-dark ? #A7B2C4 : #5A6270;
 
-    // Primary: the Stadia orange
-    out property <color> primary: is-dark ? #FFB5A0 : #A63B1E;
-    out property <color> on-primary: is-dark ? #5E1500 : #FFFFFF;
-    out property <color> primary-container: is-dark ? #832400 : #FFDBD1;
-    out property <color> on-primary-container: is-dark ? #FFDBD1 : #3A0A00;
-    // Live data uses the primary role; no separate brand accent.
+    out property <color> primary: is-dark ? #F05A38 : #D94426;
+    out property <color> on-primary: #FFFFFF;
+    out property <color> primary-container: is-dark ? #3A2420 : #FFDBD1;
+    out property <color> on-primary-container: is-dark ? #FFC7B9 : #3A0A00;
     out property <color> brand: primary;
 
-    // Secondary
-    out property <color> secondary: is-dark ? #E7BDB2 : #77574E;
-    out property <color> secondary-container: is-dark ? #5D4037 : #FFDBD1;
-    out property <color> on-secondary-container: is-dark ? #FFDBD1 : #2C150F;
+    out property <color> secondary: is-dark ? #B9C3D6 : #4A5568;
+    out property <color> secondary-container: is-dark ? #2B3240 : #DDE3F0;
+    out property <color> on-secondary-container: is-dark ? #DCE2F0 : #1B2230;
 
-    // Tertiary
-    out property <color> tertiary: is-dark ? #E0C36C : #6C5D2F;
-    out property <color> tertiary-container: is-dark ? #4F4400 : #F7E7A6;
-    out property <color> on-tertiary-container: is-dark ? #FDE791 : #231B00;
-
-    out property <color> disabled-container: is-dark ? #28231F : #EEE0DB;
-    out property <color> disabled-content: is-dark ? #6F625E : #A89690;
+    out property <color> disabled-container: is-dark ? #1E222A : #E6E9F0;
+    out property <color> disabled-content: is-dark ? #596170 : #949BA8;
     // Lift disabled label contrast while retaining the specified neutral base.
-    out property <color> disabled-label: disabled-content.mix(on-surface, is-dark ? 0.55 : 0.5);
-    out property <color> error-container: is-dark ? #93000A : #FFDAD6;
-    out property <color> on-error-container: is-dark ? #FFDAD6 : #410002;
-    out property <color> error: is-dark ? #FFB4AB : #BA1A1A;
-    out property <color> on-error: is-dark ? #690005 : #FFFFFF;
-    out property <color> inverse-surface: is-dark ? #EDE0DC : #392E2B;
-    out property <color> inverse-on-surface: is-dark ? #392E2B : #FFEDE8;
-    out property <color> inverse-primary: is-dark ? #A63B1E : #FFB5A0;
-    out property <color> success: is-dark ? #7DDB9A : #1B7F45;
-    out property <color> success-container: is-dark ? #0F3D22 : #CDEFD6;
-    out property <color> on-success-container: is-dark ? #B8F2CB : #00210F;
+    out property <color> disabled-label: disabled-content.mix(on-surface, is-dark ? 0.61 : 0.55);
+    out property <color> error-container: is-dark ? #2D1E20 : #FCE8E6;
+    out property <color> on-error-container: is-dark ? #F7B4AE : #8C1D18;
+    out property <color> error: is-dark ? #F28B82 : #B3261E;
+    out property <color> on-error: is-dark ? #3B0B0A : #FFFFFF;
+    out property <color> success: is-dark ? #4ADE80 : #1E9E52;
+    out property <color> inverse-surface: is-dark ? #E6E8EE : #2D313A;
+    out property <color> inverse-on-surface: is-dark ? #1F232C : #F0F1F6;
+    out property <color> inverse-primary: is-dark ? #D94426 : #FFB4A1;
     out property <color> scrim: #000000A6;
 }
 
@@ -61,6 +56,7 @@ export global M3Shape {
     out property <length> radius-md: 12px;
     out property <length> radius-lg: 16px;
     out property <length> radius-pane: 20px;
+    out property <length> radius-card: 20px;
     out property <length> radius-xl: 28px;
     out property <length> radius-xxl: 36px;
     out property <length> radius-full: 999px;

@@ -1,27 +1,32 @@
 import { M3Theme, M3Shape, M3Motion, M3Type } from "../theme.slint";
 
-// A single standalone surface. Use sparingly: one per distinct subject.
+// A single standalone surface. One per distinct subject.
 export component M3Card inherits Rectangle {
-    border-radius: M3Shape.radius-xl;
+    border-radius: M3Shape.radius-card;
     background: M3Theme.surface-container-low;
     animate background { duration: M3Motion.effects; easing: M3Motion.standard-ease; }
 }
 
-// A titled group on the page surface. Grouping comes from spacing and the
-// heading, not from an extra container.
+// A titled group. `boxed` puts it on its own card; otherwise the heading and
+// spacing alone group the content (used for lists whose rows are containers).
 export component M3Section inherits Rectangle {
     in property <string> heading;
+    in property <bool> boxed: true;
 
     height: content.preferred-height;
+    border-radius: M3Shape.radius-card;
+    background: root.boxed ? M3Theme.surface-container-low : transparent;
 
     content := VerticalLayout {
+        padding: root.boxed ? 16px : 0px;
+        padding-left: root.boxed ? 16px : 4px;
         spacing: 12px;
         Text {
             text: root.heading;
-            color: M3Theme.primary;
+            color: root.boxed ? M3Theme.on-surface : M3Theme.on-surface-variant;
             font-size: M3Type.title-small;
-            font-weight: 700;
-            height: 24px;
+            font-weight: 600;
+            height: 20px;
             vertical-alignment: center;
         }
         @children

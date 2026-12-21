@@ -1,38 +1,40 @@
 import { M3Theme, M3Shape, M3Type, M3Motion } from "../theme.slint";
+import { M3Control } from "m3_control.slint";
 
-// Connection state: a dot and one line of text. Colour is never the only cue.
-export component M3Status inherits Rectangle {
+// Compact connection pill for the app bar: dot plus transport. Tapping it
+// opens connection options.
+export component M3StatusPill inherits M3Control {
     in property <string> label;
     in property <bool> connected;
 
     height: 32px;
-    accessible-role: text;
+    width: caption.preferred-width + 14px + 10px + 10px + 8px;
+    border-top-left-radius: 16px;
+    border-top-right-radius: 16px;
+    border-bottom-left-radius: 16px;
+    border-bottom-right-radius: 16px;
+    background: M3Theme.surface-container-high;
+    ink: M3Theme.on-surface;
     accessible-label: root.label;
+    animate width { duration: M3Motion.spatial-fast; easing: M3Motion.standard-ease; }
 
-    HorizontalLayout {
-        spacing: 10px;
-        alignment: start;
-        Rectangle {
-            width: 10px;
-            Rectangle {
-                y: (parent.height - self.height) / 2;
-                width: 10px;
-                height: 10px;
-                border-radius: 5px;
-                background: root.connected ? M3Theme.success : transparent;
-                border-width: root.connected ? 0px : 2px;
-                border-color: M3Theme.outline;
-                animate background { duration: M3Motion.effects; }
-            }
-        }
-        Text {
-            text: root.label;
-            color: root.connected ? M3Theme.on-surface : M3Theme.on-surface-variant;
-            font-size: M3Type.label-large;
-            font-weight: 600;
-            vertical-alignment: center;
-            overflow: elide;
-        }
+    Rectangle {
+        x: 10px;
+        y: (parent.height - self.height) / 2;
+        width: 8px;
+        height: 8px;
+        border-radius: 4px;
+        background: root.connected ? M3Theme.success : transparent;
+        border-width: root.connected ? 0px : 2px;
+        border-color: M3Theme.outline;
+    }
+    caption := Text {
+        x: 26px;
+        y: (parent.height - self.height) / 2;
+        text: root.label;
+        color: root.connected ? M3Theme.on-surface : M3Theme.on-surface-variant;
+        font-size: M3Type.label-medium;
+        font-weight: 700;
     }
 }
 

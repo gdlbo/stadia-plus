@@ -59,6 +59,7 @@ export component M3Slider inherits Rectangle {
                 color: root.enabled ? M3Theme.primary : M3Theme.disabled-label;
                 font-size: M3Type.label-large;
                 font-weight: 700;
+                font-family: M3Type.code-family;
                 vertical-alignment: center;
             }
         }
@@ -68,7 +69,7 @@ export component M3Slider inherits Rectangle {
                 y: (parent.height - root.track-height) / 2;
                 height: root.track-height;
                 border-radius: self.height / 2;
-                background: root.enabled ? M3Theme.surface-container-highest : M3Theme.disabled-container;
+                background: root.enabled ? M3Theme.surface-container-high : M3Theme.disabled-container;
                 animate height { duration: M3Motion.spatial-fast; easing: M3Motion.spring; }
                 clip: true;
                 Rectangle {
@@ -86,7 +87,7 @@ export component M3Slider inherits Rectangle {
                 border-radius: M3Shape.radius-full;
                 background: root.enabled ? M3Theme.primary : M3Theme.disabled-content;
                 border-width: 2px;
-                border-color: M3Theme.surface;
+                border-color: M3Theme.surface-container-low;
                 animate x { duration: root.dragging ? 0ms : M3Motion.spatial-fast; easing: M3Motion.spring-soft; }
                 animate width, height { duration: M3Motion.spatial-fast; easing: M3Motion.spring; }
             }

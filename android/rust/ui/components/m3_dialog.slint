@@ -75,7 +75,7 @@ export component M3Dialog inherits Rectangle {
                         width: 24px;
                         height: 24px;
                         icon: root.icon;
-                        ink: M3Theme.secondary;
+                        ink: root.destructive ? M3Theme.error : M3Theme.secondary;
                     }
                 }
                 Text {
@@ -98,12 +98,14 @@ export component M3Dialog inherits Rectangle {
                     cancel := M3Button {
                         label: @tr("Cancel");
                         variant: ButtonVariant.text;
+                        ink: M3Theme.on-surface-variant;
                         clicked => { root.cancelled(); }
                     }
                     confirm := M3Button {
                         label: root.confirm-label;
-                        variant: ButtonVariant.text;
-                        ink: !root.ready ? M3Theme.disabled-label : root.destructive ? M3Theme.error : M3Theme.primary;
+                        variant: root.destructive ? ButtonVariant.filled : ButtonVariant.text;
+                        background: !root.ready ? M3Theme.disabled-container : root.destructive ? M3Theme.error : transparent;
+                        ink: !root.ready ? M3Theme.disabled-label : root.destructive ? M3Theme.on-error : M3Theme.primary;
                         enabled: root.ready;
                         clicked => { root.confirmed(); }
                     }

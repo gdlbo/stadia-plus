@@ -10,8 +10,29 @@ msgstr " · питание по USB"
 msgid " · charging"
 msgstr " · зарядка"
 
-msgid "Activity"
-msgstr "Журнал"
+msgid "1. Release both sticks so they rest in the centre."
+msgstr "1. Отпустите оба стика, чтобы они встали в центр."
+
+msgid "2. Tap Start and keep them still until calibration completes."
+msgstr "2. Нажмите «Начать» и не трогайте стики, пока калибровка не завершится."
+
+msgid "Activity log"
+msgstr "Журнал событий"
+
+msgid "After connecting"
+msgstr "После подключения"
+
+msgid "Applies deadzone, curve and trigger range"
+msgstr "Применяются мёртвая зона, кривая и диапазон триггеров"
+
+msgid "Auto"
+msgstr "Авто"
+
+msgid "Axes and triggers"
+msgstr "Оси и триггеры"
+
+msgid "Back"
+msgstr "Назад"
 
 msgid "Battery current {} mA"
 msgstr "Ток батареи {} мА"
@@ -31,17 +52,23 @@ msgstr "Bluetooth"
 msgid "Button remapping"
 msgstr "Переназначение кнопок"
 
+msgid "By USB-C cable or Bluetooth LE"
+msgstr "По кабелю USB-C или через Bluetooth LE"
+
 msgid "Calibrate sticks"
 msgstr "Калибровка стиков"
+
+msgid "Calibrate sticks and test input"
+msgstr "Откалибруйте стики и проверьте ввод"
 
 msgid "Cancel"
 msgstr "Отмена"
 
+msgid "Choose the emulation mode"
+msgstr "Выберите режим эмуляции"
+
 msgid "Clear"
 msgstr "Очистить"
-
-msgid "Connect firmware with tuning support to preview adjustments."
-msgstr "Подключите прошивку с поддержкой настройки, чтобы видеть результат правок."
 
 msgid "Connect to read tuning for the selected profile."
 msgstr "Подключитесь, чтобы прочитать настройки выбранного профиля."
@@ -52,29 +79,32 @@ msgstr "Подключитесь, чтобы увидеть состояние �
 msgid "Connect your controller"
 msgstr "Подключите контроллер"
 
+msgid "Connect your controller to change settings"
+msgstr "Подключите контроллер, чтобы менять настройки"
+
 msgid "Connected idle (minutes)"
 msgstr "Простой при подключении (мин)"
 
 msgid "Connecting…"
 msgstr "Подключение…"
 
+msgid "Connection"
+msgstr "Подключение"
+
 msgid "Controller"
 msgstr "Контроллер"
 
-msgid "Controller health"
-msgstr "Состояние контроллера"
-
-msgid "Controller mode"
-msgstr "Режим контроллера"
-
-msgid "Controller ready"
-msgstr "Контроллер готов"
+msgid "Dark"
+msgstr "Тёмная"
 
 msgid "Deadzone"
 msgstr "Мёртвая зона"
 
-msgid "Device maintenance"
-msgstr "Обслуживание устройства"
+msgid "Device and service"
+msgstr "Устройство и сервис"
+
+msgid "Device information"
+msgstr "Сведения об устройстве"
 
 msgid "Diagnostics unavailable: {}"
 msgstr "Диагностика недоступна: {}"
@@ -82,8 +112,8 @@ msgstr "Диагностика недоступна: {}"
 msgid "Disconnected idle (minutes)"
 msgstr "Простой без подключения (мин)"
 
-msgid "Edits apply to the selected profile. Save to flash to keep them after restart."
-msgstr "Изменения применяются к выбранному профилю. Сохраните во флеш, чтобы они остались после перезапуска."
+msgid "Emulation mode"
+msgstr "Режим эмуляции"
 
 msgid "FW {}.{} · NVM {} · profile {}/{}{}"
 msgstr "Прошивка {}.{} · NVM {} · профиль {}/{}{}"
@@ -112,41 +142,23 @@ msgstr "Прошивка не поддерживает настройку"
 msgid "Firmware {}.{} · capabilities 0x{}"
 msgstr "Прошивка {}.{} · возможности 0x{}"
 
-msgid "Gamepad input received"
-msgstr "Ввод геймпада получен"
-
-msgid "Input"
-msgstr "Ввод"
-
-msgid "Input tester"
-msgstr "Проверка ввода"
-
-msgid "Keep both sticks centered while calibration runs."
-msgstr "Во время калибровки держите оба стика в центре."
-
 msgid "LED brightness"
 msgstr "Яркость светодиода"
 
 msgid "Language"
 msgstr "Язык"
 
-msgid "Left rumble"
-msgstr "Левая вибрация"
-
 msgid "Left stick"
 msgstr "Левый стик"
+
+msgid "Light"
+msgstr "Светлая"
 
 msgid "Linear"
 msgstr "Линейная"
 
 msgid "Live tuning is not supported by this firmware"
 msgstr "Прошивка не поддерживает настройку на лету"
-
-msgid "Maximum"
-msgstr "Максимум"
-
-msgid "Minimum"
-msgstr "Минимум"
 
 msgid "NVM diagnostics unavailable"
 msgstr "Диагностика NVM недоступна"
@@ -160,11 +172,11 @@ msgstr "Следующее значение"
 msgid "Not connected"
 msgstr "Не подключён"
 
+msgid "Not saved to flash"
+msgstr "Не сохранено во флеш"
+
 msgid "Nothing yet. Actions and results will appear here."
 msgstr "Пока пусто. Здесь появятся действия и результаты."
-
-msgid "OK"
-msgstr "ОК"
 
 msgid "Output {}"
 msgstr "Значение {}"
@@ -184,17 +196,29 @@ msgstr "Нажатые кнопки"
 msgid "Previous output"
 msgstr "Предыдущее значение"
 
+msgid "Profile: {}"
+msgstr "Профиль: {}"
+
 msgid "Raw"
 msgstr "Сырой"
+
+msgid "Raw report"
+msgstr "Сырые данные"
 
 msgid "Reboot"
 msgstr "Перезагрузить"
 
+msgid "Reboot into firmware update mode"
+msgstr "Перезагрузите в режим обновления прошивки"
+
+msgid "Reboot to update mode"
+msgstr "Перезагрузить в режим обновления"
+
 msgid "Reboot to update mode?"
 msgstr "Перезагрузить в режим обновления?"
 
-msgid "Recent activity"
-msgstr "Последние действия"
+msgid "Reconnect"
+msgstr "Переподключить"
 
 msgid "Refresh"
 msgstr "Обновить"
@@ -205,17 +229,14 @@ msgstr "Сбросить"
 msgid "Response curve"
 msgstr "Кривая отклика"
 
-msgid "Right rumble"
-msgstr "Правая вибрация"
-
 msgid "Right stick"
 msgstr "Правый стик"
 
 msgid "Rumble strength"
 msgstr "Сила вибрации"
 
-msgid "Save to flash"
-msgstr "Сохранить во флеш"
+msgid "Save"
+msgstr "Сохранить"
 
 msgid "Sections"
 msgstr "Разделы"
@@ -223,11 +244,23 @@ msgstr "Разделы"
 msgid "Sends output"
 msgstr "Передаёт значение"
 
+msgid "Settings"
+msgstr "Настройки"
+
 msgid "Stadia Controller"
 msgstr "Контроллер Stadia"
 
+msgid "Stadia Plus {} · github.com/gdlbo/stadia-plus"
+msgstr "Stadia Plus {} · github.com/gdlbo/stadia-plus"
+
 msgid "Stadia controller not found over BLE"
 msgstr "Контроллер Stadia не найден по BLE"
+
+msgid "Start"
+msgstr "Начать"
+
+msgid "Step-by-step guide"
+msgstr "Пошаговая инструкция"
 
 msgid "Stick calibration is not supported by this firmware"
 msgstr "Прошивка не поддерживает калибровку стиков"
@@ -238,29 +271,35 @@ msgstr "Центры стиков L({},{}) R({},{}) · смещения от 204
 msgid "Sticks"
 msgstr "Стики"
 
-msgid "Sticks and triggers"
-msgstr "Стики и триггеры"
-
 msgid "Telemetry unavailable"
 msgstr "Телеметрия недоступна"
+
+msgid "Test"
+msgstr "Тест"
+
+msgid "Test left"
+msgstr "Тест слева"
+
+msgid "Test right"
+msgstr "Тест справа"
 
 msgid "The controller disconnects and enters Serial Download Protocol mode."
 msgstr "Контроллер отключится и перейдёт в режим Serial Download Protocol."
 
+msgid "Theme"
+msgstr "Тема"
+
 msgid "This clears saved controller settings. This cannot be undone."
 msgstr "Сохранённые настройки контроллера будут стёрты. Это нельзя отменить."
-
-msgid "Toggle theme"
-msgstr "Сменить тему"
 
 msgid "Triggers"
 msgstr "Триггеры"
 
+msgid "Tune sticks, triggers and vibration"
+msgstr "Настройте стики, триггеры и вибрацию"
+
 msgid "Tuned"
 msgstr "С настройками"
-
-msgid "Tuned applies the selected profile's deadzone, curve, and trigger range."
-msgstr "Режим «С настройками» применяет мёртвую зону, кривую и диапазон триггеров выбранного профиля."
 
 msgid "Tuning"
 msgstr "Настройка"
@@ -277,11 +316,11 @@ msgstr "USB"
 msgid "USB not connected"
 msgstr "USB не подключён"
 
-msgid "Update mode"
-msgstr "Режим обновления"
+msgid "Working range"
+msgstr "Рабочий диапазон"
 
-msgid "Use USB or Bluetooth to read and change its settings."
-msgstr "Подключитесь по USB или Bluetooth, чтобы читать и менять его настройки."
+msgid "Working…"
+msgstr "Выполняется…"
 
 msgid "bad USB reply"
 msgstr "неверный ответ по USB"
@@ -352,6 +391,9 @@ msgstr "статус чтения настроек {}"
 msgid "tuning write status {}"
 msgstr "статус записи настроек {}"
 
+msgid "{} entries"
+msgstr "Записей: {}"
+
 msgid "{} tuning · deadzone {}% · curve {}"
 msgstr "Настройки {} · мёртвая зона {}% · кривая {}"
 
@@ -363,6 +405,3 @@ msgstr "{} · мёртвая зона {}% · кривая {} · диапазон
 
 msgid "{} · use Save to persist"
 msgstr "{} · нажмите «Сохранить», чтобы закрепить"
-
-msgid "Working…"
-msgstr "Выполняется…"
