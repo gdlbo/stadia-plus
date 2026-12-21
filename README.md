@@ -5,7 +5,7 @@
 [![Firmware](https://github.com/gdlbo/stadia-plus/actions/workflows/firmware.yml/badge.svg)](https://github.com/gdlbo/stadia-plus/actions/workflows/firmware.yml)
 
 Custom firmware and companion apps for the Google Stadia Controller.
-One controller, five personalities — Switch Pro, Xbox, Stadia Classic,
+One controller, five profiles — Switch Pro, Xbox, Stadia Classic,
 Stadia BLE and DualSense — with per-profile tuning you can change from
 the desktop or Android app, or right on the controller with button
 hotkeys.
@@ -36,6 +36,7 @@ hotkeys.
 | Area | What you get |
 |---|---|
 | Profiles | 5 switchable identities, each with its own tuning, remap and pairing |
+| Switch | Switch Pro profile tested on Nintendo Switch OLED — the console sees it as a genuine Pro Controller |
 | Polling | 1000 Hz over USB (250 Hz in Switch mode), paced Bluetooth reports |
 | Tuning | Per-stick deadzones and curves, trigger windows, hair trigger, turbo, LED brightness, rumble strength, idle timers |
 | Remap | All 17 physical buttons, per profile, duplicates allowed |
@@ -48,28 +49,29 @@ hotkeys.
 ## Profiles
 
 Each profile is a complete identity the controller presents to the host,
-with its own tuning record and Bluetooth pairing. Switching reconnects
+with its own tuning and Bluetooth pairing. Switching reconnects
 USB and Bluetooth, and the choice is stored on the controller.
 
 | Profile | Connection | Notes |
 |---|---|---|
-| Switch Pro | Bluetooth Classic | 250 Hz over USB, the rate the console accepts |
+| Switch Pro | Bluetooth Classic | Tested on Nintendo Switch OLED, recognized as an original Pro Controller; 250 Hz over USB |
 | Xbox | Bluetooth LE + XUSB over USB | Xbox identity on both transports, headset audio |
 | Stadia Classic | Bluetooth Classic | Original Stadia identity, USB audio |
 | Stadia BLE | Bluetooth LE | Original Stadia identity over BLE, USB audio |
 | DualSense | USB | DualSense identity, USB audio |
 
 Switch profiles from either app, or on the controller itself:
-tap **Assistant**, then hold **Assistant** for 3 seconds until the LED
-blinks amber, then press **X** (Xbox), **Y** (Switch Pro),
-**B** (Stadia Classic), **A** (Stadia BLE) or **D-pad Right + B**
-(DualSense). Holding **Assistant** for 1 second shows the current
-profile as LED blinks. Full list: [Hotkeys](docs/hotkeys.md).
+double-tap **Assistant** — two quick taps, one right after the other —
+wait for the LED to blink amber, then press **X** (Xbox),
+**Y** (Switch Pro), **B** (Stadia Classic), **A** (Stadia BLE) or
+**D-pad Right + B** (DualSense). Holding **Assistant** for 1 second
+shows the current profile as LED blinks. Full list:
+[Hotkeys](docs/hotkeys.md).
 
 ## Polling rates
 
-Rates are fixed per profile in firmware — there is no setting to change,
-because the values below are what each host type accepts reliably.
+Rates are fixed per profile — there is no setting to change, the
+values below are what each host accepts reliably.
 
 | Transport | Rate |
 |---|---|
@@ -78,8 +80,8 @@ because the values below are what each host type accepts reliably.
 | Bluetooth LE | At most every 7.5 ms (~133/s) |
 | Bluetooth Classic | At most every 8 ms (125/s); Switch mode every 15 ms (~67/s) |
 
-The desktop tester shows the observed input rate, so you can verify what
-your host actually delivers.
+The desktop tester shows the observed input rate, so you can check
+what your host actually delivers.
 
 ## Tuning
 
@@ -113,46 +115,37 @@ Bluetooth, with Material You theming. See
 [android/README.md](android/README.md).
 
 There is also a small [Python library and CLI](python/README.md) for
-basic operations. It is the simplest way to talk to the controller from
-a script, but it does not cover tuning.
+scripting basic operations — no tuning.
 
 ## Installing firmware
 
 Short version:
 
-1. **Unlock once.** The controller only accepts custom firmware after
-   a one-time unlock. It is permanent and cannot be undone by any
-   firmware or reset. Stadia+ does not unlock controllers itself — use
-   one of the unlock tools linked in the guide.
-2. **Install from the desktop app.** Open the Firmware tab, choose an
-   image, press **Install firmware**. The app puts the controller into
-   update mode, writes the image and restarts it. No Python, WSL,
-   Zadig or driver replacement needed.
-3. **Re-pair Bluetooth.** Delete the old pairing on the host and pair
-   again, otherwise buttons and rumble may behave like the old profile.
+1. **Unlock once** — permanent, cannot be undone. Stadia+ does not
+   unlock controllers itself; use one of the tools linked in the guide
+2. **Install from the desktop app** — Firmware tab, choose an image,
+   press **Install firmware**. No Python, WSL or driver replacement
+3. **Re-pair Bluetooth** — delete the old pairing on the host and pair
+   again, or buttons and rumble may behave like the old profile
 
-You can always go back to the official Google firmware the same way.
-The unlock stays, but stock firmware still runs fine.
-
-Step-by-step guide with requirements, risks and recovery:
-[docs/install-firmware.md](docs/install-firmware.md).
+You can go back to the official Google firmware the same way; the
+unlock stays, stock still runs fine. Step by step, with risks and
+recovery: [docs/install-firmware.md](docs/install-firmware.md).
 
 ## Hotkeys
 
-Button combinations for switching profiles, pairing, calibration,
-brightness and entering update mode:
-[docs/hotkeys.md](docs/hotkeys.md).
+Profile switching, pairing, calibration, brightness, update mode:
+[docs/hotkeys.md](docs/hotkeys.md)
 
 ## Building from source
 
-Desktop, Android and firmware build instructions, toolchains and CI:
-[docs/building.md](docs/building.md).
+Desktop, Android and firmware: [docs/building.md](docs/building.md)
 
 ## Project layout
 
 | Directory | Contents |
 |---|---|
-| [`firmware/`](firmware/README.md) | Controller firmware (C, NXP i.MX RT1061) and flashing tools |
+| [`firmware/`](firmware/README.md) | Controller firmware and flashing tools |
 | [`desktop/`](desktop/README.md) | Desktop GUI and CLI (Rust + Slint) |
 | [`android/`](android/README.md) | Android app (Kotlin + Rust + Slint) |
 | [`shared/`](shared/README.md) | Code shared by the desktop and Android apps |
@@ -170,9 +163,9 @@ files in the directories that include them.
 
 ## License and trademarks
 
-This project is not affiliated with Google, Microsoft or NXP. Stadia,
-Xbox, DualSense and i.MX are trademarks of their owners; the controller
-identities are used for compatibility with hosts and games.
+This project is not affiliated with Google, Microsoft, Nintendo or
+Sony. Stadia, Xbox, Nintendo Switch and DualSense are trademarks of
+their owners; the controller identities are used for compatibility
+with hosts and games.
 
-Installing firmware can brick a controller and voids any warranty.
 Only do this to a controller you own, at your own risk.

@@ -60,10 +60,10 @@ signs with the debug key for local/CI installs only. More detail:
 
 - Bluetooth asks for Nearby Devices permission on Android 12+ (fine
   location on Android 8–11); the same connection attempt continues
-  after permission is granted.
-- USB asks for access to the attached controller when needed.
+  after permission is granted
+- USB asks for access to the attached controller when needed
 - A bonded controller is tried before BLE scanning. If Android already
   holds the controller as a system HID gamepad, disconnect or forget it
-  in Bluetooth settings before retrying configuration.
+  in Bluetooth settings before retrying configuration
 - The input tester reads Android gamepad events while the app is
-  active.
+  active

@@ -68,14 +68,11 @@ powershell -ExecutionPolicy Bypass -File firmware/tools/build.ps1 -DiagnosticCdc
 powershell -ExecutionPolicy Bypass -File firmware/tools/build.ps1 -StartReconnect
 ```
 
-The image lands in `firmware/out/` with a build id of the form
-`<version>+<commit>.<UTC time>`. Host-side unit tests live in
-`firmware/source/` (`test_*.c`, `test_*.py`) and run on Linux in CI.
+The image lands in `firmware/out/`. Host-side unit tests live in
+`firmware/source/` and run on Linux in CI.
 
 Install the result with the desktop app's Firmware tab — see
-[Installing firmware](install-firmware.md). The scripts in
-`firmware/tools/` are the reference and recovery path, not the normal
-way to flash.
+[Installing firmware](install-firmware.md).
 
 ## Python tools
 

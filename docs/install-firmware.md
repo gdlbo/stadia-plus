@@ -10,36 +10,34 @@ the desktop app.
 
 ## Before you start
 
-Read this part. It is short and it matters.
-
 - **The unlock is permanent.** The controller only accepts custom
   firmware after a one-time unlock. No firmware, reset or tool can undo
-  it. You can always go back to stock firmware, but the unlock stays.
+  it. You can always go back to stock firmware, but the unlock stays
 - **Only your own controller.** Do not unlock a controller that is not
   yours, is under warranty, or belongs to an employer. The warranty is
-  gone after this.
+  gone after this
 - **Check the serial number.** Controllers whose serial starts with
   `91`–`94` are engineering samples and are not supported. The unlock
-  tools refuse them; do not try to work around that.
+  tools refuse them; do not try to work around that
 - **Bricking is possible.** Unplugging the cable mid-install or
   installing a wrong file can leave the controller unusable. Recovery
-  usually works, but it is not guaranteed.
+  usually works, but it is not guaranteed
 - **Prepare:** charge the controller (30 minutes is a good rule), use a
-  USB-C data cable, plug directly into the computer without a hub.
+  USB-C data cable, plug directly into the computer without a hub
 
-Official Google firmware does not need the unlock. If you only want to
-reinstall stock, skip to [Install](#2-install-the-firmware).
+Official Google firmware does not need the unlock — to reinstall
+stock, skip to [Install](#2-install-the-firmware).
 
 ## 1. Unlock (one time)
 
-Stadia+ detects whether a controller is locked, but it does not burn
-fuses itself. Use one of the community tools:
+Stadia+ shows whether a controller is locked, but unlocking itself
+is done with one of the community tools:
 
 | Your system | Tool | Notes |
 |---|---|---|
-| Windows | [stadia-fuse-tool](https://github.com/wxl0055/stadia-fuse-tool) | Regular Windows program. Windows may warn that it is unsigned. |
-| Windows | [stadia-hab-unlock](https://github.com/nihong2077/stadia-hab-unlock) | Unlocks from a small Linux virtual machine; needs VirtualBox 7.x. |
-| Linux | [Stadia-Xbox-Firmware](https://github.com/TommyLiu06/Stadia-Xbox-Firmware) | Linux scripts, needs sudo. |
+| Windows | [stadia-fuse-tool](https://github.com/wxl0055/stadia-fuse-tool) | Regular Windows program. Windows may warn that it is unsigned |
+| Windows | [stadia-hab-unlock](https://github.com/nihong2077/stadia-hab-unlock) | Unlocks from a small Linux virtual machine; needs VirtualBox 7.x |
+| Linux | [Stadia-Xbox-Firmware](https://github.com/TommyLiu06/Stadia-Xbox-Firmware) | Linux scripts, needs sudo |
 
 All of them work the same way: put the controller into update mode
 (below), confirm the warning, and the tool unlocks it. The controller
@@ -61,11 +59,11 @@ Update mode works no matter what firmware is installed, which is also
 why it is the recovery path.
 
 1. Unplug the USB cable. If the controller is on, hold the **Stadia**
-   button (center) for about 4 seconds to power it off.
+   button (center) for about 4 seconds to power it off
 2. Hold **Options** (the `···` button, left of the D-pad) while plugging
    the USB-C cable back in, then release Options. The status light
-   stays off.
-3. Press **Options + Assistant + A + Y** together for about a second.
+   stays off
+3. Press **Options + Assistant + A + Y** together for about a second
 
 The controller now shows up as `SP Blank RT Family` (locked) or
 `FR Blank RT Family` (unlocked). It stays in update mode until power
@@ -86,37 +84,36 @@ artifact). Flashing works on Windows and Linux; the controller must be
 connected by USB — Bluetooth cannot be used for flashing.
 
 1. Open the **Firmware** tab. It shows whether the controller is
-   connected, locked or unlocked.
+   connected, locked or unlocked
 2. Choose a firmware file: **Choose .bin file**, or one of the bundled
    releases. The app checks the file before writing. Only install
-   firmware from sources you trust.
+   firmware from sources you trust
 3. Press **Install firmware** and confirm. Keep the cable connected
-   until it finishes.
+   until it finishes
 4. What happens next depends on the current state:
    - Stadia+ firmware over USB: the app switches the controller into
-     update mode itself and continues automatically.
+     update mode itself and continues automatically
    - Stock or unknown firmware: the app waits while you enter update
-     mode by hand (steps above).
+     mode by hand (steps above)
    - Locked controller (`SP Blank`) with a custom image: the app stops
      and explains that the unlock has to happen first. Official stock
-     images are allowed on a locked controller.
+     images are allowed on a locked controller
 5. Wait for it to finish. Afterwards the app reconnects and checks the
    controller. If it cannot reconnect by itself, replug the cable and
-   press **Connect**.
+   press **Connect**
 
 ## 3. After installing
 
 - **Delete the old Bluetooth pairing** on every host and pair again.
   Hosts cache the old profile; with a stale pairing, buttons can be
-  mixed up and rumble may not work.
-- Check buttons, sticks, triggers and both rumble motors, wired and
-  over Bluetooth. The desktop Input tab shows live input and the
-  observed report rate.
-- USB and Bluetooth connected at the same time appear as two
-  controllers. That is normal.
+  mixed up and rumble may not work
+- Check buttons, sticks, triggers and rumble, wired and over
+  Bluetooth — the desktop Input tab shows live input
+- USB and Bluetooth at the same time appear as two controllers;
+  that is normal
 - Pick your profile and tuning in the app, or with
   [hotkeys](hotkeys.md). Settings are stored per profile on the
-  controller.
+  controller
 
 ## Going back to stock
 

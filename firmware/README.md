@@ -7,27 +7,26 @@ Custom firmware for the Google Stadia Controller.
 - **Five profiles** — Switch Pro, Xbox, Stadia Classic, Stadia BLE and
   DualSense identities, switchable from the apps or with
   [button hotkeys](../docs/hotkeys.md). Each profile has its own tuning
-  record and Bluetooth pairing, stored in flash.
+  and Bluetooth pairing, stored on the controller. The Switch Pro
+  profile is tested on Nintendo Switch OLED — the console sees it as
+  a genuine Pro Controller
 - **Polling** — 1000 Hz over USB (250 Hz in Switch mode), paced
   Bluetooth reports (BLE at most every 7.5 ms, Classic every 8 ms,
-  Switch Classic every 15 ms).
+  Switch Classic every 15 ms)
 - **Tuning** — per-stick deadzones and curves, trigger windows and hair
   trigger, remap of all 17 buttons, turbo, LED brightness, rumble
   strength, idle timers, stick calibration. Applied live, saved to
-  flash on request.
+  flash on request
 - **Audio** — USB audio in Stadia and DualSense modes, headset routing
-  in Xbox mode.
+  in Xbox mode
 - **App connection** — the desktop and Android apps configure the
-  controller over USB and Bluetooth.
+  controller over USB and Bluetooth
 
 ## Contents
 
-- `source/` — firmware implementation, linker scripts, tests, vendored
-  codec and cryptography sources
-- `base/` — signed stock image used as the template for the NOR image
-  layout
-- `tools/` — production build, image assembly and validation, flashing
-  utilities
+- `source/` — firmware implementation and tests
+- `base/` — stock image used as the template when building
+- `tools/` — build and flashing tools
 - `out/` — generated images, created by the build
 
 ## Build
