@@ -159,7 +159,8 @@ export component AppWindow inherits Window {
     private property <length> rail: root.wide ? 80px : 0px;
     private property <length> content-width: min(root.width - root.rail, 672px);
     private property <length> content-x: root.rail + (root.width - root.rail - root.content-width) / 2;
-    private property <length> bottom-edge: root.wide ? root.height - root.inset-bottom : nav.y;
+    private property <length> nav-y: root.height - root.inset-bottom - 64px;
+    private property <length> bottom-edge: root.wide ? root.height - root.inset-bottom : root.nav-y;
     private property <bool> ready: root.connected && !root.ble-busy;
     private property <bool> has-tuning: root.tuning-values.length == 25;
     private property <bool> tuned-view: false;
@@ -264,7 +265,7 @@ export component AppWindow inherits Window {
         x: root.content-x;
         y: header.preferred-height + 4px;
         width: root.content-width;
-        height: root.height - header.preferred-height - 4px - (root.wide ? 0px : nav.height) - root.inset-bottom;
+        height: root.height - header.preferred-height - 4px - (root.wide ? 0px : 64px) - root.inset-bottom;
         clip: true;
 
         // ── Controller ──
@@ -933,12 +934,11 @@ export component AppWindow inherits Window {
         }
     }
 
-    Rectangle {
-        visible: !root.wide;
+    if !root.wide : Rectangle {
         x: 0px;
-        y: nav.y;
+        y: root.nav-y;
         width: root.width;
-        height: root.height - nav.y;
+        height: root.height - root.nav-y;
         background: M3Theme.surface-container;
     }
     if root.wide : M3NavigationRail {
@@ -949,10 +949,9 @@ export component AppWindow inherits Window {
         selected: root.page;
         chosen(i) => { root.page = i; }
     }
-    nav := M3NavigationBar {
-        visible: !root.wide;
+    if !root.wide : M3NavigationBar {
         x: 0px;
-        y: root.height - root.inset-bottom - self.height;
+        y: root.nav-y;
         width: root.width;
         selected: root.page;
         chosen(i) => { root.page = i; }
