@@ -22,14 +22,14 @@ msgstr "Журнал событий"
 msgid "After connecting"
 msgstr "После подключения"
 
-msgid "Applies deadzone, curve and trigger range"
-msgstr "Применяются мёртвая зона, кривая и диапазон триггеров"
+msgid "See how your settings change the sticks and triggers"
+msgstr "Здесь видно, как настройки меняют отклик стиков и триггеров"
 
 msgid "Auto"
 msgstr "Авто"
 
-msgid "Axes and triggers"
-msgstr "Оси и триггеры"
+msgid "Sticks and triggers"
+msgstr "Стики и триггеры"
 
 msgid "Back"
 msgstr "Назад"
@@ -71,7 +71,7 @@ msgid "Clear"
 msgstr "Очистить"
 
 msgid "Connect to read tuning for the selected profile"
-msgstr "Подключитесь, чтобы прочитать настройки выбранного профиля"
+msgstr "Подключите контроллер, чтобы загрузить настройки выбранного профиля"
 
 msgid "Connect to view controller health, battery, and firmware capabilities"
 msgstr "Подключитесь, чтобы увидеть состояние контроллера, батарею и возможности прошивки"
@@ -83,7 +83,7 @@ msgid "Connect your controller to change settings"
 msgstr "Подключите контроллер, чтобы менять настройки"
 
 msgid "Connected idle (minutes)"
-msgstr "Простой при подключении (мин)"
+msgstr "Автовыключение при подключении (мин)"
 
 msgid "Connecting…"
 msgstr "Подключение…"
@@ -101,7 +101,7 @@ msgid "Deadzone"
 msgstr "Мёртвая зона"
 
 msgid "Device and service"
-msgstr "Устройство и сервис"
+msgstr "Обслуживание контроллера"
 
 msgid "Device information"
 msgstr "Сведения об устройстве"
@@ -110,7 +110,7 @@ msgid "Diagnostics unavailable: {}"
 msgstr "Диагностика недоступна: {}"
 
 msgid "Disconnected idle (minutes)"
-msgstr "Простой без подключения (мин)"
+msgstr "Автовыключение без подключения (мин)"
 
 msgid "Emulation mode"
 msgstr "Режим эмуляции"
@@ -119,10 +119,10 @@ msgid "FW {}.{} · NVM {} · profile {}/{}{}"
 msgstr "Прошивка {}.{} · NVM {} · профиль {}/{}{}"
 
 msgid "Factory reset"
-msgstr "Сброс к заводским"
+msgstr "Восстановить заводские настройки"
 
 msgid "Factory reset?"
-msgstr "Сбросить к заводским?"
+msgstr "Восстановить заводские настройки?"
 
 msgid "Fast"
 msgstr "Быстрая"
@@ -131,7 +131,7 @@ msgid "Feedback and power"
 msgstr "Отклик и питание"
 
 msgid "Firmware does not advertise telemetry"
-msgstr "Прошивка не сообщает о поддержке телеметрии"
+msgstr "Прошивка не передаёт данные о состоянии контроллера"
 
 msgid "Firmware does not support rumble tests"
 msgstr "Прошивка не поддерживает проверку вибрации"
@@ -158,7 +158,7 @@ msgid "Linear"
 msgstr "Линейная"
 
 msgid "Live tuning is not supported by this firmware"
-msgstr "Прошивка не поддерживает настройку на лету"
+msgstr "Эта прошивка не применяет изменения до сохранения"
 
 msgid "NVM diagnostics unavailable"
 msgstr "Диагностика NVM недоступна"
@@ -173,7 +173,7 @@ msgid "Not connected"
 msgstr "Не подключён"
 
 msgid "Not saved to flash"
-msgstr "Не сохранено во флеш"
+msgstr "Есть несохранённые изменения"
 
 msgid "Nothing yet. Actions and results will appear here"
 msgstr "Пока пусто. Здесь появятся действия и результаты"
@@ -187,8 +187,8 @@ msgstr "Физическая кнопка"
 msgid "Precision"
 msgstr "Точная"
 
-msgid "Press a controller button or move a stick while this screen is open"
-msgstr "Нажмите кнопку или подвигайте стик контроллера, пока открыт этот экран"
+msgid "Press a button or move a stick to check your controller"
+msgstr "Нажмите кнопку или подвигайте стик, чтобы проверить контроллер"
 
 msgid "Pressed buttons"
 msgstr "Нажатые кнопки"
@@ -199,11 +199,11 @@ msgstr "Предыдущее значение"
 msgid "Profile: {}"
 msgstr "Профиль: {}"
 
-msgid "Raw"
-msgstr "Сырой"
+msgid "Controller input"
+msgstr "С контроллера"
 
-msgid "Raw report"
-msgstr "Сырые данные"
+msgid "Show input values"
+msgstr "Показать значения"
 
 msgid "Reboot"
 msgstr "Перезагрузить"
@@ -278,10 +278,10 @@ msgid "Test"
 msgstr "Тест"
 
 msgid "Test left"
-msgstr "Тест слева"
+msgstr "Проверить левую вибрацию"
 
 msgid "Test right"
-msgstr "Тест справа"
+msgstr "Проверить правую вибрацию"
 
 msgid "The controller disconnects and enters Serial Download Protocol mode"
 msgstr "Контроллер отключится и перейдёт в режим Serial Download Protocol"
@@ -298,11 +298,11 @@ msgstr "Триггеры"
 msgid "Tune sticks, triggers and vibration"
 msgstr "Настройте стики, триггеры и вибрацию"
 
-msgid "Tuned"
-msgstr "С настройками"
+msgid "Settings preview"
+msgstr "Предпросмотр"
 
 msgid "Tuning"
-msgstr "Тюнинг"
+msgstr "Настройка"
 
 msgid "Tuning unavailable · {}"
 msgstr "Настройка недоступна · {}"
@@ -455,7 +455,7 @@ msgid "Unexpected error while talking to the controller"
 msgstr "Непредвиденная ошибка при обмене с контроллером"
 
 msgid "USB host not initialized"
-msgstr "USB-хост не инициализирован"
+msgstr "Не удалось подготовить подключение по USB"
 
 msgid "USB host mode is not supported on this device"
 msgstr "Это устройство не поддерживает режим USB-хоста"
@@ -464,7 +464,7 @@ msgid "Stadia controller not found on USB"
 msgstr "Контроллер Stadia не найден по USB"
 
 msgid "configuration HID interface not found"
-msgstr "Конфигурационный HID-интерфейс не найден"
+msgstr "Настройки контроллера недоступны по USB"
 
 msgid "Undo"
 msgstr "Отменить"
@@ -561,3 +561,9 @@ msgstr "Время ожидания разрешения истекло"
 
 msgid "USB permission was denied. Tap USB to try again"
 msgstr "Доступ к USB отклонён. Нажмите USB, чтобы повторить попытку"
+
+msgid "Hide input values"
+msgstr "Скрыть значения"
+
+msgid "No buttons pressed"
+msgstr "Кнопки не нажаты"

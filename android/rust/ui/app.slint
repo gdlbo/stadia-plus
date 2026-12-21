@@ -267,8 +267,7 @@ export component AppWindow inherits LogHost {
     private property <length> rail: root.wide ? 80px : 0px;
     private property <length> content-width: min(root.safe-width - root.rail, 672px);
     private property <length> content-x: root.system-insets.left + root.rail + (root.safe-width - root.rail - root.content-width) / 2;
-    private property <length> nav-y: root.height - root.inset-bottom - 64px;
-    private property <length> bottom-edge: root.wide ? root.height - root.inset-bottom : root.nav-y;
+    private property <length> bottom-edge: root.wide ? root.height - root.inset-bottom : dock.y;
     private property <bool> ready: root.connected && !root.ble-busy;
     private property <bool> has-tuning: root.tuning-values.length == 25;
     private property <bool> tuned-view: false;
@@ -1030,15 +1029,15 @@ export component AppWindow inherits LogHost {
             bottom-space: 80px;
 
             M3Segmented {
-                height: 40px;
-                options: [@tr("Raw"), @tr("Tuned")];
+                options: [@tr("Controller input"), @tr("Settings preview")];
                 selected: root.tuned-view && root.has-tuning ? 1 : 0;
                 enabled: root.has-tuning;
                 chosen(i) => { root.tuned-view = i == 1; }
             }
 
             if root.tuned-view && root.has-tuning: M3Label {
-                text: @tr("Applies deadzone, curve and trigger range");
+                text: @tr("See how your settings change the sticks and triggers");
+                wrap: word-wrap;
             }
 
             M3Card {
@@ -1090,35 +1089,39 @@ export component AppWindow inherits LogHost {
             }
 
             M3Section {
-                heading: @tr("Axes and triggers");
+                heading: @tr("Sticks and triggers");
 
-                HorizontalLayout {
-                    spacing: 24px;
+                Rectangle {
+                    height: stick-plots.preferred-height;
 
-                    M3StickView {
-                        horizontal-stretch: 1;
-                        max-width: 150px;
-                        label: @tr("Left stick");
-                        x-value: root.tuned-view && root.has-tuning ? root.preview-axis(root.pad-lx) : root.pad-lx;
-                        y-value: root.tuned-view && root.has-tuning ? root.preview-axis(root.pad-ly) : root.pad-ly;
-                        raw-x: root.pad-lx;
-                        raw-y: root.pad-ly;
-                        deadzone: root.tuning-value(1) / 100;
-                        show-tuned: root.tuned-view && root.has-tuning;
-                        pressed: root.pad-ls;
-                    }
+                    stick-plots := HorizontalLayout {
+                        x: (parent.width - self.width) / 2;
+                        width: min(parent.width, 324px);
+                        spacing: 24px;
 
-                    M3StickView {
-                        horizontal-stretch: 1;
-                        max-width: 150px;
-                        label: @tr("Right stick");
-                        x-value: root.tuned-view && root.has-tuning ? root.preview-axis-right(root.pad-rx) : root.pad-rx;
-                        y-value: root.tuned-view && root.has-tuning ? root.preview-axis-right(root.pad-ry) : root.pad-ry;
-                        raw-x: root.pad-rx;
-                        raw-y: root.pad-ry;
-                        deadzone: root.tuning-value(25) / 100;
-                        show-tuned: root.tuned-view && root.has-tuning;
-                        pressed: root.pad-rs;
+                        M3StickView {
+                            horizontal-stretch: 1;
+                            label: @tr("Left stick");
+                            x-value: root.tuned-view && root.has-tuning ? root.preview-axis(root.pad-lx) : root.pad-lx;
+                            y-value: root.tuned-view && root.has-tuning ? root.preview-axis(root.pad-ly) : root.pad-ly;
+                            raw-x: root.pad-lx;
+                            raw-y: root.pad-ly;
+                            deadzone: root.tuning-value(1) / 100;
+                            show-tuned: root.tuned-view && root.has-tuning;
+                            pressed: root.pad-ls;
+                        }
+
+                        M3StickView {
+                            horizontal-stretch: 1;
+                            label: @tr("Right stick");
+                            x-value: root.tuned-view && root.has-tuning ? root.preview-axis-right(root.pad-rx) : root.pad-rx;
+                            y-value: root.tuned-view && root.has-tuning ? root.preview-axis-right(root.pad-ry) : root.pad-ry;
+                            raw-x: root.pad-rx;
+                            raw-y: root.pad-ry;
+                            deadzone: root.tuning-value(25) / 100;
+                            show-tuned: root.tuned-view && root.has-tuning;
+                            pressed: root.pad-rs;
+                        }
                     }
                 }
 
@@ -1133,30 +1136,11 @@ export component AppWindow inherits LogHost {
                     bipolar: false;
                     value: root.tuned-view && root.has-tuning ? root.preview-trigger(root.pad-rt) : root.pad-rt;
                 }
-            }
 
-            M3Section {
-                heading: @tr("Pressed buttons");
-
-                HorizontalLayout {
-                    spacing: 8px;
-
-                    Text {
-                        horizontal-stretch: 1;
-                        text: root.pad-buttons == "" ? (root.pad-connected ? "—" : @tr("Press a controller button or move a stick while this screen is open")) : root.pad-buttons;
-                        color: root.pad-buttons == "" ? M3Theme.on-surface-variant : M3Theme.on-surface;
-                        font-size: root.pad-buttons == "" ? M3Type.body-medium : M3Type.title-medium;
-                        font-weight: root.pad-buttons == "" ? 400 : 600;
-                        wrap: word-wrap;
-                        vertical-alignment: center;
-                    }
-
-                    M3Button {
-                        control-height: 40px;
-                        label: @tr("Raw report");
-                        variant: ButtonVariant.text;
-                        clicked => { root.report-open = !root.report-open; }
-                    }
+                M3Button {
+                    label: root.report-open ? @tr("Hide input values") : @tr("Show input values");
+                    variant: ButtonVariant.text;
+                    clicked => { root.report-open = !root.report-open; }
                 }
 
                 if root.report-open: Rectangle {
@@ -1168,8 +1152,25 @@ export component AppWindow inherits LogHost {
                         x: 12px;
                         y: 12px;
                         width: parent.width - 24px;
-                        text: "LX " + root.pad-lx.to-fixed(3) + "  LY " + root.pad-ly.to-fixed(3) + "\nRX " + root.pad-rx.to-fixed(3) + "  RY " + root.pad-ry.to-fixed(3) + "\nLT " + root.pad-lt.to-fixed(3) + "  RT " + root.pad-rt.to-fixed(3);
+                        wrap: word-wrap;
+                        text: @tr("Left stick") + " · X " + root.pad-lx.to-fixed(3) + " · Y " + root.pad-ly.to-fixed(3) +
+                            "\n" + @tr("Right stick") + " · X " + root.pad-rx.to-fixed(3) + " · Y " + root.pad-ry.to-fixed(3) +
+                            "\nLT " + root.pad-lt.to-fixed(3) + " · RT " + root.pad-rt.to-fixed(3);
                     }
+                }
+            }
+
+            M3Section {
+                heading: @tr("Pressed buttons");
+
+                Text {
+                    text: root.pad-buttons != "" ? root.pad-buttons :
+                        root.pad-connected ? @tr("No buttons pressed") :
+                        @tr("Press a button or move a stick to check your controller");
+                    color: root.pad-buttons == "" ? M3Theme.on-surface-variant : M3Theme.on-surface;
+                    font-size: root.pad-buttons == "" ? M3Type.body-medium : M3Type.title-medium;
+                    font-weight: root.pad-buttons == "" ? 400 : 600;
+                    wrap: word-wrap;
                 }
             }
         }
@@ -1235,13 +1236,6 @@ export component AppWindow inherits LogHost {
         }
     }
 
-    if !root.wide: Rectangle {
-        x: 0px;
-        y: root.nav-y;
-        width: root.width;
-        height: root.height - root.nav-y;
-        background: M3Theme.surface-container-lowest;
-    }
     if root.wide: M3NavigationRail {
         x: root.system-insets.left;
         y: 0px;
@@ -1250,10 +1244,10 @@ export component AppWindow inherits LogHost {
         selected: root.page;
         chosen(i) => { root.page = i; }
     }
-    if !root.wide: M3NavigationBar {
-        x: root.system-insets.left;
-        y: root.nav-y;
-        width: root.safe-width;
+    dock := M3NavigationBar {
+        visible: !root.wide;
+        y: root.height - self.height;
+        insets: root.system-insets;
         selected: root.page;
         chosen(i) => { root.page = i; }
     }

@@ -138,8 +138,8 @@ msgstr "Connect a controller to see its details"
 msgid "Connect a controller to test its buttons and sticks"
 msgstr "Connect a controller to test its buttons and sticks"
 
-msgid "Connect an input device to compare raw and preview values"
-msgstr "Connect an input device to compare raw and preview values"
+msgid "Connect a controller to see how the preview settings change its input"
+msgstr "Connect a controller to see how the preview settings change its input"
 
 msgid "Connect controller to load modes"
 msgstr "Connect controller to load modes"
@@ -234,9 +234,6 @@ msgstr "Device & firmware"
 msgid "Diagnostic release"
 msgstr "Diagnostic release"
 
-msgid "Digital inputs"
-msgstr "Digital inputs"
-
 msgid "Disconnected idle (minutes)"
 msgstr "Disconnected idle (minutes)"
 
@@ -324,8 +321,8 @@ msgstr "Input"
 msgid "Input source"
 msgstr "Input source"
 
-msgid "Input telemetry"
-msgstr "Input telemetry"
+msgid "Controller input"
+msgstr "Controller input"
 
 msgid "Input tester"
 msgstr "Input tester"

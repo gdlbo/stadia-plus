@@ -1,5 +1,4 @@
 import { M3Theme, M3Shape, M3Motion } from "../theme.slint";
-import { ScrollView } from "std-widgets.slint";
 import { M3ScrollView } from "m3_scroll_view.slint";
 
 // Modal bottom sheet: scrim, drag-handle surface, slides up with an emphasized ease.
@@ -37,36 +36,30 @@ export component M3Sheet inherits Rectangle {
         // Swallow taps on the sheet body.
         TouchArea { }
 
-        M3ScrollView {
+        panel-scroll := M3ScrollView {
             height: panel.height - root.insets.bottom;
             content-height: panel-content.preferred-height;
 
-            panel-scroll := ScrollView {
-                width: parent.width;
-                height: parent.height;
-                vertical-scrollbar-policy: as-needed;
+            panel-content := VerticalLayout {
+                width: panel-scroll.visible-width;
+                height: self.preferred-height;
+                padding: 16px;
+                padding-top: 12px;
+                spacing: 16px;
 
-                panel-content := VerticalLayout {
-                    width: parent.width;
-                    height: self.preferred-height;
-                    padding: 16px;
-                    padding-top: 12px;
-                    spacing: 16px;
+                Rectangle {
+                    height: 4px;
 
                     Rectangle {
+                        x: (parent.width - self.width) / 2;
+                        width: 32px;
                         height: 4px;
-
-                        Rectangle {
-                            x: (parent.width - self.width) / 2;
-                            width: 32px;
-                            height: 4px;
-                            border-radius: 2px;
-                            background: M3Theme.outline;
-                        }
+                        border-radius: 2px;
+                        background: M3Theme.outline;
                     }
-
-                    @children
                 }
+
+                @children
             }
         }
     }

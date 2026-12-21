@@ -20,13 +20,13 @@ msgstr ""
 msgid "After connecting"
 msgstr ""
 
-msgid "Applies deadzone, curve and trigger range"
+msgid "See how your settings change the sticks and triggers"
 msgstr ""
 
 msgid "Auto"
 msgstr ""
 
-msgid "Axes and triggers"
+msgid "Sticks and triggers"
 msgstr ""
 
 msgid "Back"
@@ -185,7 +185,7 @@ msgstr ""
 msgid "Precision"
 msgstr ""
 
-msgid "Press a controller button or move a stick while this screen is open"
+msgid "Press a button or move a stick to check your controller"
 msgstr ""
 
 msgid "Pressed buttons"
@@ -197,10 +197,10 @@ msgstr ""
 msgid "Profile: {}"
 msgstr ""
 
-msgid "Raw"
+msgid "Controller input"
 msgstr ""
 
-msgid "Raw report"
+msgid "Show input values"
 msgstr ""
 
 msgid "Reboot"
@@ -296,7 +296,7 @@ msgstr ""
 msgid "Tune sticks, triggers and vibration"
 msgstr ""
 
-msgid "Tuned"
+msgid "Settings preview"
 msgstr ""
 
 msgid "Tuning"
@@ -558,4 +558,10 @@ msgid "Permission request timed out"
 msgstr ""
 
 msgid "USB permission was denied. Tap USB to try again"
+msgstr ""
+
+msgid "Hide input values"
+msgstr ""
+
+msgid "No buttons pressed"
 msgstr ""

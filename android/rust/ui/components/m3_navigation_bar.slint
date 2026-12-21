@@ -9,6 +9,7 @@ export component M3NavItem inherits M3Control {
 
     background: transparent;
     hover-layer: transparent;
+    border-width: 0px;
     ink: root.selected ? M3Theme.on-surface : M3Theme.on-surface-variant;
     accessible-role: tab;
     accessible-label: root.label;
@@ -19,9 +20,11 @@ export component M3NavItem inherits M3Control {
     indicator := Rectangle {
         x: (parent.width - self.width) / 2;
         y: 6px;
-        width: root.selected ? 64px : 32px;
+        width: root.selected || root.keyboard-focus ? 64px : 32px;
         height: 32px;
         border-radius: 16px;
+        border-width: root.keyboard-focus ? 2px : 0px;
+        border-color: M3Theme.focus-indicator;
         background: root.selected ? M3Theme.secondary-container :
             root.is-pressed ? M3Theme.on-surface.with-alpha(0.12) :
             root.is-hovered ? M3Theme.on-surface.with-alpha(0.08) : transparent;
@@ -48,17 +51,22 @@ export component M3NavItem inherits M3Control {
     }
 }
 
-// Docked Material 3 navigation bar with four top-level destinations.
+// The dock surface extends behind the system navigation controls.
 export component M3NavigationBar inherits Rectangle {
     in-out property <int> selected: 0;
+    in property <Edges> insets;
     callback chosen(int);
 
-    height: 64px;
+    height: 64px + root.insets.bottom;
     background: M3Theme.surface-container;
     accessible-role: tab-list;
     accessible-label: @tr("Sections");
 
     HorizontalLayout {
+        x: root.insets.left;
+        y: 0px;
+        width: root.width - root.insets.left - root.insets.right;
+        height: root.height - root.insets.bottom;
         for item[i] in [
             { label: @tr("Controller"), icon: Icon.gamepad },
             { label: @tr("Tuning"), icon: Icon.tune },

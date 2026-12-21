@@ -279,8 +279,23 @@ fn desktop_workflow() {
     assert_eq!(pixel(50, 522), LIGHT_ACCENT);
 
     click(&ui, 570.0, 90.0);
+    let clicked_tab_edge = pixel(570, 70);
+    ui.window()
+        .dispatch_event(WindowEvent::WindowActiveChanged(false));
+    ui.window()
+        .dispatch_event(WindowEvent::WindowActiveChanged(true));
+    assert_eq!(
+        pixel(570, 70),
+        clicked_tab_edge,
+        "reactivation keeps the pointer-selected tab free of a keyboard outline"
+    );
     key(&ui, Key::RightArrow);
     assert_eq!(pixel(662, 110), LIGHT_ACCENT, "Right Arrow selects Tuning");
+    assert_eq!(
+        pixel(662, 70),
+        [90, 98, 112],
+        "keyboard navigation still shows the focus outline"
+    );
     click(&ui, 966.0, 26.0);
     assert_eq!(pixel(662, 110), DARK_ACCENT);
     click(&ui, 938.0, 90.0);

@@ -139,8 +139,8 @@ msgstr "Подключите контроллер, чтобы увидеть е�
 msgid "Connect a controller to test its buttons and sticks"
 msgstr "Подключите контроллер, чтобы проверить его кнопки и стики"
 
-msgid "Connect an input device to compare raw and preview values"
-msgstr "Подключите устройство ввода, чтобы сравнить исходные значения и предпросмотр"
+msgid "Connect a controller to see how the preview settings change its input"
+msgstr "Подключите контроллер, чтобы увидеть, как настройки влияют на его отклик"
 
 msgid "Connect controller to load modes"
 msgstr "Подключите контроллер, чтобы загрузить режимы"
@@ -235,9 +235,6 @@ msgstr "Устройство и прошивка"
 msgid "Diagnostic release"
 msgstr "Диагностический релиз"
 
-msgid "Digital inputs"
-msgstr "Цифровые входы"
-
 msgid "Disconnected idle (minutes)"
 msgstr "Простой без подключения (минуты)"
 
@@ -325,11 +322,11 @@ msgstr "Ввод"
 msgid "Input source"
 msgstr "Источник ввода"
 
-msgid "Input telemetry"
-msgstr "Телеметрия ввода"
+msgid "Controller input"
+msgstr "Сигналы контроллера"
 
 msgid "Input tester"
-msgstr "Тестер ввода"
+msgstr "Проверка контроллера"
 
 
 msgid "Install failed. Reconnect the controller over USB and retry. {}"
@@ -1099,7 +1096,7 @@ msgid "Nothing to undo"
 msgstr "Нечего отменять"
 
 msgid "Tuning reset to defaults"
-msgstr "Тюнинг сброшен"
+msgstr "Восстановлены настройки по умолчанию"
 
 msgid "Changes undone"
 msgstr "Правки отменены"

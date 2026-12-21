@@ -4,7 +4,7 @@ export component M3ScrollView inherits ScrollView {
     private property <length> min-scroll-y: min(0px, root.visible-height - root.content-height);
 
     horizontal-scrollbar-policy: always-off;
-    vertical-scrollbar-policy: as-needed;
+    vertical-scrollbar-policy: always-off;
     content-width: self.visible-width;
 
     changed min-scroll-y => {

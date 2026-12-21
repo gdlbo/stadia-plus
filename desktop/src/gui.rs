@@ -501,7 +501,7 @@ fn publish_preview(
 ) {
     if !pad.connected {
         ui.set_preview_result(
-            t("Connect an input device to compare raw and preview values").into(),
+            t("Connect a controller to see how the preview settings change its input").into(),
         );
         ui.set_preview_axes(ModelRc::default());
         ui.set_preview_extent(ModelRc::default());

@@ -39,6 +39,10 @@ internal class WindowAppearance(
             window.statusBarColor = Color.TRANSPARENT
             window.navigationBarColor = Color.TRANSPARENT
         }
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            // Slint draws the surface behind the system buttons in three-button mode.
+            window.isNavigationBarContrastEnforced = false
+        }
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
             window.attributes =
                 window.attributes.apply {

@@ -259,6 +259,7 @@ export component ActivityLog inherits FocusScope {
             results := ListView {
                 visible: root.entries.length > 0;
                 horizontal-scrollbar-policy: always-off;
+                vertical-scrollbar-policy: always-off;
                 for entry[index] in root.entries: VerticalLayout {
                     if index > 0: M3Divider { }
                     EntryRow {

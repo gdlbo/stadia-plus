@@ -16,7 +16,9 @@ export component M3StickView inherits Rectangle {
     y-motion := SmoothAxis { target: root.y-value; }
     raw-x-motion := SmoothAxis { target: root.raw-x; }
     raw-y-motion := SmoothAxis { target: root.raw-y; }
-    private property <length> travel: (root.width - 28px) / 2;
+    private property <length> travel: max(0px, (root.width - 28px) / 2);
+    private property <float> axis-scale: max(1, sqrt(x-motion.value * x-motion.value + y-motion.value * y-motion.value));
+    private property <float> raw-axis-scale: max(1, sqrt(raw-x-motion.value * raw-x-motion.value + raw-y-motion.value * raw-y-motion.value));
 
     height: self.width + 48px;
 
@@ -57,16 +59,16 @@ export component M3StickView inherits Rectangle {
                 border-radius: 10px;
                 border-width: 2px;
                 border-color: M3Theme.on-surface-variant.with-alpha(0.6);
-                x: (parent.width - self.width) / 2 + raw-x-motion.value * root.travel;
-                y: (parent.height - self.height) / 2 + raw-y-motion.value * root.travel;
+                x: (parent.width - self.width) / 2 + raw-x-motion.value / root.raw-axis-scale * root.travel;
+                y: (parent.height - self.height) / 2 + raw-y-motion.value / root.raw-axis-scale * root.travel;
             }
             Rectangle {
                 width: 20px;
                 height: 20px;
                 border-radius: 10px;
                 background: M3Theme.primary;
-                x: (parent.width - self.width) / 2 + x-motion.value * root.travel;
-                y: (parent.height - self.height) / 2 + y-motion.value * root.travel;
+                x: (parent.width - self.width) / 2 + x-motion.value / root.axis-scale * root.travel;
+                y: (parent.height - self.height) / 2 + y-motion.value / root.axis-scale * root.travel;
             }
         }
         M3Label { text: root.label; horizontal-alignment: center; font-weight: 700; }
