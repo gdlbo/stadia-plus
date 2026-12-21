@@ -27,6 +27,14 @@ pub enum Request {
     /// Every tuning value and mapping back to the firmware defaults.
     DefaultTuning,
     Calibrate,
+    /// Range calibration step: RANGE_START, RANGE_FINISH, RANGE_CANCEL, RANGE_FORGET.
+    RangeCalibration(u8),
+    /// Write a whole record (preset or import) to the edited profile.
+    ApplyRecord([u8; RECORD_LEN]),
+    /// Copy the edited profile's tuning to another profile (UI index).
+    CopyToProfile(u8),
+    /// Global option bit on or off.
+    SetOption(u8, bool),
     Rumble(u8),
     /// UI language changed: republish translated models and status.
     LanguageChanged,
@@ -140,9 +148,12 @@ struct Session {
     settings: Settings,
     build: Option<BuildInfo>,
     build_status: &'static str,
-    tuning: Option<[u8; TUNING_LEN]>,
+    /// The edited profile's record. Without CAP_RECORD only the first
+    /// TUNING_LEN keys are real; the rest are the firmware's defaults.
+    tuning: Option<[u8; RECORD_LEN]>,
     /// Tuning as last read from the controller (connect or save): the Undo target.
-    baseline: Option<[u8; TUNING_LEN]>,
+    baseline: Option<[u8; RECORD_LEN]>,
+    options: Option<Options>,
     diagnostics: Option<[u8; 6]>,
     telemetry: Option<Telemetry>,
     battery_percent: Option<u8>,
@@ -171,6 +182,7 @@ impl Session {
             build_status,
             tuning: None,
             baseline: None,
+            options: None,
             diagnostics: None,
             telemetry: None,
             battery_percent: None,
@@ -186,7 +198,27 @@ impl Session {
             .is_some_and(|build| build.supports(capability))
     }
 
+    /// Keys the firmware accepts: the extension needs CAP_RECORD.
+    fn record_len(&self) -> usize {
+        if self.supports(CAP_RECORD) {
+            RECORD_LEN
+        } else {
+            TUNING_LEN
+        }
+    }
+
+    fn read_options(&mut self) {
+        if self.supports(CAP_OPTIONS) {
+            self.options = self
+                .transport
+                .command(OP_GET_OPTIONS, &[])
+                .ok()
+                .and_then(|reply| Options::parse(reply.checked_payload().ok()?));
+        }
+    }
+
     fn refresh_tools(&mut self) {
+        self.read_options();
         self.read_tuning();
         if self.tuning.is_some() {
             self.unapplied_edit = false;
@@ -200,8 +232,19 @@ impl Session {
         let _ = self.poll();
     }
 
+    fn read_record(&self, profile: u8) -> Option<[u8; RECORD_LEN]> {
+        let reply = self
+            .transport
+            .command(OP_GET_PROFILE_RECORD, &[profile])
+            .ok()?;
+        let (confirmed, record) = parse_record(reply.checked_payload().ok()?)?;
+        (confirmed == profile).then_some(record)
+    }
+
     fn read_tuning(&mut self) {
-        if self.supports(CAP_TUNING) {
+        if self.supports(CAP_RECORD) {
+            self.tuning = self.read_record(self.settings.ui_profile_index());
+        } else if self.supports(CAP_TUNING) {
             let profile = self.settings.ui_profile_index();
             let (op, payload) = if self.supports(CAP_PROFILE_TUNING) {
                 (OP_GET_PROFILE_TUNING, vec![profile])
@@ -218,6 +261,7 @@ impl Session {
                 } else {
                     payload
                 })
+                .map(|legacy| extend_record(&legacy))
             });
         }
     }
@@ -327,6 +371,20 @@ impl Session {
             (t("Battery"), battery),
         ])
         .chain(calibration.map(|value| (t("Stick health"), value)))
+        .chain(
+            self.telemetry
+                .filter(|_| self.supports(CAP_RANGE_CALIBRATION))
+                .map(|telemetry| {
+                    (
+                        t("Stick range"),
+                        match telemetry.range {
+                            1 => t("Recording · move both sticks around"),
+                            2 => t("Calibrated"),
+                            _ => t("Factory range"),
+                        },
+                    )
+                }),
+        )
         .map(|(label, value)| ControllerDetail {
             label: label.into(),
             value: value.into(),
@@ -334,9 +392,44 @@ impl Session {
         .collect()
     }
 
+    /// Write the keys `first..first + values.len()` of `profile` in one
+    /// atomic step; returns the record the controller confirmed.
+    fn write_record(&self, profile: u8, first: usize, values: &[u8]) -> Result<[u8; RECORD_LEN], String> {
+        let reply = self
+            .transport
+            .command(OP_SET_PROFILE_RECORD, &record_write(profile, first, values))?;
+        let (confirmed, record) =
+            parse_record(reply.checked_payload()?).ok_or_else(|| t("Invalid settings readback"))?;
+        if confirmed != profile {
+            return Err(t("Controller confirmed a different profile"));
+        }
+        Ok(record)
+    }
+
     fn tune(&mut self, changes: &[(u8, u8)]) -> Result<(), String> {
         let mut confirmed = self.tuning.ok_or_else(|| t("Live settings unavailable"))?;
         let profile = self.settings.ui_profile_index();
+        if changes.iter().any(|&(key, _)| usize::from(key) >= self.record_len()) {
+            return Err(t("Update the controller firmware to use this setting"));
+        }
+        if self.supports(CAP_RECORD) {
+            // One atomic write over the changed span: the firmware validates the
+            // whole result, so ordering (trigger minimum below maximum) is moot.
+            let mut target = confirmed;
+            for &(key, value) in changes {
+                target[usize::from(key)] = value;
+            }
+            let Some(first) = (0..RECORD_LEN).find(|&i| target[i] != confirmed[i]) else {
+                return Ok(());
+            };
+            let last = (0..RECORD_LEN).rfind(|&i| target[i] != confirmed[i]).unwrap_or(first);
+            let record = self.write_record(profile, first, &target[first..=last])?;
+            self.tuning = Some(record);
+            if record[first..=last] != target[first..=last] {
+                return Err(t("Controller reported a different value"));
+            }
+            return Ok(());
+        }
         for &(key, value) in changes {
             let slot = confirmed
                 .get(key as usize)
@@ -361,8 +454,8 @@ impl Session {
             } else {
                 payload
             };
-            confirmed =
-                parse_tuning(record).ok_or_else(|| t("Invalid settings readback"))?;
+            let legacy = parse_tuning(record).ok_or_else(|| t("Invalid settings readback"))?;
+            confirmed[..TUNING_LEN].copy_from_slice(&legacy);
             self.tuning = Some(confirmed);
             if confirmed[key as usize] != value {
                 return Err(t("Controller reported a different value"));
@@ -665,13 +758,24 @@ impl Worker {
                 ui.set_tools_settings(tuning_model(None));
                 ui.set_tools_can_calibrate(false);
                 ui.set_tools_can_rumble(false);
+                ui.set_tools_range_status(-1);
+                ui.set_tools_options(-1);
+                ui.set_tools_options_supported(0);
+                ui.set_tools_console_active(false);
             });
             return;
         };
         let details = session.details();
+        let len = session.record_len();
         let tuning = session.tuning;
         let calibration = session.supports(CAP_CALIBRATION);
         let rumble = session.supports(CAP_RUMBLE);
+        let range = if session.supports(CAP_RANGE_CALIBRATION) {
+            session.telemetry.map_or(0, |telemetry| i32::from(telemetry.range))
+        } else {
+            -1
+        };
+        let options = session.options;
         let (info, settings) = (session.info, session.settings);
         let how = session.transport.label();
         post(&self.weak, move |ui| {
@@ -686,10 +790,14 @@ impl Worker {
             ui.set_tools_details(text.into());
             ui.set_tools_detail_rows(slint::ModelRc::new(slint::VecModel::from(details)));
             if connection_changed {
-                ui.set_tools_settings(tuning_model(tuning.as_ref()));
+                ui.set_tools_settings(tuning_model(tuning.as_ref().map(|record| &record[..len])));
             }
             ui.set_tools_can_calibrate(calibration);
             ui.set_tools_can_rumble(rumble);
+            ui.set_tools_range_status(range);
+            ui.set_tools_options(options.map_or(-1, |options| i32::from(options.value)));
+            ui.set_tools_options_supported(options.map_or(0, |options| i32::from(options.supported)));
+            ui.set_tools_console_active(options.is_some_and(|options| options.console_active));
         });
     }
 
@@ -937,10 +1045,7 @@ impl Worker {
                 session.read_tuning();
             }
         }
-        let confirmed = self.session.as_ref().and_then(|session| session.tuning);
-        post(&self.weak, move |ui| {
-            ui.set_tools_settings(tuning_model(confirmed.as_ref()))
-        });
+        self.publish_tuning();
         match result {
             Ok(()) => self.status(t("Changes applied. Save settings to keep them.")),
             Err(err) => {
@@ -950,20 +1055,166 @@ impl Worker {
         }
     }
 
+    fn range_capturing(&self) -> bool {
+        self.session
+            .as_ref()
+            .and_then(|session| session.telemetry)
+            .is_some_and(|telemetry| telemetry.range == 1)
+    }
+
+    fn publish_tuning(&self) {
+        let Some(session) = &self.session else {
+            return;
+        };
+        let len = session.record_len();
+        let confirmed = session.tuning;
+        post(&self.weak, move |ui| {
+            ui.set_tools_settings(tuning_model(confirmed.as_ref().map(|record| &record[..len])))
+        });
+    }
+
+    /// Preset or import: every key but the global LED level.
+    fn apply_record(&mut self, record: [u8; RECORD_LEN]) {
+        let Some(session) = &self.session else {
+            return;
+        };
+        let (Some(current), len) = (session.tuning, session.record_len()) else {
+            return;
+        };
+        let changes: Vec<(u8, u8)> = (1..len)
+            .filter(|&index| record[index] != current[index])
+            .map(|index| (index as u8, record[index]))
+            .collect();
+        if changes.is_empty() {
+            self.notify(t("These settings are already applied"));
+            return;
+        }
+        self.tune(&changes);
+        if self.session.as_ref().is_some_and(|session| !session.unapplied_edit) {
+            self.notify(t("Settings applied · Save to keep them"));
+        }
+    }
+
+    fn copy_to_profile(&mut self, target: u8) {
+        let result = self
+            .session
+            .as_ref()
+            .ok_or_else(|| t("Connect a controller first"))
+            .and_then(|session| {
+                if !session.supports(CAP_RECORD) {
+                    return Err(t("Update the controller firmware to use this setting"));
+                }
+                let record = session.tuning.ok_or_else(|| t("Live settings unavailable"))?;
+                session.write_record(target, 1, &record[1..])
+            });
+        let name = PROFILES.get(usize::from(target)).copied().unwrap_or("?");
+        match result {
+            Ok(_) => {
+                self.log(format!("Tuning copied to {name}"));
+                self.notify(tf("Copied to {} · Save to keep it", &[&name]));
+            }
+            Err(err) => {
+                self.log(format!("Copy to {name}: {err}"));
+                self.notify_error(err);
+            }
+        }
+    }
+
+    fn range_calibration(&mut self, step: u8) {
+        let result = self
+            .session
+            .as_ref()
+            .ok_or_else(|| t("Connect a controller first"))
+            .and_then(|session| {
+                if !session.supports(CAP_RANGE_CALIBRATION) {
+                    return Err(t("This firmware does not support the action"));
+                }
+                let reply = session.transport.command(OP_CALIBRATE, &[step])?;
+                Ok(reply.checked_payload()?.first().copied().unwrap_or(0))
+            });
+        match result {
+            Ok(status) => {
+                if let Some(session) = &mut self.session {
+                    if let Some(telemetry) = &mut session.telemetry {
+                        telemetry.range = status;
+                    }
+                }
+                self.status(match (step, status) {
+                    (RANGE_START, _) => t("Move both sticks around their full circle a few times, then press Finish"),
+                    (RANGE_FINISH, 2) => t("Stick range calibrated · Save to keep it"),
+                    (RANGE_FORGET, _) => t("Stick range calibration removed · Save to keep it"),
+                    _ => t("Stick range calibration cancelled"),
+                });
+                self.publish(false);
+            }
+            Err(err) => {
+                self.log(format!("Range calibration: {err}"));
+                let message = if step == RANGE_FINISH {
+                    t("Not enough stick movement recorded. Move both sticks to every edge and try again")
+                } else {
+                    err
+                };
+                self.status(message.clone());
+                self.notify_error(message);
+            }
+        }
+    }
+
+    fn set_option(&mut self, bit: u8, on: bool) {
+        let result = self
+            .session
+            .as_ref()
+            .ok_or_else(|| t("Connect a controller first"))
+            .and_then(|session| {
+                session
+                    .transport
+                    .command(OP_SET_OPTIONS, &[bit, if on { bit } else { 0 }])?
+                    .checked_payload()
+                    .map(|_| session.transport.label() == "USB")
+            });
+        match result {
+            Ok(usb) => {
+                self.log(format!("Option {bit:#04x} {}", if on { "on" } else { "off" }));
+                if bit == OPTION_DEBUG {
+                    // The controller re-enumerates USB with or without the
+                    // serial console: reconnect like after a profile change.
+                    self.notify(if on {
+                        t("Debug mode on · the controller reconnects with a serial console")
+                    } else {
+                        t("Debug mode off · the controller reconnects")
+                    });
+                    if usb {
+                        self.reconnect_after_profile_change();
+                        return;
+                    }
+                }
+                if let Some(session) = &mut self.session {
+                    session.read_options();
+                }
+                self.publish(false);
+            }
+            Err(err) => {
+                self.log(format!("Option: {err}"));
+                self.notify_error(err);
+            }
+        }
+    }
+
     /// Undo (`defaults == false`) or reset to defaults, as ordinary live edits.
     fn restore_tuning(&mut self, defaults: bool) {
         let Some(session) = &self.session else {
             return;
         };
+        let len = session.record_len();
         let target = if defaults {
-            Some(DEFAULT_TUNING)
+            Some(DEFAULT_RECORD)
         } else {
             session.baseline
         };
         let (Some(target), Some(current)) = (target, session.tuning) else {
             return;
         };
-        let mut changes: Vec<(u8, u8)> = (0..TUNING_LEN)
+        let mut changes: Vec<(u8, u8)> = (0..len)
             .filter(|&index| target[index] != current[index])
             .map(|index| (index as u8, target[index]))
             .collect();
@@ -1117,6 +1368,10 @@ impl Worker {
             Request::UpdateMode => self.action(OP_SDP, &[]),
             Request::Flash(path) => self.flash_firmware(path),
             Request::Calibrate => self.action(OP_CALIBRATE, &[]),
+            Request::RangeCalibration(step) => self.range_calibration(step),
+            Request::ApplyRecord(record) => self.apply_record(record),
+            Request::CopyToProfile(profile) => self.copy_to_profile(profile),
+            Request::SetOption(bit, on) => self.set_option(bit, on),
             Request::Rumble(motor) => self.action(OP_TEST_RUMBLE, &[motor]),
             Request::LanguageChanged => {
                 self.publish_targets();
@@ -1151,13 +1406,11 @@ impl Worker {
             } else {
                 let previous_tuning = session.tuning;
                 session.read_tuning();
-                if session.tuning != previous_tuning {
-                    let confirmed = session.tuning;
-                    post(&self.weak, move |ui| {
-                        ui.set_tools_settings(tuning_model(confirmed.as_ref()))
-                    });
-                }
+                let tuning_changed = session.tuning != previous_tuning;
                 let calibration = session.telemetry.map(|telemetry| telemetry.calibration);
+                if tuning_changed {
+                    self.publish_tuning();
+                }
                 if let Some(started) = self.calibrating_since {
                     if calibration == Some(2) {
                         self.calibrating_since = None;
@@ -1225,7 +1478,7 @@ pub fn spawn(weak: slint::Weak<AppWindow>, log: Log) -> Sender<Request> {
         loop {
             let interval = if worker.session.is_none() {
                 Duration::from_secs(2)
-            } else if worker.calibrating_since.is_some() {
+            } else if worker.calibrating_since.is_some() || worker.range_capturing() {
                 Duration::from_secs(1)
             } else {
                 POLL_INTERVAL

@@ -46,6 +46,14 @@ fn click(ui: &AppWindow, x: f32, y: f32) {
     ui.window().dispatch_event(WindowEvent::PointerExited);
 }
 
+fn scroll(ui: &AppWindow, x: f32, y: f32, delta_y: f32) {
+    ui.window().dispatch_event(WindowEvent::PointerScrolled {
+        position: LogicalPosition::new(x, y),
+        delta_x: 0.0,
+        delta_y,
+    });
+}
+
 fn key(ui: &AppWindow, key: Key) {
     ui.window()
         .dispatch_event(WindowEvent::KeyPressed { text: key.into() });
@@ -165,8 +173,12 @@ fn desktop_workflow() {
         "Stadia BLE",
         "DualSense",
     ]));
+    ui.set_profile_details(lines(&["Nintendo", "XInput", "Stadia", "BLE", "Sony"]));
+    // The mode hint sits between the modes and the device actions: scroll the
+    // Controller tab so the actions are in view for the rest of the test.
+    scroll(&ui, 700.0, 400.0, -150.0);
     assert_eq!(
-        pixel(553, 528),
+        pixel(553, 500),
         [30, 34, 42],
         "disabled actions use a neutral fill"
     );
@@ -189,7 +201,7 @@ fn desktop_workflow() {
             assert_eq!(pixel(x, y), DARK_ACCENT, "Stadia stick ring at rest");
         }
     }
-    click(&ui, 620.0, 410.0);
+    click(&ui, 620.0, 299.0);
     assert_eq!(
         *calls.borrow(),
         ["ble", "usb"],
@@ -250,11 +262,11 @@ fn desktop_workflow() {
     );
     ui.set_pad_connected(true);
 
-    click(&ui, 620.0, 418.0);
-    click(&ui, 600.0, 552.0);
+    click(&ui, 620.0, 306.0);
+    click(&ui, 600.0, 538.0);
     assert_eq!(*calls.borrow(), ["ble", "usb", "profile", "save"]);
 
-    click(&ui, 917.0, 552.0);
+    click(&ui, 917.0, 538.0);
     assert_ne!(pixel(0, 0), DARK_SURFACE, "reset presents a modal scrim");
     click(&ui, 660.0, 188.0);
     assert_eq!(
@@ -270,15 +282,15 @@ fn desktop_workflow() {
     assert_eq!(pixel(0, 0), LIGHT_SURFACE);
     assert_eq!(pixel(50, 522), LIGHT_ACCENT);
 
-    click(&ui, 600.0, 90.0);
+    click(&ui, 570.0, 90.0);
     key(&ui, Key::RightArrow);
-    assert_eq!(pixel(697, 110), LIGHT_ACCENT, "Right Arrow selects Input");
+    assert_eq!(pixel(662, 110), LIGHT_ACCENT, "Right Arrow selects Tuning");
     click(&ui, 966.0, 26.0);
-    assert_eq!(pixel(697, 110), DARK_ACCENT);
-    click(&ui, 811.0, 90.0);
-    assert_eq!(pixel(811, 110), DARK_ACCENT);
+    assert_eq!(pixel(662, 110), DARK_ACCENT);
+    click(&ui, 938.0, 90.0);
+    assert_eq!(pixel(938, 110), DARK_ACCENT);
     click(&ui, 966.0, 26.0);
-    assert_eq!(pixel(811, 110), LIGHT_ACCENT);
+    assert_eq!(pixel(938, 110), LIGHT_ACCENT);
 
     click(&ui, 952.0, 149.0);
     assert_eq!(ui.get_log_lines().row_count(), 0);
@@ -290,15 +302,16 @@ fn desktop_workflow() {
         "an empty log cannot be cleared again"
     );
 
-    click(&ui, 926.0, 90.0);
-    assert_eq!(pixel(926, 110), LIGHT_ACCENT, "Tools is reachable");
+    click(&ui, 846.0, 90.0);
+    assert_eq!(pixel(846, 110), LIGHT_ACCENT, "Firmware is reachable");
     key(&ui, Key::RightArrow);
-    assert_eq!(pixel(582, 110), LIGHT_ACCENT, "Tools wraps to Settings");
+    key(&ui, Key::RightArrow);
+    assert_eq!(pixel(570, 110), LIGHT_ACCENT, "Log wraps to Controller");
 
     ui.window().set_size(LogicalSize::new(960.0, 620.0));
-    click(&ui, 605.0, 85.0);
+    click(&ui, 560.0, 85.0);
     pixel(0, 0);
-    click(&ui, 875.0, 552.0);
+    click(&ui, 875.0, 538.0);
     assert_ne!(
         pixel(0, 0),
         LIGHT_SURFACE,
@@ -308,13 +321,13 @@ fn desktop_workflow() {
     assert_eq!(pixel(0, 0), LIGHT_SURFACE, "Cancel receives initial focus");
     assert_eq!(calls.borrow().len(), 5);
 
-    click(&ui, 875.0, 552.0);
+    click(&ui, 875.0, 538.0);
     pixel(0, 0);
     key(&ui, Key::Tab);
     key(&ui, Key::Return);
     assert_eq!(calls.borrow().last(), Some(&"reset"));
 
-    click(&ui, 731.0, 552.0);
+    click(&ui, 731.0, 538.0);
     pixel(0, 0);
     ui.set_connected(false);
     key(&ui, Key::Tab);
@@ -326,8 +339,11 @@ fn desktop_workflow() {
     );
 
     ui.set_connected(true);
+    // Tab moved focus while the dialog was refused, which may have scrolled.
+    scroll(&ui, 700.0, 400.0, 5000.0);
+    scroll(&ui, 700.0, 400.0, -150.0);
     pixel(0, 0);
-    click(&ui, 731.0, 552.0);
+    click(&ui, 731.0, 538.0);
     pixel(0, 0);
     key(&ui, Key::Tab);
     key(&ui, Key::Return);
@@ -343,10 +359,11 @@ fn desktop_workflow() {
     let physical_size = ui.window().size();
     assert_eq!((physical_size.width, physical_size.height), (960, 680));
 
-    click(&ui, 330.0, 85.0);
-    assert_eq!(pixel(660, 212), LIGHT_ACCENT, "compact Tools selection");
+    click(&ui, 278.0, 85.0);
+    assert_eq!(pixel(556, 212), LIGHT_ACCENT, "compact Firmware selection");
     key(&ui, Key::RightArrow);
-    assert_eq!(pixel(844, 212), LIGHT_ACCENT, "compact Tester tab");
+    key(&ui, Key::RightArrow);
+    assert_eq!(pixel(860, 212), LIGHT_ACCENT, "compact Tester tab");
     key(&ui, Key::End);
     assert_eq!(
         pixel(100, 450),
@@ -355,16 +372,12 @@ fn desktop_workflow() {
     );
 
     key(&ui, Key::RightArrow);
-    assert_eq!(pixel(116, 212), LIGHT_ACCENT, "Tester wraps to Settings");
-    ui.window().dispatch_event(WindowEvent::PointerScrolled {
-        position: LogicalPosition::new(230.0, 256.0),
-        delta_x: 0.0,
-        delta_y: -1000.0,
-    });
+    assert_eq!(pixel(100, 212), LIGHT_ACCENT, "Tester wraps to Controller");
+    scroll(&ui, 230.0, 256.0, 5000.0);
+    scroll(&ui, 230.0, 256.0, -420.0);
     pixel(0, 0);
-    // The language section sits below the device actions, so after
-    // scrolling to the bottom the reset button is one section above it.
-    click(&ui, 404.0, 215.0);
+    // Below the modes and the mode hint come the device actions.
+    click(&ui, 404.0, 264.0);
     assert_ne!(
         pixel(0, 0),
         LIGHT_SURFACE,
@@ -373,12 +386,12 @@ fn desktop_workflow() {
     key(&ui, Key::Escape);
     assert_eq!(pixel(0, 0), LIGHT_SURFACE);
 
-    click(&ui, 420.0, 85.0);
+    click(&ui, 430.0, 85.0);
     ui.window()
         .dispatch_event(WindowEvent::ScaleFactorChanged { scale_factor: 1.0 });
     ui.window().set_size(LogicalSize::new(1440.0, 900.0));
     assert_eq!(
-        pixel(968, 110),
+        pixel(1056, 110),
         LIGHT_ACCENT,
         "the docked tester leaves the Input tab selected"
     );

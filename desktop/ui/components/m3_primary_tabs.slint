@@ -14,106 +14,112 @@ component M3TabItem inherits M3Control {
     accessible-item-selected: root.selected;
 
     Text {
+        x: 4px;
+        width: parent.width - 8px;
         text: root.label;
         color: root.ink;
         font-size: M3Type.label-large;
         font-weight: root.selected ? 600 : 500;
         horizontal-alignment: center;
         vertical-alignment: center;
+        overflow: elide;
     }
 }
 
+// Views: 0 Controller, 1 Tuning, 2 Input, 3 Firmware, 4 Log, 5 Tester (only
+// in the single-pane layout, where the tester has no pane of its own).
 export component M3PrimaryTabs inherits Rectangle {
     in-out property <int> selected: 0;
     in property <bool> show-tester;
     callback tester-key(string) -> EventResult;
-    private property <length> tab-width: root.width / (root.show-tester ? 5 : 4);
+    private property <int> count: root.show-tester ? 6 : 5;
+    private property <length> tab-width: root.width / root.count;
 
     public function focus-input() { input.focus(); }
+
+    function go(index: int) {
+        let i = Math.mod(index + root.count, root.count);
+        root.selected = i;
+        if (i == 0) { controller.focus(); }
+        else if (i == 1) { tuning.focus(); }
+        else if (i == 2) { input.focus(); }
+        else if (i == 3) { firmware.focus(); }
+        else if (i == 4) { log.focus(); }
+        else { tester.focus(); }
+    }
+
+    function step(key: string, from: int) -> EventResult {
+        if (key == Key.RightArrow) { root.go(from + 1); return accept; }
+        if (key == Key.LeftArrow) { root.go(from - 1); return accept; }
+        return reject;
+    }
 
     height: 44px;
     accessible-role: tab-list;
     accessible-label: @tr("Controller views");
 
-    settings := M3TabItem {
-        x: 0;
+    controller := M3TabItem {
+        x: 0 * root.tab-width;
         y: 0;
         width: root.tab-width;
         height: root.height - 4px;
-        label: @tr("Settings");
+        label: @tr("Controller");
         selected: root.selected == 0;
         clicked => { root.selected = 0; }
-        navigation-key(key) => {
-            if (key == Key.RightArrow) { input.focus(); root.selected = 1; return accept; }
-            if (key == Key.LeftArrow) {
-                if (root.show-tester) { tester.focus(); root.selected = 4; }
-                else { tools.focus(); root.selected = 3; }
-                return accept;
-            }
-            return reject;
-        }
+        navigation-key(key) => { return root.step(key, 0); }
     }
-    input := M3TabItem {
-        x: root.tab-width;
+    tuning := M3TabItem {
+        x: 1 * root.tab-width;
         y: 0;
         width: root.tab-width;
         height: root.height - 4px;
-        label: @tr("Input");
+        label: @tr("Tuning");
         selected: root.selected == 1;
         clicked => { root.selected = 1; }
-        navigation-key(key) => {
-            if (key == Key.RightArrow) { log.focus(); root.selected = 2; return accept; }
-            if (key == Key.LeftArrow) { settings.focus(); root.selected = 0; return accept; }
-            return reject;
-        }
+        navigation-key(key) => { return root.step(key, 1); }
     }
-    log := M3TabItem {
+    input := M3TabItem {
         x: 2 * root.tab-width;
         y: 0;
         width: root.tab-width;
         height: root.height - 4px;
-        label: @tr("Log");
+        label: @tr("Input");
         selected: root.selected == 2;
         clicked => { root.selected = 2; }
-        navigation-key(key) => {
-            if (key == Key.RightArrow) { tools.focus(); root.selected = 3; return accept; }
-            if (key == Key.LeftArrow) { input.focus(); root.selected = 1; return accept; }
-            return reject;
-        }
+        navigation-key(key) => { return root.step(key, 2); }
     }
-
-    tools := M3TabItem {
+    firmware := M3TabItem {
         x: 3 * root.tab-width;
         y: 0;
         width: root.tab-width;
         height: root.height - 4px;
-        label: @tr("Tools");
+        label: @tr("Firmware");
         selected: root.selected == 3;
         clicked => { root.selected = 3; }
-        navigation-key(key) => {
-            if (key == Key.RightArrow) {
-                if (root.show-tester) { tester.focus(); root.selected = 4; }
-                else { settings.focus(); root.selected = 0; }
-                return accept;
-            }
-            if (key == Key.LeftArrow) { log.focus(); root.selected = 2; return accept; }
-            return reject;
-        }
+        navigation-key(key) => { return root.step(key, 3); }
     }
-
-    tester := M3TabItem {
+    log := M3TabItem {
         x: 4 * root.tab-width;
+        y: 0;
+        width: root.tab-width;
+        height: root.height - 4px;
+        label: @tr("Log");
+        selected: root.selected == 4;
+        clicked => { root.selected = 4; }
+        navigation-key(key) => { return root.step(key, 4); }
+    }
+    tester := M3TabItem {
+        x: 5 * root.tab-width;
         y: 0;
         width: root.tab-width;
         height: root.height - 4px;
         label: @tr("Tester");
         visible: root.show-tester;
         enabled: self.visible;
-        selected: root.selected == 4;
-        clicked => { root.selected = 4; }
+        selected: root.selected == 5;
+        clicked => { root.selected = 5; }
         navigation-key(key) => {
-            if (key == Key.RightArrow) { settings.focus(); root.selected = 0; return accept; }
-            if (key == Key.LeftArrow) { tools.focus(); root.selected = 3; return accept; }
+            if (key == Key.RightArrow || key == Key.LeftArrow) { return root.step(key, 5); }
             return root.tester-key(key);
         }
     }
@@ -131,6 +137,6 @@ export component M3PrimaryTabs inherits Rectangle {
         border-top-left-radius: 3px;
         border-top-right-radius: 3px;
         background: M3Theme.primary;
-        animate background { duration: M3Motion.standard; easing: ease-out; }
+        animate x { duration: M3Motion.spatial-fast; easing: M3Motion.spring-soft; }
     }
 }

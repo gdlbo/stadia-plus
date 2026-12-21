@@ -2511,7 +2511,7 @@ static void hid_cfg_reply(uint8_t op, const uint8_t *payload, uint8_t len,
     }
     b[0] = HID_CFG_MAGIC;
 #if STADIA_A20
-    if(op==0x05u || (op>=0x20u && op<=0x27u)) b[62]=g_a20_transaction;
+    if(op==0x05u || (op>=0x20u && op<=0x2Bu)) b[62]=g_a20_transaction;
 #endif
     for (uint32_t i = 0u; i < 63u; ++i) x ^= b[i];
     b[63] = x;

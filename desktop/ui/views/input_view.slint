@@ -2,7 +2,7 @@ import { M3ScrollView } from "../components/m3_scroll_view.slint";
 import { SmoothAxis } from "../../../shared/ui/motion.slint";
 import { M3Theme, M3Shape, M3Body, M3Title } from "../theme.slint";
 import { M3Card } from "../components/m3_card.slint";
-import { TuningEditor } from "tools_view.slint";
+import { StickSettings, TriggerSettings } from "tuning_view.slint";
 import { M3Button, ButtonVariant } from "../components/m3_button.slint";
 import { M3AxisBar } from "../components/m3_axis_bar.slint";
 
@@ -183,7 +183,7 @@ export component InputView inherits M3ScrollView {
                             height: 88px;
                             label: title;
                             live: root.live;
-                            deadzone: root.preview-settings.length == 25 ? root.preview-settings[1] / 100 : 0;
+                            deadzone: root.preview-settings.length >= 36 ? root.preview-settings[i == 0 ? 1 : 25] / 100 : 0;
                             has-preview: root.preview-axes.length == 6;
                             has-extent: root.preview-extent.length == 8;
                             raw-x: i == 0 ? root.lx : root.rx;
@@ -221,8 +221,11 @@ export component InputView inherits M3ScrollView {
                     font-size: 11px;
                     wrap: word-wrap;
                 }
-                TuningEditor {
-                    preview: true;
+                StickSettings {
+                    settings: root.preview-settings;
+                    change-setting(key, value) => { root.preview-change-setting(key, value); }
+                }
+                TriggerSettings {
                     settings: root.preview-settings;
                     change-setting(key, value) => { root.preview-change-setting(key, value); }
                 }

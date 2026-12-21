@@ -1107,3 +1107,420 @@ msgstr ""
 
 msgid "Log copied"
 msgstr ""
+
+msgid "Tuning"
+msgstr ""
+
+msgid "No settings connection (for example Xbox over USB on Windows)? Change the mode on the controller itself: tap Assistant, then hold it 3 s. See Controller gestures below."
+msgstr ""
+
+msgid "Controller options"
+msgstr ""
+
+msgid "Low battery warning"
+msgstr ""
+
+msgid "Short vibrations and amber flashes at 15% and 5%."
+msgstr ""
+
+msgid "Debug mode"
+msgstr ""
+
+msgid "A USB serial console (COM port) with logs is active. Turn off for everyday play."
+msgstr ""
+
+msgid "Adds a USB serial console with logs for troubleshooting. The controller reconnects when you switch it."
+msgstr ""
+
+msgid "Controller gestures"
+msgstr ""
+
+msgid "In mode selection press:"
+msgstr ""
+
+msgid "Update mode"
+msgstr ""
+
+msgid "Deadzone shape"
+msgstr ""
+
+msgid "Round"
+msgstr ""
+
+msgid "Per axis"
+msgstr ""
+
+msgid "Round keeps diagonals smooth; best for most games."
+msgstr ""
+
+msgid "Per axis makes straight lines easier to hold, at the cost of diagonals."
+msgstr ""
+
+msgid "Left stick deadzone"
+msgstr ""
+
+msgid "Right stick deadzone"
+msgstr ""
+
+msgid "Left stick curve"
+msgstr ""
+
+msgid "Right stick curve"
+msgstr ""
+
+msgid "Edge zone"
+msgstr ""
+
+msgid "Full deflection is reached this much before the physical edge."
+msgstr ""
+
+msgid "Anti-deadzone"
+msgstr ""
+
+msgid "Skips a game's own deadzone so small movements register."
+msgstr ""
+
+msgid "Invert and swap"
+msgstr ""
+
+msgid "Left X"
+msgstr ""
+
+msgid "Left Y"
+msgstr ""
+
+msgid "Right X"
+msgstr ""
+
+msgid "Right Y"
+msgstr ""
+
+msgid "Swap sticks"
+msgstr ""
+
+msgid "Trigger start"
+msgstr ""
+
+msgid "Pull ignored before the trigger starts to register."
+msgstr ""
+
+msgid "Trigger full press"
+msgstr ""
+
+msgid "Lower it for a hair trigger: full output before the end of travel."
+msgstr ""
+
+msgid "Click point"
+msgstr ""
+
+msgid "Where LT and RT count as pressed for games that read them as buttons."
+msgstr ""
+
+msgid "{} sends"
+msgstr ""
+
+msgid "Nothing"
+msgstr ""
+
+msgid "Reset"
+msgstr ""
+
+msgid "Tuning · {}"
+msgstr ""
+
+msgid "Connect the controller in the Controller tab to change its settings."
+msgstr ""
+
+msgid "This firmware has no tuning. Install the latest firmware from the Firmware tab."
+msgstr ""
+
+msgid "Each mode keeps its own settings. Changes apply at once; Save keeps them after power off."
+msgstr ""
+
+msgid "Save"
+msgstr ""
+
+msgid "Undo"
+msgstr ""
+
+msgid "Defaults"
+msgstr ""
+
+msgid "Export"
+msgstr ""
+
+msgid "Import"
+msgstr ""
+
+msgid "Copy these settings to another mode"
+msgstr ""
+
+msgid "Copy to…"
+msgstr ""
+
+msgid "Share this code or keep it as a backup. Import it on any controller to get the same settings."
+msgstr ""
+
+msgid "That code is not valid. Paste the whole code, starting with STADIA1-."
+msgstr ""
+
+msgid "Paste a settings code. It replaces this mode's settings except light brightness."
+msgstr ""
+
+msgid "Settings code"
+msgstr ""
+
+msgid "Copy code"
+msgstr ""
+
+msgid "Settings code copied"
+msgstr ""
+
+msgid "Paste"
+msgstr ""
+
+msgid "Apply"
+msgstr ""
+
+msgid "Per-stick settings, click point, turbo, import and copy need the latest firmware."
+msgstr ""
+
+msgid "Sticks"
+msgstr ""
+
+msgid "Calibration"
+msgstr ""
+
+msgid "Center: let go of both sticks, then press Center. Range: press Start, roll both sticks around their edges a few times, then Finish. Save to keep the result."
+msgstr ""
+
+msgid "Center"
+msgstr ""
+
+msgid "Range: Start"
+msgstr ""
+
+msgid "Finish"
+msgstr ""
+
+msgid "Forget range"
+msgstr ""
+
+msgid "Recording… the light alternates amber and white"
+msgstr ""
+
+msgid "Range calibrated"
+msgstr ""
+
+msgid "Factory range"
+msgstr ""
+
+msgid "Triggers"
+msgstr ""
+
+msgid "Buttons"
+msgstr ""
+
+msgid "Names follow the {} mode"
+msgstr ""
+
+msgid "Pick what each Stadia button sends. Two buttons may send the same output. Controller gestures (Assistant, Stadia chords) keep working."
+msgstr ""
+
+msgid "Swap A / B"
+msgstr ""
+
+msgid "Swap X / Y"
+msgstr ""
+
+msgid "Reset buttons"
+msgstr ""
+
+msgid "Turbo"
+msgstr ""
+
+msgid "Held turbo buttons repeat on their own. Chosen by output, so a remapped button keeps its turbo."
+msgstr ""
+
+msgid "Turbo speed"
+msgstr ""
+
+msgid " per s"
+msgstr ""
+
+msgid "Light, vibration and sleep"
+msgstr ""
+
+msgid "Light brightness"
+msgstr ""
+
+msgid "Shared by all modes. Also Assistant + D-pad up/down on the controller."
+msgstr ""
+
+msgid "Vibration strength"
+msgstr ""
+
+msgid "Test left motor"
+msgstr ""
+
+msgid "Test right motor"
+msgstr ""
+
+msgid "Sleep when not connected"
+msgstr ""
+
+msgid "0 never sleeps."
+msgstr ""
+
+msgid " min"
+msgstr ""
+
+msgid "Sleep when idle while connected"
+msgstr ""
+
+msgid "No buttons or sticks touched for this long. 0 never sleeps."
+msgstr ""
+
+msgid "Menu"
+msgstr ""
+
+msgid "Options"
+msgstr ""
+
+msgid "D-pad up"
+msgstr ""
+
+msgid "D-pad down"
+msgstr ""
+
+msgid "D-pad left"
+msgstr ""
+
+msgid "D-pad right"
+msgstr ""
+
+msgid "Capture"
+msgstr ""
+
+msgid "L stick"
+msgstr ""
+
+msgid "R stick"
+msgstr ""
+
+msgid "View"
+msgstr ""
+
+msgid "Share"
+msgstr ""
+
+msgid "Cross"
+msgstr ""
+
+msgid "Circle"
+msgstr ""
+
+msgid "Square"
+msgstr ""
+
+msgid "Triangle"
+msgstr ""
+
+msgid "Create"
+msgstr ""
+
+msgid "Touchpad"
+msgstr ""
+
+msgid "Hold Assistant 1 s"
+msgstr ""
+
+msgid "Show the current mode on the light: 1 pulse Stadia Classic or Switch, 2 Xbox or Stadia BLE, 3 DualSense"
+msgstr ""
+
+msgid "Tap Assistant, then hold it 3 s"
+msgstr ""
+
+msgid "Choose a mode: the light blinks amber, then press a face button (list below). Stadia or Capture cancels; it times out after 15 s"
+msgstr ""
+
+msgid "Assistant three times"
+msgstr ""
+
+msgid "Disconnect from the current host (the pairing is kept)"
+msgstr ""
+
+msgid "Stadia + Y"
+msgstr ""
+
+msgid "Forget the pairing of this mode and pair again"
+msgstr ""
+
+msgid "Assistant + D-pad up / down"
+msgstr ""
+
+msgid "Assistant + Capture + Stadia 1 s"
+msgstr ""
+
+msgid "Calibrate stick centers: let go of the sticks. Save in the app to keep it"
+msgstr ""
+
+msgid "Assistant + Options + Menu 5 s"
+msgstr ""
+
+msgid "Power off"
+msgstr ""
+
+msgid "Assistant alone"
+msgstr ""
+
+msgid "Sends Assistant in Stadia modes; in other modes remap it to any button in the app"
+msgstr ""
+
+msgid "D-pad right + B"
+msgstr ""
+
+msgid "Hold Options while plugging in USB, then hold Options + Assistant + A + Y about 1 s. The light stays off; the update tool finds the controller."
+msgstr ""
+
+msgid "Stick range"
+msgstr ""
+
+msgid "Recording · move both sticks around"
+msgstr ""
+
+msgid "Calibrated"
+msgstr ""
+
+msgid "Update the controller firmware to use this setting"
+msgstr ""
+
+msgid "These settings are already applied"
+msgstr ""
+
+msgid "Settings applied · Save to keep them"
+msgstr ""
+
+msgid "Move both sticks around their full circle a few times, then press Finish"
+msgstr ""
+
+msgid "Stick range calibrated · Save to keep it"
+msgstr ""
+
+msgid "Stick range calibration removed · Save to keep it"
+msgstr ""
+
+msgid "Stick range calibration cancelled"
+msgstr ""
+
+msgid "Not enough stick movement recorded. Move both sticks to every edge and try again"
+msgstr ""
+
+msgid "Debug mode on · the controller reconnects with a serial console"
+msgstr ""
+
+msgid "Debug mode off · the controller reconnects"
+msgstr ""
+
+msgid "Copied to {} · Save to keep it"
+msgstr ""

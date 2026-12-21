@@ -3,6 +3,8 @@ import { M3Theme, M3Label } from "../theme.slint";
 import { M3Button, ButtonVariant, ButtonShape } from "../components/m3_button.slint";
 import { M3Segmented } from "../components/m3_segmented.slint";
 import { M3ModeItem } from "../components/m3_mode_item.slint";
+import { M3Switch } from "../components/m3_switch.slint";
+import { PadGuide } from "../../../shared/ui/pad_guide.slint";
 
 export enum DeviceAction { none, reset, reboot, defaults }
 
@@ -21,6 +23,10 @@ export component SettingsView inherits M3ScrollView {
     in property <int> current-profile;
     // 0 = English, 1 = Русский (endonyms below are intentionally not @tr).
     in property <int> language-index;
+    // Global option bits (1 low-battery alert, 2 debug console); -1 unknown.
+    in property <int> options: -1;
+    in property <int> options-supported;
+    in property <bool> console-active;
     out property <bool> device-ready: root.connected && !root.ble-busy;
 
     callback connect();
@@ -29,6 +35,7 @@ export component SettingsView inherits M3ScrollView {
     callback choose-profile(int);
     callback save();
     callback request-confirmation(DeviceAction);
+    callback set-option(int, bool);
 
     public function focus-action(action: DeviceAction) {
         if (root.device-ready) {
@@ -120,6 +127,39 @@ export component SettingsView inherits M3ScrollView {
             }
         }
 
+        Text {
+            text: @tr("No settings connection (for example Xbox over USB on Windows)? Change the mode on the controller itself: tap Assistant, then hold it 3 s. See Controller gestures below.");
+            color: M3Theme.on-surface-variant;
+            font-size: 12px;
+            wrap: word-wrap;
+            // Fixed height keeps the actions below at the same place whatever
+            // the platform font wraps to (the desktop UI test relies on it).
+            height: 48px;
+            vertical-alignment: top;
+        }
+
+        if root.options >= 0 : VerticalLayout {
+            spacing: 4px;
+            SectionDivider {}
+            M3Label { text: @tr("Controller options"); }
+            M3Switch {
+                label: @tr("Low battery warning");
+                description: @tr("Short vibrations and amber flashes at 15% and 5%.");
+                checked: Math.mod(root.options, 2) == 1;
+                enabled: root.active && root.device-ready;
+                toggled(on) => { root.set-option(1, on); }
+            }
+            if Math.mod(floor(root.options-supported / 2), 2) == 1 : M3Switch {
+                label: @tr("Debug mode");
+                description: root.console-active ?
+                    @tr("A USB serial console (COM port) with logs is active. Turn off for everyday play.") :
+                    @tr("Adds a USB serial console with logs for troubleshooting. The controller reconnects when you switch it.");
+                checked: Math.mod(floor(root.options / 2), 2) == 1;
+                enabled: root.active && root.device-ready;
+                toggled(on) => { root.set-option(2, on); }
+            }
+        }
+
         actions := VerticalLayout {
             spacing: 8px;
             SectionDivider {}
@@ -158,6 +198,62 @@ export component SettingsView inherits M3ScrollView {
                         if (self.has-focus) { root.reveal(actions.y, actions.y + actions.height); }
                     }
                     clicked => { root.request-confirmation(DeviceAction.reset); }
+                }
+            }
+        }
+
+        VerticalLayout {
+            spacing: 8px;
+            SectionDivider {}
+            M3Label { text: @tr("Controller gestures"); }
+            for hotkey in PadGuide.hotkeys : HorizontalLayout {
+                spacing: 12px;
+                Text {
+                    width: min(220px, parent.width * 0.42);
+                    text: hotkey.chord;
+                    color: M3Theme.on-surface;
+                    font-size: 12px;
+                    font-weight: 600;
+                    wrap: word-wrap;
+                }
+                Text {
+                    text: hotkey.action;
+                    color: M3Theme.on-surface-variant;
+                    font-size: 12px;
+                    wrap: word-wrap;
+                    horizontal-stretch: 1;
+                }
+            }
+            Rectangle {
+                border-radius: 10px;
+                background: M3Theme.surface-container-low;
+                preferred-height: keys.preferred-height;
+                keys := VerticalLayout {
+                    padding: 10px;
+                    spacing: 3px;
+                    Text { text: @tr("In mode selection press:"); color: M3Theme.on-surface; font-size: 12px; font-weight: 600; }
+                    for entry in PadGuide.mode-keys : HorizontalLayout {
+                        spacing: 8px;
+                        Text { width: 120px; text: entry.key; color: M3Theme.on-surface; font-size: 12px; font-weight: 600; }
+                        Text { text: entry.mode; color: M3Theme.on-surface-variant; font-size: 12px; }
+                    }
+                }
+            }
+            HorizontalLayout {
+                spacing: 12px;
+                Text {
+                    width: min(220px, parent.width * 0.42);
+                    text: @tr("Update mode");
+                    color: M3Theme.on-surface;
+                    font-size: 12px;
+                    font-weight: 600;
+                }
+                Text {
+                    text: PadGuide.update-mode;
+                    color: M3Theme.on-surface-variant;
+                    font-size: 12px;
+                    wrap: word-wrap;
+                    horizontal-stretch: 1;
                 }
             }
         }
