@@ -17,4 +17,3 @@ operations: `info`, `get`, `set-profile`, `save`, `reset`, and reboot
 into update mode (`sdp`). The GUI covers profile switching, save, reset
 and refresh — no tuning.
 
-English only.

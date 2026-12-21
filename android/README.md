@@ -1,8 +1,7 @@
 # Stadia+ Android
 
 Android companion app for the Stadia+ firmware: connect over USB or
-Bluetooth, switch profiles, adjust tuning and test input. Kotlin +
-Rust + Slint, Material 3 Expressive UI, English and Russian.
+Bluetooth, switch profiles, adjust tuning and test input.
 
 ## Features
 
@@ -23,9 +22,6 @@ export/import, range calibration — is desktop-only for now; see the
 [desktop app](../desktop/README.md). Firmware installation is also
 desktop-only: [Installing firmware](../docs/install-firmware.md).
 
-The interface follows the Android per-app or system language and can be
-switched in settings. Catalogs live in `rust/locales/`.
-
 ## Layout
 
 ```text
@@ -33,7 +29,6 @@ android/
 ├── app/src/main/kotlin/   NativeActivity, Bluetooth, USB, input, appearance
 └── rust/
     ├── src/               BLE, protocol and UI event handling
-    ├── locales/           English and Russian gettext catalogs
     └── ui/                Slint views, theme, components
 ```
 

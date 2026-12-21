@@ -77,7 +77,7 @@ Works with any firmware installed, including stock and broken builds:
 3. Press **Options + Assistant + A + Y** together for about a second.
 
 The controller appears as `SP Blank RT Family` (locked) or
-`FR Blank RT Family` (unlocked), USB `1FC9:0135`. Full guide:
+`FR Blank RT Family` (unlocked). Full guide:
 [Installing firmware](install-firmware.md).
 
 ## Stock Google firmware

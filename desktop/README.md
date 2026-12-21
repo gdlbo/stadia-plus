@@ -2,7 +2,7 @@
 
 Desktop companion app for the Stadia+ firmware: configure profiles and
 tuning, test input, install firmware, and check controller health.
-Windows and Linux, English and Russian.
+Windows and Linux.
 
 ## What it does
 
@@ -14,9 +14,8 @@ Windows and Linux, English and Russian.
   range calibration, export/import of settings as a code
 - **Input** — live pad visualization, raw vs tuned values, observed
   report rate, stick drift diagnostics
-- **Firmware** — install firmware images over USB with validation
-  (size, format, partition, SHA-256), lock-state detection, guided
-  update-mode entry, step-by-step progress. See
+- **Firmware** — install firmware over USB, with a file check before
+  writing and step-by-step progress. See
   [Installing firmware](../docs/install-firmware.md)
 - **Log** — activity log with copy/clear, also written to a file
 
@@ -52,7 +51,6 @@ controller without root.
 | `src/hid.rs`, `src/ble.rs`, `src/ble_winrt.rs` | USB HID and Bluetooth transports |
 | `src/gamepad.rs` | Host gamepad input for the tester |
 | `ui/` | Slint views and components |
-| `locales/` | English and Russian gettext catalogs |
 | `tests/` | UI and unit tests |
 
 Shared protocol, tuning math and UI components live in

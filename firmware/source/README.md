@@ -1,8 +1,7 @@
 # Firmware source
 
-Stadia Controller firmware for the NXP MIMXRT1061 and Broadcom
-BCM43458: five controller profiles, USB and Bluetooth transports,
-per-profile tuning, audio, rumble and persistent settings in NOR flash.
+Stadia Controller firmware: five controller profiles, USB and
+Bluetooth, per-profile tuning, audio, rumble and saved settings.
 
 ## Key files
 

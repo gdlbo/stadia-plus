@@ -90,10 +90,3 @@ The vendored `stadiatool` has its own requirements:
 pip install -r firmware/tools/stadiatool/requirements.txt
 ```
 
-## Localization
-
-Desktop and Android UI text lives in gettext catalogs, separate per app:
-`desktop/locales/{en,ru}` and `android/rust/locales/{en,ru}`, each with
-a `.pot` template. English is the source language; a missing translation
-falls back to English. To add a language, copy the `en` catalog, translate
-the `msgstr` entries, and register the locale in the app settings.

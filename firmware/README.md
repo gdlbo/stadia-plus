@@ -1,7 +1,6 @@
 # Firmware
 
-Custom firmware for the Google Stadia Controller (NXP MIMXRT1061 +
-Broadcom BCM43458).
+Custom firmware for the Google Stadia Controller.
 
 ## What it does
 
@@ -18,8 +17,8 @@ Broadcom BCM43458).
   flash on request.
 - **Audio** — USB audio in Stadia and DualSense modes, headset routing
   in Xbox mode.
-- **Configuration protocol** — vendor HID over USB and a BLE GATT
-  service, used by the desktop and Android apps.
+- **App connection** — the desktop and Android apps configure the
+  controller over USB and Bluetooth.
 
 ## Contents
 
@@ -44,20 +43,15 @@ powershell -ExecutionPolicy Bypass -File firmware/tools/build.ps1
 `-StartReconnect` makes the Menu button reconnect Bluetooth when
 disconnected. Details: [Building from source](../docs/building.md#firmware).
 
-Every build is stamped `<version>+<commit>.<UTC time>` (version from
-`firmware/VERSION`). The stamp is compiled into the image behind an
-`@STADIA-BUILD@` marker, returned by the controller over the config
-protocol, and written next to the image as `.sha256` and `.build.json`
-files — so you can always tell exactly which build a `.bin` is before
-flashing it.
+Every build shows its version in the apps, so you can tell which build
+is installed and which `.bin` file you are about to install.
 
 ## Flashing
 
-Use the desktop app's Firmware tab. It enters update mode, loads the
-flashloader and writes the image natively over USB HID on Windows and
-Linux — no Python, WSL or driver replacement. Custom firmware needs the
-one-time `FIELD_RETURN` unlock first; official signed stock images work
-on a locked controller.
+Use the desktop app's Firmware tab — no Python, WSL or driver
+replacement. Custom firmware needs the one-time unlock first; official
+stock firmware works on a locked controller. Installing is at your own
+risk.
 
 Full guide, including the unlock, risks and recovery:
 [Installing firmware](../docs/install-firmware.md).
