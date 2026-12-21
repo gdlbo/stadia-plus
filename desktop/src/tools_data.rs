@@ -387,6 +387,7 @@ pub fn validate_flash_image(path: &Path) -> io::Result<FlashImage> {
 
 #[test]
 fn image_identity_requires_exact_size_and_hash() {
+    let _guard = crate::i18n::test_language_guard();
     let mut bytes = include_bytes!("../../firmware/base/bruce_pvt_a_prod_signed.bin").to_vec();
     assert!(identify_image(&bytes).unwrap().contains("Bruce PVT A"));
     bytes[0] ^= 1;
@@ -398,6 +399,7 @@ fn image_identity_requires_exact_size_and_hash() {
 
 #[test]
 fn flash_image_validation_detects_partition_and_corruption() {
+    let _guard = crate::i18n::test_language_guard();
     let path = std::env::temp_dir().join(format!("stadia-flash-{}.bin", std::process::id()));
     let mut bytes = include_bytes!("../../firmware/base/bruce_pvt_a_prod_signed.bin").to_vec();
     std::fs::write(&path, &bytes).unwrap();

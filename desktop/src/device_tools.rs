@@ -403,11 +403,24 @@ struct Worker {
     target: Option<TargetId>,
     calibrating_since: Option<Instant>,
     firmware_mode: FirmwareMode,
+    /// Msgids of the last static status texts, so a language switch can
+    /// re-render them (notably after a failed connect, when there is no
+    /// session to republish from). Dynamic texts clear the key.
+    status_msgid: Option<&'static str>,
+    tools_msgid: Option<&'static str>,
 }
 
 impl Worker {
-    fn status(&self, text: impl Into<String>) {
+    fn status(&mut self, text: impl Into<String>) {
+        self.tools_msgid = None;
         let text = text.into();
+        post(&self.weak, move |ui| ui.set_tools_status(text.into()));
+    }
+
+    /// Tools status from a static msgid; remembered for language switches.
+    fn status_key(&mut self, msgid: &'static str) {
+        self.tools_msgid = Some(msgid);
+        let text = t(msgid);
         post(&self.weak, move |ui| ui.set_tools_status(text.into()));
     }
 
@@ -425,7 +438,7 @@ impl Worker {
     }
 
     fn reconnect_after_profile_change(&mut self) {
-        self.disconnect(t("Profile changed · reconnecting"));
+        self.disconnect("Profile changed · reconnecting");
         self.status(t("Checking controller settings after profile change"));
         self.target = None;
         std::thread::sleep(Duration::from_secs(2));
@@ -466,7 +479,7 @@ impl Worker {
         self.set_firmware_mode(mode);
     }
 
-    fn flash_failed(&self, status: impl Into<String>, detail: impl Into<String>) {
+    fn flash_failed(&mut self, status: impl Into<String>, detail: impl Into<String>) {
         let status = status.into();
         let detail = detail.into();
         self.log(format!("Firmware install failed: {detail}"));
@@ -776,11 +789,13 @@ impl Worker {
         self.publish_targets();
     }
 
-    fn disconnect(&mut self, status: String) {
+    fn disconnect(&mut self, status: &'static str) {
         self.session = None;
         self.calibrating_since = None;
+        self.status_msgid = Some(status);
         self.publish(false);
-        post(&self.weak, move |ui| ui.set_status_text(status.into()));
+        let text = t(status);
+        post(&self.weak, move |ui| ui.set_status_text(text.into()));
     }
 
     fn connect(&mut self, via_ble: bool) {
@@ -855,21 +870,21 @@ impl Worker {
             Err(err) => {
                 let xbox_usb = !via_ble && crate::gamepad::xinput_available();
                 self.disconnect(if xbox_usb {
-                    t("Xbox USB · settings unavailable")
+                    "Xbox USB · settings unavailable"
                 } else {
-                    t("Settings disconnected")
+                    "Settings disconnected"
                 });
                 self.log(format!("Connect: {}", err.message));
-                self.status(if via_ble {
+                self.status_key(if via_ble {
                     if err.paired_unavailable {
-                        t("Controller is paired, but its Bluetooth settings link is offline. Reconnect it in Windows Bluetooth and retry.")
+                        "Controller is paired, but its Bluetooth settings link is offline. Reconnect it in Windows Bluetooth and retry."
                     } else {
-                        t("No controller found over Bluetooth.")
+                        "No controller found over Bluetooth."
                     }
                 } else if xbox_usb {
-                    t("Xbox USB input is available. Connect Bluetooth to change profiles or settings.")
+                    "Xbox USB input is available. Connect Bluetooth to change profiles or settings."
                 } else {
-                    t("No controller settings connection over USB.")
+                    "No controller settings connection over USB."
                 });
             }
         }
@@ -1042,10 +1057,10 @@ impl Worker {
                         self.reconnect_after_profile_change();
                     }
                     OP_RESET => {
-                        self.disconnect(t("Reset requested · reconnect"));
-                        self.status(t("Controller reset · reconnect to refresh settings"));
+                        self.disconnect("Reset requested · reconnect");
+                        self.status_key("Controller reset · reconnect to refresh settings");
                     }
-                    OP_SDP => self.disconnect(t("Update mode requested")),
+                    OP_SDP => self.disconnect("Update mode requested"),
                     OP_CALIBRATE => {
                         self.calibrating_since = Some(Instant::now());
                         self.status(t("Calibrating · Keep both sticks centered"));
@@ -1087,12 +1102,12 @@ impl Worker {
                             self.status(t("Controller details refreshed"));
                         }
                         Err(err) => {
-                            self.disconnect(t("Settings disconnected"));
+                            self.disconnect("Settings disconnected");
                             self.status(err);
                         }
                     }
                 } else {
-                    self.status(t("Select a target and connect over USB or BLE"));
+                    self.status_key("Select a target and connect over USB or BLE");
                 }
             }
             Request::SelectTarget(index) => {
@@ -1104,9 +1119,9 @@ impl Worker {
                     };
                     Some(id)
                 };
-                self.disconnect(t("Settings target changed"));
+                self.disconnect("Settings target changed");
                 self.publish_targets();
-                self.status(t("Connect to the selected settings target"));
+                self.status_key("Connect to the selected settings target");
             }
             Request::Profile(profile) => self.action(OP_SET_PROFILE, &[profile]),
             Request::Save => self.action(OP_SAVE, &[]),
@@ -1122,6 +1137,14 @@ impl Worker {
                     self.publish(true);
                 } else {
                     self.publish(false);
+                    if let Some(msgid) = self.status_msgid {
+                        let text = t(msgid);
+                        post(&self.weak, move |ui| ui.set_status_text(text.into()));
+                    }
+                    if let Some(msgid) = self.tools_msgid {
+                        let text = t(msgid);
+                        post(&self.weak, move |ui| ui.set_tools_status(text.into()));
+                    }
                 }
             }
             Request::Tune(..) => unreachable!("tuning requests are batched by the worker"),
@@ -1131,9 +1154,9 @@ impl Worker {
     fn poll(&mut self) {
         if let Some(session) = &mut self.session {
             if let Err(err) = session.poll() {
-                self.disconnect(t("Settings disconnected"));
+                self.disconnect("Settings disconnected");
                 self.log(format!("Controller disconnected: {err}"));
-                self.status(t("Reconnect to refresh settings"));
+                self.status_key("Reconnect to refresh settings");
                 self.refresh_firmware_mode();
             } else {
                 let previous_tuning = session.tuning;
@@ -1277,6 +1300,8 @@ pub fn spawn(weak: slint::Weak<AppWindow>, log: Log) -> Sender<Request> {
             target: None,
             calibrating_since: None,
             firmware_mode: FirmwareMode::None,
+            status_msgid: None,
+            tools_msgid: None,
         };
         let mut pending = None;
         let mut last_poll = Instant::now();

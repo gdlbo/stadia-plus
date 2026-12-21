@@ -296,6 +296,19 @@ pub fn kind_text(kind: &str) -> String {
     }
 }
 
+/// Device name for display. The stored `name` stays the English key (a
+/// product string, "Controller", or "Xbox controller N") so a language
+/// switch re-renders it instead of showing the cached translation.
+pub fn name_text(info: &DeviceInfo) -> String {
+    if let Some(slot) = info.xinput_slot {
+        tf("Xbox controller {}", &[&(slot + 1)])
+    } else if info.name == "Controller" {
+        t("Controller")
+    } else {
+        info.name.clone()
+    }
+}
+
 /// Transport name for display.
 pub fn transport_text(transport: &str) -> String {
     match transport {
@@ -346,7 +359,7 @@ fn hid_info(info: &hidapi::DeviceInfo) -> Option<DeviceInfo> {
             .product_string()
             .filter(|name| !name.is_empty())
             .map(str::to_owned)
-            .unwrap_or_else(|| t("Controller")),
+            .unwrap_or_else(|| "Controller".to_owned()),
         transport,
         xinput_slot: None,
     })
@@ -360,7 +373,7 @@ fn xinput_info(slot: u32) -> DeviceInfo {
         vid: None,
         pid: None,
         bcd_device: None,
-        name: tf("Xbox controller {}", &[&(slot + 1)]),
+        name: format!("Xbox controller {}", slot + 1),
         transport: None,
         xinput_slot: Some(slot),
     }

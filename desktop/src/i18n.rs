@@ -49,6 +49,18 @@ pub fn init() {
     LANGUAGE.store(EN, Ordering::Relaxed);
 }
 
+/// Serialize tests that depend on the process-global language: they run
+/// in parallel by default and would otherwise flip each other's strings.
+/// The guard resets to English so language-sensitive assertions elsewhere
+/// see the source strings.
+#[cfg(test)]
+pub(crate) fn test_language_guard() -> std::sync::MutexGuard<'static, ()> {
+    static LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
+    let guard = LOCK.lock().unwrap_or_else(|e| e.into_inner());
+    set_language("en");
+    guard
+}
+
 /// Switch the language by code (`"ru"`, `"ru_RU"`, `"en"`, ...). Unknown
 /// codes fall back to English.
 pub fn set_language(code: &str) {
@@ -276,7 +288,7 @@ msgstr \"Сохранено\"
 
     #[test]
     fn tf_substitutes_placeholders_in_order() {
-        set_language("en");
+        let _guard = test_language_guard();
         assert_eq!(tf("Profile {} of {}", &[&2, &5]), "Profile 2 of 5");
         assert_eq!(tf("No placeholders", &[&1]), "No placeholders");
         // Missing arguments leave the placeholder visible instead of panicking.
@@ -287,6 +299,7 @@ msgstr \"Сохранено\"
 
     #[test]
     fn unknown_messages_fall_back_to_the_msgid() {
+        let _guard = test_language_guard();
         set_language("ru");
         assert_eq!(language(), "ru");
         assert_eq!(language_index(), 1);

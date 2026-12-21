@@ -434,14 +434,10 @@ fn spawn_pad(feed: Arc<Mutex<PadFeed>>) {
 }
 
 fn input_description(device: &DeviceInfo) -> String {
+    let name = gamepad::name_text(device);
     device.transport.map_or_else(
-        || device.name.clone(),
-        |transport| {
-            tf(
-                "{} · {}",
-                &[&device.name, &gamepad::transport_text(transport)],
-            )
-        },
+        || name.clone(),
+        |transport| tf("{} · {}", &[&name, &gamepad::transport_text(transport)]),
     )
 }
 
@@ -523,6 +519,7 @@ mod report_rate_tests {
 
     #[test]
     fn rate_summary_uses_observed_report_intervals() {
+        let _guard = crate::i18n::test_language_guard();
         let start = Instant::now();
         let mut rate = ReportRate::default();
         for sample in 0..=150 {
@@ -602,6 +599,9 @@ pub fn run() -> Result<(), slint::PlatformError> {
     let feed = Arc::new(Mutex::new(PadFeed::default()));
     let catalog = Arc::new(Mutex::new(Vec::new()));
     let selected_image: Arc<Mutex<Option<PathBuf>>> = Arc::new(Mutex::new(None));
+    // Last checked .bin (valid or not), so its report and flash target can
+    // be regenerated in the new language instead of keeping the old text.
+    let checked_image: Arc<Mutex<Option<PathBuf>>> = Arc::new(Mutex::new(None));
     let preview = std::rc::Rc::new(std::cell::Cell::new(DEFAULT_TUNING));
     ui.set_profiles(strings(PROFILES.map(str::to_owned)));
     ui.set_profile_details(strings(profile_details()));
@@ -615,6 +615,7 @@ pub fn run() -> Result<(), slint::PlatformError> {
         let request = request.clone();
         let weak = weak.clone();
         let catalog = catalog.clone();
+        let checked_image = checked_image.clone();
         let language_dirty = language_dirty.clone();
         move |index| {
             i18n::set_language(if index == 1 { "ru" } else { "en" });
@@ -631,6 +632,29 @@ pub fn run() -> Result<(), slint::PlatformError> {
                         show_catalog_entry(&ui, entry, selection as i32);
                     }
                 }
+            }
+            if let Some(path) = checked_image.lock().unwrap().clone() {
+                let weak = weak.clone();
+                let checked_image = checked_image.clone();
+                std::thread::spawn(move || {
+                    let (report, target) = match tools_data::validate_flash_image(&path) {
+                        Ok(image) => (image.report(), image.target()),
+                        Err(err) => {
+                            let name = path.file_name().unwrap_or_default().to_string_lossy();
+                            (
+                                tf("{}\nNot installable: {}", &[&name, &err]),
+                                String::new(),
+                            )
+                        }
+                    };
+                    // Skip if another file was checked in the meantime.
+                    if checked_image.lock().unwrap().as_ref() == Some(&path) {
+                        post(&weak, move |ui| {
+                            ui.set_file_report(report.into());
+                            ui.set_flash_target(target.into());
+                        });
+                    }
+                });
             }
             language_dirty.store(true, Ordering::Relaxed);
             let _ = request.send(Request::LanguageChanged);
@@ -782,6 +806,7 @@ pub fn run() -> Result<(), slint::PlatformError> {
     ui.on_check_file({
         let weak = weak.clone();
         let selected_image = selected_image.clone();
+        let checked_image = checked_image.clone();
         move || {
             let Some(ui) = weak.upgrade() else { return };
             if ui.get_checking_file() || ui.get_flash_busy() {
@@ -804,7 +829,9 @@ pub fn run() -> Result<(), slint::PlatformError> {
             });
             let weak = weak.clone();
             let selected_image = selected_image.clone();
+            let checked_image = checked_image.clone();
             std::thread::spawn(move || {
+                *checked_image.lock().unwrap() = Some(path.clone());
                 let (report, valid, target, official) =
                     match tools_data::validate_flash_image(&path) {
                         Ok(image) => (image.report(), true, image.target(), image.official),
