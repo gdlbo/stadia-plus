@@ -5,7 +5,7 @@ Bluetooth, switch profiles, adjust tuning and test input.
 
 ## Features
 
-- Connect over USB HID or Bluetooth Low Energy
+- Connect over USB or Bluetooth
 - Switch between Switch Pro, Xbox, Stadia Classic, Stadia BLE and
   DualSense profiles
 - Firmware, battery, calibration, tuning and pairing diagnostics
@@ -14,8 +14,6 @@ Bluetooth, switch profiles, adjust tuning and test input.
   per profile, stick calibration, rumble test
 - Live input tester with raw vs tuned stick and trigger values
 - Factory reset and reboot into update mode, each behind a confirmation
-- Theme follows system night mode (or Light/Dark); on Android 12+ the
-  accent can follow Material You
 
 The extended tuning set — per-stick settings, turbo, settings
 export/import, range calibration — is desktop-only for now; see the

@@ -47,10 +47,12 @@ is installed and which `.bin` file you are about to install.
 
 ## Flashing
 
-Use the desktop app's Firmware tab — no Python, WSL or driver
-replacement. Custom firmware needs the one-time unlock first; official
-stock firmware works on a locked controller. Installing is at your own
-risk.
+Use the desktop app's Firmware tab. Flashing needs no WSL and no
+extra driver (on Linux, install the udev rule from
+`desktop/packaging/linux/` first); the one-time unlock before it may
+need a driver install or VirtualBox on Windows, depending on the tool.
+Custom firmware needs that unlock first; official stock firmware works
+on a locked controller. Installing is at your own risk.
 
 Full guide, including the unlock, risks and recovery:
 [Installing firmware](../docs/install-firmware.md).

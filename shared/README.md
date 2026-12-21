@@ -10,8 +10,4 @@ so the two behave the same where it matters.
   - `stadia_pad.slint`, `pad_glyph.slint`, `pad_guide.slint`, `assets/` —
     the controller drawing and button guide used by both input testers
   - `motion.slint` — smooth animation of sticks, triggers and bars
-  - `m3_icon.slint` — theme-colored
-    [Material Symbols Rounded](ui/assets/material-symbols/README.md) icons
-
-The remaining Material components stay per app: touch layouts use larger
-targets and Material You colors, the desktop layout is denser.
+  - `m3_icon.slint` — icons

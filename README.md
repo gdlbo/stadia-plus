@@ -42,8 +42,8 @@ hotkeys.
 | Remap | All 17 physical buttons, per profile, duplicates allowed |
 | Calibration | Stick centers and range calibration |
 | Audio | USB audio in Stadia and DualSense modes; headset routing in Xbox mode |
-| Apps | Desktop GUI + CLI (Windows, Linux) and Android app |
-| Flashing | Built-in firmware installer in the desktop app — no Python, WSL or driver replacement |
+| Apps | Desktop app (Windows, Linux) and Android app |
+| Flashing | Built-in installer in the desktop app — flashing itself needs no extra driver |
 | Diagnostics | Live input tester, observed report rate, battery and pairing diagnostics, activity log |
 
 ## Profiles
@@ -105,26 +105,24 @@ idle, calibration).
 
 ## Apps
 
-**Desktop** (Windows and Linux) — GUI with Controller, Tuning, Input,
-Firmware and Log tabs, plus a CLI for scripting. The Firmware tab
-installs firmware images and shows controller status, battery and
-pairing diagnostics. See [desktop/README.md](desktop/README.md).
+**Desktop** (Windows and Linux) — switch profiles, tune the
+controller, test input and install firmware. See
+[desktop/README.md](desktop/README.md)
 
-**Android** — controller status, tuning and input test over USB or
-Bluetooth, with Material You theming. See
-[android/README.md](android/README.md).
-
-There is also a small [Python library and CLI](python/README.md) for
-scripting basic operations — no tuning.
+**Android** — switch profiles, tune the controller and test input
+over USB or Bluetooth. See [android/README.md](android/README.md)
 
 ## Installing firmware
 
 Short version:
 
 1. **Unlock once** — permanent, cannot be undone. Stadia+ does not
-   unlock controllers itself; use one of the tools linked in the guide
+   unlock controllers itself; use one of the tools linked in the guide.
+   On Windows that means either a one-time driver install or
+   VirtualBox, depending on the tool — WSL is not needed
 2. **Install from the desktop app** — Firmware tab, choose an image,
-   press **Install firmware**. No Python, WSL or driver replacement
+   press **Install firmware**. Flashing itself needs no WSL and no
+   extra driver
 3. **Re-pair Bluetooth** — delete the old pairing on the host and pair
    again, or buttons and rumble may behave like the old profile
 
@@ -146,10 +144,10 @@ Desktop, Android and firmware: [docs/building.md](docs/building.md)
 | Directory | Contents |
 |---|---|
 | [`firmware/`](firmware/README.md) | Controller firmware and flashing tools |
-| [`desktop/`](desktop/README.md) | Desktop GUI and CLI (Rust + Slint) |
-| [`android/`](android/README.md) | Android app (Kotlin + Rust + Slint) |
+| [`desktop/`](desktop/README.md) | Desktop app |
+| [`android/`](android/README.md) | Android app |
 | [`shared/`](shared/README.md) | Code shared by the desktop and Android apps |
-| [`python/`](python/README.md) | Python library, CLI and minimal GUI |
+| [`python/`](python/README.md) | Small Python tools |
 | [`docs/`](docs/) | Guides: [installing firmware](docs/install-firmware.md), [hotkeys](docs/hotkeys.md), [building](docs/building.md) |
 
 ## Credits

@@ -1,8 +1,7 @@
 # Stadia+ Python tools
 
-A small Python library and CLI for talking to a Stadia+ controller, plus
-a minimal tkinter GUI. This is the simplest way to script the
-controller; for tuning and firmware installation use the
+A small Python library and CLI for talking to a Stadia+ controller,
+plus a minimal GUI. For tuning and firmware installation use the
 [desktop app](../desktop/README.md).
 
 ## Use

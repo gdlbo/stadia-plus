@@ -33,11 +33,14 @@ stock, skip to [Install](#2-install-the-firmware).
 Stadia+ shows whether a controller is locked, but unlocking itself
 is done with one of the community tools:
 
-| Your system | Tool | Notes |
+No WSL is needed for any of this. What you need depends on the tool:
+
+| Your system | Tool | What it needs |
 |---|---|---|
-| Windows | [stadia-fuse-tool](https://github.com/wxl0055/stadia-fuse-tool) | Regular Windows program. Windows may warn that it is unsigned |
-| Windows | [stadia-hab-unlock](https://github.com/nihong2077/stadia-hab-unlock) | Unlocks from a small Linux virtual machine; needs VirtualBox 7.x |
-| Linux | [Stadia-Xbox-Firmware](https://github.com/TommyLiu06/Stadia-Xbox-Firmware) | Linux scripts, needs sudo |
+| Windows | [stadia-fuse-tool](https://github.com/wxl0055/stadia-fuse-tool) | Windows 10/11. One-time install of a WinUSB driver for the controller in update mode — the tool has an **Install USB driver** button (asks for administrator rights; installing it manually with Zadig also works). Windows may warn that the program is unsigned |
+| Windows | [stadia-hab-unlock](https://github.com/nihong2077/stadia-hab-unlock) | VirtualBox 7.x. Unlocks from a small Linux virtual machine, so no driver is replaced |
+| Linux | [Stadia-Xbox-Firmware](https://github.com/TommyLiu06/Stadia-Xbox-Firmware) | Linux scripts, needs sudo. No driver install |
+| macOS | — | No ready-made unlock tool, and no Stadia+ desktop app either. Use a Windows or Linux computer |
 
 All of them work the same way: put the controller into update mode
 (below), confirm the warning, and the tool unlocks it. The controller
@@ -83,6 +86,18 @@ Use the desktop app ([build it](../docs/building.md) or take a CI
 artifact). Flashing works on Windows and Linux; the controller must be
 connected by USB — Bluetooth cannot be used for flashing.
 
+Flashing itself needs no WSL, no Python and no extra driver: the app
+talks to the controller in update mode as a plain USB device, the way
+Windows and Linux already see it. On Linux, install the udev rule from
+`desktop/packaging/linux/` first so the app can open the controller
+without root.
+
+One Windows exception: if you unlocked with stadia-fuse-tool or Zadig,
+the WinUSB driver it installed can hide the controller from the app in
+update mode. If the app does not see it, uninstall that device and its
+driver in Device Manager, replug the controller, and let Windows bind
+its standard driver again.
+
 1. Open the **Firmware** tab. It shows whether the controller is
    connected, locked or unlocked
 2. Choose a firmware file: **Choose .bin file**, or one of the bundled
@@ -125,7 +140,7 @@ unlock stays, but stock firmware runs fine with it.
 
 | Symptom | What to do |
 |---|---|
-| Controller not detected in update mode | Different data cable, direct port, no hub; power off fully and repeat the button sequence |
+| Controller not detected in update mode | Different data cable, direct port, no hub; power off fully and repeat the button sequence. On Windows, if you unlocked with stadia-fuse-tool or Zadig, uninstall the WinUSB driver it left behind (see above) |
 | App says the controller is locked | Unlock first (step 1), or install an official stock image |
 | Name still `SP` after unlock | Re-enter update mode and run the unlock again; on Windows, ignore the cached Device Manager name |
 | Buttons mixed up / no rumble over Bluetooth | Delete the pairing on the host and pair again |
