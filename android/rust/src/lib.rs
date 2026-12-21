@@ -12,6 +12,10 @@ use futures::StreamExt;
 use slint::{ModelRc, SharedString, VecModel};
 use uuid::Uuid;
 
+#[allow(dead_code)]
+mod i18n;
+use i18n::{t, tf};
+
 slint::include_modules!();
 
 /// libc++ 19 internal referenced by Skia's prebuilt static libraries. NDK r27
@@ -197,7 +201,7 @@ fn ble_open() -> Result<Ble, String> {
     let adapters = block_on(manager.adapters()).map_err(|e| format!("adapters: {e:?}"))?;
     let central = adapters.into_iter().next().ok_or("no BLE adapter")?;
 
-    let mut last_err = String::from("Stadia controller not found over BLE");
+    let mut last_err = t("Stadia controller not found over BLE");
 
     // First try the phone's bonded controller address. This works even when
     // the controller is connected to Android as a system HID gamepad and
@@ -253,6 +257,21 @@ fn ble_open() -> Result<Ble, String> {
     Err(last_err)
 }
 
+/// Language of the Android locale, pushed by `MainActivity` before the UI starts.
+static SYSTEM_LANGUAGE: Mutex<String> = Mutex::new(String::new());
+
+/// Called from `MainActivity` with the user's preferred language code (`en`, `ru`, ...).
+#[no_mangle]
+pub extern "system" fn Java_dev_stadia_hidconfig_MainActivity_setSystemLanguage(
+    mut env: jni::JNIEnv,
+    _class: jni::objects::JClass,
+    lang: jni::objects::JString,
+) {
+    if let Ok(js) = env.get_string(lang) {
+        *SYSTEM_LANGUAGE.lock().unwrap() = js.into();
+    }
+}
+
 /// Called from `MainActivity` with the address of the bonded Stadia controller.
 #[no_mangle]
 pub extern "system" fn Java_dev_stadia_hidconfig_MainActivity_setBleAddress(
@@ -297,12 +316,12 @@ impl Ble {
         loop {
             let remaining = deadline.saturating_duration_since(std::time::Instant::now());
             if remaining.is_zero() {
-                return Err("notification timeout".into());
+                return Err(t("notification timeout"));
             }
             let part = self
                 .notes
                 .recv_timeout(remaining)
-                .map_err(|_| "notification timeout".to_string())?;
+                .map_err(|_| t("notification timeout"))?;
             data.extend_from_slice(&part);
             while data.len() >= REPORT_SIZE {
                 let frame: Vec<u8> = data.drain(..REPORT_SIZE).collect();
@@ -345,9 +364,9 @@ enum BleOutcome {
 }
 
 fn tuning_summary(profile: i32, bytes: [u8; 25]) -> String {
-    format!(
+    tf(
         "{} · deadzone {}% · curve {} · trigger range {}–{}",
-        PROFILES[profile as usize], bytes[1], bytes[2], bytes[3], bytes[4]
+        &[&PROFILES[profile as usize], &bytes[1], &bytes[2], &bytes[3], &bytes[4]],
     )
 }
 
@@ -357,7 +376,7 @@ fn get_profile_tuning(
 ) -> Result<[u8; 25], String> {
     let info = cmd(OP_INFO, &[])?;
     if info.status != 0 || info.payload.len() < 8 {
-        return Err("firmware INFO unavailable".into());
+        return Err(t("firmware INFO unavailable"));
     }
     let caps = u16::from_le_bytes([info.payload[6], info.payload[7]]);
     let profile_tuning = info.payload[5] & 0x10 != 0 || caps & CAP_PROFILE_TUNING != 0;
@@ -366,15 +385,15 @@ fn get_profile_tuning(
     } else if caps & CAP_TUNING != 0 {
         (OP_GET_TUNING, Vec::new())
     } else {
-        return Err("Firmware does not support tuning".into());
+        return Err(t("Firmware does not support tuning"));
     };
     let r = cmd(op, &payload)?;
     if r.status != 0 {
-        return Err(format!("tuning read status {}", r.status));
+        return Err(tf("tuning read status {}", &[&r.status]));
     }
     let bytes = if op == OP_GET_PROFILE_TUNING {
         if r.payload.len() != 26 || r.payload[0] != profile {
-            return Err("invalid profile tuning response".into());
+            return Err(t("invalid profile tuning response"));
         }
         &r.payload[1..]
     } else {
@@ -391,7 +410,7 @@ fn set_profile_tuning(
 ) -> Result<[u8; 25], String> {
     let info = cmd(OP_INFO, &[])?;
     if info.status != 0 || info.payload.len() < 8 {
-        return Err("firmware INFO unavailable".into());
+        return Err(t("firmware INFO unavailable"));
     }
     let caps = u16::from_le_bytes([info.payload[6], info.payload[7]]);
     let profile_tuning = info.payload[5] & 0x10 != 0 || caps & CAP_PROFILE_TUNING != 0;
@@ -400,15 +419,15 @@ fn set_profile_tuning(
     } else if caps & CAP_TUNING != 0 {
         (OP_SET_TUNING, vec![key, value])
     } else {
-        return Err("Firmware does not support tuning".into());
+        return Err(t("Firmware does not support tuning"));
     };
     let r = cmd(op, &payload)?;
     if r.status != 0 {
-        return Err(format!("tuning write status {}", r.status));
+        return Err(tf("tuning write status {}", &[&r.status]));
     }
     let bytes = if op == OP_SET_PROFILE_TUNING {
         if r.payload.len() != 26 || r.payload[0] != profile {
-            return Err("invalid profile tuning confirmation".into());
+            return Err(t("invalid profile tuning confirmation"));
         }
         &r.payload[1..]
     } else {
@@ -424,12 +443,12 @@ fn read_diagnostics(
 ) -> Result<String, String> {
     let info = cmd(OP_INFO, &[])?;
     if info.status != 0 || info.payload.len() < 8 {
-        return Err("firmware INFO unavailable".into());
+        return Err(t("firmware INFO unavailable"));
     }
     let caps = u16::from_le_bytes([info.payload[6], info.payload[7]]);
-    let mut lines = vec![format!(
-        "Firmware {}.{} · capabilities 0x{caps:04x}",
-        info.payload[1], info.payload[2]
+    let mut lines = vec![tf(
+        "Firmware {}.{} · capabilities 0x{}",
+        &[&info.payload[1], &info.payload[2], &format!("{caps:04x}")],
     )];
     if caps & CAP_TELEMETRY != 0 {
         let r = cmd(OP_TELEMETRY, &[])?;
@@ -437,46 +456,48 @@ fn read_diagnostics(
             let flags = r.payload[0];
             let pct = r.payload[1];
             let charging = if flags & 8 != 0 && flags & 16 != 0 {
-                " · charging"
+                t(" · charging")
             } else if flags & 8 != 0 && flags & 32 != 0 {
-                " · USB power"
+                t(" · USB power")
             } else {
-                ""
+                String::new()
             };
             lines.push(if flags & 1 != 0 && pct <= 100 {
-                format!("Battery {pct}%{charging}")
+                tf("Battery {}%{}", &[&pct, &charging])
             } else {
-                format!("Battery level unavailable{charging}")
+                tf("Battery level unavailable{}", &[&charging])
             });
-            lines.push(format!(
+            lines.push(tf(
                 "Stick centers L({},{}) R({},{}) · offsets from 2048 L({},{}) R({},{}) · calibration state {}",
-                u16::from_le_bytes([r.payload[8], r.payload[9]]),
-                u16::from_le_bytes([r.payload[10], r.payload[11]]),
-                u16::from_le_bytes([r.payload[12], r.payload[13]]),
-                u16::from_le_bytes([r.payload[14], r.payload[15]]),
-                (i32::from(u16::from_le_bytes([r.payload[8], r.payload[9]])) - 2048).abs(),
-                (i32::from(u16::from_le_bytes([r.payload[10], r.payload[11]])) - 2048).abs(),
-                (i32::from(u16::from_le_bytes([r.payload[12], r.payload[13]])) - 2048).abs(),
-                (i32::from(u16::from_le_bytes([r.payload[14], r.payload[15]])) - 2048).abs(),
-                r.payload[6]
+                &[
+                    &u16::from_le_bytes([r.payload[8], r.payload[9]]),
+                    &u16::from_le_bytes([r.payload[10], r.payload[11]]),
+                    &u16::from_le_bytes([r.payload[12], r.payload[13]]),
+                    &u16::from_le_bytes([r.payload[14], r.payload[15]]),
+                    &(i32::from(u16::from_le_bytes([r.payload[8], r.payload[9]])) - 2048).abs(),
+                    &(i32::from(u16::from_le_bytes([r.payload[10], r.payload[11]])) - 2048).abs(),
+                    &(i32::from(u16::from_le_bytes([r.payload[12], r.payload[13]])) - 2048).abs(),
+                    &(i32::from(u16::from_le_bytes([r.payload[14], r.payload[15]])) - 2048).abs(),
+                    &r.payload[6],
+                ],
             ));
             if flags & 2 != 0 {
-                lines.push(format!(
+                lines.push(tf(
                     "Battery voltage {} mV",
-                    u16::from_le_bytes([r.payload[2], r.payload[3]])
+                    &[&u16::from_le_bytes([r.payload[2], r.payload[3]])],
                 ));
             }
             if flags & 4 != 0 {
-                lines.push(format!(
+                lines.push(tf(
                     "Battery current {} mA",
-                    i16::from_le_bytes([r.payload[4], r.payload[5]])
+                    &[&i16::from_le_bytes([r.payload[4], r.payload[5]])],
                 ));
             }
         } else {
-            lines.push("Telemetry unavailable".into());
+            lines.push(t("Telemetry unavailable"));
         }
     } else {
-        lines.push("Firmware does not advertise telemetry".into());
+        lines.push(t("Firmware does not advertise telemetry"));
     }
     if caps & CAP_TUNING != 0 {
         let settings = cmd(OP_GET, &[])?;
@@ -492,26 +513,26 @@ fn read_diagnostics(
             0
         };
         lines.push(match get_profile_tuning(&mut cmd, profile) {
-            Ok(tuning) => format!(
+            Ok(tuning) => tf(
                 "{} tuning · deadzone {}% · curve {}",
-                PROFILES[profile as usize], tuning[1], tuning[2]
+                &[&PROFILES[profile as usize], &tuning[1], &tuning[2]],
             ),
-            Err(error) => format!("Tuning unavailable · {error}"),
+            Err(error) => tf("Tuning unavailable · {}", &[&error]),
         });
     } else {
-        lines.push("Live tuning is not supported by this firmware".into());
+        lines.push(t("Live tuning is not supported by this firmware"));
     }
     if caps & CAP_CALIBRATION == 0 {
-        lines.push("Stick calibration is not supported by this firmware".into());
+        lines.push(t("Stick calibration is not supported by this firmware"));
     }
     let nvm = cmd(OP_NVM_DIAGNOSTICS, &[])?;
     if nvm.status == 0 && nvm.payload.len() >= 6 {
-        lines.push(format!(
+        lines.push(tf(
             "NVM · load {} · save {} · BLE bonds {} · link keys {}",
-            nvm.payload[0], nvm.payload[1], nvm.payload[2], nvm.payload[3]
+            &[&nvm.payload[0], &nvm.payload[1], &nvm.payload[2], &nvm.payload[3]],
         ));
     } else {
-        lines.push("NVM diagnostics unavailable".into());
+        lines.push(t("NVM diagnostics unavailable"));
     }
     Ok(lines.join("\n"))
 }
@@ -520,24 +541,26 @@ fn info_from_cmd(cmd: impl Fn(u8, &[u8]) -> Result<Rsp, String>) -> Result<BleIn
     let i = cmd(OP_INFO, &[])?;
     let s = cmd(OP_GET, &[])?;
     if i.status != 0 || s.status != 0 || i.payload.len() < 6 || s.payload.len() < 10 {
-        return Err("read failed".into());
+        return Err(t("read failed"));
     }
     if i.payload[0] != 1 || i.payload[4] == 0 || i.payload[3] >= i.payload[4] {
-        return Err(format!(
+        return Err(tf(
             "invalid INFO (proto {}, profile {}/{})",
-            i.payload[0], i.payload[3], i.payload[4]
+            &[&i.payload[0], &i.payload[3], &i.payload[4]],
         ));
     }
     let xbox_ble = s.payload[1] != 0 && s.payload[0] == 3;
     Ok(BleInfo {
-        info: format!(
+        info: tf(
             "FW {}.{} · NVM {} · profile {}/{}{}",
-            i.payload[1],
-            i.payload[2],
-            if i.payload[5] & 1 != 0 { "ok" } else { "empty" },
-            i.payload[3],
-            i.payload[4],
-            if xbox_ble { " · Xbox BLE" } else { "" }
+            &[
+                &i.payload[1],
+                &i.payload[2],
+                &if i.payload[5] & 1 != 0 { t("ok") } else { t("empty") },
+                &i.payload[3],
+                &i.payload[4],
+                &if xbox_ble { " · Xbox BLE" } else { "" },
+            ],
         ),
         profile: if xbox_ble { 1 } else { s.payload[0] as i32 },
     })
@@ -555,13 +578,13 @@ fn ble_set_profile(idx: i32) -> Result<BleOutcome, String> {
         return Err(format!("status {}", r.status));
     }
     let tuning = get_profile_tuning(|op, p| b.cmd(op, p), idx as u8);
-    let tuning_text = tuning.as_ref().map(|v| tuning_summary(idx, *v)).unwrap_or_else(|e| format!("Tuning unavailable: {e}"));
-    let diagnostics = read_diagnostics(|op, p| b.cmd(op, p)).unwrap_or_else(|e| format!("Diagnostics unavailable: {e}"));
+    let tuning_text = tuning.as_ref().map(|v| tuning_summary(idx, *v)).unwrap_or_else(|e| tf("Tuning unavailable: {}", &[&e]));
+    let diagnostics = read_diagnostics(|op, p| b.cmd(op, p)).unwrap_or_else(|e| tf("Diagnostics unavailable: {}", &[&e]));
     Ok(BleOutcome::Profile(
         idx,
-        format!(
+        tf(
             "mode -> {}",
-            PROFILES.get(idx as usize).copied().unwrap_or("?")
+            &[&PROFILES.get(idx as usize).copied().unwrap_or("?")],
         ), tuning.ok(), tuning_text, diagnostics,
     ))
 }
@@ -572,7 +595,7 @@ fn ble_action(op: u8, msg: &'static str) -> Result<BleOutcome, String> {
     if r.status != 0 {
         return Err(format!("status {}", r.status));
     }
-    Ok(BleOutcome::Log(msg.into()))
+    Ok(BleOutcome::Log(t(msg)))
 }
 
 static USB_OPEN: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
@@ -606,7 +629,7 @@ fn usb_open() -> Result<(), String> {
 
 fn usb_cmd(op: u8, payload: &[u8]) -> Result<Rsp, String> {
     if !USB_OPEN.load(std::sync::atomic::Ordering::SeqCst) {
-        return Err("USB not connected".into());
+        return Err(t("USB not connected"));
     }
     let ctx = ndk_context::android_context();
     let vm =
@@ -635,7 +658,7 @@ fn usb_cmd(op: u8, payload: &[u8]) -> Result<Rsp, String> {
     let bytes = env
         .convert_byte_array(jb)
         .map_err(|e| format!("usb reply: {e:?}"))?;
-    parse(&bytes).ok_or_else(|| "bad USB reply".to_string())
+    parse(&bytes).ok_or_else(|| t("bad USB reply"))
 }
 
 fn usb_read_info() -> Result<BleInfo, String> {
@@ -648,13 +671,13 @@ fn usb_set_profile(idx: i32) -> Result<BleOutcome, String> {
         return Err(format!("status {}", r.status));
     }
     let tuning = get_profile_tuning(usb_cmd, idx as u8);
-    let tuning_text = tuning.as_ref().map(|v| tuning_summary(idx, *v)).unwrap_or_else(|e| format!("Tuning unavailable: {e}"));
-    let diagnostics = read_diagnostics(usb_cmd).unwrap_or_else(|e| format!("Diagnostics unavailable: {e}"));
+    let tuning_text = tuning.as_ref().map(|v| tuning_summary(idx, *v)).unwrap_or_else(|e| tf("Tuning unavailable: {}", &[&e]));
+    let diagnostics = read_diagnostics(usb_cmd).unwrap_or_else(|e| tf("Diagnostics unavailable: {}", &[&e]));
     Ok(BleOutcome::Profile(
         idx,
-        format!(
+        tf(
             "mode -> {}",
-            PROFILES.get(idx as usize).copied().unwrap_or("?")
+            &[&PROFILES.get(idx as usize).copied().unwrap_or("?")],
         ), tuning.ok(), tuning_text, diagnostics,
     ))
 }
@@ -664,7 +687,7 @@ fn usb_action(op: u8, msg: &'static str) -> Result<BleOutcome, String> {
     if r.status != 0 {
         return Err(format!("status {}", r.status));
     }
-    Ok(BleOutcome::Log(msg.into()))
+    Ok(BleOutcome::Log(t(msg)))
 }
 
 fn usb_is_open() -> bool {
@@ -705,7 +728,7 @@ where
         });
         let res = match rx.recv_timeout(Duration::from_secs(30)) {
             Ok(r) => r,
-            Err(_) => Err("timeout (controller busy / connected as gamepad?)".to_string()),
+            Err(_) => Err(t("timeout (controller busy / connected as gamepad?)")),
         };
         let _ = slint::invoke_from_event_loop(move || {
             let Some(ui) = weak.upgrade() else { return };
@@ -713,7 +736,7 @@ where
             match res {
                 Ok(BleOutcome::Connected(b, transport, tuning, tuning_text, diagnostics)) => {
                     ui.set_connected(true);
-                    ui.set_status_text(format!("connected ({transport})").into());
+                    ui.set_status_text(tf("connected ({})", &[&transport]).into());
                     ui.set_info_text(b.info.into());
                     ui.set_current_profile(b.profile);
                     ui.set_tuning_text(tuning_text.into());
@@ -737,8 +760,8 @@ where
                 Ok(BleOutcome::Log(msg)) => push_log(&ui, &log, msg),
                 Err(e) => {
                     ui.set_connected(false);
-                    ui.set_status_text("not connected".into());
-                    push_log(&ui, &log, format!("error: {e}"));
+                    ui.set_status_text(t("Not connected").into());
+                    push_log(&ui, &log, tf("error: {}", &[&e]));
                 }
             }
         });
@@ -765,7 +788,26 @@ pub extern "system" fn Java_dev_stadia_hidconfig_MainActivity_initBle(
 fn android_main(app: slint::android::AndroidApp) {
     slint::android::init(app).expect("slint android init");
 
+    // Start in the system language (Russian or English) and let the header
+    // toggle override it. Bundled translations are selected by language code.
+    i18n::set_language(&SYSTEM_LANGUAGE.lock().unwrap());
+
     let ui = AppWindow::new().expect("ui");
+    // Slint requires a component to exist before a bundled language is selected.
+    let _ = slint::select_bundled_translation(i18n::language());
+    ui.set_language_index(i18n::language_index());
+    ui.on_language_chosen({
+        let weak = ui.as_weak();
+        move |index: i32| {
+            i18n::set_language(if index == 1 { "ru" } else { "en" });
+            let _ = slint::select_bundled_translation(i18n::language());
+            let Some(ui) = weak.upgrade() else { return };
+            ui.set_language_index(i18n::language_index());
+            if !ui.get_connected() {
+                ui.set_status_text(t("Not connected").into());
+            }
+        }
+    });
     let log: Log = Arc::new(Mutex::new(Vec::new()));
     let profiles: Vec<SharedString> = PROFILES.iter().map(|s| (*s).into()).collect();
     ui.set_profiles(ModelRc::new(VecModel::from(profiles)));
@@ -816,8 +858,8 @@ fn android_main(app: slint::android::AndroidApp) {
                 usb_open()?;
                 let b = usb_read_info()?;
                 let tuning = get_profile_tuning(usb_cmd, b.profile as u8);
-                let tuning_text = tuning.as_ref().map(|v| tuning_summary(b.profile, *v)).unwrap_or_else(|e| format!("Tuning unavailable: {e}"));
-                let diagnostics = read_diagnostics(usb_cmd).unwrap_or_else(|e| format!("Diagnostics unavailable: {e}"));
+                let tuning_text = tuning.as_ref().map(|v| tuning_summary(b.profile, *v)).unwrap_or_else(|e| tf("Tuning unavailable: {}", &[&e]));
+                let diagnostics = read_diagnostics(usb_cmd).unwrap_or_else(|e| tf("Diagnostics unavailable: {}", &[&e]));
                 Ok(BleOutcome::Connected(b, "USB HID", tuning.ok(), tuning_text, diagnostics))
             });
         }
@@ -832,8 +874,8 @@ fn android_main(app: slint::android::AndroidApp) {
                 let b = ble_read_info()?;
                 let c = ble_open()?;
                 let tuning = get_profile_tuning(|op, p| c.cmd(op, p), b.profile as u8);
-                let tuning_text = tuning.as_ref().map(|v| tuning_summary(b.profile, *v)).unwrap_or_else(|e| format!("Tuning unavailable: {e}"));
-                let diagnostics = read_diagnostics(|op, p| c.cmd(op, p)).unwrap_or_else(|e| format!("Diagnostics unavailable: {e}"));
+                let tuning_text = tuning.as_ref().map(|v| tuning_summary(b.profile, *v)).unwrap_or_else(|e| tf("Tuning unavailable: {}", &[&e]));
+                let diagnostics = read_diagnostics(|op, p| c.cmd(op, p)).unwrap_or_else(|e| tf("Diagnostics unavailable: {}", &[&e]));
                 Ok(BleOutcome::Connected(b, "BLE", tuning.ok(), tuning_text, diagnostics))
             });
         }
@@ -891,11 +933,11 @@ fn android_main(app: slint::android::AndroidApp) {
                     ble_open()?.cmd(OP_CALIBRATE, &[])?
                 };
                 if r.status != 0 {
-                    return Err(format!("calibration status {}", r.status));
+                    return Err(tf("calibration status {}", &[&r.status]));
                 }
-                Ok(BleOutcome::Log(
-                    "stick calibration completed; keep sticks centered during the operation".into(),
-                ))
+                Ok(BleOutcome::Log(t(
+                    "stick calibration completed; keep sticks centered during the operation",
+                )))
             };
             spawn_ble(&ui, &log, action);
         }
@@ -909,19 +951,19 @@ fn android_main(app: slint::android::AndroidApp) {
             spawn_ble(&ui, &log, move || {
                 let info = if usb_is_open() { usb_cmd(OP_INFO, &[])? } else { ble_open()?.cmd(OP_INFO, &[])? };
                 if info.status != 0 || info.payload.len() < 8 {
-                    return Err("firmware INFO unavailable".into());
+                    return Err(t("firmware INFO unavailable"));
                 }
                 let caps = u16::from_le_bytes([info.payload[6], info.payload[7]]);
                 if caps & CAP_RUMBLE == 0 {
-                    return Err("Firmware does not support rumble tests".into());
+                    return Err(t("Firmware does not support rumble tests"));
                 }
                 let reply = if usb_is_open() {
                     usb_cmd(OP_TEST_RUMBLE, &[motor as u8])?
                 } else {
                     ble_open()?.cmd(OP_TEST_RUMBLE, &[motor as u8])?
                 };
-                if reply.status != 0 { return Err(format!("rumble status {}", reply.status)); }
-                Ok(BleOutcome::Log(if motor == 0 { "left rumble test sent" } else { "right rumble test sent" }.into()))
+                if reply.status != 0 { return Err(tf("rumble status {}", &[&reply.status])); }
+                Ok(BleOutcome::Log(t(if motor == 0 { "left rumble test sent" } else { "right rumble test sent" })))
             });
         }
     });
@@ -944,9 +986,9 @@ fn android_main(app: slint::android::AndroidApp) {
                 };
                 let confirmed =
                     set_profile_tuning(&mut command, profile as u8, key as u8, value as u8)?;
-                Ok(BleOutcome::Tuning(format!(
+                Ok(BleOutcome::Tuning(tf(
                     "{} · use Save to persist",
-                    tuning_summary(profile, confirmed)
+                    &[&tuning_summary(profile, confirmed)],
                 ), Some(confirmed)))
             });
         }
@@ -961,7 +1003,7 @@ fn android_main(app: slint::android::AndroidApp) {
             spawn_ble(&ui, &log, move || {
                 let mut command = |op, payload: &[u8]| if usb_is_open() { usb_cmd(op, payload) } else { ble_open()?.cmd(op, payload) };
                 let record = set_profile_tuning(&mut command, profile as u8, (button + 8) as u8, target as u8)?;
-                Ok(BleOutcome::Tuning(format!("{} · button {} → target {} · use Save to persist", tuning_summary(profile, record), button + 1, target), Some(record)))
+                Ok(BleOutcome::Tuning(tf("{} · button {} → target {} · use Save to persist", &[&tuning_summary(profile, record), &(button + 1), &target]), Some(record)))
             });
         }
     });

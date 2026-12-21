@@ -1,0 +1,93 @@
+import { M3Theme, M3Shape, M3Type, M3Motion } from "../theme.slint";
+import { M3Control } from "m3_control.slint";
+import { Icon, M3Icon } from "m3_icon.slint";
+
+component M3NavItem inherits M3Control {
+    in property <string> label;
+    in property <Icon> icon;
+    in property <bool> selected;
+    in property <int> badge;
+
+    background: transparent;
+    hover-layer: transparent;
+    ink: root.selected ? M3Theme.on-surface : M3Theme.on-surface-variant;
+    accessible-role: tab;
+    accessible-label: root.label;
+    accessible-item-selectable: true;
+    accessible-item-selected: root.selected;
+
+    // Active indicator: grows from the centre of the icon when selected.
+    indicator := Rectangle {
+        x: (parent.width - self.width) / 2;
+        y: 12px;
+        width: root.selected ? 64px : 32px;
+        height: 32px;
+        border-radius: 16px;
+        background: root.selected ? M3Theme.secondary-container :
+            root.is-pressed ? M3Theme.on-surface.with-alpha(0.12) :
+            root.is-hovered ? M3Theme.on-surface.with-alpha(0.08) : transparent;
+        animate width { duration: M3Motion.spatial-fast; easing: M3Motion.spring; }
+        animate background { duration: M3Motion.effects; easing: M3Motion.standard-ease; }
+        M3Icon {
+            x: (parent.width - self.width) / 2;
+            y: 4px;
+            width: 24px;
+            height: 24px;
+            icon: root.icon;
+            ink: root.selected ? M3Theme.on-secondary-container : M3Theme.on-surface-variant;
+        }
+        if root.badge > 0 : Rectangle {
+            x: parent.width / 2 + 2px;
+            y: -2px;
+            height: 16px;
+            width: max(16px, badge-text.preferred-width + 8px);
+            border-radius: 8px;
+            background: M3Theme.error;
+            badge-text := Text {
+                text: root.badge > 99 ? "99+" : root.badge;
+                color: M3Theme.on-error;
+                font-size: 11px;
+                font-weight: 500;
+                horizontal-alignment: center;
+                vertical-alignment: center;
+            }
+        }
+    }
+    Text {
+        y: 12px + 32px + 4px;
+        width: parent.width;
+        text: root.label;
+        color: root.ink;
+        font-size: M3Type.label-medium;
+        font-weight: root.selected ? 700 : 500;
+        horizontal-alignment: center;
+        overflow: elide;
+    }
+}
+
+// Docked Material 3 navigation bar with four top-level destinations.
+export component M3NavigationBar inherits Rectangle {
+    in-out property <int> selected: 0;
+    in property <int> activity-badge;
+    callback chosen(int);
+
+    height: 80px;
+    background: M3Theme.surface-container;
+    accessible-role: tab-list;
+    accessible-label: @tr("Sections");
+
+    HorizontalLayout {
+        for item[i] in [
+            { label: @tr("Controller"), icon: Icon.gamepad },
+            { label: @tr("Tuning"), icon: Icon.tune },
+            { label: @tr("Input"), icon: Icon.sticks },
+            { label: @tr("Activity"), icon: Icon.list },
+        ] : M3NavItem {
+            label: item.label;
+            icon: item.icon;
+            selected: i == root.selected;
+            badge: i == 3 && i != root.selected ? root.activity-badge : 0;
+            clicked => { root.selected = i; root.chosen(i); }
+        }
+    }
+}

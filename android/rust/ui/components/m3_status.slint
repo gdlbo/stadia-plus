@@ -1,28 +1,54 @@
-import { M3Theme, M3Shape, M3Label } from "../theme.slint";
+import { M3Theme, M3Shape, M3Type, M3Motion } from "../theme.slint";
 
+// Connection state: a dot and one line of text. Colour is never the only cue.
 export component M3Status inherits Rectangle {
     in property <string> label;
     in property <bool> connected;
-    in property <length> width-limit: 416px;
 
-    height: 28px;
-    width: min(content.preferred-width, root.width-limit, 416px);
+    height: 32px;
+    accessible-role: text;
+    accessible-label: root.label;
 
-    content := HorizontalLayout {
-        spacing: 8px;
+    HorizontalLayout {
+        spacing: 10px;
+        alignment: start;
         Rectangle {
-            y: (parent.height - self.height) / 2;
-            width: 6px;
-            height: 6px;
-            border-radius: M3Shape.radius-full;
-            background: root.connected ? M3Theme.success : M3Theme.error;
+            width: 10px;
+            Rectangle {
+                y: (parent.height - self.height) / 2;
+                width: 10px;
+                height: 10px;
+                border-radius: 5px;
+                background: root.connected ? M3Theme.success : transparent;
+                border-width: root.connected ? 0px : 2px;
+                border-color: M3Theme.outline;
+                animate background { duration: M3Motion.effects; }
+            }
         }
-        M3Label {
+        Text {
             text: root.label;
-            min-width: 0px;
-            font-weight: 400;
+            color: root.connected ? M3Theme.on-surface : M3Theme.on-surface-variant;
+            font-size: M3Type.label-large;
+            font-weight: 600;
             vertical-alignment: center;
             overflow: elide;
         }
+    }
+}
+
+// Indeterminate linear progress for a pending controller operation.
+export component M3LinearProgress inherits Rectangle {
+    in property <bool> active;
+    height: 4px;
+    background: root.active ? M3Theme.secondary-container : transparent;
+    clip: true;
+    accessible-role: progress-indicator;
+    accessible-label: @tr("Working…");
+    if root.active : Rectangle {
+        private property <float> t: mod(animation-tick() / 1400ms, 1.0);
+        x: -root.width * 0.4 + (root.width * 1.4) * self.t;
+        width: root.width * 0.4;
+        background: M3Theme.primary;
+        border-radius: 2px;
     }
 }

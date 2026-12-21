@@ -1,16 +1,27 @@
-import { M3Theme, M3Shape } from "../theme.slint";
+import { M3Theme, M3Shape, M3Motion } from "../theme.slint";
 import { M3Control } from "m3_control.slint";
 import { Icon, M3Icon } from "m3_icon.slint";
 
 export component M3IconButton inherits M3Control {
     in property <Icon> icon;
     in property <string> label;
+    in property <bool> tonal;
+    in property <length> size: 48px;
 
     accessible-label: root.label;
-    width: 36px;
-    height: 36px;
-    border-radius: M3Shape.radius-full;
-    hover-layer: M3Theme.surface-container;
-    ink: M3Theme.on-surface;
-    M3Icon { width: 18px; height: 18px; icon: root.icon; ink: root.ink; }
+    width: root.size;
+    height: root.size;
+    border-radius: root.is-pressed ? M3Shape.radius-md : root.size / 2;
+    animate border-radius { duration: M3Motion.spatial-fast; easing: M3Motion.spring; }
+    background: !root.enabled ? transparent : root.tonal ? M3Theme.secondary-container : transparent;
+    hover-layer: M3Theme.on-surface.with-alpha(0.08);
+    ink: !root.enabled ? M3Theme.disabled-label : root.tonal ? M3Theme.on-secondary-container : M3Theme.on-surface-variant;
+    M3Icon {
+        width: 24px;
+        height: 24px;
+        x: (parent.width - self.width) / 2;
+        y: (parent.height - self.height) / 2;
+        icon: root.icon;
+        ink: root.ink;
+    }
 }

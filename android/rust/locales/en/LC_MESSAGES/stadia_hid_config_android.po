@@ -1,0 +1,367 @@
+msgid ""
+msgstr ""
+"Content-Type: text/plain; charset=UTF-8\n"
+"Language: en\n"
+
+msgid " · USB power"
+msgstr " · USB power"
+
+msgid " · charging"
+msgstr " · charging"
+
+msgid "Activity"
+msgstr "Activity"
+
+msgid "Battery current {} mA"
+msgstr "Battery current {} mA"
+
+msgid "Battery level unavailable{}"
+msgstr "Battery level unavailable{}"
+
+msgid "Battery voltage {} mV"
+msgstr "Battery voltage {} mV"
+
+msgid "Battery {}%{}"
+msgstr "Battery {}%{}"
+
+msgid "Bluetooth"
+msgstr "Bluetooth"
+
+msgid "Button remapping"
+msgstr "Button remapping"
+
+msgid "Calibrate sticks"
+msgstr "Calibrate sticks"
+
+msgid "Cancel"
+msgstr "Cancel"
+
+msgid "Clear"
+msgstr "Clear"
+
+msgid "Connect firmware with tuning support to preview adjustments."
+msgstr "Connect firmware with tuning support to preview adjustments."
+
+msgid "Connect to read tuning for the selected profile."
+msgstr "Connect to read tuning for the selected profile."
+
+msgid "Connect to view controller health, battery, and firmware capabilities."
+msgstr "Connect to view controller health, battery, and firmware capabilities."
+
+msgid "Connect your controller"
+msgstr "Connect your controller"
+
+msgid "Connected idle (minutes)"
+msgstr "Connected idle (minutes)"
+
+msgid "Connecting…"
+msgstr "Connecting…"
+
+msgid "Controller"
+msgstr "Controller"
+
+msgid "Controller health"
+msgstr "Controller health"
+
+msgid "Controller mode"
+msgstr "Controller mode"
+
+msgid "Controller ready"
+msgstr "Controller ready"
+
+msgid "Deadzone"
+msgstr "Deadzone"
+
+msgid "Device maintenance"
+msgstr "Device maintenance"
+
+msgid "Diagnostics unavailable: {}"
+msgstr "Diagnostics unavailable: {}"
+
+msgid "Disconnected idle (minutes)"
+msgstr "Disconnected idle (minutes)"
+
+msgid "Edits apply to the selected profile. Save to flash to keep them after restart."
+msgstr "Edits apply to the selected profile. Save to flash to keep them after restart."
+
+msgid "FW {}.{} · NVM {} · profile {}/{}{}"
+msgstr "FW {}.{} · NVM {} · profile {}/{}{}"
+
+msgid "Factory reset"
+msgstr "Factory reset"
+
+msgid "Factory reset?"
+msgstr "Factory reset?"
+
+msgid "Fast"
+msgstr "Fast"
+
+msgid "Feedback and power"
+msgstr "Feedback and power"
+
+msgid "Firmware does not advertise telemetry"
+msgstr "Firmware does not advertise telemetry"
+
+msgid "Firmware does not support rumble tests"
+msgstr "Firmware does not support rumble tests"
+
+msgid "Firmware does not support tuning"
+msgstr "Firmware does not support tuning"
+
+msgid "Firmware {}.{} · capabilities 0x{}"
+msgstr "Firmware {}.{} · capabilities 0x{}"
+
+msgid "Gamepad input received"
+msgstr "Gamepad input received"
+
+msgid "Input"
+msgstr "Input"
+
+msgid "Input tester"
+msgstr "Input tester"
+
+msgid "Keep both sticks centered while calibration runs."
+msgstr "Keep both sticks centered while calibration runs."
+
+msgid "LED brightness"
+msgstr "LED brightness"
+
+msgid "Language"
+msgstr "Language"
+
+msgid "Left rumble"
+msgstr "Left rumble"
+
+msgid "Left stick"
+msgstr "Left stick"
+
+msgid "Linear"
+msgstr "Linear"
+
+msgid "Live tuning is not supported by this firmware"
+msgstr "Live tuning is not supported by this firmware"
+
+msgid "Maximum"
+msgstr "Maximum"
+
+msgid "Minimum"
+msgstr "Minimum"
+
+msgid "NVM diagnostics unavailable"
+msgstr "NVM diagnostics unavailable"
+
+msgid "NVM · load {} · save {} · BLE bonds {} · link keys {}"
+msgstr "NVM · load {} · save {} · BLE bonds {} · link keys {}"
+
+msgid "Next output"
+msgstr "Next output"
+
+msgid "Not connected"
+msgstr "Not connected"
+
+msgid "Nothing yet. Actions and results will appear here."
+msgstr "Nothing yet. Actions and results will appear here."
+
+msgid "OK"
+msgstr "OK"
+
+msgid "Output {}"
+msgstr "Output {}"
+
+msgid "Physical button"
+msgstr "Physical button"
+
+msgid "Precision"
+msgstr "Precision"
+
+msgid "Press a controller button or move a stick while this screen is open."
+msgstr "Press a controller button or move a stick while this screen is open."
+
+msgid "Pressed buttons"
+msgstr "Pressed buttons"
+
+msgid "Previous output"
+msgstr "Previous output"
+
+msgid "Raw"
+msgstr "Raw"
+
+msgid "Reboot"
+msgstr "Reboot"
+
+msgid "Reboot to update mode?"
+msgstr "Reboot to update mode?"
+
+msgid "Recent activity"
+msgstr "Recent activity"
+
+msgid "Refresh"
+msgstr "Refresh"
+
+msgid "Reset"
+msgstr "Reset"
+
+msgid "Response curve"
+msgstr "Response curve"
+
+msgid "Right rumble"
+msgstr "Right rumble"
+
+msgid "Right stick"
+msgstr "Right stick"
+
+msgid "Rumble strength"
+msgstr "Rumble strength"
+
+msgid "Save to flash"
+msgstr "Save to flash"
+
+msgid "Sections"
+msgstr "Sections"
+
+msgid "Sends output"
+msgstr "Sends output"
+
+msgid "Stadia Controller"
+msgstr "Stadia Controller"
+
+msgid "Stadia controller not found over BLE"
+msgstr "Stadia controller not found over BLE"
+
+msgid "Stick calibration is not supported by this firmware"
+msgstr "Stick calibration is not supported by this firmware"
+
+msgid "Stick centers L({},{}) R({},{}) · offsets from 2048 L({},{}) R({},{}) · calibration state {}"
+msgstr "Stick centers L({},{}) R({},{}) · offsets from 2048 L({},{}) R({},{}) · calibration state {}"
+
+msgid "Sticks"
+msgstr "Sticks"
+
+msgid "Sticks and triggers"
+msgstr "Sticks and triggers"
+
+msgid "Telemetry unavailable"
+msgstr "Telemetry unavailable"
+
+msgid "The controller disconnects and enters Serial Download Protocol mode."
+msgstr "The controller disconnects and enters Serial Download Protocol mode."
+
+msgid "This clears saved controller settings. This cannot be undone."
+msgstr "This clears saved controller settings. This cannot be undone."
+
+msgid "Toggle theme"
+msgstr "Toggle theme"
+
+msgid "Triggers"
+msgstr "Triggers"
+
+msgid "Tuned"
+msgstr "Tuned"
+
+msgid "Tuned applies the selected profile's deadzone, curve, and trigger range."
+msgstr "Tuned applies the selected profile's deadzone, curve, and trigger range."
+
+msgid "Tuning"
+msgstr "Tuning"
+
+msgid "Tuning unavailable · {}"
+msgstr "Tuning unavailable · {}"
+
+msgid "Tuning unavailable: {}"
+msgstr "Tuning unavailable: {}"
+
+msgid "USB"
+msgstr "USB"
+
+msgid "USB not connected"
+msgstr "USB not connected"
+
+msgid "Update mode"
+msgstr "Update mode"
+
+msgid "Use USB or Bluetooth to read and change its settings."
+msgstr "Use USB or Bluetooth to read and change its settings."
+
+msgid "bad USB reply"
+msgstr "bad USB reply"
+
+msgid "calibration status {}"
+msgstr "calibration status {}"
+
+msgid "connected ({})"
+msgstr "connected ({})"
+
+msgid "empty"
+msgstr "empty"
+
+msgid "error: {}"
+msgstr "error: {}"
+
+msgid "firmware INFO unavailable"
+msgstr "firmware INFO unavailable"
+
+msgid "invalid INFO (proto {}, profile {}/{})"
+msgstr "invalid INFO (proto {}, profile {}/{})"
+
+msgid "invalid profile tuning confirmation"
+msgstr "invalid profile tuning confirmation"
+
+msgid "invalid profile tuning response"
+msgstr "invalid profile tuning response"
+
+msgid "left rumble test sent"
+msgstr "left rumble test sent"
+
+msgid "mode -> {}"
+msgstr "mode -> {}"
+
+msgid "notification timeout"
+msgstr "notification timeout"
+
+msgid "ok"
+msgstr "ok"
+
+msgid "read failed"
+msgstr "read failed"
+
+msgid "reboot to SDP"
+msgstr "reboot to SDP"
+
+msgid "reset: OK"
+msgstr "reset: OK"
+
+msgid "right rumble test sent"
+msgstr "right rumble test sent"
+
+msgid "rumble status {}"
+msgstr "rumble status {}"
+
+msgid "save: OK"
+msgstr "save: OK"
+
+msgid "stick calibration completed; keep sticks centered during the operation"
+msgstr "stick calibration completed; keep sticks centered during the operation"
+
+msgid "timeout (controller busy / connected as gamepad?)"
+msgstr "timeout (controller busy / connected as gamepad?)"
+
+msgid "tuning read status {}"
+msgstr "tuning read status {}"
+
+msgid "tuning write status {}"
+msgstr "tuning write status {}"
+
+msgid "{} tuning · deadzone {}% · curve {}"
+msgstr "{} tuning · deadzone {}% · curve {}"
+
+msgid "{} · button {} → target {} · use Save to persist"
+msgstr "{} · button {} → target {} · use Save to persist"
+
+msgid "{} · deadzone {}% · curve {} · trigger range {}–{}"
+msgstr "{} · deadzone {}% · curve {} · trigger range {}–{}"
+
+msgid "{} · use Save to persist"
+msgstr "{} · use Save to persist"
+
+msgid "Working…"
+msgstr "Working…"

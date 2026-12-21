@@ -1,6 +1,9 @@
 import { M3Theme, M3Shape, M3Type, M3Motion } from "../theme.slint";
 import { M3Control } from "m3_control.slint";
+import { Icon, M3Icon } from "m3_icon.slint";
 
+// Radio row for a grouped list: neighbours share small radii, the selected row
+// morphs into a rounded pill.
 export component M3ModeItem inherits M3Control {
     in property <string> label;
     in property <string> description;
@@ -10,17 +13,18 @@ export component M3ModeItem inherits M3Control {
     private property <length> top-radius: root.selected || root.first ? M3Shape.radius-lg : M3Shape.radius-xs;
     private property <length> bottom-radius: root.selected || root.last ? M3Shape.radius-lg : M3Shape.radius-xs;
 
-    height: root.description == "" ? 42px : 58px;
+    height: root.description == "" ? 56px : 68px;
     border-top-left-radius: root.top-radius;
     border-top-right-radius: root.top-radius;
     border-bottom-left-radius: root.bottom-radius;
     border-bottom-right-radius: root.bottom-radius;
     animate border-top-left-radius, border-top-right-radius, border-bottom-left-radius, border-bottom-right-radius {
-        duration: M3Motion.standard;
-        easing: ease-out;
+        duration: M3Motion.spatial-fast;
+        easing: M3Motion.spring;
     }
-    background: root.selected ? M3Theme.secondary-container : M3Theme.surface-container-low;
-    hover-layer: root.selected ? root.ink.with-alpha(0.08) : M3Theme.surface-container;
+    background: !root.enabled ? M3Theme.surface-container-low :
+        root.selected ? M3Theme.secondary-container : M3Theme.surface-container-low;
+    hover-layer: root.ink.with-alpha(0.08);
     ink: !root.enabled ? M3Theme.disabled-label :
         root.selected ? M3Theme.on-secondary-container : M3Theme.on-surface;
     accessible-role: radio-button;
@@ -32,39 +36,34 @@ export component M3ModeItem inherits M3Control {
         padding-left: 16px;
         padding-right: 16px;
         spacing: 12px;
-        Rectangle {
-            width: 16px;
-            height: 16px;
-            y: (parent.height - self.height) / 2;
-            border-radius: M3Shape.radius-full;
-            border-width: 1px;
-            border-color: root.selected ? M3Theme.primary : M3Theme.outline-variant;
-            Rectangle {
-                width: 8px;
-                height: 8px;
-                border-radius: M3Shape.radius-full;
-                background: M3Theme.primary;
-                opacity: root.selected ? 1 : 0;
-                animate opacity { duration: M3Motion.standard; easing: ease-out; }
-            }
-        }
         VerticalLayout {
+            alignment: center;
             spacing: 1px;
             horizontal-stretch: 1;
             Text {
                 text: root.label;
                 color: root.ink;
-                font-size: M3Type.label-large;
-                font-weight: root.selected ? 600 : 400;
-                vertical-alignment: center;
+                font-size: M3Type.title-small;
+                font-weight: root.selected ? 700 : 500;
                 overflow: elide;
             }
-            Text {
+            if root.description != "" : Text {
                 text: root.description;
                 color: root.selected ? M3Theme.on-secondary-container : M3Theme.on-surface-variant;
                 font-size: M3Type.label-medium;
-                vertical-alignment: center;
                 overflow: elide;
+            }
+        }
+        Rectangle {
+            width: 24px;
+            M3Icon {
+                y: (parent.height - self.height) / 2;
+                width: 24px;
+                height: 24px;
+                icon: Icon.check;
+                ink: M3Theme.on-secondary-container;
+                opacity: root.selected ? 1 : 0;
+                animate opacity { duration: M3Motion.effects; }
             }
         }
     }

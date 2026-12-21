@@ -1,0 +1,67 @@
+import { M3Theme, M3Shape, M3Motion, M3Label, M3Code } from "../theme.slint";
+
+// Round stick visualiser. The dot follows the stick; the faint ring marks the
+// raw position when the tuned value differs.
+export component M3StickView inherits Rectangle {
+    in property <string> label;
+    in property <float> x-value;
+    in property <float> y-value;
+    in property <float> raw-x;
+    in property <float> raw-y;
+    in property <bool> show-raw;
+    in property <bool> pressed;
+    private property <length> travel: (self.width - 32px) / 2;
+
+    height: self.width + 26px;
+
+    VerticalLayout {
+        spacing: 8px;
+        Rectangle {
+            height: root.width;
+            border-radius: self.width / 2;
+            background: M3Theme.surface-container-high;
+            border-width: 2px;
+            border-color: pressed ? M3Theme.brand : M3Theme.outline-variant;
+            animate border-color { duration: M3Motion.effects; }
+
+            Rectangle {
+                width: parent.width * 0.5;
+                height: self.width;
+                x: (parent.width - self.width) / 2;
+                y: (parent.height - self.height) / 2;
+                border-radius: self.width / 2;
+                border-width: 1px;
+                border-color: M3Theme.outline-variant;
+            }
+            Rectangle {
+                x: (parent.width - 1px) / 2;
+                width: 1px;
+                background: M3Theme.outline-variant;
+            }
+            Rectangle {
+                y: (parent.height - 1px) / 2;
+                height: 1px;
+                background: M3Theme.outline-variant;
+            }
+            if root.show-raw : Rectangle {
+                width: 22px;
+                height: 22px;
+                border-radius: 11px;
+                border-width: 2px;
+                border-color: M3Theme.on-surface-variant.with-alpha(0.6);
+                x: (parent.width - self.width) / 2 + clamp(root.raw-x, -1, 1) * root.travel;
+                y: (parent.height - self.height) / 2 + clamp(root.raw-y, -1, 1) * root.travel;
+            }
+            Rectangle {
+                width: pressed ? 26px : 22px;
+                height: self.width;
+                border-radius: self.width / 2;
+                background: M3Theme.brand;
+                x: (parent.width - self.width) / 2 + clamp(root.x-value, -1, 1) * root.travel;
+                y: (parent.height - self.height) / 2 + clamp(root.y-value, -1, 1) * root.travel;
+                animate width { duration: M3Motion.spatial-fast; easing: M3Motion.spring; }
+            }
+        }
+        M3Label { text: root.label; horizontal-alignment: center; }
+    }
+}

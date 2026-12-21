@@ -7,40 +7,41 @@ export component M3AxisBar inherits Rectangle {
     in property <bool> live: true;
     private property <float> reading: root.live ? clamp(root.value, root.bipolar ? -1 : 0, 1) : 0;
 
-    height: 20px;
+    height: 24px;
     HorizontalLayout {
-        spacing: 8px;
+        spacing: 10px;
         M3Label {
-            width: 21px;
+            width: 24px;
             text: root.label;
-            color: M3Theme.on-surface-variant;
+            font-size: 12px;
+            font-weight: 700;
             vertical-alignment: center;
         }
         Rectangle {
             horizontal-stretch: 1;
-            height: 8px;
+            height: 12px;
             y: (parent.height - self.height) / 2;
-            border-radius: M3Shape.radius-xs;
+            border-radius: 6px;
             background: M3Theme.surface-container-high;
-            animate background { duration: M3Motion.standard; easing: ease-out; }
+            clip: true;
 
-            Rectangle {
-                x: root.bipolar ? parent.width / 2 - 0.5px : 0px;
-                width: 1px;
-                height: 8px;
-                background: M3Theme.on-surface-variant;
-                visible: root.bipolar;
-            }
             Rectangle {
                 x: root.bipolar ? (0.5 + min(root.reading, 0) / 2) * parent.width : 0px;
                 width: abs(root.reading) * parent.width / (root.bipolar ? 2 : 1);
-                height: 8px;
-                border-radius: M3Shape.radius-xs;
-                background: M3Theme.primary;
+                height: parent.height;
+                border-radius: 6px;
+                background: M3Theme.brand;
+            }
+            Rectangle {
+                x: root.bipolar ? parent.width / 2 - 1px : 0px;
+                width: 2px;
+                height: parent.height;
+                background: M3Theme.on-surface-variant.with-alpha(0.7);
+                visible: root.bipolar;
             }
         }
         M3Code {
-            width: 36px;
+            width: 40px;
             text: root.live ? round(root.reading * 100) + "%" : "—";
             horizontal-alignment: right;
             vertical-alignment: center;

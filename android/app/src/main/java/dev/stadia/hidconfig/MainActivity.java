@@ -6,8 +6,10 @@ import android.bluetooth.BluetoothAdapter;
 import android.bluetooth.BluetoothDevice;
 import android.bluetooth.BluetoothManager;
 import android.content.Context;
+import android.content.Intent;
 import android.content.pm.PackageManager;
 import android.os.Build;
+import android.os.LocaleList;
 import android.os.Bundle;
 import android.util.Log;
 import android.view.InputDevice;
@@ -20,6 +22,7 @@ import android.view.MotionEvent;
  */
 public class MainActivity extends NativeActivity {
     private static final int REQ_BLE = 1;
+    private static final int REQ_ENABLE_BT = 2;
 
     static {
         System.loadLibrary("stadia_hid_config_android");
@@ -28,6 +31,7 @@ public class MainActivity extends NativeActivity {
     /** Implemented in the Rust cdylib; must run on the Java thread. */
     private static native void initBle();
     private static native void setBleAddress(String address);
+    private static native void setSystemLanguage(String language);
     private static native void updateGamepad(float lx, float ly, float rx, float ry,
             float lt, float rt, long buttons, boolean connected);
 
@@ -119,6 +123,34 @@ public class MainActivity extends NativeActivity {
         }
     }
 
+    /**
+     * Language the user prefers for this app. On Android 13+ this reflects the
+     * per-app language chosen in system settings (see locales_config.xml);
+     * earlier versions use the first system locale.
+     */
+    private String preferredLanguage() {
+        LocaleList locales = getResources().getConfiguration().getLocales();
+        return locales.isEmpty() ? "en" : locales.get(0).getLanguage();
+    }
+
+    /** Ask the user to turn Bluetooth on instead of failing silently later. */
+    private void ensureBluetoothEnabled() {
+        if (Build.VERSION.SDK_INT >= 31
+                && checkSelfPermission(Manifest.permission.BLUETOOTH_CONNECT)
+                        != PackageManager.PERMISSION_GRANTED) {
+            return;
+        }
+        try {
+            BluetoothManager bm = (BluetoothManager) getSystemService(Context.BLUETOOTH_SERVICE);
+            BluetoothAdapter adapter = bm != null ? bm.getAdapter() : null;
+            if (adapter != null && !adapter.isEnabled()) {
+                startActivityForResult(new Intent(BluetoothAdapter.ACTION_REQUEST_ENABLE), REQ_ENABLE_BT);
+            }
+        } catch (SecurityException e) {
+            Log.w("StadiaHidConfig", "cannot request Bluetooth enable", e);
+        }
+    }
+
     @Override
     protected void onResume() {
         super.onResume();
@@ -129,11 +161,17 @@ public class MainActivity extends NativeActivity {
     public void onRequestPermissionsResult(int requestCode, String[] permissions, int[] grantResults) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults);
         updateBleAddress();
+        ensureBluetoothEnabled();
     }
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+        try {
+            setSystemLanguage(preferredLanguage());
+        } catch (Throwable t) {
+            Log.w("StadiaHidConfig", "language hint unavailable", t);
+        }
         try {
             initBle();
         } catch (Throwable t) {
@@ -150,6 +188,8 @@ public class MainActivity extends NativeActivity {
                         Manifest.permission.BLUETOOTH_SCAN,
                         Manifest.permission.BLUETOOTH_CONNECT
                 }, REQ_BLE);
+            } else {
+                ensureBluetoothEnabled();
             }
         } else if (checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION)
                 != PackageManager.PERMISSION_GRANTED) {
@@ -157,6 +197,8 @@ public class MainActivity extends NativeActivity {
             requestPermissions(new String[] {
                     Manifest.permission.ACCESS_FINE_LOCATION
             }, REQ_BLE);
+        } else {
+            ensureBluetoothEnabled();
         }
     }
 }

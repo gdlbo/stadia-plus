@@ -1,0 +1,366 @@
+msgid ""
+msgstr ""
+"Content-Type: text/plain; charset=UTF-8\n"
+
+msgid " · USB power"
+msgstr ""
+
+msgid " · charging"
+msgstr ""
+
+msgid "Activity"
+msgstr ""
+
+msgid "Battery current {} mA"
+msgstr ""
+
+msgid "Battery level unavailable{}"
+msgstr ""
+
+msgid "Battery voltage {} mV"
+msgstr ""
+
+msgid "Battery {}%{}"
+msgstr ""
+
+msgid "Bluetooth"
+msgstr ""
+
+msgid "Button remapping"
+msgstr ""
+
+msgid "Calibrate sticks"
+msgstr ""
+
+msgid "Cancel"
+msgstr ""
+
+msgid "Clear"
+msgstr ""
+
+msgid "Connect firmware with tuning support to preview adjustments."
+msgstr ""
+
+msgid "Connect to read tuning for the selected profile."
+msgstr ""
+
+msgid "Connect to view controller health, battery, and firmware capabilities."
+msgstr ""
+
+msgid "Connect your controller"
+msgstr ""
+
+msgid "Connected idle (minutes)"
+msgstr ""
+
+msgid "Connecting…"
+msgstr ""
+
+msgid "Controller"
+msgstr ""
+
+msgid "Controller health"
+msgstr ""
+
+msgid "Controller mode"
+msgstr ""
+
+msgid "Controller ready"
+msgstr ""
+
+msgid "Deadzone"
+msgstr ""
+
+msgid "Device maintenance"
+msgstr ""
+
+msgid "Diagnostics unavailable: {}"
+msgstr ""
+
+msgid "Disconnected idle (minutes)"
+msgstr ""
+
+msgid "Edits apply to the selected profile. Save to flash to keep them after restart."
+msgstr ""
+
+msgid "FW {}.{} · NVM {} · profile {}/{}{}"
+msgstr ""
+
+msgid "Factory reset"
+msgstr ""
+
+msgid "Factory reset?"
+msgstr ""
+
+msgid "Fast"
+msgstr ""
+
+msgid "Feedback and power"
+msgstr ""
+
+msgid "Firmware does not advertise telemetry"
+msgstr ""
+
+msgid "Firmware does not support rumble tests"
+msgstr ""
+
+msgid "Firmware does not support tuning"
+msgstr ""
+
+msgid "Firmware {}.{} · capabilities 0x{}"
+msgstr ""
+
+msgid "Gamepad input received"
+msgstr ""
+
+msgid "Input"
+msgstr ""
+
+msgid "Input tester"
+msgstr ""
+
+msgid "Keep both sticks centered while calibration runs."
+msgstr ""
+
+msgid "LED brightness"
+msgstr ""
+
+msgid "Language"
+msgstr ""
+
+msgid "Left rumble"
+msgstr ""
+
+msgid "Left stick"
+msgstr ""
+
+msgid "Linear"
+msgstr ""
+
+msgid "Live tuning is not supported by this firmware"
+msgstr ""
+
+msgid "Maximum"
+msgstr ""
+
+msgid "Minimum"
+msgstr ""
+
+msgid "NVM diagnostics unavailable"
+msgstr ""
+
+msgid "NVM · load {} · save {} · BLE bonds {} · link keys {}"
+msgstr ""
+
+msgid "Next output"
+msgstr ""
+
+msgid "Not connected"
+msgstr ""
+
+msgid "Nothing yet. Actions and results will appear here."
+msgstr ""
+
+msgid "OK"
+msgstr ""
+
+msgid "Output {}"
+msgstr ""
+
+msgid "Physical button"
+msgstr ""
+
+msgid "Precision"
+msgstr ""
+
+msgid "Press a controller button or move a stick while this screen is open."
+msgstr ""
+
+msgid "Pressed buttons"
+msgstr ""
+
+msgid "Previous output"
+msgstr ""
+
+msgid "Raw"
+msgstr ""
+
+msgid "Reboot"
+msgstr ""
+
+msgid "Reboot to update mode?"
+msgstr ""
+
+msgid "Recent activity"
+msgstr ""
+
+msgid "Refresh"
+msgstr ""
+
+msgid "Reset"
+msgstr ""
+
+msgid "Response curve"
+msgstr ""
+
+msgid "Right rumble"
+msgstr ""
+
+msgid "Right stick"
+msgstr ""
+
+msgid "Rumble strength"
+msgstr ""
+
+msgid "Save to flash"
+msgstr ""
+
+msgid "Sections"
+msgstr ""
+
+msgid "Sends output"
+msgstr ""
+
+msgid "Stadia Controller"
+msgstr ""
+
+msgid "Stadia controller not found over BLE"
+msgstr ""
+
+msgid "Stick calibration is not supported by this firmware"
+msgstr ""
+
+msgid "Stick centers L({},{}) R({},{}) · offsets from 2048 L({},{}) R({},{}) · calibration state {}"
+msgstr ""
+
+msgid "Sticks"
+msgstr ""
+
+msgid "Sticks and triggers"
+msgstr ""
+
+msgid "Telemetry unavailable"
+msgstr ""
+
+msgid "The controller disconnects and enters Serial Download Protocol mode."
+msgstr ""
+
+msgid "This clears saved controller settings. This cannot be undone."
+msgstr ""
+
+msgid "Toggle theme"
+msgstr ""
+
+msgid "Triggers"
+msgstr ""
+
+msgid "Tuned"
+msgstr ""
+
+msgid "Tuned applies the selected profile's deadzone, curve, and trigger range."
+msgstr ""
+
+msgid "Tuning"
+msgstr ""
+
+msgid "Tuning unavailable · {}"
+msgstr ""
+
+msgid "Tuning unavailable: {}"
+msgstr ""
+
+msgid "USB"
+msgstr ""
+
+msgid "USB not connected"
+msgstr ""
+
+msgid "Update mode"
+msgstr ""
+
+msgid "Use USB or Bluetooth to read and change its settings."
+msgstr ""
+
+msgid "bad USB reply"
+msgstr ""
+
+msgid "calibration status {}"
+msgstr ""
+
+msgid "connected ({})"
+msgstr ""
+
+msgid "empty"
+msgstr ""
+
+msgid "error: {}"
+msgstr ""
+
+msgid "firmware INFO unavailable"
+msgstr ""
+
+msgid "invalid INFO (proto {}, profile {}/{})"
+msgstr ""
+
+msgid "invalid profile tuning confirmation"
+msgstr ""
+
+msgid "invalid profile tuning response"
+msgstr ""
+
+msgid "left rumble test sent"
+msgstr ""
+
+msgid "mode -> {}"
+msgstr ""
+
+msgid "notification timeout"
+msgstr ""
+
+msgid "ok"
+msgstr ""
+
+msgid "read failed"
+msgstr ""
+
+msgid "reboot to SDP"
+msgstr ""
+
+msgid "reset: OK"
+msgstr ""
+
+msgid "right rumble test sent"
+msgstr ""
+
+msgid "rumble status {}"
+msgstr ""
+
+msgid "save: OK"
+msgstr ""
+
+msgid "stick calibration completed; keep sticks centered during the operation"
+msgstr ""
+
+msgid "timeout (controller busy / connected as gamepad?)"
+msgstr ""
+
+msgid "tuning read status {}"
+msgstr ""
+
+msgid "tuning write status {}"
+msgstr ""
+
+msgid "{} tuning · deadzone {}% · curve {}"
+msgstr ""
+
+msgid "{} · button {} → target {} · use Save to persist"
+msgstr ""
+
+msgid "{} · deadzone {}% · curve {} · trigger range {}–{}"
+msgstr ""
+
+msgid "{} · use Save to persist"
+msgstr ""
+
+msgid "Working…"
+msgstr ""

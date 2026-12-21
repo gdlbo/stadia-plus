@@ -1,4 +1,4 @@
-import { M3Theme, M3Shape, M3Motion, M3Body } from "../theme.slint";
+import { M3Theme, M3Shape, M3Motion, M3Type } from "../theme.slint";
 import { M3Button, ButtonVariant } from "m3_button.slint";
 
 export component M3Snackbar inherits Rectangle {
@@ -15,13 +15,12 @@ export component M3Snackbar inherits Rectangle {
         expiry.running = true;
     }
 
-    preferred-width: content.preferred-width;
-    height: max(52px, content.preferred-height);
+    height: max(48px, content.preferred-height);
     visible: root.opacity > 0;
     opacity: root.showing ? 1 : 0;
-    border-radius: M3Shape.radius-md;
-    background: M3Theme.surface-container-high;
-    animate opacity, background { duration: M3Motion.standard; easing: ease-out; }
+    border-radius: M3Shape.radius-xs;
+    background: M3Theme.inverse-surface;
+    animate opacity { duration: M3Motion.effects; easing: M3Motion.standard-ease; }
 
     expiry := Timer {
         interval: 4s;
@@ -37,19 +36,22 @@ export component M3Snackbar inherits Rectangle {
         padding-right: 8px;
         padding-top: 6px;
         padding-bottom: 6px;
-        spacing: 12px;
-        M3Body {
+        spacing: 8px;
+        Text {
             text: root.message;
-            color: M3Theme.on-surface;
+            color: M3Theme.inverse-on-surface;
+            font-size: M3Type.body-medium;
             vertical-alignment: center;
+            horizontal-stretch: 1;
             min-width: 0px;
             wrap: word-wrap;
         }
         M3Button {
-            height: self.control-height;
+            control-height: 40px;
             y: (parent.height - self.height) / 2;
-            label: "Dismiss";
+            label: @tr("OK");
             variant: ButtonVariant.text;
+            ink: M3Theme.inverse-primary;
             enabled: root.showing;
             clicked => {
                 expiry.running = false;

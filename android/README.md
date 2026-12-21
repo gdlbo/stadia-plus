@@ -1,6 +1,8 @@
 # Android app
 
-Native Android app built with Slint and Rust. The mobile UI carries the shared Material 3 Expressive theme and Stadia controller illustration components. Its compact layout uses scrollable sections, a 48 dp touch target for primary controls, and separate Controller, Input, and Activity views.
+Native Android app built with Slint and Rust. The mobile UI follows Material 3 Expressive: solid tonal surfaces, a docked navigation bar, expressive shape morphing and spring motion only on buttons, selection and the connection state, and calm standard layouts elsewhere. It uses scrollable sections, 48 dp touch targets, and separate Controller, Tuning, Input, and Activity destinations.
+
+The interface is localized in English and Russian. The language follows the Android per-app or system locale and can be switched from the app bar. UI strings use Slint `@tr` with bundled catalogs in `rust/locales/`; Rust-side messages go through `src/i18n.rs`.
 
 ## Features
 
@@ -11,7 +13,7 @@ Native Android app built with Slint and Rust. The mobile UI carries the shared M
 - Adjust LED brightness, stick deadzone and response curve, trigger range, rumble strength, and idle timers.
 - Edit all 17 physical button mappings for the selected profile and save settings to flash.
 - Preview live Android gamepad input on the controller illustration and compare raw input with tuned stick and trigger values.
-- Factory reset and enter NXP Serial Download Protocol mode with an inline confirmation step.
+- Factory reset and enter NXP Serial Download Protocol mode, each behind a confirmation dialog.
 
 Controller input testing uses Android gamepad motion and key events while the app is active. USB and BLE configuration use the controller's vendor settings protocol.
 
@@ -22,9 +24,11 @@ android/
 ├── app/                 Android application and Java USB/gamepad event bridge
 └── rust/
     ├── src/lib.rs       Rust BLE, protocol, and UI event handling
+    ├── src/i18n.rs      Runtime translations for Rust-side messages
+    ├── locales/         English and Russian gettext catalogs
     ├── ui/app.slint     Mobile application views
-    ├── ui/theme.slint   Shared Material 3 Expressive tokens
-    └── ui/components/   Shared controls and controller artwork
+    ├── ui/theme.slint   Material 3 Expressive tokens
+    └── ui/components/   Navigation bar, buttons, sliders, dialogs, controller artwork
 ```
 
 ## Requirements
