@@ -850,6 +850,129 @@ fn usb_action(op: u8, msg: &'static str) -> Result<BleOutcome, String> {
     Ok(BleOutcome::Log(t(msg)))
 }
 
+/// FIELD_RETURN unlock checks (detection only; this app burns no fuses).
+/// The Kotlin side enumerates USB devices; the verdict logic is the shared
+/// `stadia_core::fuse_checks`, same as desktop.
+static FUSE_ACKNOWLEDGED: AtomicBool = AtomicBool::new(false);
+static FUSE_SERIAL: Mutex<Option<String>> = Mutex::new(None);
+static FUSE_STATE: Mutex<stadia_core::fuse_checks::UnlockState> =
+    Mutex::new(stadia_core::fuse_checks::UnlockState::Unknown);
+
+fn fuse_probe() -> Option<stadia_core::fuse_checks::ObservedDevice> {
+    let raw = java_status(&USB_HID_CLASS, "fuseProbe").ok()??;
+    let mut parts = raw.split('\t');
+    let vendor_id: u16 = parts.next()?.trim().parse().ok()?;
+    let product_id: u16 = parts.next()?.trim().parse().ok()?;
+    let product = parts.next().unwrap_or_default().trim().to_string();
+    let serial = parts.next().unwrap_or_default().trim().to_string();
+    Some(stadia_core::fuse_checks::ObservedDevice {
+        vendor_id,
+        product_id,
+        product_string: (!product.is_empty()).then_some(product),
+        serial_number: (!serial.is_empty()).then_some(serial),
+    })
+}
+
+/// Localized checklist + verdict key for the Bootloader status card.
+/// Also the post-check: a locked -> FR Blank transition is announced once
+/// as confirmed, which is how the result of an external unlock is verified.
+fn fuse_checks_text() -> (String, &'static str) {
+    use stadia_core::fuse_checks::{
+        classify_serial, post_check, preflight, CheckId, CheckStatus, PostCheck,
+        PreflightInput, PreflightVerdict, SerialVerdict, UnlockState,
+    };
+    let device = fuse_probe();
+    if let Some(serial) = device.as_ref().and_then(|d| d.serial_number.clone()) {
+        let mut known = FUSE_SERIAL.lock().unwrap();
+        if known.as_deref() != Some(serial.as_str()) {
+            *known = Some(serial);
+            FUSE_ACKNOWLEDGED.store(false, Ordering::SeqCst);
+        }
+    }
+    let serial = FUSE_SERIAL.lock().unwrap().clone();
+    let report = preflight(&PreflightInput {
+        device: device.clone(),
+        serial_number: serial.clone(),
+        // SDP exposes no telemetry; the card tells the user to charge first.
+        battery_percent: None,
+        charging: None,
+        irreversibility_acknowledged: FUSE_ACKNOWLEDGED.load(Ordering::SeqCst),
+    });
+    let mut lines = Vec::new();
+    {
+        let mut previous = FUSE_STATE.lock().unwrap();
+        if *previous == UnlockState::Locked
+            && post_check(serial.as_deref(), device.as_ref()) == PostCheck::ConfirmedUnlocked
+        {
+            lines.push(t(
+                "Unlock confirmed: the controller now reports FR Blank in update mode. No further unlock is needed",
+            ));
+        }
+        *previous = report.state;
+    }
+    lines.push(match report.verdict {
+        PreflightVerdict::Ready => {
+            t("Ready for an external unlock tool: every check passes. This app does not burn fuses")
+        }
+        PreflightVerdict::AlreadyUnlocked => {
+            t("Already unlocked (FR Blank): no unlock needed, do not burn again")
+        }
+        PreflightVerdict::Blocked => {
+            t("Not ready to unlock: fix the failed checks below first")
+        }
+        PreflightVerdict::NotInSdpMode => {
+            t("Unlock state unknown: enter SDP update mode to check it")
+        }
+    });
+    for check in &report.checks {
+        if check.status == CheckStatus::NotApplicable {
+            continue;
+        }
+        let mark = match check.status {
+            CheckStatus::Pass => "✓",
+            CheckStatus::Warn => "!",
+            _ => "✗",
+        };
+        let text = match check.id {
+            CheckId::InSdpMode => match &device {
+                Some(d) => tf(
+                    "Update mode (SDP): {}",
+                    &[&format!("{:04X}:{:04X}", d.vendor_id, d.product_id)],
+                ),
+                None => t("No controller in update mode on USB"),
+            },
+            CheckId::LockState => match report.state {
+                UnlockState::Locked => t("Locked (SP/SE Blank): secure boot is on"),
+                UnlockState::Unlocked => t("Unlocked (FR Blank): FIELD_RETURN is already burned"),
+                UnlockState::Unknown => {
+                    t("Lock state unknown: the product string matches neither SP/SE Blank nor FR Blank")
+                }
+            },
+            CheckId::Serial => match classify_serial(serial.as_deref()) {
+                SerialVerdict::Allowed => t("Serial is not a 91–94 engineering sample"),
+                SerialVerdict::Forbidden => {
+                    t("Serial starts with 91–94: engineering sample, never unlock this controller")
+                }
+                SerialVerdict::Unknown => {
+                    t("Serial could not be read: check the label — 91–94 engineering samples must never be unlocked")
+                }
+            },
+            CheckId::Battery => {
+                t("Battery level unknown in update mode: charge the controller before unlocking")
+            }
+            CheckId::IrreversibilityAcknowledged => {
+                if FUSE_ACKNOWLEDGED.load(Ordering::SeqCst) {
+                    t("Irreversibility confirmed")
+                } else {
+                    t("Confirm below that the unlock is one-time and irreversible")
+                }
+            }
+        };
+        lines.push(format!("{mark} {text}"));
+    }
+    (lines.join("\n"), report.verdict.key())
+}
+
 fn usb_is_open() -> bool {
     USB_OPEN.load(std::sync::atomic::Ordering::SeqCst)
 }
@@ -1061,6 +1184,27 @@ fn android_main(app: slint::android::AndroidApp) {
         }
     });
     ui.on_open_github(|| open_url("https://github.com/gdlbo/stadia-plus"));
+    ui.on_unlock_guide_clicked(|| {
+        open_url("https://github.com/gdlbo/stadia-plus/blob/main/docs/install-firmware.md")
+    });
+    ui.on_unlock_acknowledged_changed(|acknowledged| {
+        FUSE_ACKNOWLEDGED.store(acknowledged, Ordering::SeqCst);
+    });
+    ui.on_unlock_check_clicked({
+        let weak = ui.as_weak();
+        move || {
+            let weak = weak.clone();
+            std::thread::spawn(move || {
+                let (text, verdict) = fuse_checks_text();
+                let _ = slint::invoke_from_event_loop(move || {
+                    let Some(ui) = weak.upgrade() else { return };
+                    ui.set_unlock_text(text.into());
+                    ui.set_unlock_verdict(verdict.into());
+                    ui.set_unlock_acknowledged(FUSE_ACKNOWLEDGED.load(Ordering::SeqCst));
+                });
+            });
+        }
+    });
     ui.on_language_chosen({
         let weak = ui.as_weak();
         move |index: i32| {

@@ -319,4 +319,43 @@ object UsbHid {
         }
         throw IllegalStateException("no reply for op 0x${reqOp.toString(16)}")
     }
+
+    /**
+     * FIELD_RETURN lock-state probe (checks only; never burns a fuse).
+     * Scans attached USB devices for the controller in SDP/update mode
+     * (1FC9:0135 — the only mode reporting locked/unlocked, via the product
+     * string), flashloader, bootloader or stock mode, without opening or
+     * claiming anything. Returns tab-separated
+     * `vendorId\tproductId\tproductName\tserialNumber`, or "" when no such
+     * device is attached. Product/serial strings may be empty when Android
+     * withholds them without USB permission — callers treat that as unknown.
+     */
+    @JvmStatic
+    @Synchronized
+    fun fuseProbe(): String {
+        val manager = usb ?: return ""
+        if (!hasUsbHost) return ""
+        val devices = try {
+            manager.deviceList.values.toList()
+        } catch (_: RuntimeException) {
+            return ""
+        }
+        fun rank(d: UsbDevice): Int = when (FuseChecks.deviceKind(d.vendorId, d.productId)) {
+            FuseChecks.DeviceKind.SDP -> 0
+            FuseChecks.DeviceKind.FLASHLOADER -> 1
+            FuseChecks.DeviceKind.BOOTLOADER -> 2
+            FuseChecks.DeviceKind.STOCK -> 3
+            FuseChecks.DeviceKind.OTHER -> 4
+        }
+        val target = devices.filter { rank(it) < 4 }.minByOrNull { rank(it) } ?: return ""
+        fun clean(value: String?): String =
+            value?.replace('\t', ' ')?.replace('\n', ' ')?.trim().orEmpty()
+        val product = try { clean(target.productName) } catch (_: RuntimeException) { "" }
+        val serial = try {
+            if (manager.hasPermission(target)) clean(target.serialNumber) else ""
+        } catch (_: RuntimeException) {
+            ""
+        }
+        return "${target.vendorId}\t${target.productId}\t$product\t$serial"
+    }
 }

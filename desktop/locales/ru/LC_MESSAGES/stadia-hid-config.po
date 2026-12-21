@@ -1616,3 +1616,42 @@ msgstr "Обнаружен режим обновления (SDP 1FC9:0135)"
 
 msgid "Update mode: lock state unknown, official image · no unlock needed"
 msgstr "Режим обновления: состояние блокировки неизвестно, официальный образ · разблокировка не нужна"
+
+msgid "1. Checks are not passed yet: fix the failed checks above first. Do not run an external unlock tool until every check passes"
+msgstr "1. Проверки ещё не пройдены: сначала исправьте непройденные проверки выше. Не запускайте внешний инструмент разблокировки, пока все проверки не пройдут"
+
+msgid "1. Checks passed above. Keep this controller in update mode (SDP) and do not swap it for another one"
+msgstr "1. Проверки выше пройдены. Держите этот контроллер в режиме обновления (SDP) и не меняйте его на другой"
+
+msgid "2. Open an external unlock tool for your system (the guide below lists them) and follow its instructions. This app does not burn the fuse itself"
+msgstr "2. Откройте внешний инструмент разблокировки для вашей системы (они перечислены в гайде ниже) и следуйте его инструкциям. Это приложение само предохранитель не прожигает"
+
+msgid "3. After the tool finishes, come back here, reconnect the same controller in update mode (SDP), then press Check the result"
+msgstr "3. Когда инструмент закончит, вернитесь сюда, снова подключите тот же контроллер в режиме обновления (SDP) и нажмите «Проверить результат»"
+
+msgid "Check the result"
+msgstr "Проверить результат"
+
+msgid "Copy guide link"
+msgstr "Скопировать ссылку на гайд"
+
+msgid "Different controller: the serial number does not match the controller checked before the unlock, so this result says nothing about it. Reconnect the original controller in update mode and check again"
+msgstr "Другой контроллер: серийный номер не совпадает с контроллером, проверенным перед разблокировкой, поэтому этот результат ничего о нём не говорит. Подключите исходный контроллер в режиме обновления и проверьте снова"
+
+msgid "Guide link copied"
+msgstr "Ссылка на гайд скопирована"
+
+msgid "Not reconnected in update mode: no controller was found in SDP. Reconnect the same controller in update mode (SDP), then check again"
+msgstr "Не подключён в режиме обновления: контроллер в SDP не найден. Снова подключите тот же контроллер в режиме обновления (SDP) и проверьте ещё раз"
+
+msgid "Result unknown: the controller is in update mode, but its name matches neither SP/SE Blank nor FR Blank. Power it off fully, re-enter update mode, and check again"
+msgstr "Результат неизвестен: контроллер в режиме обновления, но его имя не совпадает ни с SP/SE Blank, ни с FR Blank. Полностью выключите его, снова войдите в режим обновления и проверьте ещё раз"
+
+msgid "Still locked: the controller reports SP/SE Blank in update mode, so the unlock did not take. You can run the external tool again; checking damaged nothing"
+msgstr "Всё ещё заблокирован: контроллер сообщает SP/SE Blank в режиме обновления, значит разблокировка не сработала. Можно запустить внешний инструмент ещё раз; проверка ничего не повредила"
+
+msgid "Unlock guide: check → external tool → check the result"
+msgstr "Гайд по разблокировке: проверка → внешний инструмент → проверка результата"
+
+msgid "Unlock result"
+msgstr "Результат разблокировки"

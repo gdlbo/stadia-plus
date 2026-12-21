@@ -241,6 +241,10 @@ export component AppWindow inherits LogHost {
     in-out property <bool> report-open: false;
     in-out property <bool> unsaved: false;
     in-out property <bool> reset-defaults-armed: false;
+    // FIELD_RETURN unlock checks (detection only; this app burns no fuses).
+    in-out property <string> unlock-text: "";
+    in-out property <string> unlock-verdict: "not_in_sdp";
+    in-out property <bool> unlock-acknowledged: false;
 
     callback connect-clicked();
     callback ble-connect-clicked();
@@ -254,6 +258,9 @@ export component AppWindow inherits LogHost {
     callback tuning-changed(int, int);
     callback tuning-reset();
     callback open-github();
+    callback unlock-check-clicked();
+    callback unlock-guide-clicked();
+    callback unlock-acknowledged-changed(bool);
     callback tuning-revert();
     callback remap-changed(int, int);
     callback language-chosen(int);
@@ -492,6 +499,64 @@ export component AppWindow inherits LogHost {
                         vertical-alignment: center;
                         horizontal-stretch: 1;
                         wrap: word-wrap;
+                    }
+                }
+            }
+
+            // Bootloader (FIELD_RETURN) status: visible even when not
+            // connected, because an SDP controller cannot connect normally.
+            M3Section {
+                heading: @tr("Bootloader status");
+
+                VerticalLayout {
+                    spacing: 8px;
+
+                    M3Body {
+                        text: root.unlock-text != "" ? root.unlock-text : @tr("Lock state unknown: connect the controller by USB in update mode (SDP) and check. FR Blank means unlocked, SP/SE Blank means locked");
+                        wrap: word-wrap;
+                        color: root.unlock-verdict == "blocked" ? M3Theme.error : M3Theme.on-surface-variant;
+                    }
+
+                    M3Body {
+                        text: @tr("This app only checks the state and never burns fuses. Unlocking is one-time and irreversible and is done with an external tool — follow the guide, then come back and check the result here");
+                        wrap: word-wrap;
+                    }
+
+                    HorizontalLayout {
+                        spacing: 8px;
+
+                        M3Button {
+                            control-height: 40px;
+                            horizontal-stretch: 1;
+                            fill: true;
+                            label: @tr("Check status");
+                            icon: Icon.refresh;
+                            variant: ButtonVariant.tonal;
+                            enabled: !root.ble-busy;
+                            clicked => { root.unlock-check-clicked(); }
+                        }
+
+                        M3Button {
+                            control-height: 40px;
+                            horizontal-stretch: 1;
+                            fill: true;
+                            label: @tr("Unlock guide");
+                            icon: Icon.info;
+                            variant: ButtonVariant.outlined;
+                            clicked => { root.unlock-guide-clicked(); }
+                        }
+                    }
+
+                    if root.unlock-verdict == "blocked" || root.unlock-verdict == "ready": M3ListItem {
+                        first: true;
+                        last: true;
+                        icon: Icon.warning;
+                        label: @tr("I understand: the unlock is one-time and irreversible");
+                        supporting: root.unlock-acknowledged ? @tr("Confirmed") : @tr("Tap to confirm before using an external unlock tool");
+                        clicked => {
+                            root.unlock-acknowledged = !root.unlock-acknowledged;
+                            root.unlock-acknowledged-changed(root.unlock-acknowledged);
+                        }
                     }
                 }
             }

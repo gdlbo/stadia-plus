@@ -63,6 +63,9 @@ export component AppWindow inherits Window {
     in property <string> unlock-verdict: "not_in_sdp";
     in-out property <bool> unlock-acknowledged: false;
     callback unlock-acknowledged-changed(bool);
+    in property <string> unlock-post-check: "";
+    in property <string> unlock-post-verdict: "";
+    callback unlock-check-result();
     callback check-file();
     callback flash-now();
     in property <string> tools-firmware-summary: "";
@@ -480,6 +483,10 @@ export component AppWindow inherits Window {
                                 root.unlock-acknowledged = acknowledged;
                                 root.unlock-acknowledged-changed(acknowledged);
                             }
+                            unlock-post-check: root.unlock-post-check;
+                            unlock-post-verdict: root.unlock-post-verdict;
+                            check-unlock-result => { root.unlock-check-result(); }
+                            notify(message) => { snackbar.show-message(message); }
                             can-flash: !root.ble-busy && root.firmware-mode != "custom_ble" && !((root.firmware-mode == "sdp_locked" || root.firmware-mode == "sdp_unknown") && root.image-ready && !root.image-official);
                             check-file => { root.check-file(); }
                             install-firmware => {

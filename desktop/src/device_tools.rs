@@ -5,7 +5,7 @@ use std::time::{Duration, Instant};
 use stadia_core::fuse_checks::{
     classify_serial, post_check, preflight, CheckId, CheckStatus, ObservedDevice, PostCheck,
     PreflightInput, PreflightReport, PreflightVerdict, SerialVerdict, UnlockState,
-    MIN_BATTERY_PERCENT,
+    MIN_BATTERY_PERCENT, STOCK_ID,
 };
 
 use crate::i18n::{t, tf};
@@ -48,6 +48,9 @@ pub enum Request {
     /// one-time and irreversible. UI state for the checks only; this app
     /// never burns fuses.
     FuseAcknowledged(bool),
+    /// "Check the result" after an external unlock tool: force a fresh
+    /// probe and publish the post-check verdict. Checks only.
+    FuseCheckResult,
 }
 
 /// Connection failure with an optional status to show in the controller view.
@@ -559,6 +562,15 @@ struct Worker {
     fuse_charging: Option<bool>,
     fuse_acknowledged: bool,
     fuse_state: UnlockState,
+    /// Serial of the controller as last seen locked/unknown (or running
+    /// firmware before SDP): the baseline a post-check compares against,
+    /// so an FR Blank controller with a different serial cannot confirm
+    /// the unlock of the one that was checked. Not updated while the
+    /// state reads unlocked.
+    fuse_serial_before: Option<String>,
+    /// Verdict of the last explicit result check, if any. Kept as the
+    /// enum so a language switch re-renders its text.
+    fuse_post_check: Option<PostCheck>,
     /// Last published checklist text, so the 2 s probe does not repaint
     /// the UI when nothing changed.
     fuse_published: String,
@@ -681,6 +693,11 @@ impl Worker {
         if self.fuse_serial.as_deref() != Some(serial.as_str()) {
             self.fuse_serial = Some(serial);
             self.fuse_acknowledged = false;
+            // A confirmed unlock belongs to the previous controller; a
+            // different serial starts with no result to show.
+            if self.fuse_post_check == Some(PostCheck::ConfirmedUnlocked) {
+                self.fuse_post_check = None;
+            }
         }
     }
 
@@ -697,7 +714,13 @@ impl Worker {
             irreversibility_acknowledged: self.fuse_acknowledged,
         });
         if self.fuse_state == UnlockState::Locked && report.state == UnlockState::Unlocked {
-            if post_check(self.fuse_serial.as_deref(), self.fuse_device.as_ref())
+            // Against the pre-unlock baseline, not the current serial:
+            // a different FR Blank controller must not confirm this one.
+            let serial_before = self
+                .fuse_serial_before
+                .as_deref()
+                .or(self.fuse_serial.as_deref());
+            if post_check(serial_before, self.fuse_device.as_ref())
                 == PostCheck::ConfirmedUnlocked
             {
                 let text = t("Unlock confirmed: the controller now reports FR Blank in update mode. No further unlock is needed");
@@ -711,10 +734,23 @@ impl Worker {
             self.fuse_acknowledged = false;
         }
         self.fuse_state = report.state;
+        if matches!(report.state, UnlockState::Locked | UnlockState::Unknown) {
+            if self.fuse_serial.is_some() {
+                self.fuse_serial_before = self.fuse_serial.clone();
+            }
+        }
         let text = fuse_checks_text(&report, self.fuse_serial.as_deref());
         let verdict = report.verdict.key();
         let acknowledged = self.fuse_acknowledged;
-        if text == self.fuse_published {
+        let post_text = self
+            .fuse_post_check
+            .map(fuse_post_check_text)
+            .unwrap_or_default();
+        let post_key = self.fuse_post_check.map_or("", PostCheck::key);
+        // The post-check verdict is part of the published state: a result
+        // press must repaint even when the checklist itself is unchanged.
+        let published = format!("{text}\u{1}{verdict}\u{1}{post_key}");
+        if published == self.fuse_published {
             // Still republish the confirmation flag: it can change
             // without the checklist text changing (already unlocked).
             post(&self.weak, move |ui| {
@@ -722,12 +758,44 @@ impl Worker {
             });
             return;
         }
-        self.fuse_published = text.clone();
+        self.fuse_published = published;
         post(&self.weak, move |ui| {
             ui.set_unlock_checks(text.into());
             ui.set_unlock_verdict(verdict.into());
             ui.set_unlock_acknowledged(acknowledged);
+            ui.set_unlock_post_check(post_text.into());
+            ui.set_unlock_post_verdict(post_key.into());
         });
+    }
+
+    /// "Check the result": force a fresh probe instead of trusting the
+    /// periodic one, then judge it against the serial captured before
+    /// the external tool ran. A running-firmware session is by
+    /// definition not in SDP, so it reports not-reconnected (or a
+    /// different controller) without disturbing the session's mode.
+    fn check_fuse_result(&mut self) {
+        let serial_before = self
+            .fuse_serial_before
+            .clone()
+            .or_else(|| self.fuse_serial.clone());
+        let observed = if let Some(session) = &self.session {
+            Some(ObservedDevice {
+                vendor_id: STOCK_ID.0,
+                product_id: STOCK_ID.1,
+                product_string: None,
+                serial_number: session.transport.serial().map(str::to_owned),
+            })
+        } else {
+            self.refresh_firmware_mode();
+            self.fuse_device.clone()
+        };
+        let verdict = post_check(serial_before.as_deref(), observed.as_ref());
+        self.fuse_post_check = Some(verdict);
+        let text = fuse_post_check_text(verdict);
+        self.log(text.clone());
+        self.status(text);
+        self.fuse_published.clear();
+        self.publish_fuse_checks();
     }
 
     fn flash_failed(&mut self, status: impl Into<String>, detail: impl Into<String>) {
@@ -1530,6 +1598,7 @@ impl Worker {
                 self.fuse_published.clear();
                 self.publish_fuse_checks();
             }
+            Request::FuseCheckResult => self.check_fuse_result(),
             Request::LanguageChanged => {
                 self.fuse_published.clear();
                 self.publish_fuse_checks();
@@ -1693,6 +1762,29 @@ fn fuse_checks_text(report: &PreflightReport, serial: Option<&str>) -> String {
     lines.join("\n")
 }
 
+/// The post-check verdict as one localized, actionable line. Only
+/// `FR Blank` in SDP confirms; every other outcome says what to do next
+/// and none of them means the check damaged anything.
+fn fuse_post_check_text(verdict: PostCheck) -> String {
+    match verdict {
+        PostCheck::ConfirmedUnlocked => t(
+            "Unlock confirmed: the controller now reports FR Blank in update mode. No further unlock is needed",
+        ),
+        PostCheck::StillLocked => t(
+            "Still locked: the controller reports SP/SE Blank in update mode, so the unlock did not take. You can run the external tool again; checking damaged nothing",
+        ),
+        PostCheck::UnknownState => t(
+            "Result unknown: the controller is in update mode, but its name matches neither SP/SE Blank nor FR Blank. Power it off fully, re-enter update mode, and check again",
+        ),
+        PostCheck::NotReconnectedInSdp => t(
+            "Not reconnected in update mode: no controller was found in SDP. Reconnect the same controller in update mode (SDP), then check again",
+        ),
+        PostCheck::DifferentController => t(
+            "Different controller: the serial number does not match the controller checked before the unlock, so this result says nothing about it. Reconnect the original controller in update mode and check again",
+        ),
+    }
+}
+
 /// Which update mode the controller is in right now (native HID probe).
 fn probe_firmware_mode() -> FirmwareMode {
     FirmwareMode::from_key(crate::flasher::probe_mode())
@@ -1716,6 +1808,8 @@ pub fn spawn(weak: slint::Weak<AppWindow>, log: Log) -> Sender<Request> {
             fuse_charging: None,
             fuse_acknowledged: false,
             fuse_state: UnlockState::Unknown,
+            fuse_serial_before: None,
+            fuse_post_check: None,
             fuse_published: String::new(),
             status_msgid: None,
             tools_msgid: None,
