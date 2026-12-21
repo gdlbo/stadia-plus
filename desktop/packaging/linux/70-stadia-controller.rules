@@ -1,5 +1,5 @@
 # Lets the logged-in user talk to the Stadia Controller without root.
-# Install:  sudo cp 99-stadia-controller.rules /etc/udev/rules.d/
+# Install:  sudo cp 70-stadia-controller.rules /etc/udev/rules.d/
 #           sudo udevadm control --reload-rules && sudo udevadm trigger
 # then replug the controller.
 
@@ -9,6 +9,6 @@ SUBSYSTEM=="hidraw", ATTRS{idVendor}=="18d1", ATTRS{idProduct}=="9400|946b", TAG
 SUBSYSTEM=="hidraw", ATTRS{idVendor}=="1fc9", ATTRS{idProduct}=="0135", TAG+="uaccess"
 SUBSYSTEM=="hidraw", ATTRS{idVendor}=="15a2", ATTRS{idProduct}=="0073", TAG+="uaccess"
 # Controller profiles exposed by the custom firmware: Xbox 360 / One / Series, DualShock 4 / DualSense, Switch Pro
-SUBSYSTEM=="hidraw", ATTRS{idVendor}=="045e", ATTRS{idProduct}=="028e|0b13|0b20", TAG+="uaccess"
+SUBSYSTEM=="hidraw", ATTRS{idVendor}=="045e", ATTRS{idProduct}=="028e|0b13|0b20|5d10", TAG+="uaccess"
 SUBSYSTEM=="hidraw", ATTRS{idVendor}=="054c", ATTRS{idProduct}=="05c4|0ce6", TAG+="uaccess"
 SUBSYSTEM=="hidraw", ATTRS{idVendor}=="057e", ATTRS{idProduct}=="2009", TAG+="uaccess"

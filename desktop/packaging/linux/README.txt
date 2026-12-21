@@ -6,7 +6,7 @@ stadia-hid-config-cli  command-line tool
 
 1. Allow your user to open the controller (once):
 
-     sudo cp 99-stadia-controller.rules /etc/udev/rules.d/
+     sudo cp 70-stadia-controller.rules /etc/udev/rules.d/
      sudo udevadm control --reload-rules && sudo udevadm trigger
 
    Replug the controller afterwards. Firmware installation also needs these

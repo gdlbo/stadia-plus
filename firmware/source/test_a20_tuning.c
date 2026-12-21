@@ -81,9 +81,11 @@ static void extended_tests(void) {
     /* Turbo toggles A (canonical 0) at the configured rate; B is untouched. */
     assert(a20_set(A20_K_TURBO,1)); assert(a20_set(A20_K_TURBO_RATE,10));
     pro_input_t b={.btn_right=8|4};
-    a20_turbo(&b,10000); assert(b.btn_right==(8|4));      /* first half: pressed */
-    b=(pro_input_t){.btn_right=8|4};
-    a20_turbo(&b,60000); assert(b.btn_right==4);          /* second half: released */
+    a20_turbo(&b, 10000, PROFILE_STADIA);
+    assert(b.btn_right == (8 | 4)); /* first half: pressed */
+    b = (pro_input_t){.btn_right = 8 | 4};
+    a20_turbo(&b, 60000, PROFILE_STADIA);
+    assert(b.btn_right == 4); /* second half: released */
     assert(a20_set(A20_K_TURBO,0));
 
     /* Range calibration. */

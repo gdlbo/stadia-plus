@@ -183,6 +183,9 @@ pub fn export_record(record: &[u8; RECORD_LEN]) -> String {
 pub fn import_record(text: &str) -> Option<[u8; RECORD_LEN]> {
     let compact: String = text.chars().filter(|c| !c.is_whitespace()).collect();
     let hex = compact.strip_prefix(EXPORT_PREFIX)?;
+    if !hex.is_ascii() {
+        return None;
+    }
     if hex.len() % 2 != 0 {
         return None;
     }

@@ -34,19 +34,19 @@ android/
 ## Requirements
 
 - JDK 17
-- Android SDK platform 34 and Build Tools 34.0.0
-- Android NDK `27.2.12479018`
-- Rust with the `aarch64-linux-android` target and `cargo-ndk`
+- Android SDK platform 36 and Build Tools 36.0.0
+- Android NDK `29.0.14206865`
+- Rust with the `aarch64-linux-android` and `armv7-linux-androideabi` targets and `cargo-ndk`
 - Gradle 8.7
 
 Install the Rust Android target and `cargo-ndk` once:
 
 ```sh
-rustup target add aarch64-linux-android
+rustup target add aarch64-linux-android armv7-linux-androideabi
 cargo install cargo-ndk --locked
 ```
 
-Set `ANDROID_HOME` to the Android SDK directory. The Gradle build selects NDK `27.2.12479018` and builds the Rust library before packaging the APK.
+Set `ANDROID_HOME` to the Android SDK directory. The Gradle build selects NDK `29.0.14206865` and builds the Rust library before packaging the APK.
 
 ## Build
 
@@ -54,13 +54,14 @@ From this directory:
 
 ```sh
 gradle --no-daemon assembleDebug
+gradle --no-daemon assembleRelease -PrustProfile=release
 ```
 
-The APK is written to `app/build/outputs/apk/debug/app-debug.apk`. The GitHub Actions workflow builds and uploads this APK for pushes and pull requests that change Android files.
+The build produces arm64, ARMv7, and universal APKs. The release APKs are minified, resource-shrunk, and signed with the standard debug keystore for CI installation.
 
 ## Release build size
 
-The Rust library uses Cargo's size-oriented release profile with `opt-level = "z"`, thin LTO, one codegen unit, symbol stripping, and abort-on-panic. The Android application remains an unsigned debug APK in CI. Production signing credentials are not part of this repository configuration.
+The Rust release library uses Cargo's size-oriented profile with `opt-level = "z"`, thin LTO, one codegen unit, symbol stripping, and abort-on-panic. CI also builds the Rust crate in debug mode to validate that profile. Release APKs use R8 minification and resource shrinking. CI signs them with the standard debug keystore, while production signing credentials remain outside this repository.
 
 ## Android behavior
 

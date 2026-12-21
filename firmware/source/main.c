@@ -2743,6 +2743,14 @@ static void hid_cfg_poll(void) {
     }
     case 0x06u: { /* RESET_DEFAULTS */
         int rc = nvm_erase_sector();
+        if (rc == 0) {
+            uint8_t before = g_options;
+            g_options = STADIA_OPT_BATTERY_ALERT;
+            if ((before ^ g_options) & STADIA_OPT_DEBUG) {
+                g_usb_restart_req = 1u;
+                g_usb_restart_wait = 400u;
+            }
+        }
 #if STADIA_A20
         if(rc==0) { a20_reset(); a20_reset_profiles(); g_led_level=g_a20_tuning[0]; g_req_led_level=g_led_level;
             a20_profile_select(a20_tuning_profile(g_controller_profile,g_xbox_ble));
@@ -5115,7 +5123,12 @@ static void __attribute__((used, noinline)) app_entry(void) {
                 haptics_set_motor(0, motor ? 60u : 0u);
                 haptics_set_motor(1, motor ? 60u : 0u);
             }
-            if (done && alert_motor) { alert_motor = 0u; haptics_stop_all(); }
+            if (done && alert_motor) {
+                alert_motor = 0u;
+                if (g_rumble_wdog == 0u) {
+                    haptics_stop_all();
+                }
+            }
         }
 
         /* Periodic battery poll (~5.5 s interval @ ~12k ticks/s) */
@@ -5611,7 +5624,9 @@ static void __attribute__((used, noinline)) app_entry(void) {
             in.btn_left=(uint8_t)((in.btn_left&0x7fu)|(lt_digital?0x80u:0u));
             in.btn_right=(uint8_t)((in.btn_right&0x7fu)|(rt_digital?0x80u:0u));
         }
-        if(g_ux_timer_ready) a20_turbo(&in, ux_now_us());
+        if (g_ux_timer_ready) {
+            a20_turbo(&in, ux_now_us(), g_controller_profile);
+        }
 #endif
         if(g_assistant_ui.selecting||g_assistant_ui.consume_inputs)
             in=(pro_input_t){.lx=2048u,.ly=2048u,.rx=2048u,.ry=2048u};

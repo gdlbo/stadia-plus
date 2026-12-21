@@ -1,6 +1,7 @@
 import { ListView } from "std-widgets.slint";
 import { M3Theme, M3Shape, M3Motion, M3Label, M3Body, M3Code } from "../theme.slint";
 import { M3Button, ButtonVariant } from "../components/m3_button.slint";
+import { Icon } from "../../../shared/ui/m3_icon.slint";
 
 export component LogView inherits Rectangle {
     in property <bool> active;
@@ -28,6 +29,7 @@ export component LogView inherits Rectangle {
             M3Button {
                 width: 96px;
                 label: @tr("Copy");
+                icon: Icon.copy;
                 variant: ButtonVariant.text;
                 enabled: root.active && root.lines.length > 0;
                 clicked => {
@@ -39,6 +41,7 @@ export component LogView inherits Rectangle {
             M3Button {
                 width: 64px;
                 label: @tr("Clear");
+                icon: Icon.trash;
                 variant: ButtonVariant.text;
                 enabled: root.active && root.lines.length > 0;
                 clicked => { root.clear(); }

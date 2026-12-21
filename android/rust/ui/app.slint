@@ -3,7 +3,7 @@ import { M3Theme, M3Haptics, M3Shape, M3Type, M3Motion, M3Body, M3Label, M3Code 
 export { M3Theme, M3Haptics }
 import { M3Button, ButtonVariant, ButtonShape } from "components/m3_button.slint";
 import { M3IconButton } from "components/m3_icon_button.slint";
-import { Icon, M3Icon } from "components/m3_icon.slint";
+import { Icon, M3Icon } from "../../../shared/ui/m3_icon.slint";
 import { M3Card, M3Section, M3Divider } from "components/m3_card.slint";
 import { M3NavigationBar, M3NavigationRail } from "components/m3_navigation_bar.slint";
 import { M3Slider } from "components/m3_slider.slint";
@@ -151,21 +151,24 @@ export component AppWindow inherits Window {
     callback copy-log();
     callback remap-changed(int, int);
     callback language-chosen(int);
+    callback accent-chosen(bool);
 
     changed connected => { root.unsaved = false; }
 
     // Tablets and landscape phones: navigation rail on the left, centred column.
-    private property <bool> wide: root.width >= 700px;
+    in property <Edges> system-insets: root.safe-area-insets;
+    private property <length> safe-width: root.width - root.system-insets.left - root.system-insets.right;
+    private property <bool> wide: root.safe-width >= 700px;
     private property <length> rail: root.wide ? 80px : 0px;
-    private property <length> content-width: min(root.width - root.rail, 672px);
-    private property <length> content-x: root.rail + (root.width - root.rail - root.content-width) / 2;
+    private property <length> content-width: min(root.safe-width - root.rail, 672px);
+    private property <length> content-x: root.system-insets.left + root.rail + (root.safe-width - root.rail - root.content-width) / 2;
     private property <length> nav-y: root.height - root.inset-bottom - 64px;
     private property <length> bottom-edge: root.wide ? root.height - root.inset-bottom : root.nav-y;
     private property <bool> ready: root.connected && !root.ble-busy;
     private property <bool> has-tuning: root.tuning-values.length == 25;
     private property <bool> tuned-view: false;
-    private property <length> inset-top: max(root.safe-area-insets.top, 24px);
-    private property <length> inset-bottom: root.safe-area-insets.bottom;
+    private property <length> inset-top: root.system-insets.top;
+    private property <length> inset-bottom: root.system-insets.bottom;
     private property <string> profile-name: root.current-profile >= 0 && root.current-profile < root.profiles.length ? root.profiles[root.current-profile] : "—";
     private property <string> link-name: !root.connected ? @tr("Not connected") : root.transport == "BLE" ? "BLE" : "USB";
     private property <int> remap-count: root.current-profile == 2 || root.current-profile == 3 ? 17 : 16;
@@ -185,6 +188,15 @@ export component AppWindow inherits Window {
         let magnitude = clamp((abs(value) - deadzone) / (1 - deadzone), 0, 1);
         let shaped = root.tuning-values[2] == 1 ? magnitude * magnitude :
             root.tuning-values[2] == 2 ? 1 - (1 - magnitude) * (1 - magnitude) : magnitude;
+        return value < 0 ? -shaped : shaped;
+    }
+
+    function preview-axis-right(value: float) -> float {
+        if !root.has-tuning { return value; }
+        let deadzone = min(root.tuning-values[25], 40) / 100;
+        let magnitude = clamp((abs(value) - deadzone) / (1 - deadzone), 0, 1);
+        let shaped = root.tuning-values[26] == 1 ? magnitude * magnitude :
+            root.tuning-values[26] == 2 ? 1 - (1 - magnitude) * (1 - magnitude) : magnitude;
         return value < 0 ? -shaped : shaped;
     }
 
@@ -256,9 +268,9 @@ export component AppWindow inherits Window {
     }
 
     progress := M3LinearProgress {
-        x: root.rail;
+        x: root.system-insets.left + root.rail;
         y: header.preferred-height;
-        width: root.width - root.rail;
+        width: root.safe-width - root.rail;
         active: root.ble-busy;
     }
 
@@ -790,30 +802,43 @@ export component AppWindow inherits Window {
                 pad-card := VerticalLayout {
                     padding: 16px;
                     Rectangle {
-                      height: pad-backing.preferred-height;
-                      border-radius: 16px;
-                      background: M3Theme.surface-container;
-                      pad-backing := VerticalLayout {
-                        padding: 8px;
-                    StadiaPad {
-                        height: self.preferred-height;
-                        lx: root.tuned-view && root.has-tuning ? root.preview-axis(root.pad-lx) : root.pad-lx;
-                        ly: root.tuned-view && root.has-tuning ? root.preview-axis(root.pad-ly) : root.pad-ly;
-                        rx: root.tuned-view && root.has-tuning ? root.preview-axis(root.pad-rx) : root.pad-rx;
-                        ry: root.tuned-view && root.has-tuning ? root.preview-axis(root.pad-ry) : root.pad-ry;
-                        lt: root.tuned-view && root.has-tuning ? root.preview-trigger(root.pad-lt) : root.pad-lt;
-                        rt: root.tuned-view && root.has-tuning ? root.preview-trigger(root.pad-rt) : root.pad-rt;
-                        press-a: root.pad-a; press-b: root.pad-b; press-x: root.pad-x; press-y: root.pad-y;
-                        press-lb: root.pad-lb; press-rb: root.pad-rb;
-                        press-ls: root.pad-ls; press-rs: root.pad-rs;
-                        press-start: root.pad-start; press-back: root.pad-back; press-guide: root.pad-guide;
-                        press-up: root.pad-up; press-down: root.pad-down; press-left: root.pad-left; press-right: root.pad-right;
-                        press-capture: root.pad-capture; press-assistant: root.pad-assistant;
-                        label-ink: M3Theme.on-surface-variant;
-                        stick-travel: 8px;
-                        down-is-positive: true;
-                    }
-                      }
+                        height: pad-backing.preferred-height;
+                        border-radius: 16px;
+                        background: M3Theme.surface-container;
+
+                        pad-backing := VerticalLayout {
+                            padding: 8px;
+
+                            StadiaPad {
+                                height: self.preferred-height;
+                                lx: root.tuned-view && root.has-tuning ? root.preview-axis(root.pad-lx) : root.pad-lx;
+                                ly: root.tuned-view && root.has-tuning ? root.preview-axis(root.pad-ly) : root.pad-ly;
+                                rx: root.tuned-view && root.has-tuning ? root.preview-axis-right(root.pad-rx) : root.pad-rx;
+                                ry: root.tuned-view && root.has-tuning ? root.preview-axis-right(root.pad-ry) : root.pad-ry;
+                                lt: root.tuned-view && root.has-tuning ? root.preview-trigger(root.pad-lt) : root.pad-lt;
+                                rt: root.tuned-view && root.has-tuning ? root.preview-trigger(root.pad-rt) : root.pad-rt;
+                                press-a: root.pad-a;
+                                press-b: root.pad-b;
+                                press-x: root.pad-x;
+                                press-y: root.pad-y;
+                                press-lb: root.pad-lb;
+                                press-rb: root.pad-rb;
+                                press-ls: root.pad-ls;
+                                press-rs: root.pad-rs;
+                                press-start: root.pad-start;
+                                press-back: root.pad-back;
+                                press-guide: root.pad-guide;
+                                press-up: root.pad-up;
+                                press-down: root.pad-down;
+                                press-left: root.pad-left;
+                                press-right: root.pad-right;
+                                press-capture: root.pad-capture;
+                                press-assistant: root.pad-assistant;
+                                label-ink: M3Theme.on-surface-variant;
+                                stick-travel: 8px;
+                                down-is-positive: true;
+                            }
+                        }
                     }
                 }
             }
@@ -838,11 +863,11 @@ export component AppWindow inherits Window {
                         horizontal-stretch: 1;
                         max-width: 150px;
                         label: @tr("Right stick");
-                        x-value: root.tuned-view && root.has-tuning ? root.preview-axis(root.pad-rx) : root.pad-rx;
-                        y-value: root.tuned-view && root.has-tuning ? root.preview-axis(root.pad-ry) : root.pad-ry;
+                        x-value: root.tuned-view && root.has-tuning ? root.preview-axis-right(root.pad-rx) : root.pad-rx;
+                        y-value: root.tuned-view && root.has-tuning ? root.preview-axis-right(root.pad-ry) : root.pad-ry;
                         raw-x: root.pad-rx;
                         raw-y: root.pad-ry;
-                        deadzone: root.tuning-value(1) / 100;
+                        deadzone: root.tuning-value(25) / 100;
                         show-tuned: root.tuned-view && root.has-tuning;
                         pressed: root.pad-rs;
                     }
@@ -950,17 +975,17 @@ export component AppWindow inherits Window {
         background: M3Theme.surface-container;
     }
     if root.wide : M3NavigationRail {
-        x: 0px;
+        x: root.system-insets.left;
         y: 0px;
-        height: root.height;
+        height: root.height - root.inset-bottom;
         top-inset: root.inset-top;
         selected: root.page;
         chosen(i) => { root.page = i; }
     }
     if !root.wide : M3NavigationBar {
-        x: 0px;
+        x: root.system-insets.left;
         y: root.nav-y;
-        width: root.width;
+        width: root.safe-width;
         selected: root.page;
         chosen(i) => { root.page = i; }
     }
@@ -987,8 +1012,10 @@ export component AppWindow inherits Window {
         TouchArea { }
         VerticalLayout {
             padding-top: root.inset-top;
-            padding-left: 4px;
-            padding-right: 4px;
+            padding-bottom: root.inset-bottom;
+            padding-left: 4px + root.system-insets.left;
+            padding-right: 4px + root.system-insets.right;
+
             HorizontalLayout {
                 height: 56px;
                 spacing: 4px;
@@ -1055,7 +1082,7 @@ export component AppWindow inherits Window {
     M3Sheet {
         width: root.width;
         height: root.height;
-        bottom-inset: root.inset-bottom;
+        insets: root.system-insets;
         label: @tr("Settings");
         open: root.settings-open;
         closed => { root.settings-open = false; }
@@ -1070,7 +1097,7 @@ export component AppWindow inherits Window {
         if M3Theme.dynamic-available : M3Segmented {
             options: [@tr("Stadia"), @tr("System")];
             selected: M3Theme.use-system-colors ? 1 : 0;
-            chosen(i) => { M3Theme.use-system-colors = i == 1; }
+            chosen(i) => { root.accent-chosen(i == 1); }
         }
         Caption { text: @tr("Language"); }
         M3Segmented {
@@ -1106,7 +1133,7 @@ export component AppWindow inherits Window {
     M3Sheet {
         width: root.width;
         height: root.height;
-        bottom-inset: root.inset-bottom;
+        insets: root.system-insets;
         label: @tr("Connection");
         open: root.connect-open;
         closed => { root.connect-open = false; }
@@ -1144,7 +1171,7 @@ export component AppWindow inherits Window {
     M3Sheet {
         width: root.width;
         height: root.height;
-        bottom-inset: root.inset-bottom;
+        insets: root.system-insets;
         label: @tr("Calibrate sticks");
         open: root.calibrate-open;
         closed => { root.calibrate-open = false; }
@@ -1164,7 +1191,7 @@ export component AppWindow inherits Window {
                 label: @tr("Start");
                 icon: Icon.sticks;
                 enabled: root.ready;
-                clicked => { root.calibrate-open = false; root.calibrate-clicked(); }
+                clicked => { root.calibrate-open = false; root.unsaved = true; root.calibrate-clicked(); }
             }
         }
     }

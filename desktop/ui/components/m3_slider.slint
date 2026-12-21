@@ -18,7 +18,7 @@ export component M3Slider inherits Rectangle {
     private property <float> span: max(1, root.maximum - root.minimum);
     private property <float> ratio: root.dragging || root.holding ? root.drag-ratio :
         clamp((root.value - root.minimum) / root.span, 0, 1);
-    private property <int> shown: root.minimum + round(root.ratio * root.span);
+    private property <int> shown: clamp(root.minimum + round(root.ratio * root.span), root.minimum, root.maximum);
     private property <length> track-height: touch.pressed ? 20px : 16px;
     private property <length> usable: track.width - 6px;
     // Discrete sliders show a stop indicator per value and tick while dragging.
@@ -109,7 +109,8 @@ export component M3Slider inherits Rectangle {
                 border-radius: M3Shape.radius-full;
                 background: root.enabled ? M3Theme.primary : M3Theme.disabled-content;
                 border-width: 2px;
-                border-color: key-focus.has-focus ? M3Theme.focus-indicator : M3Theme.surface-container-low;
+                border-color: key-focus.has-focus && !key-focus.pointer-focus ?
+                    M3Theme.focus-indicator : M3Theme.surface-container-low;
                 animate x { duration: root.dragging ? 0ms : M3Motion.spatial-fast; easing: M3Motion.spring-soft; }
                 animate width, height { duration: M3Motion.spatial-fast; easing: M3Motion.spring; }
             }
@@ -134,9 +135,14 @@ export component M3Slider inherits Rectangle {
                 }
             }
             key-focus := FocusScope {
+                property <bool> pointer-focus;
                 enabled: root.enabled;
                 focus-on-click: false;
+                changed has-focus => {
+                    if (!self.has-focus) { self.pointer-focus = false; }
+                }
                 key-pressed(event) => {
+                    self.pointer-focus = false;
                     let page = max(1, round(root.span / 10));
                     if (event.text == Key.LeftArrow || event.text == Key.DownArrow) { root.nudge(-1); return accept; }
                     if (event.text == Key.RightArrow || event.text == Key.UpArrow) { root.nudge(1); return accept; }
@@ -152,6 +158,7 @@ export component M3Slider inherits Rectangle {
                 enabled: root.enabled;
                 pointer-event(event) => {
                     if (event.kind == PointerEventKind.down) {
+                        key-focus.pointer-focus = true;
                         key-focus.focus();
                         root.dragging = true;
                         root.drag-ratio = root.ratio-at(self.mouse-x);

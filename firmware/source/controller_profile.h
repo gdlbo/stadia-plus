@@ -55,7 +55,10 @@
 #define STADIA_OPT_DEBUG 2u
 #define STADIA_OPTIONS_MASK 3u
 static uint8_t g_options = STADIA_OPT_BATTERY_ALERT;
-static int usb_no_cdc(void) { return STADIA_PRODUCTION_NO_CDC && !(g_options & STADIA_OPT_DEBUG); }
+static uint8_t g_usb_layout_no_cdc;
+static int usb_no_cdc(void) {
+    return g_usb_layout_no_cdc;
+}
 enum { PROFILE_DS=4u };
 static int profile_has_audio(uint8_t profile) {
     return profile==1u || (STADIA_JACK_AUDIO && (profile==2u || (STADIA_DS_PC && profile==PROFILE_DS)));

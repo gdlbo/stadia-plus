@@ -333,16 +333,26 @@ static uint8_t a20_trigger_digital(uint16_t value, uint8_t pressed) {
 
 /* Turbo: an enabled output button held down alternates pressed/released at
  * the chosen rate. Canonical bit positions match a20_remap's table. */
-static void a20_turbo(pro_input_t *in, uint32_t now_us) {
-    static const uint8_t bank[A20_BUTTONS]={0,0,0,0,2,0,1,1,1,1,1,2,2,2,2,1,1};
-    static const uint8_t mask[A20_BUTTONS]={8,4,2,1,64,64,8,4,2,1,16,2,1,8,4,32,64};
-    const uint8_t *t=g_a20_tuning+A20_K_TURBO;
-    if (!(t[0]|t[1]|t[2])) return;
-    uint32_t half=500000u/g_a20_tuning[A20_K_TURBO_RATE];
-    if ((now_us/half)&1u) {
-        uint8_t *banks[3]={&in->btn_right,&in->btn_shared,&in->btn_left};
-        for (unsigned i=0;i<A20_BUTTONS;++i)
-            if (t[i>>3]&(1u<<(i&7u))) *banks[bank[i]]&=(uint8_t)~mask[i];
+static void a20_turbo(pro_input_t *in, uint32_t now_us, uint8_t profile) {
+    static const uint8_t bank[A20_BUTTONS] = {0, 0, 0, 0, 2, 0, 1, 1, 1, 1, 1, 2, 2, 2, 2, 1, 1};
+    static const uint8_t mask[A20_BUTTONS] = {8, 4, 2, 1, 64, 64, 8, 4, 2, 1, 16, 2, 1, 8, 4, 32, 64};
+    const uint8_t *t = g_a20_tuning + A20_K_TURBO;
+    if (!(t[0] | t[1] | t[2])) {
+        return;
+    }
+    uint32_t half = 500000u / g_a20_tuning[A20_K_TURBO_RATE];
+    if ((now_us / half) & 1u) {
+        uint8_t *banks[3] = {&in->btn_right, &in->btn_shared, &in->btn_left};
+        for (unsigned i = 0; i < A20_BUTTONS; ++i) {
+            if (!(t[i >> 3] & (1u << (i & 7u)))) {
+                continue;
+            }
+            unsigned target = i;
+            if (profile == PROFILE_SWITCH && i < 4u) {
+                target = (i & 1u) ? i - 1u : i + 1u;
+            }
+            *banks[bank[target]] &= (uint8_t)~mask[target];
+        }
     }
 }
 

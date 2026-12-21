@@ -182,6 +182,7 @@ static int wired_flush_audio(void){USB_EPFLUSH=1u<<4;
 #endif
 
 static void usb_cdc_init(void) {
+    g_usb_layout_no_cdc = (uint8_t)(STADIA_PRODUCTION_NO_CDC && !(g_options & STADIA_OPT_DEBUG));
 #if STADIA_A16
     wired_alt=wired_set_len=wired_reply_len=wired_sw_mode=wired_sw_enabled=wired_sw_led=wired_seq=0;
 #if STADIA_A17

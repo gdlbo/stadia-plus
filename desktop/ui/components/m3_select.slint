@@ -1,6 +1,7 @@
 import { ScrollView } from "std-widgets.slint";
 import { M3Theme } from "../theme.slint";
 import { M3Control } from "m3_control.slint";
+import { Icon, M3Icon } from "../../../shared/ui/m3_icon.slint";
 
 export component M3Select inherits M3Control {
     in property <string> label;
@@ -74,15 +75,12 @@ export component M3Select inherits M3Control {
             horizontal-stretch: 1;
         }
 
-        Path {
+        M3Icon {
             width: 12px;
             height: 12px;
             y: (parent.height - self.height) / 2;
-            viewbox-width: 12;
-            viewbox-height: 12;
-            commands: "M 2 4 L 6 8 L 10 4";
-            stroke: M3Theme.on-surface-variant;
-            stroke-width: 1.5px;
+            icon: Icon.chevron_down;
+            ink: root.enabled ? M3Theme.on-surface-variant : M3Theme.disabled-label;
         }
     }
 

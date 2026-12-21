@@ -1,13 +1,16 @@
 import { M3Theme, M3Shape, M3Motion } from "../theme.slint";
+import { ScrollView } from "std-widgets.slint";
+import { M3ScrollView } from "m3_scroll_view.slint";
 
 // Modal bottom sheet: scrim, drag-handle surface, slides up with an emphasized ease.
 export component M3Sheet inherits Rectangle {
-    in-out property <bool> open;
-    in property <length> bottom-inset: 0px;
+    in property <bool> open;
+    in property <Edges> insets;
     in property <string> label;
     callback closed();
 
-    visible: scrim.opacity > 0.01;
+    visible: root.open || scrim.opacity > 0.01;
+    clip: true;
     accessible-role: region;
     accessible-label: root.label;
 
@@ -17,14 +20,14 @@ export component M3Sheet inherits Rectangle {
         animate opacity { duration: M3Motion.effects; easing: M3Motion.standard-ease; }
         TouchArea {
             enabled: root.open;
-            clicked => { root.open = false; root.closed(); }
+            clicked => { root.closed(); }
         }
     }
 
     panel := Rectangle {
-        width: min(root.width, 640px);
-        x: (root.width - self.width) / 2;
-        height: min(panel-content.preferred-height, root.height * 0.9);
+        width: min(root.width - root.insets.left - root.insets.right, 640px);
+        x: (root.width + root.insets.left - root.insets.right - self.width) / 2;
+        height: min(panel-content.preferred-height + root.insets.bottom, root.height - root.insets.top - 12px);
         y: root.open ? root.height - self.height : root.height;
         background: M3Theme.surface-container;
         border-top-left-radius: M3Shape.radius-xl;
@@ -34,23 +37,37 @@ export component M3Sheet inherits Rectangle {
         // Swallow taps on the sheet body.
         TouchArea { }
 
-        panel-content := VerticalLayout {
-            padding-left: 16px;
-            padding-right: 16px;
-            padding-top: 12px;
-            padding-bottom: 16px + root.bottom-inset;
-            spacing: 16px;
-            Rectangle {
-                height: 4px;
-                Rectangle {
-                    x: (parent.width - self.width) / 2;
-                    width: 32px;
-                    height: 4px;
-                    border-radius: 2px;
-                    background: M3Theme.outline;
+        M3ScrollView {
+            height: panel.height - root.insets.bottom;
+            content-height: panel-content.preferred-height;
+
+            panel-scroll := ScrollView {
+                width: parent.width;
+                height: parent.height;
+                vertical-scrollbar-policy: as-needed;
+
+                panel-content := VerticalLayout {
+                    width: parent.width;
+                    height: self.preferred-height;
+                    padding: 16px;
+                    padding-top: 12px;
+                    spacing: 16px;
+
+                    Rectangle {
+                        height: 4px;
+
+                        Rectangle {
+                            x: (parent.width - self.width) / 2;
+                            width: 32px;
+                            height: 4px;
+                            border-radius: 2px;
+                            background: M3Theme.outline;
+                        }
+                    }
+
+                    @children
                 }
             }
-            @children
         }
     }
 }

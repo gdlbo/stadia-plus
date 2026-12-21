@@ -1,8 +1,10 @@
 import { M3Theme, M3Shape, M3Type, M3Motion } from "../theme.slint";
 import { M3Control } from "m3_control.slint";
+import { Icon, M3Icon } from "../../../shared/ui/m3_icon.slint";
 
 component M3TabItem inherits M3Control {
     in property <string> label;
+    in property <Icon> icon;
     in property <bool> selected;
 
     border-radius: M3Shape.radius-xs;
@@ -13,16 +15,28 @@ component M3TabItem inherits M3Control {
     accessible-item-selectable: true;
     accessible-item-selected: root.selected;
 
-    Text {
-        x: 4px;
-        width: parent.width - 8px;
-        text: root.label;
-        color: root.ink;
-        font-size: M3Type.label-large;
-        font-weight: root.selected ? 600 : 500;
-        horizontal-alignment: center;
-        vertical-alignment: center;
-        overflow: elide;
+    HorizontalLayout {
+        padding-left: 4px;
+        padding-right: 4px;
+        spacing: 6px;
+        alignment: center;
+
+        if root.width >= 80px: M3Icon {
+            width: 16px;
+            height: 16px;
+            y: (parent.height - self.height) / 2;
+            icon: root.icon;
+            ink: root.ink;
+        }
+        Text {
+            text: root.label;
+            min-width: 0px;
+            color: root.ink;
+            font-size: M3Type.label-large;
+            font-weight: root.selected ? 600 : 500;
+            vertical-alignment: center;
+            overflow: elide;
+        }
     }
 }
 
@@ -64,6 +78,7 @@ export component M3PrimaryTabs inherits Rectangle {
         width: root.tab-width;
         height: root.height - 4px;
         label: @tr("Controller");
+        icon: Icon.gamepad;
         selected: root.selected == 0;
         clicked => { root.selected = 0; }
         navigation-key(key) => { return root.step(key, 0); }
@@ -74,6 +89,7 @@ export component M3PrimaryTabs inherits Rectangle {
         width: root.tab-width;
         height: root.height - 4px;
         label: @tr("Tuning");
+        icon: Icon.tune;
         selected: root.selected == 1;
         clicked => { root.selected = 1; }
         navigation-key(key) => { return root.step(key, 1); }
@@ -84,6 +100,7 @@ export component M3PrimaryTabs inherits Rectangle {
         width: root.tab-width;
         height: root.height - 4px;
         label: @tr("Input");
+        icon: Icon.sticks;
         selected: root.selected == 2;
         clicked => { root.selected = 2; }
         navigation-key(key) => { return root.step(key, 2); }
@@ -94,6 +111,7 @@ export component M3PrimaryTabs inherits Rectangle {
         width: root.tab-width;
         height: root.height - 4px;
         label: @tr("Firmware");
+        icon: Icon.chip;
         selected: root.selected == 3;
         clicked => { root.selected = 3; }
         navigation-key(key) => { return root.step(key, 3); }
@@ -104,6 +122,7 @@ export component M3PrimaryTabs inherits Rectangle {
         width: root.tab-width;
         height: root.height - 4px;
         label: @tr("Log");
+        icon: Icon.list;
         selected: root.selected == 4;
         clicked => { root.selected = 4; }
         navigation-key(key) => { return root.step(key, 4); }
@@ -114,6 +133,7 @@ export component M3PrimaryTabs inherits Rectangle {
         width: root.tab-width;
         height: root.height - 4px;
         label: @tr("Tester");
+        icon: Icon.gamepad;
         visible: root.show-tester;
         enabled: self.visible;
         selected: root.selected == 5;

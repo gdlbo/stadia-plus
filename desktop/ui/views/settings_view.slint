@@ -4,6 +4,7 @@ import { M3Button, ButtonVariant, ButtonShape } from "../components/m3_button.sl
 import { M3Segmented } from "../components/m3_segmented.slint";
 import { M3ModeItem } from "../components/m3_mode_item.slint";
 import { M3Switch } from "../components/m3_switch.slint";
+import { Icon } from "../../../shared/ui/m3_icon.slint";
 import { PadGuide } from "../../../shared/ui/pad_guide.slint";
 
 export enum DeviceAction { none, reset, reboot, defaults }
@@ -70,6 +71,7 @@ export component SettingsView inherits M3ScrollView {
                 usb := M3Button {
                     width: (connection-buttons.width - 2px) / 2;
                     label: @tr("Connect (USB HID)");
+                    icon: Icon.usb;
                     shape: ButtonShape.leading;
                     enabled: root.active && !root.ble-busy;
                     changed has-focus => {
@@ -80,6 +82,7 @@ export component SettingsView inherits M3ScrollView {
                 M3Button {
                     width: (connection-buttons.width - 2px) / 2;
                     label: root.ble-busy ? @tr("Scanning Bluetooth…") : @tr("Connect Bluetooth");
+                    icon: Icon.bluetooth;
                     variant: ButtonVariant.tonal;
                     shape: ButtonShape.trailing;
                     enabled: root.active && !root.ble-busy;
@@ -169,6 +172,7 @@ export component SettingsView inherits M3ScrollView {
                 M3Button {
                     horizontal-stretch: 1;
                     label: @tr("Save to flash");
+                    icon: Icon.save;
                     control-height: 38px;
                     variant: ButtonVariant.tonal;
                     enabled: root.active && root.device-ready;
@@ -180,6 +184,7 @@ export component SettingsView inherits M3ScrollView {
                 reboot := M3Button {
                     horizontal-stretch: 1;
                     label: @tr("Reboot to SDP");
+                    icon: Icon.chip;
                     control-height: 38px;
                     variant: ButtonVariant.outlined;
                     enabled: root.active && root.device-ready;
@@ -191,6 +196,7 @@ export component SettingsView inherits M3ScrollView {
                 reset := M3Button {
                     horizontal-stretch: 1;
                     label: @tr("Factory reset");
+                    icon: Icon.restore;
                     control-height: 38px;
                     variant: ButtonVariant.danger;
                     enabled: root.active && root.device-ready;

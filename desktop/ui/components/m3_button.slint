@@ -1,14 +1,17 @@
 import { M3Shape, M3Theme, M3Type, M3Motion } from "../theme.slint";
 import { M3Control } from "m3_control.slint";
+import { Icon, M3Icon } from "../../../shared/ui/m3_icon.slint";
 
 export enum ButtonVariant { filled, tonal, outlined, text, danger }
 export enum ButtonShape { standard, leading, trailing }
 
 export component M3Button inherits M3Control {
     in property <string> label;
+    in property <Icon> icon;
     in property <ButtonVariant> variant: ButtonVariant.filled;
     in property <ButtonShape> shape: ButtonShape.standard;
     in property <length> control-height: 40px;
+    private property <bool> show-icon: root.icon != Icon.none && root.width >= root.preferred-width;
     private property <length> round: root.control-height / 2;
     private property <length> leading-radius: root.is-pressed || root.shape == ButtonShape.trailing ? M3Shape.radius-sm : root.round;
     private property <length> trailing-radius: root.is-pressed || root.shape == ButtonShape.leading ? M3Shape.radius-sm : root.round;
@@ -16,7 +19,7 @@ export component M3Button inherits M3Control {
     accessible-label: root.label;
     min-height: root.control-height;
     min-width: caption.preferred-width + 24px;
-    preferred-width: self.min-width;
+    preferred-width: self.min-width + (root.icon == Icon.none ? 0px : 24px);
     border-top-left-radius: root.leading-radius;
     border-bottom-left-radius: root.leading-radius;
     border-top-right-radius: root.trailing-radius;
@@ -36,7 +39,18 @@ export component M3Button inherits M3Control {
         root.variant == ButtonVariant.danger ? M3Theme.on-error-container : M3Theme.on-surface;
     outlined: root.variant == ButtonVariant.outlined;
 
+    if root.show-icon: M3Icon {
+        x: caption.x - 24px;
+        y: (parent.height - self.height) / 2;
+        width: 16px;
+        height: 16px;
+        icon: root.icon;
+        ink: root.ink;
+    }
+
     caption := Text {
+        x: root.show-icon ? (parent.width - self.preferred-width + 24px) / 2 : 0px;
+        width: root.show-icon ? self.preferred-width : parent.width;
         text: root.label;
         color: root.ink;
         font-size: M3Type.label-large;

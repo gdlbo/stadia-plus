@@ -6,7 +6,7 @@ import { M3Select } from "../components/m3_select.slint";
 import { M3Card } from "../components/m3_card.slint";
 import { M3FilterChip } from "../components/m3_filter_chip.slint";
 import { M3Button, ButtonVariant } from "../components/m3_button.slint";
-import { Icon, M3Icon } from "../components/m3_icon.slint";
+import { Icon, M3Icon } from "../../../shared/ui/m3_icon.slint";
 import { PadGuide } from "../../../shared/ui/pad_guide.slint";
 
 // Record keys (shared/core protocol::key).
@@ -250,7 +250,14 @@ component RemapRow inherits Rectangle {
             vertical-alignment: center;
             overflow: elide;
         }
-        M3Body { text: "→"; vertical-alignment: center; }
+
+        M3Icon {
+            width: 14px;
+            height: 14px;
+            icon: Icon.arrow_right;
+            ink: M3Theme.on-surface-variant;
+        }
+
         M3Select {
             label: @tr("{} sends", root.name);
             model: root.outputs;

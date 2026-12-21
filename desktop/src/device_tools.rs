@@ -430,7 +430,11 @@ impl Session {
             }
             return Ok(());
         }
-        for &(key, value) in changes {
+        let mut ordered = changes.to_vec();
+        if ordered.iter().any(|&(key, _)| key == 3) {
+            ordered.sort_by_key(|&(key, _)| if key == 4 { 0 } else { 1 });
+        }
+        for &(key, value) in &ordered {
             let slot = confirmed
                 .get(key as usize)
                 .ok_or_else(|| t("Unknown setting"))?;

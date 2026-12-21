@@ -1,14 +1,15 @@
 //! Android app (Slint) — BLE transport for the settings protocol.
 
-use std::sync::mpsc::{channel, Receiver};
-use std::sync::{Arc, Mutex};
-use std::time::Duration;
 use std::sync::atomic::{AtomicBool, AtomicU32, AtomicU64, Ordering};
+use std::sync::mpsc::{channel, Receiver};
+use std::sync::{Arc, Mutex, OnceLock};
+use std::time::Duration;
 
 use btleplug::api::{Central, Manager as _, Peripheral as _, ScanFilter, WriteType};
 use btleplug::platform::Manager;
 use futures::executor::block_on;
 use futures::StreamExt;
+use jni::objects::{GlobalRef, JClass, JObject, JString, JValue};
 use slint::{ModelRc, SharedString, VecModel};
 use stadia_core::protocol::{
     frame, Response as Rsp, CAP_CALIBRATION, CAP_PROFILE_TUNING, CAP_RUMBLE, CAP_TELEMETRY, CAP_TUNING,
@@ -62,6 +63,34 @@ struct Ble {
     peripheral: btleplug::platform::Peripheral,
     rx: btleplug::api::Characteristic,
     notes: Receiver<Vec<u8>>,
+}
+
+static MAIN_ACTIVITY_CLASS: OnceLock<GlobalRef> = OnceLock::new();
+static USB_HID_CLASS: OnceLock<GlobalRef> = OnceLock::new();
+
+fn with_java_class<T>(
+    class: &OnceLock<GlobalRef>,
+    call: impl for<'local> FnOnce(&jni::JNIEnv<'local>, JClass<'local>) -> jni::errors::Result<T>,
+) -> Result<T, String> {
+    let class = class.get().ok_or("Android JNI bridge is not initialized")?;
+    let ctx = ndk_context::android_context();
+    let vm = unsafe { jni::JavaVM::from_raw(ctx.vm().cast()) }
+        .map_err(|error| format!("Android JVM: {error}"))?;
+    let env = vm
+        .attach_current_thread()
+        .map_err(|error| format!("Android JNI: {error}"))?;
+    env.push_local_frame(8).map_err(|error| {
+        let _ = env.exception_clear();
+        format!("Android JNI: {error}")
+    })?;
+    let result = call(&env, JClass::from(class.as_obj()));
+    if result.is_err() {
+        // A pending Java exception must not escape into Slint or the Android render loop.
+        let _ = env.exception_clear();
+    }
+    env.pop_local_frame(JObject::null())
+        .map_err(|error| format!("Android JNI: {error}"))?;
+    result.map_err(|error| format!("Android JNI: {error}"))
 }
 
 fn jni_describe_pending() {
@@ -121,23 +150,12 @@ fn try_open(peripheral: &btleplug::platform::Peripheral) -> Result<Ble, String> 
 /// (permissions, radio, location services on old Android) and turns each
 /// failure into a readable message before any btleplug/JNI call can fail hard.
 fn ble_preflight() -> Result<(), String> {
-    let ctx = ndk_context::android_context();
-    let Ok(vm) = (unsafe { jni::JavaVM::from_raw(ctx.vm().cast()) }) else { return Ok(()) };
-    let Ok(env) = vm.attach_current_thread() else { return Ok(()) };
-    let Ok(class) = env.find_class("dev/stadia/hidconfig/MainActivity") else {
-        let _ = env.exception_clear();
-        return Ok(());
-    };
-    let Ok(res) = env.call_static_method(class, "blePreflight", "()Ljava/lang/String;", &[]) else {
-        let _ = env.exception_clear();
-        return Ok(());
-    };
-    let Ok(obj) = res.l() else { return Ok(()) };
-    if obj.is_null() {
-        return Ok(());
-    }
-    let Ok(code) = env.get_string(jni::objects::JString::from(obj)) else { return Ok(()) };
-    let code: String = code.into();
+    let code: String = with_java_class(&MAIN_ACTIVITY_CLASS, |env, class| {
+        let status = env
+            .call_static_method(class, "blePreflight", "()Ljava/lang/String;", &[])?
+            .l()?;
+        Ok(env.get_string(JString::from(status))?.into())
+    })?;
     match code.as_str() {
         "permission" => Err(t("Bluetooth permission is required. Allow it in the system dialog or in the app settings.")),
         "bt-off" => Err(t("Bluetooth is turned off. Turn it on and try again.")),
@@ -241,6 +259,19 @@ fn ble_open() -> Result<Ble, String> {
 
 /// Language of the Android locale, pushed by `MainActivity` before the UI starts.
 static SYSTEM_LANGUAGE: Mutex<String> = Mutex::new(String::new());
+static SYSTEM_INSETS: Mutex<Option<[f32; 4]>> = Mutex::new(None);
+
+#[no_mangle]
+pub extern "system" fn Java_dev_stadia_hidconfig_MainActivity_setSystemInsets(
+    _env: jni::JNIEnv,
+    _class: jni::objects::JClass,
+    left: f32,
+    top: f32,
+    right: f32,
+    bottom: f32,
+) {
+    *SYSTEM_INSETS.lock().unwrap() = Some([left, top, right, bottom]);
+}
 
 /// Called from `MainActivity` with the user's preferred language code (`en`, `ru`, ...).
 #[no_mangle]
@@ -477,7 +508,6 @@ static SYSTEM_DARK: AtomicBool = AtomicBool::new(true);
 static SAVED_THEME: std::sync::atomic::AtomicI32 = std::sync::atomic::AtomicI32::new(0);
 static SAVED_ACCENT: std::sync::atomic::AtomicI32 = std::sync::atomic::AtomicI32::new(0);
 static LAST_THEME: std::sync::atomic::AtomicI32 = std::sync::atomic::AtomicI32::new(0);
-static LAST_ACCENT: std::sync::atomic::AtomicI32 = std::sync::atomic::AtomicI32::new(0);
 static SAVED_LANG: std::sync::atomic::AtomicI32 = std::sync::atomic::AtomicI32::new(-1);
 /// Tuning of the current profile as last read from, or saved to, the controller.
 static SAVED_TUNING: Mutex<Option<[u8; 25]>> = Mutex::new(None);
@@ -509,24 +539,17 @@ fn main_static(name: &str, sig: &str, args: &[jni::objects::JValue]) -> Option<S
 }
 
 fn save_pref(key: &str, value: i32) {
-    let ctx = ndk_context::android_context();
-    let Ok(vm) = (unsafe { jni::JavaVM::from_raw(ctx.vm().cast()) }) else { return };
-    let Ok(env) = vm.attach_current_thread() else { return };
-    let Ok(class) = env.find_class("dev/stadia/hidconfig/MainActivity") else {
-        let _ = env.exception_clear();
-        return;
-    };
-    let Ok(jkey) = env.new_string(key) else { return };
-    if env
-        .call_static_method(
+    if let Err(error) = with_java_class(&MAIN_ACTIVITY_CLASS, |env, class| {
+        let key = env.new_string(key)?;
+        env.call_static_method(
             class,
             "savePref",
             "(Ljava/lang/String;I)V",
-            &[jni::objects::JValue::Object(jni::objects::JObject::from(jkey)), jni::objects::JValue::Int(value)],
-        )
-        .is_err()
-    {
-        let _ = env.exception_clear();
+            &[JValue::Object(JObject::from(key)), JValue::Int(value)],
+        )?;
+        Ok(())
+    }) {
+        eprintln!("Cannot save Android UI preference {key}: {error}");
     }
 }
 
@@ -772,35 +795,25 @@ fn ble_action(op: u8, msg: &'static str) -> Result<BleOutcome, String> {
 static USB_OPEN: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
 
 fn usb_open() -> Result<(), String> {
-    let ctx = ndk_context::android_context();
-    let vm =
-        unsafe { jni::JavaVM::from_raw(ctx.vm().cast()) }.map_err(|e| format!("jvm: {e:?}"))?;
-    let env = vm
-        .attach_current_thread()
-        .map_err(|e| format!("jni: {e:?}"))?;
-    let class = env
-        .find_class("dev/stadia/hidconfig/UsbHid")
-        .map_err(|e| format!("UsbHid class: {e:?}"))?;
-    let res = env
-        .call_static_method(class, "open", "()Ljava/lang/String;", &[])
-        .map_err(|e| {
-            let _ = env.exception_clear();
-            format!("usb open: {e:?}")
-        })?;
-    let obj = res.l().map_err(|e| format!("usb result: {e:?}"))?;
-    if obj.is_null() {
+    USB_OPEN.store(false, Ordering::SeqCst);
+    let status = with_java_class(&USB_HID_CLASS, |env, class| {
+        let status = env
+            .call_static_method(class, "open", "()Ljava/lang/String;", &[])?
+            .l()?;
+        if status.is_null() {
+            return Ok(None);
+        }
+        let status: String = env.get_string(JString::from(status))?.into();
+        Ok(Some(status))
+    })?;
+    let Some(status) = status else {
         return Err(t("USB access failed"));
-    }
-    let js = jni::objects::JString::from(obj);
-    let s: String = env
-        .get_string(js)
-        .map_err(|e| format!("usb string: {e:?}"))?
-        .into();
-    if s == "OK" {
-        USB_OPEN.store(true, std::sync::atomic::Ordering::SeqCst);
+    };
+    if status == "OK" {
+        USB_OPEN.store(true, Ordering::SeqCst);
         Ok(())
     } else {
-        Err(t(&s))
+        Err(t(&status))
     }
 }
 
@@ -808,41 +821,22 @@ fn usb_cmd(op: u8, payload: &[u8]) -> Result<Rsp, String> {
     if !USB_OPEN.load(std::sync::atomic::Ordering::SeqCst) {
         return Err(t("USB not connected"));
     }
-    let ctx = ndk_context::android_context();
-    let vm =
-        unsafe { jni::JavaVM::from_raw(ctx.vm().cast()) }.map_err(|e| format!("jvm: {e:?}"))?;
-    let env = vm
-        .attach_current_thread()
-        .map_err(|e| format!("jni: {e:?}"))?;
-    let class = env
-        .find_class("dev/stadia/hidconfig/UsbHid")
-        .map_err(|e| format!("UsbHid class: {e:?}"))?;
     let f = frame(op, payload);
-    let arr = env
-        .byte_array_from_slice(&f)
-        .map_err(|e| format!("usb frame: {e:?}"))?;
-    let arg = jni::objects::JObject::from(arr);
-    let res = env
-        .call_static_method(
-            class,
-            "command",
-            "([B)[B",
-            &[jni::objects::JValue::Object(arg)],
-        )
-        .map_err(|e| {
-            let _ = env.exception_clear();
-            format!("usb command: {e:?}")
-        })?;
-    let obj = res.l().map_err(|e| format!("usb result: {e:?}"))?;
-    if obj.is_null() {
+    let bytes = with_java_class(&USB_HID_CLASS, |env, class| {
+        let arg = JObject::from(env.byte_array_from_slice(&f)?);
+        let reply = env
+            .call_static_method(class, "command", "([B)[B", &[JValue::Object(arg)])?
+            .l()?;
+        if reply.is_null() {
+            return Ok(None);
+        }
+        Ok(Some(env.convert_byte_array(reply.into_inner())?))
+    })?;
+    let Some(bytes) = bytes else {
         // The transfer failed (e.g. the cable was pulled): drop the stale handle.
-        USB_OPEN.store(false, std::sync::atomic::Ordering::SeqCst);
+        USB_OPEN.store(false, Ordering::SeqCst);
         return Err(t("USB connection lost. Reconnect the controller."));
-    }
-    let jb = obj.into_inner();
-    let bytes = env
-        .convert_byte_array(jb)
-        .map_err(|e| format!("usb reply: {e:?}"))?;
+    };
     parse(&bytes).ok_or_else(|| t("bad USB reply"))
 }
 
@@ -879,15 +873,13 @@ fn usb_is_open() -> bool {
     USB_OPEN.load(std::sync::atomic::Ordering::SeqCst)
 }
 
-fn usb_forget() {
-    if let Ok(vm) = unsafe { jni::JavaVM::from_raw(ndk_context::android_context().vm().cast()) } {
-        if let Ok(env) = vm.attach_current_thread() {
-            if let Ok(class) = env.find_class("dev/stadia/hidconfig/UsbHid") {
-                let _ = env.call_static_method(class, "close", "()V", &[]);
-            }
-        }
-    }
-    USB_OPEN.store(false, std::sync::atomic::Ordering::SeqCst);
+fn usb_forget() -> Result<(), String> {
+    with_java_class(&USB_HID_CLASS, |env, class| {
+        env.call_static_method(class, "close", "()V", &[])?;
+        Ok(())
+    })?;
+    USB_OPEN.store(false, Ordering::SeqCst);
+    Ok(())
 }
 
 /// Run a blocking BLE operation on a worker thread; UI updates happen on the
@@ -980,13 +972,31 @@ where
     });
 }
 
-/// Called from `MainActivity.onCreate` on the Java main thread, where
-/// `FindClass` resolves against the app classloader (btleplug's Java helpers).
+/// Cache the app classes from Java for native threads, whose `FindClass`
+/// may only see system classes. btleplug resolves its helpers on this thread too.
 #[no_mangle]
-pub extern "system" fn Java_dev_stadia_hidconfig_MainActivity_initBle(
+pub extern "system" fn Java_dev_stadia_hidconfig_MainActivity_initJavaBridge(
     env: jni::JNIEnv,
-    _class: jni::objects::JClass,
+    activity_class: JClass,
+    usb_class: JClass,
 ) {
+    for (cache, class) in [
+        (&MAIN_ACTIVITY_CLASS, activity_class),
+        (&USB_HID_CLASS, usb_class),
+    ] {
+        if cache.get().is_some() {
+            continue;
+        }
+        match env.new_global_ref(class) {
+            Ok(class) => {
+                let _ = cache.set(class);
+            }
+            Err(error) => {
+                let _ = env.exception_clear();
+                eprintln!("Android JNI bridge init failed: {error}");
+            }
+        }
+    }
     if let Err(e) = jni_utils::init(&env) {
         eprintln!("jni-utils init failed: {e:?}");
         return;
@@ -1018,6 +1028,14 @@ fn android_main(app: slint::android::AndroidApp) {
     ui.global::<M3Haptics>().on_perform(perform_haptic);
     ui.global::<M3Theme>().set_mode(SAVED_THEME.load(Ordering::Relaxed).clamp(0, 2));
     ui.global::<M3Theme>().set_use_system_colors(SAVED_ACCENT.load(Ordering::Relaxed) == 1);
+    ui.on_accent_chosen({
+        let weak = ui.as_weak();
+        move |use_system| {
+            let Some(ui) = weak.upgrade() else { return };
+            ui.global::<M3Theme>().set_use_system_colors(use_system);
+            save_pref("accent", i32::from(use_system));
+        }
+    });
     ui.on_open_github(|| open_url("https://github.com/gdlbo/stadia-plus"));
     ui.on_language_chosen({
         let weak = ui.as_weak();
@@ -1037,63 +1055,96 @@ fn android_main(app: slint::android::AndroidApp) {
     ui.set_profiles(ModelRc::new(VecModel::from(profiles)));
     let input_timer = slint::Timer::default();
     let input_ui = ui.as_weak();
-    input_timer.start(slint::TimerMode::Repeated, Duration::from_millis(33), move || {
-        let Some(ui) = input_ui.upgrade() else { return };
-        if ACCENTS_DIRTY.swap(false, Ordering::Relaxed) {
-            let colors: Vec<slint::Color> = SYSTEM_ACCENTS
-                .lock()
-                .unwrap()
-                .iter()
-                .map(|argb| slint::Color::from_argb_encoded(*argb))
-                .collect();
-            ui.global::<M3Theme>().set_system_accents(ModelRc::new(VecModel::from(colors)));
-        }
-        // Persist theme and accent choices whenever they change.
-        let mode = ui.global::<M3Theme>().get_mode();
-        if LAST_THEME.swap(mode, Ordering::Relaxed) != mode {
-            save_pref("theme", mode);
-        }
-        let accent = ui.global::<M3Theme>().get_use_system_colors() as i32;
-        if LAST_ACCENT.swap(accent, Ordering::Relaxed) != accent {
-            save_pref("accent", accent);
-        }
-        let dark = SYSTEM_DARK.load(Ordering::Relaxed);
-        if ui.global::<M3Theme>().get_system_dark() != dark {
-            ui.global::<M3Theme>().set_system_dark(dark);
-        }
-        let axes = std::array::from_fn::<_, 6, _>(|index| {
-            f32::from_bits(PAD_AXES[index].load(Ordering::Relaxed))
-        });
-        let buttons = PAD_BUTTONS.load(Ordering::Relaxed);
-        ui.set_pad_connected(PAD_CONNECTED.load(Ordering::Relaxed));
-        ui.set_pad_lx(axes[0]);
-        ui.set_pad_ly(axes[1]);
-        ui.set_pad_rx(axes[2]);
-        ui.set_pad_ry(axes[3]);
-        ui.set_pad_lt(axes[4]);
-        ui.set_pad_rt(axes[5]);
-        ui.set_pad_a(buttons & (1 << 0) != 0);
-        ui.set_pad_b(buttons & (1 << 1) != 0);
-        ui.set_pad_x(buttons & (1 << 2) != 0);
-        ui.set_pad_y(buttons & (1 << 3) != 0);
-        ui.set_pad_lb(buttons & (1 << 4) != 0);
-        ui.set_pad_rb(buttons & (1 << 5) != 0);
-        ui.set_pad_ls(buttons & (1 << 6) != 0);
-        ui.set_pad_rs(buttons & (1 << 7) != 0);
-        ui.set_pad_start(buttons & (1 << 8) != 0);
-        ui.set_pad_back(buttons & (1 << 9) != 0);
-        ui.set_pad_guide(buttons & (1 << 10) != 0);
-        ui.set_pad_up(buttons & (1 << 11) != 0);
-        ui.set_pad_down(buttons & (1 << 12) != 0);
-        ui.set_pad_left(buttons & (1 << 13) != 0);
-        ui.set_pad_right(buttons & (1 << 14) != 0);
-        ui.set_pad_capture(buttons & (1 << 15) != 0);
-        ui.set_pad_assistant(buttons & (1 << 16) != 0);
-        let names = ["A", "B", "X", "Y", "LB", "RB", "L3", "R3", "Start", "Back", "Guide", "Up", "Down", "Left", "Right", "Capture", "Assistant"];
-        ui.set_pad_buttons(names.iter().enumerate().filter_map(|(index, name)| {
-            (buttons & (1 << index) != 0).then_some(*name)
-        }).collect::<Vec<_>>().join(" · ").into());
-    });
+    input_timer.start(
+        slint::TimerMode::Repeated,
+        Duration::from_millis(33),
+        move || {
+            let Some(ui) = input_ui.upgrade() else { return };
+            if let Some([left, top, right, bottom]) = SYSTEM_INSETS.lock().unwrap().take() {
+                let mut insets = ui.get_system_insets();
+                insets.left = left;
+                insets.top = top;
+                insets.right = right;
+                insets.bottom = bottom;
+                ui.set_system_insets(insets);
+            }
+            if ACCENTS_DIRTY.swap(false, Ordering::Relaxed) {
+                let colors: Vec<slint::Color> = SYSTEM_ACCENTS
+                    .lock()
+                    .unwrap()
+                    .iter()
+                    .map(|argb| slint::Color::from_argb_encoded(*argb))
+                    .collect();
+                ui.global::<M3Theme>()
+                    .set_system_accents(ModelRc::new(VecModel::from(colors)));
+            }
+            // Persist the theme choice whenever it changes.
+            let mode = ui.global::<M3Theme>().get_mode();
+            if LAST_THEME.swap(mode, Ordering::Relaxed) != mode {
+                save_pref("theme", mode);
+            }
+            let dark = SYSTEM_DARK.load(Ordering::Relaxed);
+            if ui.global::<M3Theme>().get_system_dark() != dark {
+                ui.global::<M3Theme>().set_system_dark(dark);
+            }
+            let axes = std::array::from_fn::<_, 6, _>(|index| {
+                f32::from_bits(PAD_AXES[index].load(Ordering::Relaxed))
+            });
+            let buttons = PAD_BUTTONS.load(Ordering::Relaxed);
+            ui.set_pad_connected(PAD_CONNECTED.load(Ordering::Relaxed));
+            ui.set_pad_lx(axes[0]);
+            ui.set_pad_ly(axes[1]);
+            ui.set_pad_rx(axes[2]);
+            ui.set_pad_ry(axes[3]);
+            ui.set_pad_lt(axes[4]);
+            ui.set_pad_rt(axes[5]);
+            ui.set_pad_a(buttons & (1 << 0) != 0);
+            ui.set_pad_b(buttons & (1 << 1) != 0);
+            ui.set_pad_x(buttons & (1 << 2) != 0);
+            ui.set_pad_y(buttons & (1 << 3) != 0);
+            ui.set_pad_lb(buttons & (1 << 4) != 0);
+            ui.set_pad_rb(buttons & (1 << 5) != 0);
+            ui.set_pad_ls(buttons & (1 << 6) != 0);
+            ui.set_pad_rs(buttons & (1 << 7) != 0);
+            ui.set_pad_start(buttons & (1 << 8) != 0);
+            ui.set_pad_back(buttons & (1 << 9) != 0);
+            ui.set_pad_guide(buttons & (1 << 10) != 0);
+            ui.set_pad_up(buttons & (1 << 11) != 0);
+            ui.set_pad_down(buttons & (1 << 12) != 0);
+            ui.set_pad_left(buttons & (1 << 13) != 0);
+            ui.set_pad_right(buttons & (1 << 14) != 0);
+            ui.set_pad_capture(buttons & (1 << 15) != 0);
+            ui.set_pad_assistant(buttons & (1 << 16) != 0);
+            let names = [
+                "A",
+                "B",
+                "X",
+                "Y",
+                "LB",
+                "RB",
+                "L3",
+                "R3",
+                "Start",
+                "Back",
+                "Guide",
+                "Up",
+                "Down",
+                "Left",
+                "Right",
+                "Capture",
+                "Assistant",
+            ];
+            ui.set_pad_buttons(
+                names
+                    .iter()
+                    .enumerate()
+                    .filter_map(|(index, name)| (buttons & (1 << index) != 0).then_some(*name))
+                    .collect::<Vec<_>>()
+                    .join(" · ")
+                    .into(),
+            );
+        },
+    );
 
     ui.on_connect_clicked({
         let weak = ui.as_weak();
@@ -1115,8 +1166,8 @@ fn android_main(app: slint::android::AndroidApp) {
         let log = log.clone();
         move || {
             let Some(ui) = weak.upgrade() else { return };
-            usb_forget();
             spawn_ble(&ui, &log, || {
+                usb_forget()?;
                 let b = ble_read_info()?;
                 let c = ble_open()?;
                 let tuning = get_profile_tuning(|op, p| c.cmd(op, p), b.profile as u8);
@@ -1213,13 +1264,16 @@ fn android_main(app: slint::android::AndroidApp) {
                     return Err(t("Firmware does not support rumble tests"));
                 }
                 let motors: &[u8] = if motor == 2 { &[0, 1] } else { &[motor as u8] };
-                for m in motors {
+                for (index, m) in motors.iter().enumerate() {
                     let reply = if usb_is_open() {
                         usb_cmd(OP_TEST_RUMBLE, &[*m])?
                     } else {
                         ble_open()?.cmd(OP_TEST_RUMBLE, &[*m])?
                     };
                     if reply.status != 0 { return Err(tf("rumble status {}", &[&reply.status])); }
+                    if motors.len() > 1 && index == 0 {
+                        std::thread::sleep(std::time::Duration::from_millis(250));
+                    }
                 }
                 Ok(BleOutcome::Log(t(match motor { 0 => "left rumble test sent", 1 => "right rumble test sent", _ => "rumble test sent" })))
             });
@@ -1234,6 +1288,7 @@ fn android_main(app: slint::android::AndroidApp) {
             if !(0..5).contains(&profile) || !(0..=u8::MAX as i32).contains(&value) {
                 return;
             }
+            let current_max = tuning_from_ui(&ui).map(|record| record[4]).unwrap_or(100);
             spawn_ble(&ui, &log, move || {
                 let mut command = |op, payload: &[u8]| {
                     if usb_is_open() {
@@ -1242,8 +1297,14 @@ fn android_main(app: slint::android::AndroidApp) {
                         ble_open()?.cmd(op, payload)
                     }
                 };
-                let confirmed =
-                    set_profile_tuning(&mut command, profile as u8, key as u8, value as u8)?;
+                let confirmed = if key == 3 {
+                    if value > i32::from(current_max) {
+                        set_profile_tuning(&mut command, profile as u8, 4, value as u8)?;
+                    }
+                    set_profile_tuning(&mut command, profile as u8, key as u8, value as u8)?
+                } else {
+                    set_profile_tuning(&mut command, profile as u8, key as u8, value as u8)?
+                };
                 Ok(BleOutcome::Tuning(tf(
                     "{} · use Save to persist",
                     &[&tuning_summary(profile, confirmed)],
@@ -1265,7 +1326,11 @@ fn android_main(app: slint::android::AndroidApp) {
                 // The firmware has no "reload from flash" operation, so write back
                 // every value that differs from the last read or saved state.
                 let mut record = saved;
-                for key in 0..25usize {
+                let mut keys: Vec<usize> = (0..25usize).collect();
+                if saved[4] > saved[3] {
+                    keys.sort_by_key(|&key| if key == 4 { 0 } else { 1 });
+                }
+                for key in keys {
                     if current.map_or(true, |c| c[key] != saved[key]) {
                         record = set_profile_tuning(&mut command, profile as u8, key as u8, saved[key])?;
                     }

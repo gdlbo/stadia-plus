@@ -9,7 +9,7 @@ export component M3Control inherits Rectangle {
     in property <color> hover-layer: root.ink.with-alpha(0.08);
     out property <bool> is-pressed: root.enabled && (pointer.pressed || root.key-down);
     out property <bool> has-focus: focus-target.has-focus;
-    out property <bool> is-hovered: pointer.has-hover;
+    out property <bool> is-hovered: pointer.has-hover && !root.pointer-focus;
     private property <bool> key-down;
     private property <bool> pointer-focus;
     private property <bool> keyboard-focus: root.has-focus && !root.pointer-focus;
@@ -33,7 +33,7 @@ export component M3Control inherits Rectangle {
         border-bottom-left-radius: root.border-bottom-left-radius;
         border-bottom-right-radius: root.border-bottom-right-radius;
         background: !root.enabled ? transparent : root.is-pressed ?
-            root.ink.with-alpha(0.14) : pointer.has-hover ? root.hover-layer : transparent;
+            root.ink.with-alpha(0.14) : root.is-hovered ? root.hover-layer : transparent;
         animate background { duration: M3Motion.effects; easing: M3Motion.standard-ease; }
     }
 

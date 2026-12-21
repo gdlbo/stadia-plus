@@ -36,12 +36,12 @@ jobs:
         uses: android-actions/setup-android@v4.0.4
 
       - name: Install Android SDK and NDK
-        run: sdkmanager "platforms;android-34" "build-tools;34.0.0" "ndk;27.2.12479018"
+        run: sdkmanager "platforms;android-36" "build-tools;36.0.0" "ndk;29.0.14206865"
 
       - name: Install Rust toolchain
         uses: dtolnay/rust-toolchain@stable
         with:
-          targets: aarch64-linux-android
+          targets: aarch64-linux-android,armv7-linux-androideabi
 
       - name: Install cargo-ndk
         run: cargo install cargo-ndk --locked
@@ -49,14 +49,24 @@ jobs:
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
         with:
-          gradle-version: "8.7"
+          gradle-version: "9.9.4"
 
-      - name: Build Android APK
-        run: gradle --no-daemon --stacktrace assembleDebug
+      - name: Build Rust debug crate and Android debug APK
+        run: gradle --no-daemon --stacktrace assembleDebug -PrustProfile=debug
 
-      - name: Upload Android APK
+      - name: Build Rust release crate and minified Android release APK
+        run: gradle --no-daemon --stacktrace assembleRelease -PrustProfile=release
+
+      - name: Upload Android debug APKs
         uses: actions/upload-artifact@v7.0.2
         with:
-          name: stadia-android-debug
+          name: stadia-android-debug-apks
           path: android/app/build/outputs/apk/debug/*.apk
+          if-no-files-found: error
+
+      - name: Upload minified Android release APK
+        uses: actions/upload-artifact@v7.0.2
+        with:
+          name: stadia-android-release-minified
+          path: android/app/build/outputs/apk/release/*.apk
           if-no-files-found: error
