@@ -368,7 +368,7 @@ msgid "reboot to SDP"
 msgstr "перезагрузка в SDP"
 
 msgid "reset: OK"
-msgstr "сброс: успешно"
+msgstr "Контроллер сброшен"
 
 msgid "right rumble test sent"
 msgstr "проверка правой вибрации отправлена"
@@ -377,7 +377,7 @@ msgid "rumble status {}"
 msgstr "статус вибрации {}"
 
 msgid "save: OK"
-msgstr "сохранение: успешно"
+msgstr "Настройки сохранены"
 
 msgid "stick calibration completed; keep sticks centered during the operation"
 msgstr "калибровка стиков завершена; во время операции держите стики в центре"
@@ -411,3 +411,6 @@ msgstr "Сбросить"
 
 msgid "rumble test sent"
 msgstr "тест вибрации отправлен"
+
+msgid "Connect"
+msgstr "Подключить"

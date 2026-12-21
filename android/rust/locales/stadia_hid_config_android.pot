@@ -409,3 +409,6 @@ msgstr ""
 
 msgid "rumble test sent"
 msgstr ""
+
+msgid "Connect"
+msgstr ""

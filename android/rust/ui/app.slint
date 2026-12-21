@@ -221,7 +221,7 @@ export component AppWindow inherits Window {
             VerticalLayout {
                 alignment: center;
                 M3StatusPill {
-                    label: root.link-name;
+                    label: root.connected && root.battery-percent >= 0 ? root.link-name + " · " + root.battery-percent + "%" : root.link-name;
                     connected: root.connected;
                     clicked => { root.connect-open = true; }
                 }
@@ -499,6 +499,15 @@ export component AppWindow inherits Window {
                         font-size: M3Type.body-medium;
                         wrap: word-wrap;
                     }
+                    VerticalLayout {
+                        alignment: center;
+                        M3Button {
+                            control-height: 40px;
+                            label: @tr("Connect");
+                            variant: ButtonVariant.filled;
+                            clicked => { root.connect-open = true; }
+                        }
+                    }
                 }
             }
             if root.connected : HorizontalLayout {
@@ -530,7 +539,7 @@ export component AppWindow inherits Window {
                 }
             }
 
-            M3Section {
+            if root.connected : M3Section {
                 heading: @tr("Sticks");
                 HorizontalLayout {
                     spacing: 16px;
@@ -600,7 +609,7 @@ export component AppWindow inherits Window {
                 }
             }
 
-            M3Section {
+            if root.connected : M3Section {
                 heading: @tr("Triggers");
                 M3RangeSlider {
                     label: @tr("Working range");
@@ -614,7 +623,7 @@ export component AppWindow inherits Window {
                 }
             }
 
-            M3Section {
+            if root.connected : M3Section {
                 heading: @tr("Feedback and power");
                 M3Slider {
                     label: @tr("LED brightness");
@@ -666,7 +675,7 @@ export component AppWindow inherits Window {
                 }
             }
 
-            M3Section {
+            if root.connected : M3Section {
                 heading: @tr("Button remapping");
                 Caption { text: @tr("Physical button"); }
                 GridLayout {

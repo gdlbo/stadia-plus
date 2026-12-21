@@ -367,7 +367,7 @@ msgid "reboot to SDP"
 msgstr "reboot to SDP"
 
 msgid "reset: OK"
-msgstr "reset: OK"
+msgstr "Controller reset"
 
 msgid "right rumble test sent"
 msgstr "right rumble test sent"
@@ -376,7 +376,7 @@ msgid "rumble status {}"
 msgstr "rumble status {}"
 
 msgid "save: OK"
-msgstr "save: OK"
+msgstr "Settings saved"
 
 msgid "stick calibration completed; keep sticks centered during the operation"
 msgstr "stick calibration completed; keep sticks centered during the operation"
@@ -410,3 +410,6 @@ msgstr "Reset to defaults"
 
 msgid "rumble test sent"
 msgstr "rumble test sent"
+
+msgid "Connect"
+msgstr "Connect"
