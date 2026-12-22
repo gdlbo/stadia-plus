@@ -97,7 +97,7 @@ const STRINGS = {
     flashloaderHintTitle:'Where do I get these files?',
     flashAdvancedBody:'They live in firmware/tools/stadiatool/data/ in the stadia-plus repository. The browser does not keep them between reloads, so keep them nearby',
     fileLoaded:'Loaded', fileMissing:'Not chosen', replace:'Replace file', flashloaderReady:'Flashloader files ready (3/3)', editFiles:'Change', bytesUnit:'B', copySha:'Copy SHA-256', shaCopied:'SHA-256 copied',
-    customImage:'Custom image, not in the catalog', slot:'Slot',
+    customImage:'Custom image, not in the catalog', slot:'Slot', imageFile:'File', imageSize:'Size', imageBuild:'Build', imageBuilt:'Built',
     flashRisk:'I understand this is experimental and I flash at my own risk',
     missingImage:'firmware image', missingFlashloader:'flashloader files', missingRisk:'risk confirmation',
     flashMissingPrefix:'Still needed:', flashReady:'Everything is ready — start with step 1 or 2',
@@ -143,6 +143,7 @@ const STRINGS = {
     resetConfirmBody:'Profiles, tuning and calibration will return to defaults',
     cancel:'Cancel', resetConfirm:'Reset',
     testHint:'Press any button on the controller so the browser can see it',
+    testWebHid:'Switch Pro not visible? Connect via WebHID', testWebHidHint:'Chrome may not expose the Switch Pro profile through the Gamepad API until its init sequence completes; WebHID reads the input report directly',
     digitalButtons:'Digital buttons', leftStick:'Left stick', rightStick:'Right stick',
     testStateTitle:'State', testNoPresses:'No buttons pressed', testPressed:'Pressed',
     footerDisclaimer:'Open experimental project, not affiliated with Google, Nintendo, Microsoft or Sony',
@@ -201,7 +202,7 @@ const STRINGS = {
     flashloaderHintTitle:'Где взять эти файлы?',
     flashAdvancedBody:'Они лежат в firmware/tools/stadiatool/data/ в репозитории stadia-plus. Браузер не сохраняет их между перезагрузками, держите их под рукой',
     fileLoaded:'Загружен', fileMissing:'Не выбран', replace:'Заменить файл', flashloaderReady:'Файлы flashloader готовы (3/3)', editFiles:'Изменить', bytesUnit:'Б', copySha:'Копировать SHA-256', shaCopied:'SHA-256 скопирован',
-    customImage:'Свой образ, не из каталога', slot:'Слот',
+    customImage:'Свой образ, не из каталога', slot:'Слот', imageFile:'Файл', imageSize:'Размер', imageBuild:'Сборка', imageBuilt:'Дата сборки',
     flashRisk:'Понимаю, что это экспериментально, прошиваю на свой страх и риск',
     missingImage:'образ прошивки', missingFlashloader:'файлы flashloader', missingRisk:'подтверждение риска',
     flashMissingPrefix:'Ещё нужно:', flashReady:'Всё готово — начните с шага 1 или 2',
@@ -247,6 +248,7 @@ const STRINGS = {
     resetConfirmBody:'Профили, тюнинг и калибровка вернутся к значениям по умолчанию',
     cancel:'Отмена', resetConfirm:'Сбросить',
     testHint:'Нажмите любую кнопку на контроллере, чтобы браузер его увидел',
+    testWebHid:'Switch Pro не виден? Подключить через WebHID', testWebHidHint:'Chrome может не отдавать профиль Switch Pro через Gamepad API, пока не завершится его инициализация; WebHID читает репорт напрямую',
     digitalButtons:'Цифровые кнопки', leftStick:'Левый стик', rightStick:'Правый стик',
     testStateTitle:'Состояние', testNoPresses:'Нажатий нет', testPressed:'Нажато',
     footerDisclaimer:'Открытый экспериментальный проект, не аффилирован с Google, Nintendo, Microsoft и Sony',
@@ -263,6 +265,30 @@ const escapeHtml = s => String(s).replace(/[&<>"']/g, c => ({
 const fmtBytes = n => n.toLocaleString(lang === 'ru' ? 'ru-RU' : 'en-US').replace(/,/g, ' ');
 const fmtSize = n => `${fmtBytes(n)} ${t('bytesUnit')}`;
 const fmtMB = n => `${(n / 1e6).toFixed(2).replace('.', lang === 'ru' ? ',' : '.')} ${lang === 'ru' ? 'МБ' : 'MB'}`;
+
+// Build stamps are stored in UTC ("2026-12-22 00:02 UTC"); show the
+// user's local time next to it so freshness is obvious at a glance.
+function buildTimes(built) {
+  const m = /^(\d{4})-(\d{2})-(\d{2}) (\d{2}):(\d{2}) UTC$/.exec(built || '');
+  if (!m) return null;
+  const date = new Date(Date.UTC(+m[1], +m[2] - 1, +m[3], +m[4], +m[5]));
+  const pad = n => String(n).padStart(2, '0');
+  const tz = new Intl.DateTimeFormat(lang === 'ru' ? 'ru-RU' : 'en-GB',
+    { timeZoneName: 'shortOffset' }).formatToParts(date)
+    .find(part => part.type === 'timeZoneName')?.value || '';
+  const sameDay = date.getFullYear() === +m[1] && date.getMonth() + 1 === +m[2] && date.getDate() === +m[3];
+  const local = (sameDay ? '' : `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())} `) +
+    `${pad(date.getHours())}:${pad(date.getMinutes())}${tz ? ` ${tz}` : ''}`;
+  const diffMin = Math.round((date - Date.now()) / 60000);
+  const abs = Math.abs(diffMin);
+  const [amount, unit] = abs < 60 ? [abs, lang === 'ru' ? 'мин' : 'm']
+    : abs < 60 * 24 ? [Math.round(abs / 60), lang === 'ru' ? 'ч' : 'h']
+    : [Math.round(abs / 1440), lang === 'ru' ? 'д' : 'd'];
+  const relative = diffMin <= 0
+    ? (lang === 'ru' ? `${amount} ${unit} назад` : `${amount}${unit} ago`)
+    : (lang === 'ru' ? `через ${amount} ${unit}` : `in ${amount}${unit}`);
+  return { local, relative };
+}
 
 // ------------------------------------------------------------------ state
 const isIos = /iPhone|iPad|iPod/i.test(navigator.userAgent);
@@ -1055,11 +1081,49 @@ function renderButtonsGrid() {
   });
 }
 let gamepadRaf = null;
+let webHidPad = null;
+// Switch Pro (057e:2009) fallback: Chromium's Gamepad API runs the Nintendo
+// init sequence (MAC, baud rate, SPI calibration reads) and may never expose
+// the pad if the emulation does not answer every subcommand, while Steam/SDL
+// and the desktop tester just read the streamed 0x30 report. Parse it here
+// the same way desktop decode_switch does, by physical button position.
+function parseSwitchReport(data) {
+  const v = new Uint8Array(data.buffer, data.byteOffset, data.byteLength);
+  if (v.length < 11) return null;
+  const br = v[2], bs = v[3], bl = v[4];
+  const axis12 = raw => Math.max(-1, Math.min(1, (raw - 2048) / 2048));
+  const lx = v[5] | ((v[6] & 0x0F) << 8), ly = (v[6] >> 4) | (v[7] << 4);
+  const rx = v[8] | ((v[9] & 0x0F) << 8), ry = (v[9] >> 4) | (v[10] << 4);
+  const pressed = {
+    0: br & 0x02, 1: br & 0x04, 2: br & 0x01, 3: br & 0x08, // B A Y X by position
+    4: bl & 0x40, 5: br & 0x40, 6: bl & 0x80, 7: br & 0x80,
+    8: bs & 0x01, 9: bs & 0x02, 10: bs & 0x08, 11: bs & 0x04,
+    12: bl & 0x02, 13: bl & 0x01, 14: bl & 0x08, 15: bl & 0x04,
+    16: bs & 0x10, 17: bs & 0x20,
+  };
+  return {
+    id: 'Switch Pro (WebHID) · 057e:2009',
+    axes: [axis12(lx), -axis12(ly), axis12(rx), -axis12(ry)],
+    buttons: Array.from({ length: 19 }, (_, i) => ({ pressed: !!pressed[i], value: pressed[i] ? 1 : 0 })),
+  };
+}
+async function connectSwitchWebHid() {
+  try {
+    const devices = await navigator.hid.requestDevice({ filters: [{ vendorId: 0x057E, productId: 0x2009 }] });
+    const device = devices[0];
+    if (!device) return;
+    if (!device.opened) await device.open();
+    device.addEventListener('inputreport', e => {
+      if (e.reportId === 0x30) webHidPad = parseSwitchReport(e.data);
+    });
+    log(`test WebHID: ${device.productName || 'Switch Pro'} opened`);
+  } catch (e) { log(`test WebHID: ${e.message}`); }
+}
 function startGamepadLoop() {
   stopGamepadLoop();
   const fmt = v => `${v >= 0 ? '+' : '−'}${Math.abs(v).toFixed(2)}`;
   const tick = () => {
-    const pad = [...navigator.getGamepads()].find(Boolean);
+    const pad = [...navigator.getGamepads()].find(Boolean) || webHidPad;
     $('gamepad-name').textContent = pad
       ? pad.id.replace(/\s*\(Vendor:.*\)$/, '') +
         (pad.id.match(/Vendor: ([0-9a-f]+) Product: ([0-9a-f]+)/i)
@@ -1115,6 +1179,7 @@ function startGamepadLoop() {
   };
   tick();
 }
+$('test-webhid').onclick = connectSwitchWebHid;
 function stopGamepadLoop() {
   if (gamepadRaf) cancelAnimationFrame(gamepadRaf);
   gamepadRaf = null;
@@ -1237,15 +1302,27 @@ function renderImageCard() {
     return;
   }
   el.className = 'image-card';
-  const build = image.build
-    ? `<span class="mono">Build ${image.build.version} · ${image.build.commit} · ${image.build.built}</span>` : '';
+  const times = image.build ? buildTimes(image.build.built) : null;
+  const detail = (label, value, cls = '') =>
+    `<div class="image-detail ${cls}"><span class="image-label">${label}</span>${value}</div>`;
+  const buildCells = image.build ? `
+    ${detail(t('imageBuild'), `<span class="mono">${escapeHtml(image.build.version)} · ${escapeHtml(image.build.commit)}</span>`)}
+    ${detail(t('imageBuilt'), `<span class="mono">${escapeHtml(image.build.built)}</span>` +
+      (times ? `<span class="mono image-local">${times.local} · ${times.relative}</span>` : ''))}` : '';
   el.innerHTML = `
     <div class="row"><strong>${escapeHtml(image.known || t('customImage'))}</strong>
       <button class="btn text" type="button" id="image-replace">${t('replace')}</button></div>
-    <span class="mono image-meta" title="${escapeHtml(image.filename)} · ${fmtSize(image.size)}">${escapeHtml(image.filename)} · ${fmtMB(image.size)} · ${t('slot')} ${image.partition.replace('Application ', '')} (0x${image.offset.toString(16)})</span>
-    ${build}
-    <div class="sha-row"><span class="mono sha-value" title="${image.sha256}">SHA-256: ${image.sha256}</span>
-      <button class="icon-btn sha-copy" type="button" id="image-copy-sha" title="${t('copySha')}" aria-label="${t('copySha')}">${icon('copy')}</button></div>`;
+    <div class="image-details">
+      ${detail(t('imageFile'), `<span class="mono image-filename">${escapeHtml(image.filename)}</span>`, 'wide')}
+      ${detail(t('imageSize'), `<span class="mono">${fmtMB(image.size)}</span><span class="image-sub">${fmtSize(image.size)}</span>`)}
+      ${detail(t('slot'), `<span class="mono image-slot">${image.partition.replace('Application ', '')} · 0x${image.offset.toString(16)}</span>`)}
+      ${buildCells}
+      <div class="image-detail wide">
+        <span class="image-label-row"><span class="image-label">SHA-256</span>
+          <button class="icon-btn sha-copy" type="button" id="image-copy-sha" title="${t('copySha')}" aria-label="${t('copySha')}">${icon('copy')}</button></span>
+        <span class="mono sha-value" title="${image.sha256}">${image.sha256.replace(/(.{8})/g, '$1 ').trim()}</span>
+      </div>
+    </div>`;
   $('image-replace').onclick = () => $('flash-file').click();
   $('image-copy-sha').onclick = async () => {
     await navigator.clipboard?.writeText(image.sha256);
