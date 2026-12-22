@@ -610,9 +610,9 @@ static void a2dp_print_status(void) {
     usb_cdc_puts(" cleanup_error=");
     usb_cdc_put_u32(g_audio_shutdown_error);
     usb_cdc_puts(" uart_overruns=");
-    usb_cdc_put_u32(g_audio_probe.uart_overruns);
+    usb_cdc_put_u32(g_bt_uart_overruns);
     usb_cdc_puts(" ring_drops=");
-    usb_cdc_put_u32(g_audio_probe.ring_drops);
+    usb_cdc_put_u32(g_bt_ring_drops);
     usb_cdc_puts("\r\n");
 #if STADIA_JACK_AUDIO
     usb_cdc_puts("AUDIO RX acl=");
@@ -626,7 +626,7 @@ static void a2dp_print_status(void) {
     usb_cdc_puts(" rejected=");
     usb_cdc_put_u32(g_audio_rx_rejected);
     usb_cdc_puts(" oversize=");
-    usb_cdc_put_u32(g_audio_rx_oversize);
+    usb_cdc_put_u32(g_bt_acl_oversize);
     usb_cdc_puts(" last_cid=");
     usb_cdc_put_u32(g_audio_rx_last_cid);
     usb_cdc_puts(" last_len=");

@@ -691,14 +691,23 @@ static void configure_button_gpios(uint32_t idle_psr[4]) {
 }
 
 
+/* Last good sample per channel (ADC1 0..31, ADC2 32..63). A timed-out
+ * conversion returns it instead of 0, which reads as a fully deflected
+ * stick/trigger; before the first good sample that is mid-scale. */
+static uint16_t g_adc_last[64];
+static uint64_t g_adc_valid;
+
 static uint16_t adc_read_ch(uint32_t base, uint8_t ch) {
+    unsigned slot = (base == ADC2_BASE ? 32u : 0u) + (ch & 0x1Fu);
     ADC_HC0(base) = (uint32_t)(ch & 0x1Fu);
     for (uint32_t i = 0u; i < 100000u; ++i) {
         if (ADC_HS(base) & 1u) {
-            return (uint16_t)(ADC_R0(base) & 0x0FFFu);
+            g_adc_last[slot] = (uint16_t)(ADC_R0(base) & 0x0FFFu);
+            g_adc_valid |= 1ull << slot;
+            return g_adc_last[slot];
         }
     }
-    return 0u;
+    return (g_adc_valid & (1ull << slot)) ? g_adc_last[slot] : 2048u;
 }
 
 static uint16_t adc_read_avg(uint32_t base, uint8_t ch) {
@@ -1021,10 +1030,12 @@ static void rumble_apply(void) {
                                 g_ux_timer_ready ? ux_now_us() : 0u);
     }
     int changed = (out[0] != g_rumble_l) || (out[1] != g_rumble_r);
+    if (out[0] != g_rumble_l)
+        haptics_set_motor(0, out[0]);
+    if (out[1] != g_rumble_r)
+        haptics_set_motor(1, out[1]);
     g_rumble_l = out[0];
     g_rumble_r = out[1];
-    haptics_set_motor(0, out[0]);
-    haptics_set_motor(1, out[1]);
     /* ~10 s safety watchdog @ ~12k ticks/s. SDL and games commonly set a
      * rumble effect once and refresh it seconds later (or rely on the
      * effect duration), so the old ~1.5 s cut long effects short; 10 s
@@ -1261,13 +1272,19 @@ static uint8_t g_rx_ring[BT_RX_RING_SIZE] AUDIO_RAM;
 static volatile uint32_t g_rx_head = 0u;
 static volatile uint32_t g_rx_tail = 0u;
 
+/* Bluetooth UART fault counters, cumulative since boot. Read back over
+ * the CDC console and config op 0x70. */
+static uint32_t g_bt_uart_overruns;
+static uint32_t g_bt_ring_drops;
+static uint32_t g_bt_uart_tx_timeouts;
+static uint32_t g_bt_acl_oversize;
+static uint32_t g_bt_rx_resyncs;
+
 static void lpuart3_drain_rx(void) {
     for (uint32_t i = 0u; i < 16u; ++i) {
         uint32_t stat = LPUART_STAT(LPUART3_BASE);
         if (stat & (1u << 19)) {
-#if STADIA_XBOX_AUDIO_PROBE
-            ++g_audio_probe.uart_overruns;
-#endif
+            ++g_bt_uart_overruns;
             LPUART_STAT(LPUART3_BASE) = (1u << 19);
         }
         if ((stat & (1u << 21)) == 0u) {
@@ -1278,19 +1295,24 @@ static void lpuart3_drain_rx(void) {
         if (next != g_rx_tail) {
             g_rx_ring[g_rx_head] = b;
             g_rx_head = next;
-#if STADIA_XBOX_AUDIO_PROBE
         } else {
-            ++g_audio_probe.ring_drops;
-#endif
+            ++g_bt_ring_drops;
         }
     }
 }
 
+/* Bounded TDRE wait: a wedged UART drops the byte instead of hanging
+ * the main loop. 100k drain iterations is far past one byte time even
+ * at the 115200 bootstrap baud. */
 static void lpuart3_putc(uint8_t ch) {
-    while ((LPUART_STAT(LPUART3_BASE) & (1u << 23)) == 0u) {
+    for (uint32_t i = 0u; i < 100000u; ++i) {
+        if (LPUART_STAT(LPUART3_BASE) & (1u << 23)) {
+            LPUART_DATA(LPUART3_BASE) = ch;
+            return;
+        }
         lpuart3_drain_rx();
     }
-    LPUART_DATA(LPUART3_BASE) = ch;
+    ++g_bt_uart_tx_timeouts;
 }
 
 void bt_uart_write(const uint8_t *data, uint32_t len) {
@@ -1357,7 +1379,12 @@ static int hci_send_cmd(uint16_t opcode, const uint8_t *params, uint8_t len, uin
     for (uint8_t i = 0u; i < len; ++i) {
         lpuart3_putc(params[i]);
     }
+    uint32_t tc_wait = 0u;
     while ((LPUART_STAT(LPUART3_BASE) & (1u << 22)) == 0u) {
+        if (++tc_wait >= 1000000u) {
+            ++g_bt_uart_tx_timeouts;
+            return -1;
+        }
     }
 
     for (uint32_t r = 0u; r < 8u; ++r) {
@@ -1706,9 +1733,15 @@ static void audio_probe_dump(void) {
     usb_cdc_puts(" fallback=");
     usb_cdc_put_u32(g_audio_probe.fallback);
     usb_cdc_puts(" overruns=");
-    usb_cdc_put_u32(g_audio_probe.uart_overruns);
+    usb_cdc_put_u32(g_bt_uart_overruns);
     usb_cdc_puts(" ring_drops=");
-    usb_cdc_put_u32(g_audio_probe.ring_drops);
+    usb_cdc_put_u32(g_bt_ring_drops);
+    usb_cdc_puts(" tx_timeouts=");
+    usb_cdc_put_u32(g_bt_uart_tx_timeouts);
+    usb_cdc_puts(" acl_oversize=");
+    usb_cdc_put_u32(g_bt_acl_oversize);
+    usb_cdc_puts(" rx_resyncs=");
+    usb_cdc_put_u32(g_bt_rx_resyncs);
     usb_cdc_puts("\r\nAUDIO HCI features_valid=");
     usb_cdc_put_u32(g_audio_probe.features_valid);
     usb_cdc_puts(" features=");
@@ -2748,10 +2781,29 @@ static void nvm_apply(void) {
     }
 }
 
+/* CRC of the whole blob with the stored CRC field zeroed. The stored
+ * CRC itself still covers only the prefix before it, so existing blobs
+ * stay valid; this signature is what change detection compares, and it
+ * has to include the tail records (tuning, centers, range, options). */
+static uint32_t nvm_blob_signature(const nvm_blob_t *b) {
+    const uint8_t *p = (const uint8_t *)b;
+    uint32_t crc = 0xFFFFFFFFu;
+    for (uint32_t i = 0u; i < (uint32_t)sizeof(*b); ++i) {
+        uint8_t byte = p[i];
+        if (i >= (uint32_t)offsetof(nvm_blob_t, crc) &&
+            i < (uint32_t)offsetof(nvm_blob_t, crc) + 4u)
+            byte = 0u;
+        crc ^= byte;
+        for (uint32_t bit = 0u; bit < 8u; ++bit)
+            crc = (crc >> 1) ^ (0xEDB88320u & (0u - (crc & 1u)));
+    }
+    return ~crc;
+}
+
 /* Signature of everything we persist, used to detect real changes. */
 static uint32_t nvm_signature(void) {
     nvm_capture();
-    return nvm_crc32(&g_nvm, (uint32_t)offsetof(nvm_blob_t, crc));
+    return nvm_blob_signature(&g_nvm);
 }
 
 static int nvm_load(void) {
@@ -2769,7 +2821,7 @@ static int nvm_load(void) {
     g_nvm = *r;
     nvm_apply();
     g_nvm_loaded = 1u;
-    g_nvm_saved_sig = r->crc;
+    g_nvm_saved_sig = nvm_signature();
     return 0;
 }
 
@@ -2783,10 +2835,16 @@ static int nvm_save_options(void) {
 static int nvm_save(void) {
 #if STADIA_NOR && STADIA_NVM_ENABLE
     nvm_capture();
+    uint32_t sig = nvm_blob_signature(&g_nvm);
     int rc = nvm_write_blob(&g_nvm, (uint32_t)sizeof(g_nvm));
-    nvm_dcache_invalidate(NVM_SECTOR_ADDR, 64u);
+    nvm_dcache_invalidate(NVM_SECTOR_ADDR, (uint32_t)sizeof(g_nvm));
+    if (rc == 0) {
+        const nvm_blob_t *r = (const nvm_blob_t *)NVM_SECTOR_ADDR;
+        if (r->crc != g_nvm.crc || nvm_blob_signature(r) != sig)
+            rc = -1;
+    }
     if (rc == 0)
-        g_nvm_saved_sig = g_nvm.crc;
+        g_nvm_saved_sig = sig;
     g_nvm_last_save_rc = rc;
     for (uint32_t i = 0u; i < 4u; ++i) {
         g_nvm_dbg[i] = ((const volatile uint32_t *)NVM_SECTOR_ADDR)[i];
@@ -3425,7 +3483,10 @@ static void hid_cfg_poll(void) {
         g_hid_sdp_wait = 400u;
         hid_cfg_reply(op, 0, 0u, 0u);
         break;
-    case 0x70u: { /* bond/NVM diagnostics for the desktop CLI */
+    case 0x70u: { /* bond/NVM diagnostics for the desktop CLI. Bytes
+                   * 23..42 append the BT UART counters as u32 LE:
+                   * overruns, ring drops, TX timeouts, ACL oversize,
+                   * RX resyncs. */
         uint32_t kc = 0u, bc = 0u;
         for (uint32_t i = 0u; i < 4u; ++i)
             if (g_link_keys[i].valid)
@@ -3452,7 +3513,15 @@ static void hid_cfg_poll(void) {
         r[20] = g_bt_base_saved;
         r[21] = g_bt_link_dirty;
         r[22] = g_ble_bond_dirty;
-        hid_cfg_reply(op, r, 23u, 0u);
+        {
+            const uint32_t counters[5] = {g_bt_uart_overruns, g_bt_ring_drops,
+                                          g_bt_uart_tx_timeouts, g_bt_acl_oversize,
+                                          g_bt_rx_resyncs};
+            for (uint32_t i = 0u; i < 5u; ++i)
+                for (uint32_t j = 0u; j < 4u; ++j)
+                    r[23u + i * 4u + j] = (uint8_t)(counters[i] >> (8u * j));
+        }
+        hid_cfg_reply(op, r, 43u, 0u);
         break;
     }
     default:
@@ -4594,6 +4663,7 @@ static void bt_poll_uart(const pro_input_t *in) {
     static uint32_t rx_total = 0u;
     static uint32_t rx_need = 0u;
     static uint32_t generation = 0u;
+    static uint32_t rx_last_us = 0u;
     if (generation != g_bt_rx_generation) {
         generation = g_bt_rx_generation;
         rx_type = 0u;
@@ -4601,9 +4671,20 @@ static void bt_poll_uart(const pro_input_t *in) {
     }
 
     lpuart3_drain_rx();
+    /* A partial packet with no byte for 50 ms is a lost sync, not a slow
+     * radio: drop it and scan for the next packet type. Queued ring
+     * bytes count as present, so a busy main loop cannot trip this. */
+    if (rx_type != 0u && g_ux_timer_ready && g_rx_tail == g_rx_head &&
+        (uint32_t)(ux_now_us() - rx_last_us) > 50000u) {
+        rx_type = 0u;
+        rx_pos = rx_total = rx_need = 0u;
+        ++g_bt_rx_resyncs;
+    }
+    int rx_got = 0;
     while (g_rx_tail != g_rx_head) {
         uint8_t b = g_rx_ring[g_rx_tail];
         g_rx_tail = (g_rx_tail + 1u) & (BT_RX_RING_SIZE - 1u);
+        rx_got = 1;
         if (rx_type == 0u) {
             if (b == 0x04u) {
                 rx_type = 0x04u;
@@ -4628,11 +4709,17 @@ static void bt_poll_uart(const pro_input_t *in) {
             uint16_t acl_len = (uint16_t)rx_buf[2] | ((uint16_t)rx_buf[3] << 8);
             rx_need = 4u + (uint32_t)acl_len;
         }
+        if (rx_need > sizeof(rx_buf)) {
+            /* Claimed length past the buffer: resync on the next bytes
+             * instead of swallowing the stream up to 64 KiB. */
+            ++g_bt_acl_oversize;
+            ++g_bt_rx_resyncs;
+            rx_type = 0u;
+            rx_pos = rx_total = rx_need = 0u;
+            lpuart3_drain_rx();
+            continue;
+        }
         if (rx_total >= rx_need) {
-#if STADIA_XBOX_A2DP
-            if (rx_total > sizeof(rx_buf))
-                ++g_audio_rx_oversize;
-#endif
             if (rx_total <= sizeof(rx_buf)) {
                 if (rx_type == 0x04u) {
                     bt_handle_hci_event(rx_buf, rx_pos);
@@ -4657,6 +4744,8 @@ static void bt_poll_uart(const pro_input_t *in) {
         }
         lpuart3_drain_rx();
     }
+    if (rx_got && rx_type != 0u)
+        rx_last_us = ux_now_us();
 }
 
 #if STADIA_XBOX_A2DP

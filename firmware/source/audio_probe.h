@@ -14,7 +14,6 @@ typedef struct {
     uint8_t features_valid, buffers_valid;
     uint16_t acl_bytes, acl_packets;
     uint8_t features[8];
-    uint32_t uart_overruns, ring_drops;
 } audio_probe_state_t;
 
 /* Strictly validate a complete, successful Command Complete, excluding H4 type.
