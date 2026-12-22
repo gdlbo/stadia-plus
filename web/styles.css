@@ -545,8 +545,6 @@ input[type="range"]::-moz-range-thumb { width:4px; height:24px; border-radius:2p
 
 .fuse-actions { margin-top:24px; }
 
-/* test: Switch Pro banner */
-@media (max-width:700px) { 
 /* test: checklist progress integrated into digital buttons */
 .digital-head { display:flex; align-items:center; gap:12px; margin:20px 0 12px; }
 .digital-head h3 { margin:0; }
