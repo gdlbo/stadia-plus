@@ -4,8 +4,12 @@ Used by both the desktop (`desktop/`) and Android (`android/rust/`) apps,
 so the two behave the same where it matters.
 
 - `core/` (`stadia-core`, Rust) — talking to the controller (profiles,
-  tuning, settings export/import) and the tuning math used for live
-  previews, the same algorithm the firmware applies
+  tuning, settings export/import), the tuning math used for live
+  previews, the same algorithm the firmware applies, and the
+  FIELD_RETURN unlock checks (`fuse_checks`: lock-state parsing,
+  `91`–`94` serial guard, preflight/post-check verdicts — checks only —
+  checking works on desktop, Android and web, while burning the fuse
+  is a desktop-only step)
 - `ui/` (Slint) — pieces that look and behave the same everywhere:
   - `stadia_pad.slint`, `pad_glyph.slint`, `pad_guide.slint`, `assets/` —
     the controller drawing and button guide used by both input testers

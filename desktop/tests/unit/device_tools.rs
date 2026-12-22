@@ -25,3 +25,23 @@ fn slider_values_coalesce_without_reordering_save() {
     assert!(matches!(pending, Some(Request::Save)));
     assert!(matches!(receive.try_recv(), Ok(Request::Tune(0, 3))));
 }
+
+#[test]
+fn every_post_check_verdict_has_its_own_result_text() {
+    let texts = [
+        PostCheck::ConfirmedUnlocked,
+        PostCheck::StillLocked,
+        PostCheck::UnknownState,
+        PostCheck::NotReconnectedInSdp,
+        PostCheck::DifferentController,
+    ]
+    .map(fuse_post_check_text);
+    assert!(texts.iter().all(|text| !text.is_empty()));
+    let mut distinct = texts.to_vec();
+    distinct.sort();
+    distinct.dedup();
+    assert_eq!(distinct.len(), texts.len());
+    // Only FR Blank confirms, and the confirmed line names it in any
+    // language (the product string is not translated).
+    assert!(texts[0].contains("FR Blank"));
+}

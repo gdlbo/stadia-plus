@@ -10,6 +10,11 @@ use std::time::{Duration, Instant};
 
 use hidapi::{HidApi, HidDevice};
 
+use stadia_core::fuse_checks::{
+    unlock_state_from_product, ObservedDevice, UnlockState,
+    BOOTLOADER_ID, FLASHLOADER_ID, SDP_ID, STOCK_ID,
+};
+
 use crate::i18n::{t, tf};
 
 /// Installer progress, rendered in the UI language by [`Progress::text`].
@@ -18,6 +23,7 @@ pub enum Progress {
     WaitingForUpdateMode,
     UnlockedController,
     LockedOfficialImage,
+    UnknownStateOfficialImage,
     LoadingFlashloader,
     FlashloaderReady,
     Target(&'static str, u32, usize),
@@ -37,6 +43,9 @@ impl Progress {
             Self::LockedOfficialImage => {
                 t("Update mode: locked controller, official image · no unlock needed")
             }
+            Self::UnknownStateOfficialImage => {
+                t("Update mode: lock state unknown, official image · no unlock needed")
+            }
             Self::LoadingFlashloader => t("Loading the flashloader…"),
             Self::FlashloaderReady => t("Flashloader ready"),
             Self::Target(partition, offset, bytes) => tf(
@@ -53,10 +62,6 @@ impl Progress {
     }
 }
 
-const SDP_ID: (u16, u16) = (0x1FC9, 0x0135);
-const FLASHLOADER_ID: (u16, u16) = (0x15A2, 0x0073);
-const STOCK_ID: (u16, u16) = (0x18D1, 0x9400);
-const BOOTLOADER_ID: (u16, u16) = (0x18D1, 0x946B);
 
 const FLASHLOADER_IMAGE: &[u8] =
     include_bytes!("../../firmware/tools/stadiatool/data/restricted_ivt_flashloader.bin");
@@ -65,44 +70,97 @@ const FCB_VENDOR_ID: &[u8] =
 const FCB_W25Q128JW: &[u8] =
     include_bytes!("../../firmware/tools/stadiatool/data/flashloader_fcb_w25q128jw.bin");
 
-/// Where the controller is in the update sequence, as the UI keys it.
-pub fn probe_mode() -> &'static str {
+/// What one HID enumeration says about the controller, for the UI mode key
+/// and the FIELD_RETURN unlock checks (`stadia_core::fuse_checks`). This
+/// only reads enumeration data; it never opens the SDP device.
+pub struct Probe {
+    pub mode: &'static str,
+    pub device: Option<ObservedDevice>,
+    /// Serial of the SDP device itself, or — SDP may not expose one — the
+    /// single distinct serial among stock/bootloader devices, which is
+    /// the same controller before it entered update mode. `None` when
+    /// unreadable or ambiguous; the checks then fail closed.
+    pub serial: Option<String>,
+}
+
+/// Where the controller is in the update sequence, as the UI keys it, plus
+/// the observed device behind that key. Priority matches the installer:
+/// flashloader first (it is what a running install talks to), then SDP,
+/// then stock/bootloader. An SDP device whose product string matches
+/// neither Blank family is `sdp_unknown`, not silently "locked".
+pub fn probe() -> Probe {
     let _guard = crate::HID_ENUM_LOCK
         .lock()
         .unwrap_or_else(|e| e.into_inner());
     let Ok(api) = HidApi::new() else {
-        return "none";
-    };
-    let has = |id: (u16, u16)| {
-        api.device_list()
-            .any(|d| d.vendor_id() == id.0 && d.product_id() == id.1)
-    };
-    if has(FLASHLOADER_ID) {
-        return "flashloader";
-    }
-    if let Some(sdp) = api
-        .device_list()
-        .find(|d| d.vendor_id() == SDP_ID.0 && d.product_id() == SDP_ID.1)
-    {
-        return if sdp_unlocked(sdp.product_string()) {
-            "sdp_unlocked"
-        } else {
-            "sdp_locked"
+        return Probe {
+            mode: "none",
+            device: None,
+            serial: None,
         };
+    };
+    let observed = |id: (u16, u16)| {
+        api.device_list()
+            .find(|d| d.vendor_id() == id.0 && d.product_id() == id.1)
+            .map(|d| ObservedDevice {
+                vendor_id: d.vendor_id(),
+                product_id: d.product_id(),
+                product_string: d.product_string().map(str::to_owned),
+                serial_number: d
+                    .serial_number()
+                    .filter(|serial| !serial.is_empty())
+                    .map(str::to_owned),
+            })
+    };
+    let mut serials: Vec<String> = api
+        .device_list()
+        .filter(|d| {
+            matches!(
+                (d.vendor_id(), d.product_id()),
+                STOCK_ID | BOOTLOADER_ID
+            )
+        })
+        .filter_map(|d| d.serial_number())
+        .filter(|serial| !serial.is_empty())
+        .map(str::to_owned)
+        .collect();
+    serials.sort();
+    serials.dedup();
+    let fallback_serial = match serials.as_slice() {
+        [only] => Some(only.clone()),
+        _ => None,
+    };
+
+    let (mode, device) = if let Some(device) = observed(FLASHLOADER_ID) {
+        ("flashloader", Some(device))
+    } else if let Some(device) = observed(SDP_ID) {
+        let mode = match device.unlock_state() {
+            UnlockState::Unlocked => "sdp_unlocked",
+            UnlockState::Locked => "sdp_locked",
+            UnlockState::Unknown => "sdp_unknown",
+        };
+        (mode, Some(device))
+    } else if let Some(device) = observed(STOCK_ID) {
+        ("stock", Some(device))
+    } else if let Some(device) = observed(BOOTLOADER_ID) {
+        ("bootloader", Some(device))
+    } else {
+        ("none", None)
+    };
+    let serial = device
+        .as_ref()
+        .and_then(|d| d.serial_number.clone())
+        .or(fallback_serial);
+    Probe {
+        mode,
+        device,
+        serial,
     }
-    if has(STOCK_ID) {
-        return "stock";
-    }
-    if has(BOOTLOADER_ID) {
-        return "bootloader";
-    }
-    "none"
 }
 
-/// Only the FR (FIELD_RETURN) product string confirms a permanent unlock.
-fn sdp_unlocked(product: Option<&str>) -> bool {
-    let text = product.unwrap_or_default().to_ascii_lowercase();
-    text.contains("fr blank") || text.contains("field return")
+/// Where the controller is in the update sequence, as the UI keys it.
+pub fn probe_mode() -> &'static str {
+    probe().mode
 }
 
 /// A byte pipe carrying whole HID reports (report id first).
@@ -537,14 +595,21 @@ pub fn install(
         }
     }
     if !device_present(FLASHLOADER_ID) {
-        let unlocked = sdp_unlocked(sdp_product().as_deref());
-        if !unlocked && !official {
-            return Err(t("Controller is locked (SP/SE Blank). Unsigned or custom firmware needs the one-time, permanent FIELD_RETURN eFuse unlock first"));
+        // Fail closed on an unreadable lock state too: only FR Blank
+        // proves the fuse is burned, so unknown + custom image stops here
+        // exactly like locked + custom image.
+        let state = unlock_state_from_product(sdp_product().as_deref());
+        if state != UnlockState::Unlocked && !official {
+            return Err(if state == UnlockState::Locked {
+                t("Controller is locked (SP/SE Blank). Unsigned or custom firmware needs the one-time, permanent FIELD_RETURN eFuse unlock first")
+            } else {
+                t("Lock state unknown: the controller in update mode reports neither SP/SE Blank nor FR Blank. Unsigned or custom firmware is not installed until the state can be read")
+            });
         }
-        progress(if unlocked {
-            Progress::UnlockedController
-        } else {
-            Progress::LockedOfficialImage
+        progress(match state {
+            UnlockState::Unlocked => Progress::UnlockedController,
+            UnlockState::Locked => Progress::LockedOfficialImage,
+            UnlockState::Unknown => Progress::UnknownStateOfficialImage,
         });
         progress(Progress::LoadingFlashloader);
         let mut sdp = open_hid(SDP_ID, Duration::from_secs(5))?;

@@ -30,8 +30,44 @@ stock, skip to [Install](#2-install-the-firmware).
 
 ## 1. Unlock (one time)
 
-Stadia+ shows whether a controller is locked, but unlocking itself
-is done with one of the community tools:
+Checking the fuse state works everywhere — desktop, Android and web
+all show whether a controller is locked. Burning the fuse is a
+**desktop-only step**: it is done from the Stadia+ desktop app, and
+the Android app and the web version only check the state and point
+you to the desktop app. The whole unlock is one sequence, in this
+order:
+
+1. **Check** — in any Stadia+ app, the checks below must pass first
+2. **Desktop app** — burn the fuse from the desktop app (below)
+3. **Check the result** — in any Stadia+ app, only `FR Blank` in
+   update mode confirms it worked
+
+Do not skip step 1 or 3: the checks keep an engineering sample or a
+half-charged controller away from an irreversible step, and the
+result check is how you know the unlock actually took before you try
+to install custom firmware.
+
+### Step 1 — check in the app
+
+Put the controller into update mode ([below](#entering-update-mode))
+and open the desktop app's **Firmware** tab. It runs the checks around
+the unlock — update mode, locked/unlocked/unknown state, the `91`–`94`
+serial guard, battery, and confirming you understand the unlock is
+irreversible — and shows an unlock guide while the controller is
+locked or its state is unknown. If any check fails, fix that first and
+do not burn the fuse yet. The Android app and the web version show
+the same checks (**Bootloader status** / **Check status** re-reads
+the controller); they cover steps 1 and 3 only. For step 2 they send
+you to the desktop app — neither Android nor web burns the fuse.
+
+### Step 2 — burn the fuse from the desktop app
+
+Once the checks pass, keep the same controller in update mode and do
+the unlock from the Stadia+ desktop app on a Windows or Linux
+computer. This step exists only on desktop: if you checked the state
+on Android or in the web version, move the controller to the computer
+now — those versions cannot burn the fuse. The desktop guide shows
+the link to this page with a **Copy guide link** button.
 
 No WSL is needed for any of this. What you need depends on the tool:
 
@@ -48,13 +84,38 @@ restarts into update mode with a new name:
 
 - `SP Blank RT Family` — locked, secure boot on
 - `FR Blank RT Family` — unlocked, ready for custom firmware
+- Anything else in update mode — lock state unknown; the app treats it
+  as not unlocked and will not install custom firmware until the state
+  can be read
 
 If the name is already `FR`, the controller is unlocked and you never
 need to do this again. On Windows the name in Device Manager can be
 outdated — trust what the tool or the Stadia+ app reports.
 
-If the name stays `SP`, enter update mode again and retry. A failed
-attempt does not normally damage anything.
+### Step 3 — check the result in the app
+
+After the tool finishes, come back to Stadia+, reconnect the **same**
+controller in update mode (enter it again if the tool powered the
+controller off), and press **Check the result** in the desktop
+Firmware tab — or **Check status** under **Bootloader status** in the
+Android app. The app re-reads the controller on the spot and reports
+one of:
+
+- **Unlock confirmed** — `FR Blank` in update mode. Done; continue to
+  [installing the firmware](#2-install-the-firmware) and never unlock
+  this controller again
+- **Still locked** — still `SP`/`SE Blank`, so the unlock did not
+  take. Enter update mode again and retry the desktop unlock step; a failed
+  attempt does not normally damage anything, and checking never does
+- **Result unknown** — in update mode, but the name matches neither
+  family. Power the controller off fully, re-enter update mode, and
+  check again; do not install custom firmware on an unknown state
+- **Not reconnected in update mode** — no controller found in SDP.
+  Reconnect it and enter update mode, then check again. A controller
+  running stock or custom firmware says nothing about the fuse
+- **Different controller** — the serial number is not the one checked
+  in step 1, so this result says nothing about that controller.
+  Reconnect the original one in update mode and check again
 
 ## Entering update mode
 

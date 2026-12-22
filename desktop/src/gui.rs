@@ -756,6 +756,18 @@ pub fn run() -> Result<(), slint::PlatformError> {
             let _ = request.send(Request::UpdateMode);
         }
     });
+    ui.on_unlock_acknowledged_changed({
+        let request = request.clone();
+        move |acknowledged| {
+            let _ = request.send(Request::FuseAcknowledged(acknowledged));
+        }
+    });
+    ui.on_unlock_check_result({
+        let request = request.clone();
+        move || {
+            let _ = request.send(Request::FuseCheckResult);
+        }
+    });
     ui.on_tools_config_chosen({
         let request = request.clone();
         move |target| {

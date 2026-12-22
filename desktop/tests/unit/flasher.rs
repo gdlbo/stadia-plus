@@ -153,7 +153,22 @@ fn sdp_load_sends_the_flashloader_then_jumps() {
 
 #[test]
 fn only_fr_blank_counts_as_unlocked() {
-    assert!(sdp_unlocked(Some("SE Blank RT Family")) == false);
-    assert!(sdp_unlocked(Some("FR Blank RT Family")));
-    assert!(!sdp_unlocked(None));
+    assert_eq!(
+        unlock_state_from_product(Some("SE Blank RT Family")),
+        UnlockState::Locked
+    );
+    assert_eq!(
+        unlock_state_from_product(Some("SP Blank RT Family")),
+        UnlockState::Locked
+    );
+    assert_eq!(
+        unlock_state_from_product(Some("FR Blank RT Family")),
+        UnlockState::Unlocked
+    );
+    // An unreadable product string is unknown, not silently locked.
+    assert_eq!(unlock_state_from_product(None), UnlockState::Unknown);
+    assert_eq!(
+        unlock_state_from_product(Some("Stadia Controller")),
+        UnlockState::Unknown
+    );
 }

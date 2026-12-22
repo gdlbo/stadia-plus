@@ -8,12 +8,14 @@ use std::ffi::{CStr, CString};
 pub struct Controller {
     dev: HidDevice,
     description: String,
+    serial: Option<String>,
 }
 
 #[derive(Clone)]
 pub struct ConfigTarget {
     pub path: CString,
     pub description: String,
+    pub serial: Option<String>,
 }
 
 fn is_configuration_interface(info: &DeviceInfo) -> bool {
@@ -61,6 +63,10 @@ pub fn config_targets() -> Result<Vec<ConfigTarget>, String> {
         .map(|info| ConfigTarget {
             path: info.path().to_owned(),
             description: describe(info),
+            serial: info
+                .serial_number()
+                .filter(|serial| !serial.is_empty())
+                .map(str::to_owned),
         })
         .collect();
     targets.sort_by(|a, b| {
@@ -99,6 +105,10 @@ impl Controller {
                 return Ok(Self {
                     dev,
                     description: describe(info),
+                    serial: info
+                        .serial_number()
+                        .filter(|serial| !serial.is_empty())
+                        .map(str::to_owned),
                 });
             }
         }
@@ -107,6 +117,13 @@ impl Controller {
 
     pub fn description(&self) -> &str {
         &self.description
+    }
+
+    /// USB serial number, when the device exposes one. Captured before
+    /// SDP because the boot ROM may not report it, and the unlock checks
+    /// need it to refuse `91`–`94` engineering samples.
+    pub fn serial(&self) -> Option<&str> {
+        self.serial.as_deref()
     }
 
     pub fn command(&self, op: u8, payload: &[u8]) -> Result<Response, String> {

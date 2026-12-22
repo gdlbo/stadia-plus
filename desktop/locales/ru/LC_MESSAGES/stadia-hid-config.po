@@ -384,8 +384,8 @@ msgstr "Живые настройки недоступны"
 msgid "Loaded from controller"
 msgstr "Загружено из контроллера"
 
-msgid "Locked controller (SP/SE Blank): unsigned/custom firmware needs a one-time permanent FIELD_RETURN eFuse unlock. This app does not burn fuses — use a trusted fuse tool first, then return here. FR Blank controllers need no unlock, and official signed stock images can be flashed without unlocking"
-msgstr "Заблокированный контроллер (SP/SE Blank): неподписанной/пользовательской прошивке нужна одноразовая постоянная разблокировка eFuse FIELD_RETURN. Это приложение не прожигает предохранители — сначала используйте доверенный инструмент для предохранителей, затем вернитесь сюда. Контроллерам FR Blank разблокировка не нужна, а официальные подписанные стоковые образы можно прошивать без разблокировки"
+msgid "Locked controller (SP/SE Blank): unsigned/custom firmware needs a one-time permanent FIELD_RETURN eFuse unlock. Burning the fuse is done only from this desktop app — follow the unlock guide first, then return here. FR Blank controllers need no unlock, and official signed stock images can be flashed without unlocking"
+msgstr "Заблокированный контроллер (SP/SE Blank): неподписанной/пользовательской прошивке нужна одноразовая постоянная разблокировка eFuse FIELD_RETURN. Фьюз прожигается только из этого десктопного приложения — сначала выполните гайд по разблокировке, затем вернитесь сюда. Контроллерам FR Blank разблокировка не нужна, а официальные подписанные стоковые образы можно прошивать без разблокировки"
 
 msgid "Log"
 msgstr "Журнал"
@@ -447,8 +447,8 @@ msgstr "Официальный стоковый образ, подписанны
 msgid "Official Google-signed stock image: no eFuse unlock is needed, even when the controller reports SP/SE Blank"
 msgstr "Официальный стоковый образ, подписанный Google: разблокировка eFuse не нужна, даже если контроллер сообщает SP/SE Blank"
 
-msgid "Only needed to boot unsigned/custom firmware on a locked (SP/SE Blank) controller. The burn is permanent; FR Blank (FIELD_RETURN) controllers are already unlocked. Google-signed stock images do not require it. This app explains the step but does not burn eFuses itself"
-msgstr "Нужно только для загрузки неподписанной/кастомной прошивки на заблокированном (SP/SE Blank) контроллере. Прожиг необратим; контроллеры FR Blank (FIELD_RETURN) уже разблокированы. Стоковым образам, подписанным Google, это не требуется. Это приложение объясняет шаг, но само eFuse не прожигает"
+msgid "Only needed to boot unsigned/custom firmware on a locked (SP/SE Blank) controller. The burn is permanent and is done only from the desktop app; Android and web only check the state. FR Blank (FIELD_RETURN) controllers are already unlocked. Google-signed stock images do not require it"
+msgstr "Нужно только для загрузки неподписанной/кастомной прошивки на заблокированном (SP/SE Blank) контроллере. Прожиг необратим и делается только из десктопного приложения; Android и веб только проверяют статус. Контроллеры FR Blank (FIELD_RETURN) уже разблокированы. Стоковым образам, подписанным Google, это не требуется"
 
 msgid "Only profile settings could be read"
 msgstr "Удалось прочитать только настройки профиля"
@@ -675,8 +675,8 @@ msgstr "Контроллер автоматически перезапустит
 msgid "This controller is locked (SP/SE Blank) and the image is unsigned/custom. Read the eFuse note below before installing"
 msgstr "Этот контроллер заблокирован (SP/SE Blank), а образ неподписанный/кастомный. Перед установкой прочитайте примечание об eFuse ниже"
 
-msgid "This controller is locked (SP/SE Blank) and the selected image is unsigned/custom. Booting it requires the one-time, irreversible FIELD_RETURN eFuse unlock. This app detects the lock but does not burn fuses. Use a trusted fuse tool first (for example Stadia-CFW-Studio or stadia-hab-unlock), then return and install. Controllers already showing FR Blank need no unlock"
-msgstr "Этот контроллер заблокирован (SP/SE Blank), а выбранный образ неподписанный/кастомный. Для его загрузки нужна одноразовая необратимая разблокировка eFuse FIELD_RETURN. Это приложение обнаруживает блокировку, но не прожигает предохранители. Сначала воспользуйтесь проверенным инструментом для предохранителей (например, Stadia-CFW-Studio или stadia-hab-unlock), затем вернитесь и установите. Контроллерам, уже показывающим FR Blank, разблокировка не нужна"
+msgid "This controller is locked (SP/SE Blank) and the selected image is unsigned/custom. Booting it requires the one-time, irreversible FIELD_RETURN eFuse unlock. The fuse burn is done only from the desktop app — follow the unlock guide above, then return and install. Android and web can only check the state. Controllers already showing FR Blank need no unlock"
+msgstr "Этот контроллер заблокирован (SP/SE Blank), а выбранный образ неподписанный/кастомный. Для его загрузки нужна одноразовая необратимая разблокировка eFuse FIELD_RETURN. Фьюз прожигается только из десктопного приложения — выполните гайд по разблокировке выше, затем вернитесь и установите. Android и веб только проверяют статус. Контроллерам, уже показывающим FR Blank, разблокировка не нужна"
 
 msgid "This controller supports profile changes"
 msgstr "Этот контроллер поддерживает смену профилей"
@@ -1544,3 +1544,114 @@ msgstr "Доступ к USB отклонён. Проверьте системн�
 
 msgid "Bluetooth access was denied. Check system Bluetooth permissions and retry"
 msgstr "Доступ к Bluetooth отклонён. Проверьте системные разрешения Bluetooth и повторите попытку"
+
+msgid "Already unlocked (FR Blank): no unlock needed, do not burn again"
+msgstr "Уже разблокировано (FR Blank): разблокировка не нужна, повторно прожигать нельзя"
+
+msgid "Battery {}%"
+msgstr "Заряд {}%"
+
+msgid "Battery {}% but charging: keep the USB cable connected"
+msgstr "Заряд {}%, но идёт зарядка: не отключайте USB-кабель"
+
+msgid "Battery {}% is below {}%: charge the controller before unlocking"
+msgstr "Заряд {}% ниже {}%: зарядите контроллер перед разблокировкой"
+
+msgid "Battery level unknown in update mode: charge the controller before unlocking"
+msgstr "Уровень заряда в режиме обновления неизвестен: зарядите контроллер перед разблокировкой"
+
+msgid "Confirm below that the unlock is one-time and irreversible"
+msgstr "Подтвердите ниже, что разблокировка одноразовая и необратимая"
+
+msgid "I understand: the unlock is one-time and irreversible"
+msgstr "Понимаю: разблокировка одноразовая и необратимая"
+
+msgid "Irreversibility confirmed"
+msgstr "Необратимость подтверждена"
+
+msgid "Lock state unknown: the SDP name matches neither SP/SE Blank nor FR Blank"
+msgstr "Состояние блокировки неизвестно: имя в SDP не совпадает ни с SP/SE Blank, ни с FR Blank"
+
+msgid "Lock state unknown: the controller in update mode reports neither SP/SE Blank nor FR Blank. Unsigned or custom firmware is not installed until the state can be read"
+msgstr "Состояние блокировки неизвестно: контроллер в режиме обновления не сообщает ни SP/SE Blank, ни FR Blank. Неподписанная/кастомная прошивка не устанавливается, пока состояние нельзя прочитать"
+
+msgid "Lock state unknown: the controller in update mode reports neither SP/SE Blank nor FR Blank, so unsigned/custom firmware is not installed. Power the controller off fully, re-enter update mode, and check the unlock state again"
+msgstr "Состояние блокировки неизвестно: контроллер в режиме обновления не сообщает ни SP/SE Blank, ни FR Blank, поэтому неподписанная/кастомная прошивка не устанавливается. Полностью выключите контроллер, снова войдите в режим обновления и проверьте состояние разблокировки"
+
+msgid "Locked (SP/SE Blank): secure boot is on"
+msgstr "Заблокировано (SP/SE Blank): secure boot включён"
+
+msgid "Not in update mode (SDP 1FC9:0135): the lock state cannot be read yet"
+msgstr "Не в режиме обновления (SDP 1FC9:0135): состояние блокировки пока нельзя прочитать"
+
+msgid "Not ready to unlock: fix the failed checks below first"
+msgstr "Не готово к разблокировке: сначала исправьте непройденные проверки ниже"
+
+msgid "Ready to unlock from this desktop app: every check passes. Burning the fuse is a desktop-only step"
+msgstr "Готово к разблокировке из этого десктопного приложения: все проверки пройдены. Прожиг фьюза делается только на ПК"
+
+msgid "SDP mode · lock state unknown"
+msgstr "Режим SDP · состояние блокировки неизвестно"
+
+msgid "Serial could not be read: check the label — 91–94 engineering samples must never be unlocked"
+msgstr "Серийный номер не удалось прочитать: проверьте наклейку — инженерные образцы 91–94 никогда нельзя разблокировать"
+
+msgid "Serial prefix {} is an engineering sample (91–94): never unlock this controller"
+msgstr "Префикс серийного номера {} — инженерный образец (91–94): этот контроллер никогда нельзя разблокировать"
+
+msgid "Serial prefix {} is not an engineering sample (91–94)"
+msgstr "Префикс серийного номера {} — не инженерный образец (91–94)"
+
+msgid "Unlock confirmed: the controller now reports FR Blank in update mode. No further unlock is needed"
+msgstr "Разблокировка подтверждена: контроллер теперь сообщает FR Blank в режиме обновления. Дальнейшая разблокировка не нужна"
+
+msgid "Unlock state unknown: enter SDP update mode to check it"
+msgstr "Состояние разблокировки неизвестно: войдите в режим обновления SDP, чтобы проверить"
+
+msgid "Unlocked (FR Blank): FIELD_RETURN is already burned"
+msgstr "Разблокировано (FR Blank): FIELD_RETURN уже прожжён"
+
+msgid "Update mode (SDP 1FC9:0135) detected"
+msgstr "Обнаружен режим обновления (SDP 1FC9:0135)"
+
+msgid "Update mode: lock state unknown, official image · no unlock needed"
+msgstr "Режим обновления: состояние блокировки неизвестно, официальный образ · разблокировка не нужна"
+
+msgid "1. Checks are not passed yet: fix the failed checks above first. Do not burn the fuse until every check passes"
+msgstr "1. Проверки ещё не пройдены: сначала исправьте непройденные проверки выше. Не прожигайте фьюз, пока все проверки не пройдут"
+
+msgid "1. Checks passed above. Keep this controller in update mode (SDP) and do not swap it for another one"
+msgstr "1. Проверки выше пройдены. Держите этот контроллер в режиме обновления (SDP) и не меняйте его на другой"
+
+msgid "2. Burn the fuse from this desktop app: open the guide below and follow the desktop unlock step for your system. Android and web can only check the state — they cannot burn the fuse"
+msgstr "2. Прожигайте фьюз из этого десктопного приложения: откройте гайд ниже и выполните десктопный шаг разблокировки для вашей системы. Android и веб только проверяют статус — прожечь фьюз они не могут"
+
+msgid "3. After the desktop unlock step finishes, come back here, reconnect the same controller in update mode (SDP), then press Check the result"
+msgstr "3. Когда десктопный шаг разблокировки закончится, вернитесь сюда, снова подключите тот же контроллер в режиме обновления (SDP) и нажмите «Проверить результат»"
+
+msgid "Check the result"
+msgstr "Проверить результат"
+
+msgid "Copy guide link"
+msgstr "Скопировать ссылку на гайд"
+
+msgid "Different controller: the serial number does not match the controller checked before the unlock, so this result says nothing about it. Reconnect the original controller in update mode and check again"
+msgstr "Другой контроллер: серийный номер не совпадает с контроллером, проверенным перед разблокировкой, поэтому этот результат ничего о нём не говорит. Подключите исходный контроллер в режиме обновления и проверьте снова"
+
+msgid "Guide link copied"
+msgstr "Ссылка на гайд скопирована"
+
+msgid "Not reconnected in update mode: no controller was found in SDP. Reconnect the same controller in update mode (SDP), then check again"
+msgstr "Не подключён в режиме обновления: контроллер в SDP не найден. Снова подключите тот же контроллер в режиме обновления (SDP) и проверьте ещё раз"
+
+msgid "Result unknown: the controller is in update mode, but its name matches neither SP/SE Blank nor FR Blank. Power it off fully, re-enter update mode, and check again"
+msgstr "Результат неизвестен: контроллер в режиме обновления, но его имя не совпадает ни с SP/SE Blank, ни с FR Blank. Полностью выключите его, снова войдите в режим обновления и проверьте ещё раз"
+
+msgid "Still locked: the controller reports SP/SE Blank in update mode, so the unlock did not take. You can retry the desktop unlock step; checking damaged nothing"
+msgstr "Всё ещё заблокирован: контроллер сообщает SP/SE Blank в режиме обновления, значит разблокировка не сработала. Можно повторить десктопный шаг разблокировки; проверка ничего не повредила"
+
+msgid "Unlock guide: check → burn the fuse from the desktop app → check the result"
+msgstr "Гайд по разблокировке: проверка → прожиг фьюза из десктопного приложения → проверка результата"
+
+msgid "Unlock result"
+msgstr "Результат разблокировки"

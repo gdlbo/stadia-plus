@@ -566,3 +566,75 @@ msgstr "Hide input values"
 
 msgid "No buttons pressed"
 msgstr "No buttons pressed"
+
+msgid "Bootloader status"
+msgstr "Bootloader status"
+
+msgid "Lock state unknown: connect the controller by USB in update mode (SDP) and check. FR Blank means unlocked, SP/SE Blank means locked"
+msgstr "Lock state unknown: connect the controller by USB in update mode (SDP) and check. FR Blank means unlocked, SP/SE Blank means locked"
+
+msgid "This app only checks the state. Burning the fuse is one-time, irreversible, and done only from the Stadia+ desktop app — connect the controller to a computer and unlock there, then come back and check the result here. The web version also only checks"
+msgstr "This app only checks the state. Burning the fuse is one-time, irreversible, and done only from the Stadia+ desktop app — connect the controller to a computer and unlock there, then come back and check the result here. The web version also only checks"
+
+msgid "Check status"
+msgstr "Check status"
+
+msgid "Unlock guide"
+msgstr "Unlock guide"
+
+msgid "I understand: the unlock is one-time and irreversible"
+msgstr "I understand: the unlock is one-time and irreversible"
+
+msgid "Confirmed"
+msgstr "Confirmed"
+
+msgid "Tap to confirm before unlocking from the desktop app"
+msgstr "Tap to confirm before unlocking from the desktop app"
+
+msgid "Unlock confirmed: the controller now reports FR Blank in update mode. No further unlock is needed"
+msgstr "Unlock confirmed: the controller now reports FR Blank in update mode. No further unlock is needed"
+
+msgid "Checks pass. To burn the fuse, connect the controller to the Stadia+ desktop app — Android and web only check the state"
+msgstr "Checks pass. To burn the fuse, connect the controller to the Stadia+ desktop app — Android and web only check the state"
+
+msgid "Already unlocked (FR Blank): no unlock needed, do not burn again"
+msgstr "Already unlocked (FR Blank): no unlock needed, do not burn again"
+
+msgid "Not ready to unlock: fix the failed checks below first"
+msgstr "Not ready to unlock: fix the failed checks below first"
+
+msgid "Unlock state unknown: enter SDP update mode to check it"
+msgstr "Unlock state unknown: enter SDP update mode to check it"
+
+msgid "Update mode (SDP): {}"
+msgstr "Update mode (SDP): {}"
+
+msgid "No controller in update mode on USB"
+msgstr "No controller in update mode on USB"
+
+msgid "Locked (SP/SE Blank): secure boot is on"
+msgstr "Locked (SP/SE Blank): secure boot is on"
+
+msgid "Unlocked (FR Blank): FIELD_RETURN is already burned"
+msgstr "Unlocked (FR Blank): FIELD_RETURN is already burned"
+
+msgid "Lock state unknown: the product string matches neither SP/SE Blank nor FR Blank"
+msgstr "Lock state unknown: the product string matches neither SP/SE Blank nor FR Blank"
+
+msgid "Serial is not a 91–94 engineering sample"
+msgstr "Serial is not a 91–94 engineering sample"
+
+msgid "Serial starts with 91–94: engineering sample, never unlock this controller"
+msgstr "Serial starts with 91–94: engineering sample, never unlock this controller"
+
+msgid "Serial could not be read: check the label — 91–94 engineering samples must never be unlocked"
+msgstr "Serial could not be read: check the label — 91–94 engineering samples must never be unlocked"
+
+msgid "Battery level unknown in update mode: charge the controller before unlocking"
+msgstr "Battery level unknown in update mode: charge the controller before unlocking"
+
+msgid "Irreversibility confirmed"
+msgstr "Irreversibility confirmed"
+
+msgid "Confirm below that the unlock is one-time and irreversible"
+msgstr "Confirm below that the unlock is one-time and irreversible"

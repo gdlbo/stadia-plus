@@ -3,6 +3,7 @@ import { M3Theme, M3Body, M3Label, M3Title } from "../theme.slint";
 import { M3Select } from "../components/m3_select.slint";
 import { M3Card } from "../components/m3_card.slint";
 import { M3Button, ButtonVariant } from "../components/m3_button.slint";
+import { M3FilterChip } from "../components/m3_filter_chip.slint";
 export struct ControllerDetail {
     label: string,
     value: string,
@@ -32,6 +33,17 @@ export component ToolsView inherits M3ScrollView {
     in property <bool> flash-busy;
     in property <string> flash-status;
     in property <string> firmware-mode: "none";
+    in property <string> unlock-checks: "";
+    in property <string> unlock-verdict: "not_in_sdp";
+    in property <bool> unlock-acknowledged: false;
+    callback unlock-acknowledged-changed(bool);
+    /// Localized verdict of the last explicit "Check the result" press
+    /// (empty until pressed) and its stable key: confirmed_unlocked /
+    /// still_locked / unknown / not_reconnected / different_controller.
+    in property <string> unlock-post-check: "";
+    in property <string> unlock-post-verdict: "";
+    callback check-unlock-result();
+    callback notify(string);
     in property <bool> can-flash;
     callback check-file();
     callback install-firmware();
@@ -46,11 +58,21 @@ export component ToolsView inherits M3ScrollView {
     in property <int> image-index;
     private property <bool> mode-custom: root.firmware-mode == "custom_usb" || root.firmware-mode == "custom_ble";
     private property <bool> mode-locked: root.firmware-mode == "sdp_locked";
+    private property <bool> mode-unknown: root.firmware-mode == "sdp_unknown";
+    // The guide stays up while locked/unknown, and after a result check
+    // that did not confirm the unlock (so the retry button survives the
+    // controller leaving SDP); a confirmed result needs no guide.
+    private property <bool> unlock-guide-visible: root.mode-locked || root.mode-unknown
+        || (root.unlock-post-check != "" && root.unlock-post-verdict != "confirmed_unlocked");
+    // No URL opener in the desktop app: the guide shows the link as text
+    // and offers to copy it, like the log/settings-code clipboard.
+    private property <string> unlock-guide-url: "https://github.com/gdlbo/stadia-plus/blob/main/docs/install-firmware.md";
     private property <string> mode-label:
         root.firmware-mode == "custom_usb" ? @tr("Custom firmware · USB connected") :
         root.firmware-mode == "custom_ble" ? @tr("Custom firmware · Bluetooth (use USB to flash)") :
         root.firmware-mode == "sdp_unlocked" ? @tr("SDP mode · FR Blank — permanently unlocked") :
         root.firmware-mode == "sdp_locked" ? @tr("SDP mode · SP/SE Blank — locked (secure boot)") :
+        root.firmware-mode == "sdp_unknown" ? @tr("SDP mode · lock state unknown") :
         root.firmware-mode == "flashloader" ? @tr("Flashloader ready (15A2:0073)") :
         root.firmware-mode == "bootloader" ? @tr("Bootloader mode (18D1:946B)") :
         root.firmware-mode == "stock" ? @tr("Stock or other firmware · update from SDP") :
@@ -62,6 +84,13 @@ export component ToolsView inherits M3ScrollView {
     callback image-chosen(int);
 
     content-height: sections.preferred-height;
+
+    // Holds the guide link for the clipboard; never painted.
+    clipboard := TextInput {
+        visible: false;
+        width: 0;
+        height: 0;
+    }
 
     sections := VerticalLayout {
         width: root.visible-width;
@@ -259,14 +288,106 @@ export component ToolsView inherits M3ScrollView {
                     font-weight: 600;
                 }
 
+                if root.unlock-checks != "": DetailNote {
+                    text: root.unlock-checks;
+                    color: root.unlock-verdict == "blocked" ? M3Theme.error : M3Theme.on-surface-variant;
+                }
+
+                if root.mode-locked || root.mode-unknown: HorizontalLayout {
+                    alignment: start;
+                    M3FilterChip {
+                        label: @tr("I understand: the unlock is one-time and irreversible");
+                        checked: root.unlock-acknowledged;
+                        toggled(acknowledged) => { root.unlock-acknowledged-changed(acknowledged); }
+                    }
+                }
+
+                if root.unlock-guide-visible: VerticalLayout {
+                    spacing: 6px;
+
+                    M3Body {
+                        text: @tr("Unlock guide: check → burn the fuse from the desktop app → check the result");
+                        font-size: 12px;
+                        font-weight: 600;
+                        wrap: word-wrap;
+                    }
+
+                    M3Body {
+                        text: root.unlock-verdict == "ready" ?
+                            @tr("1. Checks passed above. Keep this controller in update mode (SDP) and do not swap it for another one") :
+                            @tr("1. Checks are not passed yet: fix the failed checks above first. Do not burn the fuse until every check passes");
+                        font-size: 12px;
+                        wrap: word-wrap;
+                    }
+
+                    M3Body {
+                        text: @tr("2. Burn the fuse from this desktop app: open the guide below and follow the desktop unlock step for your system. Android and web can only check the state — they cannot burn the fuse");
+                        font-size: 12px;
+                        wrap: word-wrap;
+                    }
+
+                    DetailNote {
+                        text: root.unlock-guide-url;
+                        color: M3Theme.primary;
+                    }
+
+                    HorizontalLayout {
+                        alignment: start;
+
+                        TextAction {
+                            label: @tr("Copy guide link");
+                            clicked => {
+                                clipboard.text = root.unlock-guide-url;
+                                clipboard.select-all();
+                                clipboard.copy();
+                                root.notify(@tr("Guide link copied"));
+                            }
+                        }
+                    }
+
+                    M3Body {
+                        text: @tr("3. After the desktop unlock step finishes, come back here, reconnect the same controller in update mode (SDP), then press Check the result");
+                        font-size: 12px;
+                        wrap: word-wrap;
+                    }
+
+                    HorizontalLayout {
+                        alignment: start;
+
+                        M3Button {
+                            label: @tr("Check the result");
+                            variant: ButtonVariant.tonal;
+                            control-height: 32px;
+                            clicked => { root.check-unlock-result(); }
+                        }
+                    }
+                }
+
+                if root.unlock-post-check != "": VerticalLayout {
+                    spacing: 4px;
+
+                    M3Body {
+                        text: @tr("Unlock result");
+                        font-size: 12px;
+                        font-weight: 600;
+                    }
+
+                    DetailNote {
+                        text: root.unlock-post-check;
+                        color: root.unlock-post-verdict == "confirmed_unlocked" ? M3Theme.primary :
+                            root.unlock-post-verdict == "still_locked" || root.unlock-post-verdict == "different_controller" ? M3Theme.error :
+                            M3Theme.on-surface-variant;
+                    }
+                }
+
                 if root.mode-locked && root.image-ready && !root.image-official: DetailNote {
-                    text: @tr("This controller is locked (SP/SE Blank) and the selected image is unsigned/custom. Booting it requires the one-time, irreversible FIELD_RETURN eFuse unlock. This app detects the lock but does not burn fuses. Use a trusted fuse tool first (for example Stadia-CFW-Studio or stadia-hab-unlock), then return and install. Controllers already showing FR Blank need no unlock");
+                    text: @tr("This controller is locked (SP/SE Blank) and the selected image is unsigned/custom. Booting it requires the one-time, irreversible FIELD_RETURN eFuse unlock. The fuse burn is done only from the desktop app — follow the unlock guide above, then return and install. Android and web can only check the state. Controllers already showing FR Blank need no unlock");
                     color: M3Theme.error;
                 }
                 if !(root.mode-locked && root.image-ready && !root.image-official): DetailNote {
                     text: root.image-ready && root.image-official ?
                         @tr("Official Google-signed stock image: no eFuse unlock is needed, even when the controller reports SP/SE Blank") :
-                        @tr("Only needed to boot unsigned/custom firmware on a locked (SP/SE Blank) controller. The burn is permanent; FR Blank (FIELD_RETURN) controllers are already unlocked. Google-signed stock images do not require it. This app explains the step but does not burn eFuses itself");
+                        @tr("Only needed to boot unsigned/custom firmware on a locked (SP/SE Blank) controller. The burn is permanent and is done only from the desktop app; Android and web only check the state. FR Blank (FIELD_RETURN) controllers are already unlocked. Google-signed stock images do not require it");
                 }
                 DetailNote {
                     text: root.mode-custom ? @tr("Custom firmware is connected: Install firmware reboots directly into SDP automatically. This guide is only needed when the app cannot enter update mode") : @tr("When you click Install firmware, the app waits up to 120 seconds for the controller in SDP (or a running flashloader) mode. Do not unplug USB during writing");
