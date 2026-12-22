@@ -342,15 +342,18 @@ static void usb_handle_setup(void) {
             return;
         }
         /* Switch profile USB identity matches a genuine Pro Controller.
-         * SDL builds the joystick name from manufacturer + product
-         * ("Nintendo Co., Ltd." is shortened to "Nintendo"), CRCs it into
-         * the GUID, and Steam Input only forwards rumble to the known
-         * "Nintendo Switch Pro Controller" GUID (crc fb56). With the
-         * Stadia manufacturer string the GUID was an unknown generic
-         * controller (crc f1c9): input and HOME LED worked, Steam never
-         * sent rumble packets. */
+         * SDL CRCs the original manufacturer + " " + product strings
+         * verbatim into the joystick GUID, and Steam Input only forwards
+         * rumble to the known "Nintendo Switch Pro Controller" GUID
+         * (crc fb56). Nothing is shortened: manufacturer
+         * "Nintendo Co., Ltd." + product "Switch Pro Controller" CRCs to
+         * 1c39 (verified on hardware), and the old Stadia manufacturer
+         * string gave f1c9 -- both unknown generic controllers: input
+         * and HOME LED worked, Steam never sent rumble packets. The
+         * manufacturer string must be exactly "Nintendo" so the
+         * concatenation is "Nintendo Switch Pro Controller". */
         if (dt == 3 && (wVal & 255) == 1 && g_controller_profile == PROFILE_SWITCH) {
-            const char *s = "Nintendo Co., Ltd.";
+            const char *s = "Nintendo";
             unsigned n = 2;
             while (*s && n < 250) {
                 b[n++] = *s++;
