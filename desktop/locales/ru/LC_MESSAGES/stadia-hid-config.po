@@ -1473,8 +1473,8 @@ msgstr "Выключить"
 msgid "Assistant alone"
 msgstr "Только Assistant"
 
-msgid "Sends Assistant in Stadia modes; in other modes remap it to any button in the app"
-msgstr "В режимах Stadia отправляет Assistant; в других режимах её можно назначить на любую кнопку в приложении"
+msgid "Sends Assistant in Stadia modes; reserved for gestures in other modes"
+msgstr "В режимах Stadia отправляет Assistant; в других режимах зарезервирована для жестов"
 
 msgid "D-pad right + B"
 msgstr "Крестовина вправо + B"

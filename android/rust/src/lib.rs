@@ -1307,7 +1307,6 @@ fn android_main(app: slint::android::AndroidApp) {
                 "Left",
                 "Right",
                 "Capture",
-                "Assistant",
             ];
             ui.set_pad_buttons(
                 names

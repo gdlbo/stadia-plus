@@ -502,7 +502,6 @@ pub fn changed_buttons(a: &PadState, b: &PadState) -> Vec<String> {
     chk!("Left", left);
     chk!("Right", right);
     chk!("Capture", capture);
-    chk!("Assistant", assistant);
     v
 }
 
@@ -533,7 +532,6 @@ pub fn pressed_names(s: &PadState) -> String {
     add!(s.left, "Left");
     add!(s.right, "Right");
     add!(s.capture, "Capture");
-    add!(s.assistant, "Assistant");
     if n.is_empty() {
         t("Pressed: —")
     } else {
