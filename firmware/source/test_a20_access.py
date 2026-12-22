@@ -40,13 +40,14 @@ static int nvm_save_options(void){return 0;}
 static uint8_t a20_tuning_profile(uint8_t p,uint8_t x){(void)p;(void)x;return 0;}
 static void a20_unused_stubs(void){(void)g_usb_restart_req;(void)g_usb_restart_wait;(void)nvm_save_options;}
 ''' + helpers + r'''
-static uint8_t g_a20_cal_request,g_stick_calibrating,g_req_led_level,g_a20_reset_centers;
-static unsigned g_rumble_wdog, calls, saves, commits; static uint8_t result;
+static uint8_t g_a20_cal_request,g_stick_calibrating,g_req_led_level,g_a20_reset_centers,g_cal_autosave;
+static unsigned g_rumble_wdog, calls, saves, commits, cal_saves; static uint8_t result;
 static void hid_cfg_reply(uint8_t op,const uint8_t *data,uint8_t len,uint8_t status)
 { (void)op;(void)data;(void)len;result=status; }
 void bt_set_rumble(uint8_t l,uint8_t r){ (void)l;(void)r;calls++;g_rumble_wdog=1; }
 static int nvm_save(void){saves++;return 0;}
 static int nvm_save_a20_user(void){commits++;return 0;}
+static int nvm_save_calibration(void){cal_saves++;return 0;}
 static void command(uint8_t op,uint8_t n,uint8_t x,uint8_t y) {
     uint8_t c[64]={0}, r[59]={0}; c[3]=x;c[4]=y; result=0xee; (void)r;
     switch(op) {
@@ -86,9 +87,9 @@ int main(void) {
     command(0x2C,0,0,0); assert(result==4); /* missing start */
     g_hid_cfg_from_ble=0;
     command(0x2C,1,0xff,0); assert(result==0 && host_log_total()==0); /* USB clear */
-    command(0x24,1,5,0); assert(result==0 && g_a20_reset_centers); /* USB calibration reset */
+    command(0x24,1,5,0); assert(result==0 && g_a20_reset_centers && cal_saves==1 && commits==1); /* reset autosaves, tuning untouched */
     g_a20_reset_centers=0; g_a20_cal_request=0;
-    command(0x24,1,0,0); assert(result==0 && g_a20_cal_request); /* center alias [0] */
+    command(0x24,1,0,0); assert(result==0 && g_a20_cal_request && g_cal_autosave); /* center alias [0] */
     command(0x24,0,0,0); assert(result==0); /* repeated center: idempotent */
     g_stick_calibrating=1; command(0x24,0,0,0); assert(result==0); /* while sampling */
     return 0;

@@ -44,6 +44,7 @@ static uint8_t g_stick_center_calibrated;
 static uint16_t g_stick_center_cal[4];
 static uint16_t g_a20_adc_baseline[4];
 static uint8_t g_a20_reset_centers;
+static uint8_t g_cal_autosave; /* app-requested calibration persists itself */
 #endif
 #if STADIA_ASSISTANT_BRIGHTNESS
 #include "assistant_brightness.h"
@@ -2821,6 +2822,22 @@ static int nvm_save_a20_user(void) {
     }
     return rc;
 }
+/* Calibration is a finished action, not a draft: persist center/range on
+ * their own, without promoting unsaved tuning edits (like options). */
+static int nvm_save_calibration(void) {
+    a20_snapshot_t previous = g_a20_committed;
+    a20_range_t previous_range = g_stick_range_committed;
+    for (unsigned i = 0; i < 4; i++)
+        g_a20_committed.centers[i] = g_stick_center_cal[i];
+    g_a20_committed.centers_valid = g_stick_center_calibrated;
+    g_stick_range_committed = g_stick_range;
+    int rc = nvm_save();
+    if (rc != 0) {
+        g_a20_committed = previous;
+        g_stick_range_committed = previous_range;
+    }
+    return rc;
+}
 #endif
 
 /* ---- Vendor HID configuration channel (report 0x10) ------------------ *
@@ -3014,10 +3031,10 @@ static void hid_cfg_poll(void) {
         }
         /* Caps: tuning, telemetry, calibration, rumble, per-profile tuning,
          * extended record (0x28/0x29), range calibration, options (0x2A/0x2B),
-         * host output log (0x2C, bit 8). */
+         * host output log (0x2C, bit 8), calibration autosave (bit 9). */
         r[0] = 1u;
         r[1] = 0xFFu;
-        r[2] = 0x01u;
+        r[2] = 0x03u;
         unsigned len = sizeof(STADIA_BUILD_ID) - 1u;
         if (len > 56u)
             len = 56u;
@@ -3084,6 +3101,7 @@ static void hid_cfg_poll(void) {
              * cancel, 4 forget range, 5 reset center and range to factory. */
             if (c[3] == 0u) {
                 g_range_capture.active = 0u;
+                g_cal_autosave = 1u;
                 if (!g_stick_calibrating)
                     g_a20_cal_request = 1u;
                 g_a20_led_refresh = 1u;
@@ -3097,19 +3115,32 @@ static void hid_cfg_poll(void) {
                     hid_cfg_reply(op, 0, 0u, 4u);
                     break;
                 }
+                if (nvm_save_calibration() != 0) {
+                    hid_cfg_reply(op, 0, 0u, 5u);
+                    break;
+                }
             } else if (c[3] == 3u) {
                 g_range_capture.active = 0u;
                 g_a20_led_refresh = 1u;
             } else if (c[3] == 4u) {
                 g_stick_range.valid = 0u;
+                if (nvm_save_calibration() != 0) {
+                    hid_cfg_reply(op, 0, 0u, 5u);
+                    break;
+                }
             } else if (c[3] == 5u) {
                 g_stick_calibrating = 0u;
                 g_a20_cal_request = 0u;
+                g_cal_autosave = 0u;
                 g_stick_center_calibrated = 0u;
                 g_range_capture.active = 0u;
                 g_stick_range.valid = 0u;
                 g_a20_reset_centers = 1u;
                 g_a20_led_refresh = 1u;
+                if (nvm_save_calibration() != 0) {
+                    hid_cfg_reply(op, 0, 0u, 5u);
+                    break;
+                }
             } else {
                 hid_cfg_reply(op, 0, 0u, 4u);
                 break;
@@ -3126,6 +3157,7 @@ static void hid_cfg_poll(void) {
          * range capture open) is not an error. The old BAD_ARG here made
          * the center button look dead right after a reset. */
         g_range_capture.active = 0u;
+        g_cal_autosave = 1u;
         if (!g_stick_calibrating)
             g_a20_cal_request = 1u;
         hid_cfg_reply(op, 0, 0u, 0u);
@@ -6567,7 +6599,15 @@ static void __attribute__((used, noinline)) app_entry(void) {
                 g_stick_center_calibrated = 1u;
                 g_stick_calibrating = 0u;
                 last_led_state = 0xffu;
-                if (g_usb_cfg && g_usb_dtr)
+                /* App-requested calibration saves itself; the on-controller
+                 * chord stays RAM-only as before. */
+                if (g_cal_autosave) {
+                    g_cal_autosave = 0u;
+                    int rc = nvm_save_calibration();
+                    if (g_usb_cfg && g_usb_dtr)
+                        usb_cdc_puts(rc == 0 ? "CALIBRATION: centers saved to flash\r\n"
+                                             : "CALIBRATION: flash save failed\r\n");
+                } else if (g_usb_cfg && g_usb_dtr)
                     usb_cdc_puts("CALIBRATION: stick centers updated in RAM; no deadzone\r\n");
             }
         }
