@@ -85,7 +85,11 @@ typedef struct {
     uint8_t bulk_tx[512];
     uint8_t line_coding[7];
 #if STADIA_A16
-    uint8_t xbox_rx[64], xbox_tx[64], ctrl_rx[64];
+    uint8_t xbox_rx[64], xbox_tx[64];
+    /* 65, not 64: the config feature report arrives as report ID plus
+     * 64 payload bytes, and posting a 65-byte EP0 OUT transfer into a
+     * 64-byte buffer wrote one byte past the DMA workspace. */
+    uint8_t ctrl_rx[65];
 #else
     uint8_t xbox_rx[32];
     uint8_t xbox_tx[32];
@@ -271,6 +275,25 @@ static void usb_cdc_init(void) {
     USB_USBCMD = 1u; /* Run / Attach */
 }
 
+#if STADIA_A16
+/* Stall EP0, recording the refusal when it was addressed to the gamepad
+ * interface. Those stalls used to be a blind spot: a host whose
+ * SET_REPORT/GET_REPORT we refuse (wrong length, undeclared report)
+ * looked exactly like a host that never sent anything. The record is
+ * the setup packet fields: bmRequestType, bRequest, wValue, wIndex,
+ * wLength, little-endian. */
+static void usb_ep0_stall_gamepad(uint8_t bmReq, uint8_t bReq, uint16_t wVal, uint16_t wIndex,
+                                  uint16_t wLen) {
+    if (!wired_xbox() && wIndex == wired_hid_ifnum()) {
+        uint8_t pkt[8] = {bmReq,        bReq,          (uint8_t)wVal,   (uint8_t)(wVal >> 8),
+                          (uint8_t)wIndex, (uint8_t)(wIndex >> 8), (uint8_t)wLen,
+                          (uint8_t)(wLen >> 8)};
+        host_log_add(HOST_LOG_USB_EP0, g_controller_profile, HOST_LOG_REJECTED, pkt, sizeof(pkt));
+        wired_bad++;
+    }
+    USB_EPCTRL(0) |= 0x10001;
+}
+#endif
 static void usb_handle_setup(void) {
     uint32_t s0, s1;
     do {
@@ -407,7 +430,13 @@ static void usb_handle_setup(void) {
         }
         if (bmReq == 0xa1 && bReq == 1) {
             unsigned n = 0;
-            if ((wVal >> 8) == 1) {
+            if ((wVal >> 8) == 1 && (wVal & 255) == 0x81 &&
+                g_controller_profile == PROFILE_SWITCH) {
+                /* Declared input report: serve the identify reply on
+                 * EP0 too, not only after an 0x80 output report. */
+                wired_switch_identify(b);
+                n = 64;
+            } else if ((wVal >> 8) == 1) {
                 n = wired_input(b);
                 if (b[0] != (wVal & 255))
                     n = 0;
@@ -422,7 +451,7 @@ static void usb_handle_setup(void) {
             if (n)
                 usb_ep0_tx(b, n, wLen);
             else
-                USB_EPCTRL(0) |= 0x10001;
+                usb_ep0_stall_gamepad(bmReq, bReq, wVal, wIndex, wLen);
             return;
         }
         if (bmReq == 0x21 && bReq == 9 && ((wVal >> 8) == 2 || (wVal >> 8) == 3) && wLen &&
@@ -502,7 +531,8 @@ static void usb_handle_setup(void) {
             usb_ep0_tx(b, 65u, wLen);
             return;
         }
-        if (bmReq == 0x21u && bReq == 0x09u && (wVal >> 8) == 3u && wLen && wLen <= 65u) {
+        if (bmReq == 0x21u && bReq == 0x09u && (wVal >> 8) == 3u && wLen &&
+            wLen <= sizeof(USB_OCRAM->ctrl_rx)) {
             g_hid_cfg_set_len = (uint8_t)wLen;
             usb_start_dtd(0u, USB_OCRAM->ctrl_rx, wLen);
             return;
@@ -675,7 +705,13 @@ static void usb_handle_setup(void) {
             usb_ep0_ack();
         }
     } else {
+#if STADIA_A16
+        /* Includes gamepad SET_REPORTs we refuse for length/type and
+         * any other class request to the gamepad interface. */
+        usb_ep0_stall_gamepad(bmReq, bReq, wVal, wIndex, wLen);
+#else
         USB_EPCTRL(0) |= (1u << 16) | 1u;
+#endif
     }
 }
 
@@ -769,6 +805,20 @@ static void usb_cdc_poll(void) {
             unsigned n = g_hid_cfg_set_len;
             unsigned off = (n >= 1u && USB_OCRAM->ctrl_rx[0] == HID_CFG_REPORT) ? 1u : 0u;
             g_hid_cfg_set_len = 0u;
+            if (off >= n || USB_OCRAM->ctrl_rx[off] != HID_CFG_MAGIC) {
+                /* Feature report 0x10 on the config interface without
+                 * our magic: a host speaking the gamepad protocol to
+                 * the wrong collection (Steam/SDL rumble is also
+                 * report 0x10, and both collections share the profile
+                 * VID/PID). This used to vanish into the config error
+                 * reply; log it as rejected so the host log can tell
+                 * "sent to the wrong collection" from "never sent".
+                 * The packet still reaches the config handler, which
+                 * answers with its usual error frame. */
+                host_log_add(HOST_LOG_USB_EP0, g_controller_profile, HOST_LOG_REJECTED,
+                             USB_OCRAM->ctrl_rx, n);
+                wired_bad++;
+            }
             for (unsigned i = 0u; i + off < n && i < 64u; ++i)
                 g_hid_cfg_cmd[i] = USB_OCRAM->ctrl_rx[i + off];
             g_hid_cfg_cmd_pending = 1u;

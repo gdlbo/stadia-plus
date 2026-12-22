@@ -5,6 +5,7 @@
 #include "xbox_hid_descriptor.h"
 #include "stadia_hid_descriptor.h"
 #include "switch_rumble.h"
+#include "switch_pro.h"
 #if STADIA_BLE_PROFILE
 #include "ble_hogp.h"
 #endif
@@ -835,7 +836,7 @@ static void hid_send_input_report(const pro_input_t *in) {
         pkt[2] = g_bt.timer++;
         pkt[3] = g_bt.battery_byte;
         pkt[4] = in->btn_right;
-        pkt[5] = in->btn_shared;
+        pkt[5] = switch_shared_byte(in->btn_shared);
         pkt[6] = in->btn_left;
         hid_pack_sticks(&pkt[7], in);
         pkt[13] = 0x08u; /* Vibrator input report ack */
@@ -934,9 +935,16 @@ static void hid_send_subcmd_reply(uint8_t subcmd, uint8_t ack, const uint8_t *da
     pkt[0] = 0xA1u;
     pkt[1] = 0x21u;
     pkt[2] = g_bt.timer++;
+#if STADIA_A16
+    /* Wired replies carry the USB connection-info nibble, like the
+     * wired 0x30 report; Bluetooth keeps it zero. */
+    pkt[3] = wired_switch_dispatch ? switch_usb_battery_byte(g_bt.battery_byte)
+                                   : g_bt.battery_byte;
+#else
     pkt[3] = g_bt.battery_byte;
+#endif
     pkt[4] = in->btn_right;
-    pkt[5] = in->btn_shared;
+    pkt[5] = switch_shared_byte(in->btn_shared);
     pkt[6] = in->btn_left;
     hid_pack_sticks(&pkt[7], in);
     pkt[13] = 0x08u;
@@ -1022,7 +1030,7 @@ static int hid_handle_output_apply(const uint8_t *data, uint16_t len, const pro_
             0x04u,           0x16u, /* fw 4.22 */
             0x03u,           0x02u, /* Pro Controller */
             g_bt.bd_addr[5], g_bt.bd_addr[4], g_bt.bd_addr[3], g_bt.bd_addr[2],
-            g_bt.bd_addr[1], g_bt.bd_addr[0], 0x01u,           0x02u /* Use SPI colors */
+            g_bt.bd_addr[1], g_bt.bd_addr[0], 0x01u,           0x01u /* Use SPI colors */
         };
         hid_send_subcmd_reply(subcmd, 0x82u, d, 12u, in);
     } else if (subcmd == 0x03u && alen >= 1u) {
@@ -1046,50 +1054,43 @@ static int hid_handle_output_apply(const uint8_t *data, uint16_t len, const pro_
         d[2] = args[2];
         d[3] = args[3];
         d[4] = rlen;
-        for (uint8_t i = 0u; i < rlen; ++i) {
-            d[5u + i] = 0xFFu;
-        }
-        /* Factory serial number (0x6000..0x600F): valid ASCII so hosts stop retrying */
-        static const uint8_t k_serial[16] = {'X', 'A', 'W', '1', '0', '0', '0',   '0',
-                                             '0', '0', '0', '0', '0', '1', 0x00u, 0x00u};
-        /* Factory stick cal (0x603D..0x604E): 0x540 (1344) X/Y range around 0x800 center */
-        static const uint8_t k_cal[18] = {0x40u, 0x05u, 0x54u, 0x00u, 0x08u, 0x80u,
-                                          0x40u, 0x05u, 0x54u, 0x00u, 0x08u, 0x80u,
-                                          0x40u, 0x05u, 0x54u, 0x40u, 0x05u, 0x54u};
-        /* Body / button / grip colors (0x6050..0x605B): Pro Controller dark gray */
-        static const uint8_t k_col[12] = {0x32u, 0x32u, 0x32u, 0xFFu, 0xFFu, 0xFFu,
-                                          0x32u, 0x32u, 0x32u, 0x32u, 0x32u, 0x32u};
-        /* 6-axis horizontal offset (0x6080..0x6085) */
-        static const uint8_t k_imu_off[6] = {0x50u, 0xFDu, 0x00u, 0x00u, 0xC6u, 0x0Fu};
-        /* Factory stick parameters (0x6086 Left, 0x6098 Right): deadzone=0x0AE (174) */
-        static const uint8_t k_stick_params[18] = {0x0Fu, 0x30u, 0x61u, 0xAEu, 0x90u, 0xD9u,
-                                                   0xD4u, 0x14u, 0x54u, 0x41u, 0x15u, 0x54u,
-                                                   0xC7u, 0x79u, 0x9Cu, 0x33u, 0x36u, 0x63u};
-        for (uint8_t i = 0u; i < rlen; ++i) {
-            uint32_t a = addr + i;
-            if (a >= 0x6000u && a < 0x6010u) {
-                d[5u + i] = k_serial[a - 0x6000u];
-            } else if (a >= 0x603Du && a < 0x604Fu) {
-                d[5u + i] = k_cal[a - 0x603Du];
-            } else if (a >= 0x6050u && a < 0x605Cu) {
-                d[5u + i] = k_col[a - 0x6050u];
-            } else if (a >= 0x6080u && a < 0x6086u) {
-                d[5u + i] = k_imu_off[a - 0x6080u];
-            } else if (a >= 0x6086u && a < 0x6098u) {
-                d[5u + i] = k_stick_params[a - 0x6086u];
-            } else if (a >= 0x6098u && a < 0x60AAu) {
-                d[5u + i] = k_stick_params[a - 0x6098u];
-            }
-        }
+        /* Emulated SPI flash image (serial, device type, IMU and stick
+         * factory calibration, colors, stick parameters) lives in
+         * switch_pro.h so host tests can decode it the way SDL does. */
+        for (uint8_t i = 0u; i < rlen; ++i)
+            d[5u + i] = switch_spi_byte(addr + i);
         hid_send_subcmd_reply(subcmd, 0x90u, d, (uint8_t)(5u + rlen), in);
     } else if (subcmd == 0x30u && alen >= 1u) {
         g_bt.player_leds = args[0];
         hid_send_subcmd_reply(subcmd, 0x80u, 0, 0u, in);
+    } else if (subcmd == 0x31u) {
+        /* Get player lights: ACK 0xB0 plus the 0x30-format byte. The
+         * generic 0x80 ACK with no data made hosts that read the lights
+         * back (SDL does on init) wait on a reply that never parses. */
+        uint8_t d[1] = {g_bt.player_leds};
+        hid_send_subcmd_reply(subcmd, 0xB0u, d, 1u, in);
+    } else if (subcmd == 0x50u) {
+        /* Get regulated voltage: ACK 0xD0 plus a little-endian uint16
+         * on the documented 0x0528..0x0690 curve, derived from the
+         * battery level we already report. */
+        uint16_t v = switch_regulated_voltage(g_bt.battery_byte);
+        uint8_t d[2] = {(uint8_t)v, (uint8_t)(v >> 8)};
+        hid_send_subcmd_reply(subcmd, 0xD0u, d, 2u, in);
+    } else if (subcmd == 0x20u || subcmd == 0x21u) {
+        /* NFC/IR MCU reset / set MCU configuration: a Pro Controller
+         * has no NFC/IR MCU to configure, but the genuine reply shape
+         * is ACK 0xA0 plus 34 data bytes (nxbt answers the same way);
+         * a bare 0x80 ACK stalls hosts that walk the MCU init. */
+        uint8_t d[34] = {0};
+        hid_send_subcmd_reply(subcmd, 0xA0u, d, 34u, in);
     } else if (subcmd == 0x48u && alen >= 1u) {
-        /* Enable/disable vibration; applied above, before rumble bytes. */
+        /* Enable/disable vibration; applied above, before rumble bytes.
+         * ACK stays 0x80: that is the plain no-data ACK in dekuNukem's
+         * subcommand notes, and 0x82 is the device-info (0x02) ACK, not
+         * a vibration one. */
         hid_send_subcmd_reply(subcmd, 0x80u, 0, 0u, in);
     } else {
-        /* Generic ACK for 0x08, 0x21, 0x38, 0x40, etc. */
+        /* Generic ACK for 0x08, 0x38, 0x40, etc. */
         hid_send_subcmd_reply(subcmd, 0x80u, 0, 0u, in);
     }
     return motor_applied ? host_log_result_motor() : HOST_LOG_ACCEPTED;

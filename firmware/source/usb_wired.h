@@ -3,6 +3,7 @@
 #include "ble_stock_report.h"
 #include "stadia_hid_descriptor.h"
 #include "hid_config.h"
+#include "switch_pro.h"
 #include "usb_cdc_off_desc.h"
 /* A16+ composite USB map: CDC 0/1, gamepad interface 2, optional UAC1 AC/AS
  * interfaces 3/4. The AudioStreaming alternate setting owns the shared SAI/WM8904. */
@@ -23,16 +24,12 @@ static unsigned wired_hid_ifnum(void) {
 static unsigned wired_audio_as_ifnum(void) {
     return usb_no_cdc() ? 2u : 4u;
 }
-/* Usage Joystick (0x04), not Game Pad (0x05): that is what a genuine
- * Pro Controller's 203-byte report descriptor declares, and what the
- * USB emulation projects copy (SwitchProControllerEsp32S3, espp
- * switch_pro). SDL/Steam classify by VID/PID either way, but hosts
- * that do look at the top-level usage should see the same one. */
-static const uint8_t wired_switch_map[] = {
-    5,    1,    9,    4,    0xa1, 1,    6,    0,    0xff, 0x15, 0,    0x26, 255,  0,
-    0x75, 8,    0x95, 63,   0x85, 0x30, 9,    1,    0x81, 2,    0x85, 0x21, 9,    2,
-    0x81, 2,    0x85, 0x81, 9,    3,    0x81, 2,    0x85, 1,    9,    4,    0x91, 2,
-    0x85, 0x10, 9,    5,    0x91, 2,    0x85, 0x80, 9,    6,    0x91, 2,    0xc0};
+/* Genuine 203-byte Pro Controller report descriptor (switch_pro.h):
+ * usage Joystick, real buttons/axes/hat in report 0x30, and vendor
+ * reports 0x21/0x81 in, 0x01/0x10/0x80/0x82 out, all 64 bytes with ID.
+ * The synthetic 55-byte vendor-only map this replaces declared no
+ * buttons or axes and no 0x82, so a host validating the collection
+ * against a Pro Controller saw a device that could not be one. */
 static const uint8_t wired_ds_map[] = {
     5,    1,    9,    5,    0xa1, 1,    0x85, 1,    0x15, 0,    0x26, 255,  0,    0x75, 8,
     0x95, 6,    9,    0x30, 9,    0x31, 9,    0x32, 9,    0x35, 9,    0x33, 9,    0x34, 0x81,
@@ -52,7 +49,7 @@ static const uint8_t *wired_map(unsigned *n) {
     } while (0)
     switch (g_controller_profile) {
     case PROFILE_SWITCH:
-        MAP(wired_switch_map);
+        MAP(k_switch_pro_report_desc);
     case PROFILE_DS:
         MAP(wired_ds_map);
     case PROFILE_STADIA:
@@ -293,14 +290,29 @@ static unsigned wired_input(uint8_t *p) {
     } else {
         p[0] = 0x30;
         p[1] = wired_seq++;
-        p[2] = 0x81;
+        p[2] = switch_usb_battery_byte(g_bt.battery_byte);
         p[3] = in->btn_right;
-        p[4] = in->btn_shared;
+        p[4] = switch_shared_byte(in->btn_shared);
         p[5] = in->btn_left;
         hid_pack_sticks(p + 6, in);
         p[12] = 8;
     }
     return 64;
+}
+/* Proprietary 0x81 identify reply for output report 0x80 subtype 1
+ * (also served on GET_REPORT 0x81). The MAC goes out in bd_addr order,
+ * i.e. reversed against the canonical Bluetooth MAC that subcommand
+ * 0x02 returns big-endian: that is what a genuine Pro Controller sends
+ * over USB, and SDL reverses it back before comparing, so the USB and
+ * Bluetooth identities match. Do not "fix" the order here. */
+static void wired_switch_identify(uint8_t *reply) {
+    for (unsigned i = 0; i < 64; i++)
+        reply[i] = 0;
+    reply[0] = 0x81;
+    reply[1] = 1;
+    reply[3] = 3; /* Pro Controller */
+    for (unsigned i = 0; i < 6; i++)
+        reply[4 + i] = g_bt.bd_addr[i];
 }
 /* Class-specific output reports return motor percentages, then share the same
  * hardware haptics driver. USB host padding is handled only for known formats.
@@ -347,18 +359,29 @@ static int wired_output_apply(const uint8_t *p, unsigned n) {
         wired_last_id = p[0];
         wired_last_len = (uint8_t)n;
         if (p[0] == 0x80 && n >= 2) {
-            uint8_t reply[64] = {0};
-            reply[0] = 0x81;
-            reply[1] = p[1];
+            uint8_t reply[64];
             if (p[1] == 1) {
-                reply[3] = 3;
-                for (unsigned i = 0; i < 6; i++)
-                    reply[4 + i] = g_bt.bd_addr[i];
+                wired_switch_identify(reply);
+            } else {
+                for (unsigned i = 0; i < 64; i++)
+                    reply[i] = 0;
+                reply[0] = 0x81;
+                reply[1] = p[1];
             }
             wired_reply_push(reply, 64);
             return HOST_LOG_ACCEPTED;
         }
-        if (switch_output_is_rumble_only(p[0]) && n == 9) { /* id + rumble, no packet-number byte */
+        if (p[0] == 0x82) {
+            /* Declared in the genuine descriptor; no command we act on,
+             * but accepting beats stalling the host's EP0/OUT pipe. */
+            return HOST_LOG_ACCEPTED;
+        }
+        /* id + rumble, no packet-number byte. Accept the report padded
+         * to the declared 64 bytes too: Windows hidapi pads output
+         * reports to the descriptor size, and routing a padded 0x10
+         * through the Bluetooth framing below would decode the rumble
+         * shifted by one byte. */
+        if ((p[0] == 0x10 && n >= 9) || (p[0] == 0x11 && n == 9)) {
             uint8_t l, r;
             switch_rumble_decode(p + 1, &l, &r);
             bt_set_rumble(wired_sw_enabled ? l : 0u, wired_sw_enabled ? r : 0u);
@@ -373,9 +396,15 @@ static int wired_output_apply(const uint8_t *p, unsigned n) {
         g_bt.rumble_enabled = wired_sw_enabled;
         g_bt.report_mode = wired_sw_mode;
         g_bt.player_leds = wired_sw_led;
+        /* One timer for the wired 0x30 stream and the 0x21 replies:
+         * seed the handler with wired_seq and keep whatever it
+         * consumed, so a reply never reuses or jumps the sequence the
+         * host is tracking from the input reports. */
+        g_bt.timer = wired_seq;
         wired_switch_dispatch = 1;
         int result = hid_handle_output(frame, n + 1, &wired_state);
         wired_switch_dispatch = 0;
+        wired_seq = g_bt.timer;
         wired_sw_enabled = g_bt.rumble_enabled;
         wired_sw_mode = g_bt.report_mode;
         wired_sw_led = g_bt.player_leds;

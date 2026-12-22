@@ -174,7 +174,10 @@ static unsigned usb_cdc_off_config(uint8_t *out, unsigned cap, int xbox, unsigne
     }
 
     out[0] = 9;
-    out[1] = 2;
+    /* Other-speed configuration descriptor type is 7, not 2: answering
+     * a type-7 request with a type-2 descriptor is exactly the kind of
+     * inconsistency a host may reject the whole configuration for. */
+    out[1] = other ? 7u : 2u;
     out[2] = (uint8_t)p;
     out[3] = (uint8_t)(p >> 8);
     out[4] = (uint8_t)(channels ? 4u : 2u);

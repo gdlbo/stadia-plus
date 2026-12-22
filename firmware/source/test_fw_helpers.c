@@ -1,6 +1,7 @@
 /* Host tests for small firmware helpers: report pacing, low-battery alert,
- * the XUSB10 compatible-ID descriptor, gamepad polling intervals and the
- * host output-report log. */
+ * the XUSB10 compatible-ID descriptor, gamepad polling intervals, the
+ * host output-report log, and the Switch Pro report descriptor and SPI
+ * flash image. */
 #include <assert.h>
 #include <stdint.h>
 #include <string.h>
@@ -10,6 +11,7 @@
 #include "battery_alert.h"
 #include "switch_rumble.h"
 #include "host_log.h"
+#include "switch_pro.h"
 
 static void pacer(void) {
     report_pacer_t p = {0};
@@ -147,11 +149,106 @@ static void host_log(void) {
     assert(host_log_total() == 0);
 }
 
+/* Walk the Switch Pro report descriptor the way a HID parser does and
+ * check every report's size in bits (the ID byte itself is not counted
+ * in the descriptor). All seven reports must be 63 payload bytes. */
+static void switch_descriptor(void) {
+    assert(sizeof(k_switch_pro_report_desc) == 203u);
+    unsigned bits[3][256] = {{0}};
+    unsigned report_id = 0, size = 0, count = 0;
+    const uint8_t *d = k_switch_pro_report_desc;
+    for (unsigned i = 0; i < sizeof(k_switch_pro_report_desc);) {
+        uint8_t prefix = d[i++];
+        unsigned len = prefix & 3u;
+        if (len == 3u)
+            len = 4u;
+        unsigned value = 0;
+        for (unsigned j = 0; j < len; j++)
+            value |= (unsigned)d[i + j] << (8u * j);
+        i += len;
+        switch (prefix & 0xFCu) {
+        case 0x84u: /* Report ID */
+            report_id = value;
+            break;
+        case 0x74u: /* Report Size */
+            size = value;
+            break;
+        case 0x94u: /* Report Count */
+            count = value;
+            break;
+        case 0x80u: /* Input */
+            bits[0][report_id] += size * count;
+            break;
+        case 0x90u: /* Output */
+            bits[1][report_id] += size * count;
+            break;
+        case 0xB0u: /* Feature */
+            bits[2][report_id] += size * count;
+            break;
+        default:
+            break;
+        }
+    }
+    assert(bits[0][0x30] == 63u * 8u && bits[0][0x21] == 63u * 8u && bits[0][0x81] == 63u * 8u);
+    assert(bits[1][0x01] == 63u * 8u && bits[1][0x10] == 63u * 8u && bits[1][0x80] == 63u * 8u &&
+           bits[1][0x82] == 63u * 8u);
+    for (unsigned t = 0; t < 3; t++)
+        for (unsigned id = 0; id < 256; id++) {
+            int declared = (t == 0 && (id == 0x30 || id == 0x21 || id == 0x81)) ||
+                           (t == 1 && (id == 0x01 || id == 0x10 || id == 0x80 || id == 0x82));
+            assert(declared || bits[t][id] == 0u);
+        }
+}
+
+static unsigned spi_u16le(uint32_t addr) {
+    return switch_spi_byte(addr) | ((unsigned)switch_spi_byte(addr + 1u) << 8);
+}
+
+/* Decode the emulated SPI image the way SDL/dekuNukem hosts do. */
+static void switch_spi(void) {
+    assert(switch_spi_byte(0x6012u) == 0x03u); /* Pro Controller */
+    assert(switch_spi_byte(0x601Bu) == 0x01u); /* colors present */
+    /* IMU factory cal: zero origins, accel coeff 16384, gyro 13371. */
+    for (unsigned axis = 0; axis < 3; axis++) {
+        assert(spi_u16le(0x6020u + 2u * axis) == 0u);
+        assert(spi_u16le(0x6026u + 2u * axis) == 16384u);
+        assert(spi_u16le(0x602Cu + 2u * axis) == 0u);
+        assert(spi_u16le(0x6032u + 2u * axis) == 13371u);
+    }
+    /* Stick factory cal: left max/center/min, right center/min/max,
+     * centers 0x800, ranges 0x540, packed 12-bit X/Y pairs. */
+    static const unsigned want[2][3] = {{0x540u, 0x800u, 0x540u}, {0x800u, 0x540u, 0x540u}};
+    for (unsigned stick = 0; stick < 2; stick++)
+        for (unsigned group = 0; group < 3; group++) {
+            uint32_t a = 0x603Du + 9u * stick + 3u * group;
+            unsigned x = switch_spi_byte(a) | ((switch_spi_byte(a + 1u) & 0x0Fu) << 8);
+            unsigned y = (switch_spi_byte(a + 1u) >> 4) | (switch_spi_byte(a + 2u) << 4);
+            assert(x == want[stick][group] && y == want[stick][group]);
+        }
+    /* Stick parameters: 12-bit deadzone field is the Pro 0x096. */
+    for (unsigned stick = 0; stick < 2; stick++) {
+        uint32_t a = stick ? 0x6098u : 0x6086u;
+        unsigned dz = switch_spi_byte(a + 3u) | ((switch_spi_byte(a + 4u) & 0x0Fu) << 8);
+        assert(dz == 0x096u);
+    }
+    /* User calibration banks stay erased so hosts use factory data. */
+    assert(switch_spi_byte(0x8010u) == 0xFFu && switch_spi_byte(0x8026u) == 0xFFu);
+    /* Shared byte masks the Assistant bit; USB battery keeps the level
+     * and charging bit and sets the connection-info nibble. */
+    assert(switch_shared_byte(0xFFu) == 0xBFu && switch_shared_byte(0x40u) == 0u);
+    assert(switch_usb_battery_byte(0x90u) == 0x91u && switch_usb_battery_byte(0x60u) == 0x61u);
+    assert(switch_regulated_voltage(0x80u) >= 0x0618u &&
+           switch_regulated_voltage(0x80u) <= 0x0690u);
+    assert(switch_regulated_voltage(0x00u) == 0x0528u);
+}
+
 int main(void) {
     pacer();
     battery();
     descriptors();
     switch_rumble();
     host_log();
+    switch_descriptor();
+    switch_spi();
     return 0;
 }
