@@ -23,13 +23,17 @@ typedef struct {
 /* soc is 0..100 or >100 when unknown. Returns 1 when a new pattern starts. */
 static int battery_alert_update(battery_alert_t *a, uint16_t soc, int on_battery, uint32_t now) {
     if (!on_battery || (soc <= 100u && soc >= BATTERY_ALERT_CLEAR)) {
-        a->level = 0u; a->haptic = 0u;
+        a->level = 0u;
+        a->haptic = 0u;
         return 0;
     }
-    if (soc > 100u) return 0;
+    if (soc > 100u)
+        return 0;
     uint8_t want = soc <= BATTERY_ALERT_CRITICAL ? 2u : soc <= BATTERY_ALERT_LOW ? 1u : a->level;
     if (want > a->level) {
-        a->level = want; a->haptic = 1u; a->started_at = now;
+        a->level = want;
+        a->haptic = 1u;
+        a->started_at = now;
         return 1;
     }
     return 0;
@@ -38,20 +42,27 @@ static int battery_alert_update(battery_alert_t *a, uint16_t soc, int on_battery
 /* Motor on/off for the running pattern; clears haptic when it is over. */
 static int battery_alert_motor(battery_alert_t *a, uint32_t now, int *done) {
     *done = 0;
-    if (!a->haptic) return 0;
+    if (!a->haptic)
+        return 0;
     uint32_t slot = BATTERY_ALERT_PULSE_US + BATTERY_ALERT_GAP_US;
     uint32_t t = now - a->started_at;
     uint32_t pulses = a->level + 1u;
-    if (t >= pulses * slot) { a->haptic = 0u; *done = 1; return 0; }
+    if (t >= pulses * slot) {
+        a->haptic = 0u;
+        *done = 1;
+        return 0;
+    }
     return (t % slot) < BATTERY_ALERT_PULSE_US;
 }
 
 /* Amber flash state for the LED overlay; returns 1 while it owns the LED. */
 static int battery_alert_led(const battery_alert_t *a, uint32_t now, uint8_t *amber) {
-    if (!a->level) return 0;
+    if (!a->level)
+        return 0;
     uint32_t t = now % BATTERY_ALERT_LED_PERIOD_US;
     uint32_t pulses = a->level + 1u, slot = 300000u;
-    if (t >= pulses * slot) return 0;
+    if (t >= pulses * slot)
+        return 0;
     *amber = (t % slot) < 150000u ? 255u : 0u;
     return 1;
 }

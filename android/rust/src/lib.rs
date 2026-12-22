@@ -12,17 +12,20 @@ use futures::StreamExt;
 use jni::objects::{GlobalRef, JClass, JObject, JString, JValue};
 use slint::{ModelRc, SharedString, VecModel};
 use stadia_core::protocol::{
-    frame, Response as Rsp, CAP_CALIBRATION, CAP_PROFILE_TUNING, CAP_RUMBLE, CAP_TELEMETRY,
-    CAP_TUNING, OP_CALIBRATE, OP_GET, OP_GET_PROFILE_TUNING, OP_GET_TUNING, OP_INFO,
-    OP_NVM_DIAGNOSTICS, OP_RESET, OP_SAVE, OP_SDP, OP_SET_PROFILE, OP_SET_PROFILE_TUNING,
-    OP_SET_TUNING, OP_TELEMETRY, OP_TEST_RUMBLE, PROFILES, REPORT_SIZE,
+    format_host_log, frame, Response as Rsp, CAP_CALIBRATION, CAP_HOST_LOG, CAP_PROFILE_TUNING,
+    CAP_RUMBLE, CAP_TELEMETRY, CAP_TUNING, OP_CALIBRATE, OP_GET, OP_GET_PROFILE_TUNING,
+    OP_GET_TUNING, OP_HOST_LOG, OP_INFO, OP_NVM_DIAGNOSTICS, OP_RESET, OP_SAVE, OP_SDP,
+    OP_SET_PROFILE, OP_SET_PROFILE_TUNING, OP_SET_TUNING, OP_TELEMETRY, OP_TEST_RUMBLE, PROFILES,
+    REPORT_SIZE,
 };
 use uuid::Uuid;
 
 mod activity_log;
+mod host_log;
 #[allow(dead_code)]
 mod i18n;
 use activity_log::Log;
+use host_log::{clear_host_log, read_host_log};
 use i18n::{t, tf};
 
 slint::include_modules!();
@@ -406,6 +409,10 @@ enum BleOutcome {
     Connected(BleInfo, &'static str, Option<[u8; 25]>, String, String),
     Profile(i32, String, Option<[u8; 25]>, String, String),
     Diagnostics(String),
+    /// Host packet log text, a short summary for the toast, and whether it
+    /// is an error. Errors travel as an outcome, not `Err`, so that old
+    /// firmware without the log does not drop the connected state.
+    HostLog(String, String, bool),
     Tuning(String, Option<[u8; 25]>),
     Log(String),
     Reverted([u8; 25]),
@@ -701,6 +708,58 @@ fn read_diagnostics(
         lines.push(t("NVM diagnostics unavailable"));
     }
     Ok(lines.join("\n"))
+}
+
+/// Read (all pages) or clear the firmware's host packet log over an already
+/// open transport. Old firmware is reported as an error outcome so the
+/// session stays connected; transport failures stay `Err`.
+fn host_log_with(
+    mut cmd: impl FnMut(u8, &[u8]) -> Result<Rsp, String>,
+    clear: bool,
+) -> Result<BleOutcome, String> {
+    let unsupported =
+        t("This firmware does not support the host packet log. Update the controller firmware");
+    let info = cmd(OP_INFO, &[])?;
+    let caps = (info.status == 0 && info.payload.len() >= 8)
+        .then(|| u16::from_le_bytes([info.payload[6], info.payload[7]]));
+    if caps.is_none_or(|caps| caps & CAP_HOST_LOG == 0) {
+        return Ok(BleOutcome::HostLog(
+            unsupported.clone(),
+            unsupported,
+            true,
+        ));
+    }
+    let fetch = |start: u8| {
+        let reply = cmd(OP_HOST_LOG, &[start])?;
+        if reply.is_unsupported() {
+            Err(unsupported.clone())
+        } else if reply.status != 0 {
+            Err(tf("host packet log status {}", &[&reply.status]))
+        } else {
+            Ok(reply.payload)
+        }
+    };
+    let result = if clear {
+        clear_host_log(fetch).map(|()| {
+            let text = t("Host packet log cleared");
+            (text.clone(), text)
+        })
+    } else {
+        read_host_log(fetch).map(|log| {
+            let summary = tf(
+                "Host packet log: {} entries · out {} · bad {}",
+                &[&log.entries.len(), &log.out, &log.bad],
+            );
+            (format_host_log(&log.entries, log.out, log.bad), summary)
+        })
+    };
+    match result {
+        Ok((text, summary)) => Ok(BleOutcome::HostLog(text, summary, false)),
+        Err(error) if error == unsupported => {
+            Ok(BleOutcome::HostLog(error.clone(), error, true))
+        }
+        Err(error) => Err(error),
+    }
 }
 
 fn info_from_cmd(cmd: impl Fn(u8, &[u8]) -> Result<Rsp, String>) -> Result<BleInfo, String> {
@@ -1047,6 +1106,14 @@ where
                     ui.set_diagnostics_text(text.clone().into());
                     sync_battery(&ui);
                     activity_log::push(&ui, &log, text, false);
+                }
+                Ok(BleOutcome::HostLog(text, summary, error)) => {
+                    ui.set_host_log_text(text.clone().into());
+                    ui.set_host_log_open(true);
+                    toast(&ui, &summary, error);
+                    // One multi-line entry: the activity log's copy/share
+                    // actions then copy the whole host packet log at once.
+                    activity_log::push(&ui, &log, text, error);
                 }
                 Ok(BleOutcome::Tuning(text, tuning)) => {
                     ui.set_tuning_text(text.into());
@@ -1428,6 +1495,47 @@ fn android_main(app: slint::android::AndroidApp) {
                     let b = ble_open()?;
                     read_diagnostics(|op, p| b.cmd(op, p)).map(BleOutcome::Diagnostics)
                 });
+            }
+        }
+    });
+    ui.on_host_log_clicked({
+        let weak = ui.as_weak();
+        let log = log.clone();
+        move || {
+            let Some(ui) = weak.upgrade() else { return };
+            if usb_is_open() {
+                spawn_ble(&ui, &log, || host_log_with(usb_cmd, false));
+            } else {
+                spawn_ble(&ui, &log, || {
+                    let b = ble_open()?;
+                    host_log_with(|op, p| b.cmd(op, p), false)
+                });
+            }
+        }
+    });
+    ui.on_clear_host_log_clicked({
+        let weak = ui.as_weak();
+        let log = log.clone();
+        move || {
+            let Some(ui) = weak.upgrade() else { return };
+            if usb_is_open() {
+                spawn_ble(&ui, &log, || host_log_with(usb_cmd, true));
+            } else {
+                spawn_ble(&ui, &log, || {
+                    let b = ble_open()?;
+                    host_log_with(|op, p| b.cmd(op, p), true)
+                });
+            }
+        }
+    });
+    ui.on_copy_host_log({
+        let weak = ui.as_weak();
+        move || {
+            let Some(ui) = weak.upgrade() else { return };
+            let text = ui.get_host_log_text();
+            if !text.is_empty() {
+                copy_text(&text);
+                toast(&ui, &t("Host packet log copied"), false);
             }
         }
     });

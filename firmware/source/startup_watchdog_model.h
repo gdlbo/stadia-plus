@@ -18,8 +18,8 @@ static inline void startup_watchdog_init(startup_watchdog_t *state) {
 }
 
 static inline int startup_watchdog_expired(const startup_watchdog_t *state, uint32_t now_us) {
-    return state->timed_out || (state->armed &&
-        (uint32_t)(now_us - state->last_progress_us) >= STARTUP_WATCHDOG_TIMEOUT_US);
+    return state->timed_out || (state->armed && (uint32_t)(now_us - state->last_progress_us) >=
+                                                    STARTUP_WATCHDOG_TIMEOUT_US);
 }
 
 /* Only acknowledge a completed loop. A late acknowledgement cannot erase a timeout. */

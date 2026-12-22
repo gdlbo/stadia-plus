@@ -1,3 +1,4 @@
+pub mod host_log;
 pub mod i18n;
 pub mod protocol;
 

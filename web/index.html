@@ -20,7 +20,7 @@
 <meta name="twitter:description" content="Switch emulation modes, tune sticks and triggers, and update Stadia+ firmware in the browser over USB">
 <meta name="twitter:image" content="https://gdlbo.github.io/stadia-plus/assets/og.png">
 <link rel="icon" href="assets/logo.svg" type="image/svg+xml">
-<link rel="stylesheet" href="styles.css?v=20261222f">
+<link rel="stylesheet" href="styles.css?v=20261222g">
 <script>
   try {
     var t = localStorage.getItem('stadia-theme');
@@ -588,6 +588,15 @@
             <p class="mono diag-result" id="diag-rumble-status"></p>
           </div>
           <div class="card diag-card">
+            <h2 data-i18n="diagHostLogTitle"></h2>
+            <p class="muted small" data-i18n="diagHostLogHint"></p>
+            <div class="row wrap">
+              <button class="btn tonal" type="button" id="diag-hostlog-read" data-i18n="diagHostLogRead"></button>
+              <button class="btn outlined" type="button" id="diag-hostlog-clear" data-i18n="logClear"></button>
+            </div>
+            <pre class="mono diag-result" id="diag-hostlog-output" style="white-space:pre-wrap;word-break:break-all" hidden></pre>
+          </div>
+          <div class="card diag-card">
             <h2 data-i18n="diagDriftTitle"></h2>
             <p class="muted small" data-i18n="diagDriftHint"></p>
             <div class="drift-progress" id="diag-drift-progress" hidden><i></i></div>
@@ -645,6 +654,6 @@
 
 <div class="toasts" id="toasts" aria-live="polite"></div>
 
-<script type="module" src="app.js?v=20261222f"></script>
+<script type="module" src="app.js?v=20261222g"></script>
 </body>
 </html>

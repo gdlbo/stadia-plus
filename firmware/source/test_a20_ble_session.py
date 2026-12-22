@@ -1,19 +1,29 @@
 """Host-test retained-bond session metadata and A20 authorization."""
 from pathlib import Path
+import re
 import subprocess
 import tempfile
 
 here = Path(__file__).resolve().parent
 ble = (here / "ble_hogp.h").read_text(encoding="utf-8")
 main = (here / "main.c").read_text(encoding="utf-8")
-bond = ble[ble.index("typedef struct {\n    uint8_t valid,type,peer[6]"):ble.index("\n#if STADIA_XBOX_BLE")]
-session = ble[ble.index("typedef struct {\n    uint8_t connected,encrypted"):ble.index("\n/* Set from the BLE/ATT path")]
+
+
+def find(pattern, text, start=0):
+    """Whitespace-insensitive anchor lookup (survives clang-format)."""
+    match = re.search(pattern, text[start:])
+    assert match, pattern
+    return start + match.start()
+
+
+bond = ble[find(r"typedef\s+struct\s*\{\s*uint8_t\s+valid\s*,\s*type\s*,\s*peer\[6\]", ble):ble.index("\n#if STADIA_XBOX_BLE")]
+session = ble[find(r"typedef\s+struct\s*\{\s*uint8_t\s+connected\s*,\s*encrypted", ble):ble.index("\n/* Set from the BLE/ATT path")]
 reset_start = ble.index("static void ble_link_reset(")
 reset = ble[reset_start:ble.index("static void ble_pair_fail(", reset_start)]
 flow = ble[ble.index("static void ble_ltk_request("):ble.index("static void ble_clear_peer(")]
 access = main[main.index("static int a20_cfg_ble_paired(void)"):main.index("\nstatic int a20_has_pending_changes(void)")]
 sc = (here / "ble_sc.h").read_text(encoding="utf-8")
-assert "g_ble.cfg_retained_bond=2u;" in sc, "SC pairing must authorize the encrypted A20 session"
+assert re.search(r"g_ble\.cfg_retained_bond\s*=\s*2u\s*;", sc), "SC pairing must authorize the encrypted A20 session"
 test = r'''
 #include <stdint.h>
 #include <assert.h>
