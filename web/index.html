@@ -310,67 +310,108 @@
     <!-- Tuning -->
     <section id="tab-tuning" class="tab-panel" hidden>
       <div class="tuning-toolbar">
-        <div class="dropdown" id="tuning-profile-dd">
-          <button class="dropdown-btn" type="button" aria-haspopup="listbox" aria-expanded="false">
-            <span class="dropdown-label" data-i18n="tuningProfile"></span>
-            <span class="dropdown-value"></span>
-            <span class="dropdown-chevron" data-icon="chevron-down"></span>
-          </button>
-          <ul class="dropdown-menu" role="listbox" hidden></ul>
-        </div>
         <div class="row">
-          <button class="btn outlined" type="button" id="tuning-load" data-i18n="tuningLoad"></button>
+          <div class="dropdown" id="tuning-profile-dd">
+            <button class="dropdown-btn" type="button" aria-haspopup="listbox" aria-expanded="false">
+              <span class="dropdown-label" data-i18n="tuningProfile"></span>
+              <span class="dropdown-value"></span>
+              <span class="dropdown-chevron" data-icon="chevron-down"></span>
+            </button>
+            <ul class="dropdown-menu" role="listbox" hidden></ul>
+          </div>
+          <span class="tuning-dirty" id="tuning-dirty" hidden><i></i><span data-i18n="tuningDirty"></span></span>
+        </div>
+        <div class="row tuning-actions">
+          <button class="btn outlined" type="button" id="tuning-code-open" data-i18n="tuningCode"></button>
+          <button class="btn outlined" type="button" id="tuning-load" data-i18n="tuningLoadShort" data-i18n-title="tuningLoad"></button>
           <button class="btn text" type="button" id="tuning-defaults" data-i18n="tuningDefaults"></button>
         </div>
       </div>
 
-      <div class="tuning-grid">
-        <div class="tuning-main" id="tuning-cards"></div>
-        <aside class="preview-card">
-          <h2 data-i18n="previewTitle"></h2>
-          <div class="preview-sticks">
-            <figure>
-              <svg id="preview-l" viewBox="0 0 120 120" aria-hidden="true"></svg>
-              <figcaption>L</figcaption>
-            </figure>
-            <figure>
-              <svg id="preview-r" viewBox="0 0 120 120" aria-hidden="true"></svg>
-              <figcaption>R</figcaption>
-            </figure>
+      <nav class="tuning-subtabs" role="tablist">
+        <button type="button" role="tab" data-subtab="sticks" aria-selected="true" data-i18n="subSticks"></button>
+        <button type="button" role="tab" data-subtab="triggers" aria-selected="false" data-i18n="subTriggers"></button>
+        <button type="button" role="tab" data-subtab="buttons" aria-selected="false" data-i18n="subButtons"></button>
+        <button type="button" role="tab" data-subtab="power" aria-selected="false" data-i18n="subPower"></button>
+      </nav>
+
+      <div class="tuning-subpanel" data-subpanel="sticks">
+        <div class="tuning-grid">
+          <div class="tuning-main" id="tuning-sticks"></div>
+          <div class="tuning-side">
+            <aside class="preview-card">
+              <h2 data-i18n="previewSticks"></h2>
+              <div class="preview-sticks">
+                <figure><svg id="preview-l" viewBox="0 0 120 120" aria-hidden="true"></svg><figcaption>L</figcaption></figure>
+                <figure><svg id="preview-r" viewBox="0 0 120 120" aria-hidden="true"></svg><figcaption>R</figcaption></figure>
+              </div>
+              <h3 data-i18n="previewCurve"></h3>
+              <svg id="preview-curve" viewBox="0 0 260 150" aria-hidden="true"></svg>
+              <div class="preview-legend">
+                <span><i class="legend-l"></i><span data-i18n="curveLeft"></span></span>
+                <span><i class="legend-r"></i><span data-i18n="curveRight"></span></span>
+              </div>
+            </aside>
+            <div class="card calibration-card">
+              <h2 data-i18n="calibrationTitle"></h2>
+              <div id="calibration-idle">
+                <p class="muted small" data-i18n="calibrationHint"></p>
+                <div class="row wrap">
+                  <button class="btn tonal" type="button" id="calibrate-btn" data-i18n="calibrate"></button>
+                  <button class="btn outlined" type="button" id="range-start" data-i18n="rangeStart"></button>
+                </div>
+              </div>
+              <div id="calibration-active" hidden>
+                <p class="muted small" data-i18n="rangeHint"></p>
+                <div class="row wrap">
+                  <button class="btn filled" type="button" id="range-finish" data-i18n="rangeFinish"></button>
+                  <button class="btn text" type="button" id="range-cancel" data-i18n="rangeCancel"></button>
+                </div>
+              </div>
+            </div>
           </div>
-          <h3 data-i18n="previewCurve"></h3>
-          <svg id="preview-curve" viewBox="0 0 260 150" aria-hidden="true"></svg>
-          <div class="preview-legend">
-            <span><i class="legend-l"></i><span data-i18n="curveLeft"></span></span>
-            <span><i class="legend-r"></i><span data-i18n="curveRight"></span></span>
-          </div>
-          <h3 data-i18n="previewTrigger"></h3>
-          <div class="trigger-preview" id="preview-trigger">
-            <div class="trigger-range"></div>
-            <div class="trigger-digital"></div>
-          </div>
-          <div class="trigger-scale mono"><span>0%</span><span id="preview-trigger-label"></span><span>100%</span></div>
-        </aside>
+        </div>
       </div>
 
-      <div class="card tuning-extra">
-        <h2 data-i18n="tuningShareTitle"></h2>
-        <div class="row wrap">
-          <input class="text-field mono" type="text" id="tuning-share" spellcheck="false" placeholder="STADIA1-…">
-          <button class="btn outlined" type="button" id="tuning-export" data-i18n="tuningExport"></button>
-          <button class="btn outlined" type="button" id="tuning-import" data-i18n="tuningImport"></button>
+      <div class="tuning-subpanel" data-subpanel="triggers" hidden>
+        <div class="tuning-grid">
+          <div class="tuning-main" id="tuning-triggers"></div>
+          <aside class="preview-card">
+            <h2 data-i18n="previewTrigger"></h2>
+            <div class="trigger-preview big" id="preview-trigger">
+              <div class="trigger-range"></div>
+              <div class="trigger-digital"></div>
+              <div class="trigger-live" id="trigger-live-l" hidden></div>
+              <div class="trigger-live rt" id="trigger-live-r" hidden></div>
+            </div>
+            <div class="trigger-scale mono"><span>0%</span><span id="preview-trigger-label"></span><span>100%</span></div>
+            <div class="trigger-legend">
+              <span><i class="legend-range"></i><span data-i18n="trigLegendRange"></span></span>
+              <span><i class="legend-digital"></i><span data-i18n="trigLegendDigital"></span></span>
+            </div>
+            <p class="muted small trigger-live-note" data-i18n="triggerLiveNote"></p>
+          </aside>
         </div>
-        <div class="row wrap">
-          <button class="btn tonal" type="button" id="calibrate-btn" data-i18n="calibrate"></button>
-          <button class="btn outlined" type="button" id="range-start" data-i18n="rangeStart"></button>
-          <button class="btn outlined" type="button" id="range-finish" data-i18n="rangeFinish"></button>
-          <button class="btn text" type="button" id="range-cancel" data-i18n="rangeCancel"></button>
-        </div>
-        <div class="row wrap" id="options-row" hidden>
-          <label class="switch-row"><span data-i18n="optBattery"></span>
-            <input type="checkbox" id="opt-battery" class="switch"></label>
-          <label class="switch-row"><span data-i18n="optDebug"></span>
-            <input type="checkbox" id="opt-debug" class="switch"></label>
+      </div>
+
+      <div class="tuning-subpanel" data-subpanel="buttons" hidden>
+        <div class="tuning-main" id="tuning-buttons"></div>
+      </div>
+
+      <div class="tuning-subpanel" data-subpanel="power" hidden>
+        <div class="tuning-power-grid">
+          <div class="tuning-main" id="tuning-power"></div>
+          <div class="card">
+            <h2 data-i18n="cardPowerOptions"></h2>
+            <div id="tuning-power-sliders"></div>
+            <div id="options-row" hidden>
+              <div class="option-divider"></div>
+              <label class="option-row"><span><span data-i18n="optBattery"></span><small data-i18n="optBatteryHint"></small></span>
+                <input type="checkbox" id="opt-battery" class="switch"></label>
+              <label class="option-row"><span><span data-i18n="optDebug"></span><small data-i18n="optDebugHint"></small></span>
+                <input type="checkbox" id="opt-debug" class="switch"></label>
+            </div>
+          </div>
         </div>
       </div>
 
@@ -641,6 +682,25 @@
   <div id="log" aria-live="polite"></div>
 </aside>
 
+<div class="dialog-scrim" id="code-dialog" hidden>
+  <div class="dialog" role="dialog" aria-modal="true" aria-labelledby="code-dialog-title">
+    <h2 id="code-dialog-title" data-i18n="tuningCode"></h2>
+    <p class="muted small" data-i18n="tuningCodeHint"></p>
+    <label class="code-label" data-i18n="tuningCodeExport"></label>
+    <div class="row">
+      <input class="text-field mono" type="text" id="tuning-share-out" readonly spellcheck="false">
+      <button class="btn tonal" type="button" id="tuning-export" data-i18n="tuningCopy"></button>
+    </div>
+    <label class="code-label" data-i18n="tuningCodeImport"></label>
+    <div class="row">
+      <input class="text-field mono" type="text" id="tuning-share" spellcheck="false" placeholder="STADIA1-…">
+      <button class="btn tonal" type="button" id="tuning-import" data-i18n="tuningImport"></button>
+    </div>
+    <div class="dialog-actions">
+      <button class="btn text" type="button" id="code-dialog-close" data-i18n="close"></button>
+    </div>
+  </div>
+</div>
 <div class="dialog-scrim" id="dialog-scrim" hidden>
   <div class="dialog" role="alertdialog" aria-modal="true" aria-labelledby="dialog-title">
     <h2 id="dialog-title"></h2>
