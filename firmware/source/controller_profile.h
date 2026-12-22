@@ -89,6 +89,26 @@ static uint8_t g_controller_profile = STADIA_A15 ? PROFILE_STADIA
                                       : (STADIA_TRIMODE || STADIA_XBOX_AUDIO_PROBE)
                                           ? PROFILE_XBOX
                                           : PROFILE_SWITCH;
+/* Firmware version reported to hosts in the emulated profiles, as BCD
+ * 99.99: the
+ * highest value the BCD fields can carry, so no host ever offers a
+ * "firmware update" for an emulated pad (Steam compares the DualSense
+ * feature-report version against Sony's latest, 0x0641 in 2026, and
+ * prompted at our old 0x0224; Xbox's latest is 5.23.6, Switch Pro's
+ * device-info version is in the 4.x range). SDL's only version gate is
+ * DualSense enhanced rumble at >= 0x0224, which this clears. The one
+ * deliberate exception is USB bcdDevice (0x0316 in usb_cdc.h): it is
+ * part of the SDL joystick GUID, so raising it would churn every
+ * user's Steam configs/mappings, and no update prompt reads it --
+ * wired Xbox uses a non-retail PID with no GIP update path, and the
+ * DualSense prompt comes from the feature report below. */
+#define PROFILE_REPORTED_FW_BCD 0x9999u
+/* The native Stadia profiles are the exception: they report what Google's
+ * final Bluetooth firmware (bruce build 337784, the last official release)
+ * reports as its product version, BCD 1.00 -- BlueZ shows a stock pad as
+ * modalias usb:v18D1p9400d0100 / version=0x100. There is no Stadia update
+ * channel left to prompt from, so the honest stock value is safe. */
+#define STADIA_REPORTED_FW_BCD 0x0100u
 #if STADIA_XBOX_BLE
 static uint8_t g_xbox_ble, g_request_xbox_ble;
 #else

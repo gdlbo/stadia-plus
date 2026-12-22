@@ -104,6 +104,22 @@ static void sdp(void) {
         assert(contains(rec, n, battery, sizeof(battery)));
         assert(contains(rec, n, remote_wake, sizeof(remote_wake)));
         assert(contains(rec, n, supervision, sizeof(supervision)));
+        /* HIDDeviceReleaseNumber: BCD 99.99 in emulated profiles, the
+         * stock Stadia 1.00 in the native profile. */
+        uint8_t release[] = {0x09, 0x02, 0x00, 0x09, 0x99, 0x99};
+        if (profile == PROFILE_STADIA || profile == PROFILE_STADIA_BLE) {
+            release[4] = 0x01;
+            release[5] = 0x00;
+        }
+        assert(contains(rec, n, release, sizeof(release)));
+        /* PnP record version likewise. */
+        uint16_t m = sdp_build_pnp_record(rec);
+        uint8_t pnp_version[] = {0x09, 0x02, 0x03, 0x09, 0x99, 0x99};
+        if (profile == PROFILE_STADIA || profile == PROFILE_STADIA_BLE) {
+            pnp_version[4] = 0x01;
+            pnp_version[5] = 0x00;
+        }
+        assert(contains(rec, m, pnp_version, sizeof(pnp_version)));
     }
 }
 
@@ -121,6 +137,17 @@ static void ble_ppcp(void) {
     assert(k_ble_attrs[10].uuid == 0x2a05 && k_ble_attrs[17].uuid == 0x2a19);
     assert(k_ble_attrs[25].uuid == 0x2a4d && k_ble_attrs[26].uuid == 0x2902);
     assert(k_ble_attrs[37].uuid == 0xff11 && k_ble_attrs[39].uuid == 0xff12);
+    /* DIS PnP ID (handle 14): Xbox identity BCD 99.99, Stadia identity
+     * the stock 1.00 (little-endian on the wire). */
+    for (int xbox = 0; xbox <= 1; ++xbox) {
+        g_xbox_ble = (uint8_t)xbox;
+        assert(ble_attr_value(14, v) == 7);
+        if (xbox)
+            assert(v[5] == 0x99 && v[6] == 0x99);
+        else
+            assert(v[5] == 0x00 && v[6] == 0x01);
+    }
+    g_xbox_ble = 0;
     assert(BLE_LAST_HANDLE == 40);
     assert(ble_service_end(1) == 7 && ble_service_end(35) == BLE_LAST_HANDLE);
 }

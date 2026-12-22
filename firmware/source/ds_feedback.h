@@ -117,9 +117,11 @@ static unsigned ds_feature(uint8_t id, const uint8_t addr[6], uint8_t r[64]) {
     }
     if (id == 0x20) {
         /* Firmware version, LE at offset 44. SDL enables enhanced rumble
-         * (valid_flag2 bit2) only for >= 0x0224, and a zero version over
-         * USB reads as ancient firmware, so report exactly that floor. */
-        profile_put16(r + 44, 0x0224);
+         * (valid_flag2 bit2) only for >= 0x0224, and Steam offers a Sony
+         * firmware update below its known latest (0x0641 in 2026), which
+         * the old 0x0224 floor triggered. Report BCD 99.99 instead: above
+         * every real release, so neither gate ever fires. */
+        profile_put16(r + 44, PROFILE_REPORTED_FW_BCD);
     }
     if (id == 5) {
         for (unsigned i = 7; i < 19; i += 4) {

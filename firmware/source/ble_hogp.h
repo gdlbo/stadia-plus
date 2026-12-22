@@ -499,7 +499,14 @@ static uint16_t ble_attr_value(uint16_t h, uint8_t *out) {
         out[0] = 2;
         ble_put16(out + 1, g_xbox_ble ? 0x045e : 0x18d1);
         ble_put16(out + 3, g_xbox_ble ? 0x0b13 : 0x9400);
-        ble_put16(out + 5, 0x100);
+        /* PnP ID product version. Xbox identity: BCD 99.99, above every
+         * real Xbox release (5.23.6), so hosts never offer a firmware
+         * update for the emulated pad. Stadia identity: BCD 1.00, what
+         * Google's final Bluetooth firmware (bruce 337784) reports.
+         * Keep in sync with PROFILE_REPORTED_FW_BCD /
+         * STADIA_REPORTED_FW_BCD in controller_profile.h, which this
+         * header does not include. */
+        ble_put16(out + 5, g_xbox_ble ? 0x9999 : 0x0100);
         return 7;
     }
     if (h == 17) {
