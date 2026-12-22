@@ -349,8 +349,13 @@ static int wired_output_apply(const uint8_t *p, unsigned n) {
 #endif
     if (wired_xbox()) {
         int control = profile_xusb_control(p, n);
-        if (control == 1)
-            return HOST_LOG_ACCEPTED; /* guide LED: no LED ring to drive */
+        if (control == 1) {
+            /* Guide LED mode carries the host-assigned player slot
+             * (0x06..0x09); there is no LED ring, but the slot is shown
+             * by blinking the status LED like the other profiles. */
+            profile_player_set(profile_player_from_xusb_led(p[2]));
+            return HOST_LOG_ACCEPTED;
+        }
         if (control == 2) {
             /* Rumble-disable: stop the motors, but do not latch a disable
              * -- a later rumble packet from the same host must still work. */
@@ -363,15 +368,7 @@ static int wired_output_apply(const uint8_t *p, unsigned n) {
         if (n < 48 || p[0] != 2)
             return HOST_LOG_REJECTED;
         const uint8_t *c = p + 1;
-        if (c[1] & 8)
-            ds_fb.light = 0;
-        if (c[1] & 4) {
-            ds_fb.light = 1;
-            ds_fb.r = c[44];
-            ds_fb.g = c[45];
-            ds_fb.b = c[46];
-            ds_fb.lights++;
-        }
+        ds_apply_lights(c);
         if (!(c[0] & 1) && !(c[38] & 4) && (c[0] || c[1] || c[38]))
             return HOST_LOG_ACCEPTED; /* light/trigger update, no motor command */
         l = c[3] * 100u / 255;

@@ -77,7 +77,8 @@ static void bt_acl_flush(void);
 static void bt_hid_init_state(const uint8_t bd_addr[6]) {
     profile_bt_rumble_reset();
 #if STADIA_A15
-    ds_fb.extended = ds_fb.light = ds_fb.seq = 0;
+    ds_fb.extended = ds_fb.light = ds_fb.seq = ds_fb.player = 0;
+    g_player_index = 0;
 #endif
 #if STADIA_XBOX_A2DP
     a2dp_reset();
@@ -1145,6 +1146,7 @@ static int hid_handle_output_apply(const uint8_t *data, uint16_t len, const pro_
         hid_send_subcmd_reply(subcmd, 0x90u, d, (uint8_t)(5u + rlen), in);
     } else if (subcmd == 0x30u && alen >= 1u) {
         g_bt.player_leds = args[0];
+        profile_player_set(profile_player_from_switch_mask(args[0]));
         hid_send_subcmd_reply(subcmd, 0x80u, 0, 0u, in);
     } else if (subcmd == 0x31u) {
         /* Get player lights: ACK 0xB0 plus the 0x30-format byte. The
