@@ -42,7 +42,7 @@ windows = { version = "0.62.2", optional = true, features = ["Devices_Bluetooth"
 
 [profile.release]
 opt-level = "z"
-lto = true
+lto = "thin"
 codegen-units = 1
 strip = "symbols"
 # Keep unwinding so a failed operation can be reported instead of

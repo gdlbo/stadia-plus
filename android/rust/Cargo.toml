@@ -8,7 +8,7 @@ crate-type = ["cdylib"]
 
 [profile.release]
 opt-level = "z"
-lto = true
+lto = "thin"
 codegen-units = 1
 strip = "symbols"
 # Transport work runs under catch_unwind; abort would crash the app
