@@ -25,16 +25,10 @@
 
         <receiver android:name=".UsbPermissionReceiver" android:exported="false" />
 
-        <!-- locale|layoutDirection: per-app language writes must not
-             recreate the NativeActivity (re-entering android_main /
-             Slint init in-process broke language switching); the
-             running UI applies translations itself and MainActivity
-             forwards external changes live. uiMode|fontScale|density|
-             colorMode for the same reason: dark theme, font size and
-             display-size/fold density changes are re-read and pushed
-             to the running UI by WindowAppearance.refresh() from
-             onConfigurationChanged/onResume/onWindowFocusChanged
-             instead of recreating the native surface. -->
+        <!-- configChanges: language/theme/font/density changes are
+             applied to the running UI live; recreating the
+             NativeActivity would re-enter android_main/Slint init
+             in-process, which broke language switching. -->
         <activity
             android:name=".MainActivity"
             android:exported="true"

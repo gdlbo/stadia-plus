@@ -38,14 +38,10 @@ export component M3StatusPill inherits M3Control {
     }
 }
 
-// Expressive loading indicator, following Compose's LoadingIndicator:
-// one shape morphs through the seven Material shapes (soft burst,
-// 9-sided cookie, pentagon, pill, sunny, 4-sided cookie, oval) every
-// 650ms on an overshooting spring, turning a quarter turn per morph on
-// top of a steady full turn every 4666ms. Slint has no polygon morph
-// engine, so each shape is a parametric radius function and the morph
-// interpolates the radius at 72 sampled angles; the active shape keeps
-// Compose's 38/48 scale inside the box.
+// Expressive loading indicator: morphs through the seven Material shapes
+// every 650ms (quarter turn per morph, full turn per 4666ms). Slint has no
+// polygon morph, so shapes are parametric radius functions sampled at 72
+// angles, at Compose's 38/48 scale inside the box.
 export component M3LoadingIndicator inherits Rectangle {
     private property <float> elapsed: animation-tick() / 1ms;
     private property <int> morph-index: floor(root.elapsed / 650);

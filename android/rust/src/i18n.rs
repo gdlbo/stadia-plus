@@ -1,5 +1,5 @@
 //! Android localization: the shared runtime in `stadia-core` plus this app's
-//! Russian catalog (the same `.po` file Slint bundles for `@tr` strings).
+//! Russian and Chinese catalogs (the `.po` files Slint bundles for `@tr`).
 
 pub use stadia_core::i18n::{language, language_index, t, tf};
 

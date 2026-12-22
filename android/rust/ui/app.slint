@@ -21,7 +21,7 @@ import {
 } from "components/m3_button.slint";
 import { M3IconButton } from "components/m3_icon_button.slint";
 import { Icon, M3Icon } from "../../../shared/ui/m3_icon.slint";
-import { M3Card, M3Section, M3Divider } from "components/m3_card.slint";
+import { M3Card, M3Section } from "components/m3_card.slint";
 import {
     M3NavigationBar,
     M3NavigationRail,
@@ -47,19 +47,17 @@ import { M3ScrollView } from "components/m3_scroll_view.slint";
 import { M3Control } from "components/m3_control.slint";
 import { StadiaPad } from "../../../shared/ui/stadia_pad.slint";
 
-// One top-level destination. Pages fade through with a short shared-axis
-// slide toward their spatial order, like Compose navigation transitions.
+// One top-level destination; pages fade through with a short slide
+// toward their spatial order.
 component Page inherits Rectangle {
     in property <int> index;
     in property <int> current;
     in property <length> bottom-space: 0px;
-    // Predictive-back gesture state (only while no overlay is open;
-    // the host gates it). Back from a non-root tab previews the
-    // Controller page underneath, Decompose-style: the exiting page
-    // slides toward the gesture edge and fades, the entering page
-    // fades in from a small counter-offset. Cancel springs both back
-    // via the animate blocks; commit switches `current` and the
-    // normal fade-through takes over from the dragged position.
+    // Predictive-back gesture state (host gates it to no-overlay).
+    // Back from a non-root tab previews the Controller page underneath:
+    // the exiting page slides toward the edge and fades, the entering
+    // page fades in from a counter-offset. Cancel springs both back via
+    // the animate blocks; commit switches `current` mid-drag.
     in property <float> back-progress: 0;
     in property <bool> back-active: false;
     in property <int> back-edge: 0;
@@ -102,11 +100,9 @@ component Caption inherits Text {
     font-weight: 700;
 }
 
-// Collapsible section body: height eases open/closed and the content
-// fades, instead of popping in and shoving the scroll position. The
-// content keeps its final height, anchored to the top and clipped, so
-// nothing inside reflows. Fully closed it is invisible, which also keeps
-// any controls inside out of the focus order.
+// Collapsible section body. Content keeps its final height, anchored
+// to the top and clipped, so nothing inside reflows while the height
+// eases; fully closed it is invisible and out of the focus order.
 component Expander inherits Rectangle {
     in property <bool> open;
     in property <length> content-height;
@@ -132,7 +128,6 @@ component Expander inherits Rectangle {
     }
 }
 
-// Rounded square tile used for icons inside cards.
 component IconTile inherits Rectangle {
     in property <Icon> icon;
     in property <length> size: 40px;
@@ -158,16 +153,14 @@ component LogHost inherits Window {
     in property <int> entry-count;
     in-out property <string> query;
     in-out property <LogFilter> filter;
-    // Predictive-back gesture state, pushed from the platform bridge
-    // (Android OnBackAnimationCallback). Progress is 0..1 across the
-    // gesture; edge is 0 = left, 1 = right, 2 = button.
+    // Predictive-back gesture state from the platform bridge
+    // (OnBackAnimationCallback): progress 0..1, edge 0/1/2 = left/right/button.
     in property <float> host-back-progress: 0;
     in property <bool> host-back-active: false;
     in property <int> host-back-edge: 0;
-    // True while Back has somewhere to go inside the app (an overlay is
-    // open or a non-root tab is showing). The platform bridge registers
-    // its back callback only then, so at the root the system keeps its
-    // own back-to-home predictive animation.
+    // True while Back has an in-app destination (overlay open or
+    // non-root tab). The bridge registers its callback only then, so at
+    // the root the system keeps its back-to-home animation.
     in property <bool> host-can-go-back: false;
     callback back-requested() -> bool;
 
@@ -189,10 +182,9 @@ component LogHost inherits Window {
         height: parent.height;
         focus-on-click: false;
         focus-on-tab-navigation: false;
-        // Legacy Back (button, or gesture on Android < 14 where there is
-        // no predictive callback): close the topmost layer. On Android
-        // 14+ the platform bridge intercepts the gesture earlier and
-        // drives back-progress instead; this stays as the fallback.
+        // Legacy Back fallback (button, or Android < 14 without the
+        // predictive callback): close the topmost layer. On Android 14+
+        // the bridge intercepts the gesture and drives back-progress.
         capture-key-pressed(event) => {
             return root.host-can-go-back && event.text == Key.Back ? accept : reject;
         }
@@ -277,11 +269,9 @@ export component AppWindow inherits LogHost {
     host-back-edge: root.back-edge;
     host-can-go-back: root.can-go-back;
 
-    // Nested back layers, in handle-back order: confirmation dialog
-    // over sheet over log over tab. Only the topmost open layer gets
-    // the gesture preview (back-active below); lower layers stay put
-    // as the preview destination, like Decompose's single selected
-    // BackCallback per gesture.
+    // Nested back layers, in handle-back order: dialog over sheet over
+    // log over tab. Only the topmost open layer gets the gesture
+    // preview; lower layers stay put as the preview destination.
     private property <bool> dialog-open: root.reset-armed || root.reset-defaults-armed
         || root.sdp-armed;
     private property <bool> sheet-open: root.settings-open || root.connect-open
@@ -390,7 +380,6 @@ export component AppWindow inherits LogHost {
 
     changed connected => { root.unsaved = false; }
 
-    // Tablets and landscape phones: navigation rail on the left, centred column.
     private property <length> safe-width: root.width - root.system-insets.left - root.system-insets.right;
     // M3 window size class: medium starts at 600dp and gets the rail.
     private property <bool> wide: root.safe-width >= 600px;
@@ -407,7 +396,6 @@ export component AppWindow inherits LogHost {
     private property <string> link-name: !root.connected ? @tr("Not connected") : root.transport == "BLE" ? "BLE" : "USB";
     private property <int> remap-count: 16;
 
-    // Short, user-facing result messages (the full text goes to the log).
     public function show-toast(text: string, is-error: bool) {
         toast.show-message(text, is-error);
     }
@@ -460,10 +448,9 @@ export component AppWindow inherits LogHost {
         root.remap-changed(root.remap-button, root.remap-target);
     }
 
-    // Main screen. While a sheet or the log is open this scope
-    // is disabled, which takes the whole background out of the Tab
-    // order: keyboard focus stays inside the overlay (focus trap).
-    // Pointer input is unaffected; the overlay scrims block it.
+    // Main screen. Disabled while a sheet or the log is open, taking
+    // the background out of the Tab order (focus trap); pointer input
+    // is blocked by the overlay scrims instead.
     FocusScope {
         width: parent.width;
         height: parent.height;
@@ -519,7 +506,7 @@ export component AppWindow inherits LogHost {
                         height: 48px;
 
                         settings-button := M3IconButton {
-                                suppress-click-after-long-press: true;
+                            suppress-click-after-long-press: true;
                             size: 48px;
                             icon: Icon.settings;
                             label: @tr("Settings");
@@ -539,9 +526,6 @@ export component AppWindow inherits LogHost {
 
         // ───────────────────────── Pages ─────────────────────────
         pages := Rectangle {
-            // Predictive back from a non-root tab is animated per page
-            // (see Page): the exiting page slides/fades while the
-            // Controller page previews underneath it.
             x: root.content-x;
             y: header.preferred-height + 4px;
             width: root.content-width;
@@ -599,9 +583,8 @@ export component AppWindow inherits LogHost {
                             horizontal-alignment: center;
                         }
 
-                        // Stacked full-width: side by side, the busy
-                        // "Connecting…" label (and even "Bluetooth" at a
-                        // large system font scale) elides on a phone.
+                        // Stacked full-width: side by side, "Connecting…"
+                        // (and "Bluetooth" at large font scale) elides.
                         VerticalLayout {
                             spacing: 8px;
 
@@ -673,10 +656,8 @@ export component AppWindow inherits LogHost {
                             wrap: word-wrap;
                         }
 
-                        // Stacked full-width: "Check status" / "Unlock
-                        // guide" translations (e.g. «Гайд по
-                        // разблокировке») do not fit half a phone card
-                        // next to an icon and elided.
+                        // Stacked full-width: long translations (e.g.
+                        // «Гайд по разблокировке») elide in half a card.
                         VerticalLayout {
                             spacing: 8px;
 
@@ -701,15 +682,13 @@ export component AppWindow inherits LogHost {
                         }
 
                         if root.unlock-verdict == "blocked" || root.unlock-verdict == "ready": Rectangle {
-                            // Height follows the wrapped label: the
-                            // confirmation text must not elide.
+                            // Height follows the wrapped label, no elision.
                             height: max(68px, unlock-row.preferred-height);
                             border-radius: M3Shape.radius-lg;
                             background: M3Theme.surface-container-low;
 
-                            // The whole row toggles, like a settings switch row;
-                            // the switch itself sits above this area and takes
-                            // its own taps and keyboard focus.
+                            // Whole row toggles; the switch sits above this
+                            // area and takes its own taps and focus.
                             unlock-row-touch := TouchArea {
                                 clicked => { root.toggle-unlock-acknowledged(); }
                             }
@@ -848,10 +827,8 @@ export component AppWindow inherits LogHost {
                             }
                         }
 
-                        // Stacked full-width, like the connect and
-                        // bootloader pairs: «Подключение» / "Reconnect"
-                        // elides in half a phone card at larger font
-                        // scales.
+                        // Stacked full-width: «Подключение» / "Reconnect"
+                        // elides in half a card at larger font scales.
                         VerticalLayout {
                             spacing: 8px;
 
@@ -1091,9 +1068,8 @@ export component AppWindow inherits LogHost {
                         }
                     }
 
-                    // Takes the width left by the profile chip and
-                    // wraps its label instead of pushing the chip off
-                    // screen ("Reset to defaults" at large font scales).
+                    // Takes the width left by the profile chip and wraps,
+                    // instead of pushing the chip off screen.
                     M3Button {
                         control-height: 40px;
                         horizontal-stretch: 1;
@@ -1600,9 +1576,8 @@ export component AppWindow inherits LogHost {
                 easing: M3Motion.emphasized;
             }
 
-            // Label on its own line, actions below: in one row the
-            // label («Есть несохранённые изменения») was squeezed to a
-            // few characters between the two buttons on a phone.
+            // Label on its own line, actions below: in one row the label
+            // was squeezed between the two buttons on a phone.
             save-bar-content := VerticalLayout {
                 padding-left: 16px;
                 padding-right: 8px;
@@ -1666,9 +1641,8 @@ export component AppWindow inherits LogHost {
         }
     }
 
-    // Settings tooltip overlay: positioned over the header button but
-    // declared after the pages so the bubble is not covered by them.
-    // Sheets below still draw over it.
+    // Settings tooltip: over the header button, but declared after the
+    // pages so they do not cover the bubble. Sheets draw over it.
     M3Tooltip {
         width: 48px;
         height: 48px;
@@ -1768,8 +1742,7 @@ export component AppWindow inherits LogHost {
             wrap: word-wrap;
         }
 
-        // Stacked full-width, same as the connect card: the busy
-        // "Connecting…" label does not fit half a phone sheet.
+        // Stacked full-width: "Connecting…" elides in half a sheet.
         VerticalLayout {
             spacing: 8px;
 
@@ -1860,8 +1833,7 @@ export component AppWindow inherits LogHost {
             }
         }
 
-        // Label above the action: side by side, «Сбросить
-        // калибровку» left the explanation a narrow wrapped column.
+        // Label above the action: side by side it wrapped narrowly.
         VerticalLayout {
             spacing: 4px;
             M3Body {

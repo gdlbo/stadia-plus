@@ -84,14 +84,8 @@ internal class WindowAppearance(
         updateTaskDescription()
     }
 
-    /**
-     * Recents header: app label plus the Slint surface colour for the
-     * effective theme (theme.slint `surface`, same values as the
-     * window background), so the task card matches the app instead of
-     * the default theme colour. Refreshed from [setThemeMode] and
-     * [refresh] (system night-mode change), deduplicated because both
-     * run on attach and resume.
-     */
+    // Recents header colour = theme.slint `surface` for the effective
+    // theme; deduplicated, as setThemeMode/refresh both run on resume.
     private fun updateTaskDescription() {
         val dark = themeMode == 2 || (themeMode == 0 && systemDark())
         val color = if (dark) 0xFF111318.toInt() else 0xFFF5F6FA.toInt()
@@ -143,21 +137,16 @@ internal class WindowAppearance(
         ActivityManager.TaskDescription(label, null as Bitmap?, color)
 
     /**
-     * Re-reads everything the system can change behind our back —
-     * night mode, Monet palette (wallpaper), font scale, insets/
-     * density, display refresh rate — and pushes it to the running
-     * UI. Called on attach, onResume, onWindowFocusChanged and
-     * onConfigurationChanged; every value is read fresh from
-     * resources/window, nothing is cached across calls except the
-     * in-app theme mode and the task-description dedup key.
+     * Re-reads night mode, Monet palette, font scale, insets and
+     * refresh rate and pushes them to the running UI. Nothing is
+     * cached across calls except theme mode and the dedup key.
      */
     fun refresh() {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
             // Vote for the panel's highest refresh rate at the current
-            // resolution, like Compose does; without a vote a native
-            // surface can be held at 60 Hz on a 120 Hz display. In
-            // refresh(), not attach(): folding/unfolding or moving to
-            // another display while backgrounded changes the panel.
+            // resolution; without a vote a native surface can be held
+            // at 60 Hz on a 120 Hz display. Re-checked here, not only
+            // in attach(), as folding/display moves change the panel.
             val display = activity.display
             val mode = display?.mode
             val fastest =
@@ -175,15 +164,12 @@ internal class WindowAppearance(
         safeArea(activity.window.decorView.rootWindowInsets)?.let(publishSafeArea)
         activity.findViewById<View>(android.R.id.content).requestApplyInsets()
         publishNightMode(systemDark())
-        // Respect the system font size, clamped to what fixed-height
-        // rows survive; Compose scales type the same way via sp.
+        // System font size, clamped to what fixed-height rows survive.
         publishFontScale(activity.resources.configuration.fontScale.coerceIn(0.85f, 1.3f))
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-            // Material You palette in the order read by Slint's Material
-            // theme (see theme.slint): light/dark accent pairs first, then
-            // the full neutral1/neutral2 tonal ramps the surface roles are
-            // derived from. Android tone N maps to HCT tone 100 - N / 10
-            // (system_neutral1_50 is tone 95, _900 is tone 10, and so on).
+            // Material You palette in the order theme.slint reads it:
+            // accent pairs, then neutral1/neutral2 ramps. Android tone
+            // N maps to HCT tone 100 - N / 10 (_50 is tone 95).
             publishAccents(
                 intArrayOf(
                     color(android.R.color.system_accent1_600),

@@ -3,7 +3,7 @@
 //! English source strings are the message ids (gettext style). The translated
 //! catalogs are the same `.po` file Slint bundles for `@tr` strings in the UI,
 //! embedded at compile time and parsed once on first use. When the current
-//! language is English, or a message has no Russian translation, the message
+//! language is English, or a message has no translation, the message
 //! id itself is shown, so untranslated strings degrade to English instead of
 //! disappearing.
 //!
@@ -31,10 +31,9 @@ static LANGUAGE: AtomicUsize = AtomicUsize::new(EN);
 static RU_CATALOG_PO: OnceLock<&'static str> = OnceLock::new();
 static ZH_CATALOG_PO: OnceLock<&'static str> = OnceLock::new();
 
-/// Register one of the application's `.po` texts; the catalog language is
-/// read from its `Language:` header (`ru` or `zh`). Only the first call
-/// per language counts. A catalog without a language header is treated
-/// as Russian, the only language registered before Chinese existed.
+/// Register one of the application's `.po` texts; language is read
+/// from its `Language:` header (`ru`/`zh`, default Russian). Only
+/// the first call per language counts.
 pub fn register_catalog(po: &'static str) {
     if po.contains("\"Language: zh") {
         let _ = ZH_CATALOG_PO.set(po);

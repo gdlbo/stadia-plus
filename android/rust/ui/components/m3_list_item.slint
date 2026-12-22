@@ -10,9 +10,8 @@ export component M3ListItem inherits M3Control {
     in property <Icon> icon: Icon.none;
     in property <bool> destructive;
     in property <bool> chevron: true;
-    // Expandable rows show a chevron that flips when open. An icon,
-    // not ▲/▼ text: Roboto's geometric-shape coverage is not
-    // something to rely on through the Skia fallback.
+    // Chevron is an icon, not ▲/▼ text: Roboto's geometric-shape coverage
+    // is unreliable through the Skia fallback.
     in property <bool> expandable;
     in property <bool> expanded;
     in property <bool> first;

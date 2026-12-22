@@ -43,27 +43,16 @@ internal class UiPreferences(
     }
 
     /**
-     * Accent source: 0 = Stadia theme, 1 = Monet/dynamic color.
-     * Dynamic color is the default on Android 12+ (API 31+, where the
-     * system palette exists); below that the Stadia theme is used and
-     * no choice was ever offered (the settings segment only showed
-     * when dynamic color was available).
+     * Accent: 0 = Stadia theme, 1 = Monet (default on API 31+, where
+     * the system palette exists; Stadia below that).
      *
-     * One-time migration, guarded by [ACCENT_MONET_DEFAULT_MIGRATED]:
-     * installs predating the Monet default may hold accent=0 without
-     * the user ever choosing it (a written default is indistinguishable
-     * from an explicit Stadia tap — there is no marker in old data).
-     * On the first API 31+ run such a 0 (or a missing/invalid value)
-     * is migrated to Monet; an explicit System choice (1) is kept.
-     * The tradeoff: a user who explicitly picked Stadia before this
-     * migration is switched to Monet once. That is accepted because
-     * the accent picker is being removed from the UI, so the product
-     * default is meant to apply to existing installs too, and there
-     * would be no way back either way. After the marker is set, the
-     * stored value is always respected as-is.
-     *
-     * Below API 31 nothing is written and no marker is set, so an OS
-     * upgrade to Android 12+ still gets the migration (and Monet).
+     * One-time migration: pre-Monet-default installs may hold
+     * accent=0 without the user choosing it (a written default is
+     * indistinguishable from an explicit tap), so on the first
+     * API 31+ run anything but an explicit 1 migrates to Monet —
+     * including a deliberate Stadia pick, accepted since the accent
+     * picker is gone. Below API 31 no marker is set, so an OS
+     * upgrade still gets the migration.
      */
     private fun resolveAccent(): Int {
         val stored =
@@ -78,16 +67,8 @@ internal class UiPreferences(
                 null
             }
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return stored ?: 0
-        val migrated =
-            try {
-                preferences.getBoolean(ACCENT_MONET_DEFAULT_MIGRATED, false)
-            } catch (error: ClassCastException) {
-                Log.w("StadiaPreferences", "Invalid type for $ACCENT_MONET_DEFAULT_MIGRATED", error)
-                false
-            }
+        val migrated = readBoolean(ACCENT_MONET_DEFAULT_MIGRATED)
         if (migrated) return stored ?: 1
-        // First API 31+ run: Monet either way — stored 1 was an
-        // explicit System choice, anything else migrates to it.
         preferences.edit()
             .putInt("accent", 1)
             .putBoolean(ACCENT_MONET_DEFAULT_MIGRATED, true)
@@ -99,28 +80,13 @@ internal class UiPreferences(
         const val ACCENT_MONET_DEFAULT_MIGRATED = "accent_monet_default_migrated"
     }
 
-    /**
-     * Whether the language choice has been synced with the system
-     * per-app language setting (Android 13+). Distinguishes "empty
-     * system list because the user picked Auto" from "empty because
-     * this install predates the sync and still needs migration".
-     */
-    fun languageSystemSynced(): Boolean =
-        try {
-            preferences.getBoolean("lang_system_synced", false)
-        } catch (error: ClassCastException) {
-            Log.w("StadiaPreferences", "Invalid type for lang_system_synced", error)
-            false
-        }
+    // Distinguishes "empty system list = Auto picked" from "empty =
+    // install predates the sync and still needs migration".
+    fun languageSystemSynced(): Boolean = readBoolean("lang_system_synced")
 
-    /**
-     * Stores the language choice, committed synchronously: writing the
-     * system setting delivers a configuration change (and the process
-     * may be killed while backgrounded), and whoever resolves the
-     * choice next must already see the mirror and the sync marker.
-     * A null [systemSynced] leaves the marker untouched (below
-     * Android 13 there is nothing to sync with yet).
-     */
+    // Committed synchronously: the system write that follows (or a
+    // process kill) must not leave a stale mirror/marker behind.
+    // Null [systemSynced] leaves the marker untouched (pre-13).
     fun saveLanguage(
         value: Int,
         systemSynced: Boolean?,
@@ -130,6 +96,14 @@ internal class UiPreferences(
         if (systemSynced != null) editor.putBoolean("lang_system_synced", systemSynced)
         editor.commit()
     }
+
+    private fun readBoolean(key: String): Boolean =
+        try {
+            preferences.getBoolean(key, false)
+        } catch (error: ClassCastException) {
+            Log.w("StadiaPreferences", "Invalid type for $key", error)
+            false
+        }
 
     private fun read(
         key: String,

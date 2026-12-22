@@ -9,10 +9,8 @@ export global M3Theme {
     // back once the palette is overridden.
     in-out property <bool> system-dark: true;
     // Material You palette (Android 12+), pushed from Kotlin as 40 colours
-    // (see WindowAppearance.kt): light/dark pairs of primary, on-primary,
-    // primary-container, on-primary-container, secondary-container,
-    // on-secondary-container, secondary, then the neutral1 ramp (indices
-    // 14..26) and the neutral2 ramp (27..39), each tone 100 down to 0.
+    // (see WindowAppearance.kt): light/dark accent pairs (0..13), then the
+    // neutral1 (14..26) and neutral2 (27..39) ramps, tone 100 down to 0.
     in property <[color]> system-accents: [];
     in-out property <bool> use-system-colors: false;
     out property <bool> dynamic-available: self.system-accents.length == 40;
@@ -20,16 +18,14 @@ export global M3Theme {
     out property <bool> is-dark: self.mode == 2 || (self.mode == 0 && self.system-dark);
     changed is-dark => { Palette.color-scheme = self.is-dark ? ColorScheme.dark : ColorScheme.light; }
 
-    // Neutral tones by HCT tone. Android only exposes tones
-    // 100/99/95/90/80/.../0, so the in-between Compose tones (98/96/94/92
-    // light, 6/4/12/17/22 dark) are mixed from their neighbours below;
-    // the weights solve the sRGB mix for the target L*.
+    // Android exposes only coarse HCT tones (100/99/95/90/80/.../0); the
+    // in-between tones below are sRGB mixes weighted for the target L*.
     private property <color> n1-100: system-accents[14];
     private property <color> n1-99: system-accents[15];
     private property <color> n1-95: system-accents[16];
     private property <color> n1-90: system-accents[17];
-    private property <color> n1-20: system-accents[24];
     private property <color> n1-30: system-accents[23];
+    private property <color> n1-20: system-accents[24];
     private property <color> n1-10: system-accents[25];
     private property <color> n1-0: system-accents[26];
     private property <color> nv-80: system-accents[31];
@@ -39,13 +35,8 @@ export global M3Theme {
     private property <color> nv-40: system-accents[35];
     private property <color> nv-30: system-accents[36];
 
-    // Surface roles. Brand mode keeps the neutral scheme shared with the
-    // desktop app; dynamic mode follows Compose's dynamicLight/DarkColorScheme
-    // tonal mapping (surface 98/6, containers 100/96/94/92/90 and 4/10/12/17/22,
-    // on-surface 10/90, on-surface-variant 30/80, outline 50/60,
-    // outline-variant 80/30), which keeps text at WCAG AA or better
-    // (on-surface/surface 16.3:1 light, 14.4:1 dark; variant/container
-    // 8.0:1 and 9.6:1; outline/surface 4.3:1 and 5.9:1).
+    // Dynamic surface roles use Compose's tonal mapping (surface 98/6,
+    // containers 100/96/94/92/90 light, 4/10/12/17/22 dark).
     out property <color> surface: dynamic ? (is-dark ? n1-10.mix(n1-0, 0.70) : n1-99.mix(n1-95, 0.75)) :
         is-dark ? #111318 : #F5F6FA;
     out property <color> surface-container-lowest: dynamic ? (is-dark ? n1-10.mix(n1-0, 0.51) : n1-100) :
@@ -87,7 +78,7 @@ export global M3Theme {
     out property <color> inverse-surface: dynamic ? (is-dark ? n1-90 : n1-20) : is-dark ? #E6E8EE : #2D313A;
     out property <color> inverse-on-surface: dynamic ? (is-dark ? n1-20 : n1-95) : is-dark ? #1F232C : #F0F1F6;
     out property <color> inverse-primary: dynamic ? system-accents[is-dark ? 0 : 1] : is-dark ? #D94426 : #FFB4A1;
-    // M3 scrim is 32% black; the sheet/dialog surfaces carry the contrast.
+    // M3 scrim: 32% black.
     out property <color> scrim: #00000052;
 }
 

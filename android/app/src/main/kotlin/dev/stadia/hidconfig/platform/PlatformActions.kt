@@ -28,14 +28,10 @@ internal class PlatformActions(
     ) {
         if (key == "lang") {
             if (value !in AppLanguage.AUTO..AppLanguage.CHINESE) return
-            // Mirror first (committed), then write the system per-app
-            // language on Android 13+. Locale is in configChanges, so
-            // that write arrives as onConfigurationChanged instead of
-            // recreating the activity; MainActivity recognises the
-            // echo (NativeBridge.languageChoice) and does not push it
-            // back into the native UI. Below Android 13 the preference
-            // is the only store and the sync marker stays untouched,
-            // so an OS upgrade still migrates this choice.
+            // Mirror (committed) before writing the system per-app
+            // language; MainActivity recognises that write's echo and
+            // does not push it back. Below Android 13 the sync marker
+            // stays untouched, so an OS upgrade still migrates it.
             val synced = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) true else null
             preferences.saveLanguage(value, synced)
             onMainThread("apply app language") { AppLanguage.applyChoice(activity, value) }
@@ -50,12 +46,9 @@ internal class PlatformActions(
     @Volatile
     private var lastTickMs = 0L
 
-    /**
-     * Semantic haptics, mirroring Compose M3: 0 tick, 1 confirm,
-     * 2 segment switch, 3 toggle on, 4 toggle off, 5 reject,
-     * 6 gesture threshold. Tick-like kinds are throttled so a fast
-     * slider drag cannot queue a buzz per value.
-     */
+    // Haptic kinds: 0 tick, 1 confirm, 2 segment switch, 3 toggle
+    // on, 4 toggle off, 5 reject, 6 gesture threshold. Tick-like
+    // kinds are throttled so a slider drag cannot buzz per value.
     // Constants are inlined ints and every newer one is SDK-guarded
     // above its fallback, so referencing them is safe on minSdk 26.
     @SuppressLint("InlinedApi")

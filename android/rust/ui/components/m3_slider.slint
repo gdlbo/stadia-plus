@@ -1,12 +1,7 @@
 import { M3Theme, M3Haptics, M3Shape, M3Type, M3Motion, M3Label } from "../theme.slint";
 
-// Expressive slider, following Compose's Slider anatomy: a 4x44 bar handle
-// (half as wide while pressed or focused), a 16px track whose active and
-// inactive segments stop 6px short of the handle with 2px inner corners, a
-// 4px stop indicator at the far end of the inactive track, and a value
-// bubble above the handle while dragging or keyboard-focused. Emits
-// `released` once when the finger lifts, and once per keyboard step, so
-// each change sends a single controller write.
+// Expressive slider. Emits `released` once when the finger lifts and once
+// per keyboard step, so each change is a single controller write.
 export component M3Slider inherits Rectangle {
     in property <string> label;
     in property <string> unit: "";
@@ -45,9 +40,8 @@ export component M3Slider inherits Rectangle {
         return clamp((x - 3px) / max(1px, root.usable), 0, 1);
     }
 
-    // One keyboard step: move, show the new value at once, and emit a
-    // single `released`. Steps that clamp to the current value emit
-    // nothing, so holding an arrow at the end cannot spam writes.
+    // One keyboard step: emit a single `released`; steps clamped to the
+    // current value emit nothing, so a held arrow cannot spam writes.
     function step-by(delta: int) {
         let target = clamp(root.shown + delta, root.minimum, root.maximum);
         if (target != root.shown) {
@@ -96,7 +90,6 @@ export component M3Slider inherits Rectangle {
         }
         track := Rectangle {
             height: 44px;
-            // Active segment: rounded outer end, 2px corner facing the handle.
             Rectangle {
                 x: 0px;
                 y: (parent.height - self.height) / 2;
@@ -110,7 +103,6 @@ export component M3Slider inherits Rectangle {
                 background: root.enabled ? M3Theme.primary : M3Theme.disabled-content;
                 animate width { duration: root.dragging ? 0ms : M3Motion.spatial-fast; easing: M3Motion.spring-soft; }
             }
-            // Inactive segment, mirrored.
             Rectangle {
                 x: root.handle-center + root.gap;
                 y: (parent.height - self.height) / 2;
@@ -135,8 +127,7 @@ export component M3Slider inherits Rectangle {
                 background: !root.enabled ? M3Theme.disabled-content :
                     i <= root.shown - root.minimum ? M3Theme.on-primary.with-alpha(0.7) : M3Theme.on-surface-variant.with-alpha(0.6);
             }
-            // End-stop: marks the far end of the inactive track, inset by
-            // the track corner, in the active colour like Compose.
+            // End-stop, inset by the track corner, in the active colour.
             Rectangle {
                 width: 4px;
                 height: 4px;
@@ -146,7 +137,6 @@ export component M3Slider inherits Rectangle {
                 visible: root.stops == 0 && root.handle-center + root.gap < parent.width - 12px;
                 background: root.enabled ? M3Theme.primary : M3Theme.disabled-content;
             }
-            // Focus ring around the handle, keyboard focus only.
             Rectangle {
                 x: root.handle-center - self.width / 2;
                 y: (parent.height - self.height) / 2;
@@ -157,7 +147,6 @@ export component M3Slider inherits Rectangle {
                 border-color: M3Theme.focus-indicator;
                 animate x { duration: root.dragging ? 0ms : M3Motion.spatial-fast; easing: M3Motion.spring-soft; }
             }
-            // Handle: 4x44 pill, half as wide while pressed or focused.
             Rectangle {
                 x: root.handle-center - self.width / 2;
                 y: (parent.height - self.height) / 2;
@@ -168,7 +157,6 @@ export component M3Slider inherits Rectangle {
                 animate x { duration: root.dragging ? 0ms : M3Motion.spatial-fast; easing: M3Motion.spring-soft; }
                 animate width { duration: M3Motion.spatial-fast; easing: M3Motion.spring; }
             }
-            // Value bubble above the handle while dragging or keyboard-focused.
             Rectangle {
                 width: max(44px, bubble-text.preferred-width + 20px);
                 height: 32px;
@@ -189,9 +177,8 @@ export component M3Slider inherits Rectangle {
                 }
             }
             touch := TouchArea {
-                // 48px hit height around the 44px handle, like Compose's
-                // minimum interactive size; only x is read, so the extra
-                // vertical area cannot change the value.
+                // 48px hit height around the 44px handle; only x is read,
+                // so the extra vertical area cannot change the value.
                 y: -2px;
                 height: 48px;
                 enabled: root.enabled;

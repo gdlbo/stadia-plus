@@ -1,19 +1,16 @@
 import { M3Theme, M3Motion } from "../theme.slint";
 
-// Shared pointer, keyboard, accessibility and state-layer behavior.
-// Pressing morphs corner radii in subclasses and spreads a Material ripple
-// from the touch point, like Compose's indication.
+// Shared pointer, keyboard, accessibility and state-layer behavior,
+// including the press ripple from the touch point.
 export component M3Control inherits Rectangle {
     in property <bool> enabled: true;
-    // Tooltip anchors: a long-press that shows the tooltip must not
-    // also fire the click on release, like Compose.
+    // Tooltip anchors: a long-press showing the tooltip must not also
+    // fire the click on release.
     in property <bool> suppress-click-after-long-press;
     in property <color> ink: M3Theme.on-surface;
     in property <bool> outlined;
     in property <color> hover-layer: root.ink.with-alpha(0.08);
-    // Pressed/hover state layer + ripple. Navigation items turn this
-    // off: pressing one must not paint the cell behind the indicator
-    // pill and label, only the selected indicator shows.
+    // State layer + ripple; off for nav items (only the indicator shows).
     in property <bool> state-layer-enabled: true;
     out property <bool> is-pressed: root.enabled && (pointer.pressed || root.key-down);
     out property <bool> has-focus: focus-target.has-focus;
@@ -26,8 +23,6 @@ export component M3Control inherits Rectangle {
         triggered => { root.long-pressed = true; }
     }
     private property <bool> pointer-focus;
-    // Ripple geometry: a circle growing from the press point, clipped to
-    // the control's corner radii by the state layer below.
     private property <length> ripple-x;
     private property <length> ripple-y;
     private property <length> ripple-size: 0px;

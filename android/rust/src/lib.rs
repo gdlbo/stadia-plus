@@ -79,18 +79,16 @@ struct Ble {
 }
 
 static NATIVE_BRIDGE_CLASS: OnceLock<GlobalRef> = OnceLock::new();
-/// Weak handle to the live Slint window, for predictive-back events that
-/// arrive on the Android main thread and must be applied in the event loop.
+/// Weak handle to the live Slint window: predictive-back and language
+/// events arrive on the Android main thread, UI work runs in the event loop.
 static UI_WEAK: Mutex<Option<slint::Weak<AppWindow>>> = Mutex::new(None);
 /// Last can-go-back state pushed to Kotlin (-1 = not pushed yet).
 static BACK_ENABLED_PUSHED: AtomicI32 = AtomicI32::new(-1);
-/// Timer ticks since start, for the periodic back-enabled re-push.
 static BACK_PUSH_TICKS: AtomicU32 = AtomicU32::new(0);
 static BACK_PUSH_ERROR_LOGGED: AtomicBool = AtomicBool::new(false);
 /// App-shortcut destination queued by Kotlin (-1 = none, 0 = activity
-/// log, 1 = settings, 2 = test page). Applied by the UI timer, so it
-/// works both before android_main starts (cold start) and while the
-/// UI is already running (onNewIntent).
+/// log, 1 = settings, 2 = test page), applied by the UI timer so both
+/// cold start and onNewIntent work.
 static PENDING_DESTINATION: AtomicI32 = AtomicI32::new(-1);
 static USB_HID_CLASS: OnceLock<GlobalRef> = OnceLock::new();
 static BLE_BRIDGE_READY: OnceLock<bool> = OnceLock::new();
@@ -296,7 +294,8 @@ pub extern "system" fn Java_dev_stadia_hidconfig_platform_NativeBridge_setSystem
     *SYSTEM_INSETS.lock().unwrap() = Some([left, top, right, bottom]);
 }
 
-/// Called from the Android bridge with the user's preferred language code (`en`, `ru`, ...).
+/// Device language code from the Android bridge (`en`, `ru`, ...),
+/// ignoring the per-app locale override.
 #[no_mangle]
 pub extern "system" fn Java_dev_stadia_hidconfig_platform_NativeBridge_setSystemLanguage(
     env: jni::JNIEnv,
@@ -318,9 +317,8 @@ pub extern "system" fn Java_dev_stadia_hidconfig_platform_NativeBridge_setSystem
     SYSTEM_DARK.store(dark != 0, Ordering::Relaxed);
 }
 
-/// Called from the Android bridge with the Material You accent palette
-/// (40 colours: accent pairs, then the neutral1/neutral2 ramps; see
-/// WindowAppearance.kt and theme.slint, which requires exactly 40).
+/// Material You accent palette from the Android bridge: exactly 40
+/// colours (accent pairs, then neutral1/neutral2 ramps; see theme.slint).
 #[no_mangle]
 pub extern "system" fn Java_dev_stadia_hidconfig_platform_NativeBridge_setSystemAccents(
     env: jni::JNIEnv,
@@ -338,7 +336,7 @@ pub extern "system" fn Java_dev_stadia_hidconfig_platform_NativeBridge_setSystem
     ACCENTS_DIRTY.store(true, Ordering::Relaxed);
 }
 
-/// Called from the Android bridge with the system font scale (clamped).
+/// System font scale from the Android bridge, clamped to 0.85..=1.3.
 #[no_mangle]
 pub extern "system" fn Java_dev_stadia_hidconfig_platform_NativeBridge_setFontScale(
     _env: jni::JNIEnv,
@@ -403,9 +401,7 @@ pub extern "system" fn Java_dev_stadia_hidconfig_platform_NativeBridge_updateGam
 
 /// Predictive-back gesture event from Kotlin (OnBackAnimationCallback).
 /// kind: 0 = started, 1 = progressed, 2 = cancelled, 3 = invoked (commit);
-/// progress is 0..1, edge is 0 = left, 1 = right, 2 = button. The UI
-/// slides/fades the topmost layer with progress, rolls it back on cancel,
-/// and closes it on commit.
+/// progress is 0..1, edge is 0 = left, 1 = right, 2 = button.
 #[no_mangle]
 pub extern "system" fn Java_dev_stadia_hidconfig_platform_NativeBridge_backGesture(
     _env: jni::JNIEnv,
@@ -437,14 +433,25 @@ pub extern "system" fn Java_dev_stadia_hidconfig_platform_NativeBridge_backGestu
     });
 }
 
-/// Live language switch from Kotlin: the choice changed outside the
-/// in-app picker (system Settings per-app language, or the device
-/// language under Auto) and locale is in configChanges, so the
-/// activity was not recreated and android_main will not re-read the
-/// startup statics. Choice: -1 = Auto (last setSystemLanguage value),
-/// 0 = English, 1 = Russian, 2 = Chinese (zh-CN). Deliberately does
-/// not save_pref: Kotlin already mirrored the choice, and writing it
-/// back would echo into LocaleManager.
+/// Applies a language choice: -1 = Auto (device language), 0 = English,
+/// 1 = Russian, 2 = Simplified Chinese.
+fn set_language_choice(choice: i32) {
+    match choice {
+        0 => i18n::set_language("en"),
+        1 => i18n::set_language("ru"),
+        2 => i18n::set_language("zh"),
+        _ => {
+            let system = SYSTEM_LANGUAGE.lock().unwrap().clone();
+            i18n::set_language(&system);
+        }
+    }
+}
+
+/// Live language switch from Kotlin (system per-app language, or device
+/// language under Auto). Locale is in configChanges, so the activity is
+/// not recreated and the startup statics are not re-read. Does not
+/// save_pref: Kotlin already mirrored the choice, writing it back would
+/// echo into LocaleManager.
 #[no_mangle]
 pub extern "system" fn Java_dev_stadia_hidconfig_platform_NativeBridge_applyLanguageChoice(
     _env: jni::JNIEnv,
@@ -455,30 +462,17 @@ pub extern "system" fn Java_dev_stadia_hidconfig_platform_NativeBridge_applyLang
         return;
     }
     SAVED_LANG.store(choice, Ordering::Relaxed);
-    match choice {
-        0 => i18n::set_language("en"),
-        1 => i18n::set_language("ru"),
-        2 => i18n::set_language("zh"),
-        _ => {
-            let system = SYSTEM_LANGUAGE.lock().unwrap().clone();
-            i18n::set_language(&system);
-        }
-    }
-    // Before android_main creates the window the statics above are
-    // enough: startup reads SAVED_LANG/SYSTEM_LANGUAGE itself.
+    set_language_choice(choice);
+    // No window yet (cold start): startup reads the statics itself.
     let weak = UI_WEAK.lock().unwrap().clone();
     if let Some(weak) = weak {
         let _ = weak.upgrade_in_event_loop(move |ui| {
             let _ = slint::select_bundled_translation(i18n::language());
             ui.set_language_index(choice);
-            if !ui.get_connected() {
-                ui.set_status_text(t("Not connected").into());
-            }
         });
     }
 }
 
-/// App-shortcut destination from Kotlin (see PENDING_DESTINATION).
 #[no_mangle]
 pub extern "system" fn Java_dev_stadia_hidconfig_platform_NativeBridge_openDestination(
     _env: jni::JNIEnv,
@@ -495,10 +489,8 @@ fn apply_pending_destination(ui: &AppWindow) {
     if !(0..=2).contains(&destination) {
         return;
     }
-    // Sheets and dialogs are declared after the pages (and the
-    // connect/calibrate sheets after settings), so a destination
-    // opened under one of them would stay invisible. A shortcut tap
-    // is an explicit navigation: close every overlay first.
+    // Sheets/dialogs draw above the pages, so a destination opened
+    // under one would stay invisible: close every overlay first.
     ui.set_connect_open(false);
     ui.set_calibrate_open(false);
     ui.set_info_open(false);
@@ -524,25 +516,23 @@ fn apply_pending_destination(ui: &AppWindow) {
     }
 }
 
-/// Tell Kotlin whether Back currently has an in-app destination, so it
-/// registers the predictive-back callback only then. At the root the
-/// system keeps its own back-to-home animation.
+/// Tells Kotlin whether Back has an in-app destination; it registers
+/// the predictive-back callback only then, so at the root the system
+/// keeps its back-to-home animation.
 fn push_back_enabled(ui: &AppWindow) {
-    // A gesture whose layer disappeared without commit/cancel (the
-    // callback was unregistered mid-gesture, a shortcut closed the
-    // overlays) must not leave the preview offset stuck on screen.
-    // Commit clears back-active in the same event-loop turn as
-    // handle-back, so this only fires for genuinely stale state.
+    // A gesture whose layer vanished without commit/cancel (callback
+    // unregistered mid-gesture, shortcut closed the overlays) must not
+    // leave the preview offset stuck. Commit clears back-active in the
+    // same turn as handle-back, so this only fires for stale state.
     if !ui.get_can_go_back() && ui.get_back_active() {
         ui.set_back_active(false);
         ui.set_back_progress(0.0);
     }
     let enabled = i32::from(ui.get_can_go_back());
     // Re-push about once a second even when unchanged: a push can be
-    // silently lost while Kotlin has no PredictiveBack attached yet
-    // (cold start, activity recreation — the statics survive it, the
-    // Kotlin side does not), and with change-only pushes the callback
-    // would then stay unregistered until can-go-back next toggles.
+    // lost while Kotlin has no PredictiveBack attached yet (cold start,
+    // activity recreation — these statics survive it, Kotlin does not),
+    // and change-only pushes would leave the callback unregistered.
     let force = BACK_PUSH_TICKS.fetch_add(1, Ordering::Relaxed) % 30 == 29;
     if !force && BACK_ENABLED_PUSHED.swap(enabled, Ordering::Relaxed) == enabled {
         return;
@@ -554,8 +544,7 @@ fn push_back_enabled(ui: &AppWindow) {
     }) {
         Ok(()) => BACK_PUSH_ERROR_LOGGED.store(false, Ordering::Relaxed),
         Err(error) => {
-            // Bridge not ready yet; the periodic re-push retries
-            // within a second instead of hammering JNI every tick.
+            // Bridge not ready yet; log once, the re-push retries.
             if !BACK_PUSH_ERROR_LOGGED.swap(true, Ordering::Relaxed) {
                 eprintln!("Android predictive back toggle: {error}");
             }
@@ -611,17 +600,14 @@ enum BleOutcome {
     /// is an error. Errors travel as an outcome, not `Err`, so that old
     /// firmware without the log does not drop the connected state.
     HostLog(String, String, bool),
-    /// Summary, confirmed record, and the profile that record belongs
-    /// to (a coalesced flush may confirm a profile the UI has since
-    /// left; its record must not overwrite the current tuning model).
+    /// Summary, confirmed record, and its profile: a coalesced flush may
+    /// confirm a profile the UI has since left, and that record must not
+    /// overwrite the current tuning model.
     Tuning(String, Option<[u8; 25]>, Option<i32>),
-    /// A coalesced tuning flush failed; the unconfirmed entries are
-    /// parked back in the queue. Like `HostLog` errors this travels as
-    /// an outcome, not `Err`: the generic error path drops the
-    /// connected state, after which the only way back is a reconnect
-    /// that cancels the parked entries — the exact values the queue
-    /// exists to preserve. Keeping the session lets the next Save,
-    /// profile switch or edit retry them.
+    /// A coalesced tuning flush failed; unconfirmed entries are parked
+    /// back in the queue. An outcome, not `Err`: the generic error path
+    /// drops the connected state, and reconnecting would cancel the
+    /// parked entries. Keeping the session lets a later flush retry.
     TuningFailed(String),
     Log(String),
     Reverted([u8; 25]),
@@ -714,13 +700,11 @@ static BATTERY_PERCENT: std::sync::atomic::AtomicI32 = std::sync::atomic::Atomic
 static BATTERY_CHARGING: AtomicBool = AtomicBool::new(false);
 /// Whether Android is in night mode, pushed by the Android bridge.
 static SYSTEM_DARK: AtomicBool = AtomicBool::new(true);
-/// System font scale as f32 bits, pushed by the Android bridge.
 static FONT_SCALE: std::sync::atomic::AtomicU32 =
     std::sync::atomic::AtomicU32::new(1.0f32.to_bits());
-/// Saved UI preferences pushed by Java before the UI starts. Language
-/// is the user's choice: -1 = Auto (system), 0 = English, 1 = Russian.
-/// On Android 13+ Kotlin resolves it from the system per-app language
-/// setting, which is the source of truth there.
+/// Saved UI preferences pushed by Kotlin before the UI starts. Language
+/// choice: -1 = Auto, 0 = English, 1 = Russian, 2 = Simplified Chinese;
+/// on Android 13+ Kotlin resolves it from the per-app language setting.
 static SAVED_THEME: std::sync::atomic::AtomicI32 = std::sync::atomic::AtomicI32::new(0);
 static SAVED_ACCENT: std::sync::atomic::AtomicI32 = std::sync::atomic::AtomicI32::new(0);
 static LAST_THEME: std::sync::atomic::AtomicI32 = std::sync::atomic::AtomicI32::new(0);
@@ -780,8 +764,6 @@ fn capitalize(s: &str) -> String {
 }
 
 fn toast(ui: &AppWindow, text: &str, error: bool) {
-    // Async results announce themselves haptically, like Compose M3:
-    // confirm on success, reject on error.
     perform_haptic(if error { 5 } else { 1 });
     ui.invoke_show_toast(capitalize(text).into(), error);
 }
@@ -800,8 +782,8 @@ fn tuning_from_ui(ui: &AppWindow) -> Option<[u8; 25]> {
 }
 
 /// One queued tuning edit. `current_min`/`current_max` are the trigger
-/// range as last confirmed by the controller when the edit was made;
-/// they decide the write order for the range keys (3 = low, 4 = high).
+/// range last confirmed by the controller; they order the range-key
+/// writes (3 = low, 4 = high).
 #[derive(Clone, Copy)]
 struct PendingTuning {
     profile: i32,
@@ -815,10 +797,9 @@ struct TuningCoalescer {
     /// Last value per (profile, key): rapid slider/keyboard steps
     /// overwrite instead of each becoming a controller write.
     entries: BTreeMap<(i32, i32), PendingTuning>,
-    /// When the queued batch is flushed; `None` parks entries after a
-    /// failed write until the next edit or an explicit flush (Save,
-    /// profile switch, remap), so the last value is not lost but a
-    /// dead controller is not retried in a loop.
+    /// Flush deadline; `None` parks entries after a failed write until
+    /// the next edit or explicit flush, so the value is kept without
+    /// retrying a dead controller in a loop.
     deadline: Option<Instant>,
     batch_start: Option<Instant>,
 }
@@ -829,8 +810,7 @@ static TUNING_COALESCER: Mutex<TuningCoalescer> = Mutex::new(TuningCoalescer {
     batch_start: None,
 });
 /// Trailing debounce after the last edit, capped by a max wait from
-/// the first queued edit so continuous input still reaches the
-/// controller periodically.
+/// the first queued edit so continuous input still flushes.
 const TUNING_DEBOUNCE: Duration = Duration::from_millis(350);
 const TUNING_MAX_WAIT: Duration = Duration::from_millis(1200);
 const TUNING_BUSY_RETRY: Duration = Duration::from_millis(150);
@@ -843,7 +823,6 @@ fn queue_tuning(entry: PendingTuning) {
     state.deadline = Some((now + TUNING_DEBOUNCE).min(start + TUNING_MAX_WAIT));
 }
 
-/// Takes the whole queue for an immediate flush in the caller's worker.
 fn drain_pending_tuning() -> Vec<PendingTuning> {
     let mut state = TUNING_COALESCER.lock().unwrap();
     state.deadline = None;
@@ -851,15 +830,12 @@ fn drain_pending_tuning() -> Vec<PendingTuning> {
     std::mem::take(&mut state.entries).into_values().collect()
 }
 
-/// Drops queued edits that a following action supersedes (undo,
-/// reset to defaults, factory reset, SDP reboot, new session).
 fn cancel_pending_tuning() {
     let _ = drain_pending_tuning();
 }
 
-/// Takes the queue once its debounce deadline passes. While another
-/// controller operation is busy the flush is postponed instead of
-/// spawning a concurrent worker.
+/// Takes the queue once its debounce deadline passes; while another
+/// controller operation is busy the flush is postponed, not concurrent.
 fn take_expired_tuning(busy: bool) -> Option<Vec<PendingTuning>> {
     let mut state = TUNING_COALESCER.lock().unwrap();
     let deadline = state.deadline?;
@@ -885,17 +861,15 @@ fn requeue_pending_tuning(entries: &[PendingTuning]) {
             .entry((entry.profile, entry.key))
             .or_insert(*entry);
     }
-    // Parked: the drain that fed this flush already cleared the
-    // deadline (see TuningCoalescer::deadline). A deadline set by an
-    // edit that arrived during the flush is left alone, so that edit
-    // still flushes on time and retries these entries with it.
+    // Parked (no deadline set here): a deadline from an edit that
+    // arrived during the flush is left alone, so that edit still
+    // flushes on time and retries these entries with it.
 }
 
 /// Orders a batch for writing. Raising the trigger low (key 3) above
-/// the confirmed high first bumps the high to the same value, as the
-/// un-coalesced path did, unless the batch carries an explicit high.
-/// With both range keys queued, the one that keeps low < high against
-/// the confirmed range goes first.
+/// the confirmed high first bumps the high to the same value, unless
+/// the batch carries an explicit high. With both range keys queued,
+/// the one that keeps low < high against the confirmed range goes first.
 fn order_pending_tuning(entries: Vec<PendingTuning>) -> Vec<PendingTuning> {
     let mut entries = entries;
     let bumps: Vec<PendingTuning> = entries
@@ -942,10 +916,9 @@ fn order_pending_tuning(entries: Vec<PendingTuning>) -> Vec<PendingTuning> {
     indexed.into_iter().map(|(_, _, _, entry)| entry).collect()
 }
 
-/// Writes a drained batch sequentially in the current worker and
-/// returns the last confirmed (profile, record). Entries that were
-/// not confirmed are parked back in the queue, so a later Save /
-/// profile switch / edit retries them instead of losing the value.
+/// Writes a drained batch sequentially in the current worker, returning
+/// the last confirmed (profile, record). Unconfirmed entries are parked
+/// back in the queue for a later flush to retry.
 fn flush_pending_tuning(entries: Vec<PendingTuning>) -> Result<(i32, [u8; 25]), String> {
     let ordered = order_pending_tuning(entries);
     let mut confirmed = None;
@@ -973,9 +946,8 @@ fn flush_pending_tuning(entries: Vec<PendingTuning>) -> Result<(i32, [u8; 25]), 
     confirmed.ok_or_else(|| t("Firmware does not support tuning"))
 }
 
-/// Flush-before-action for operations that must observe the queued
-/// edits (Save to flash, profile switch, remap, diagnostics): runs
-/// in the same worker, so ordering against the action is exact.
+/// Flush-before-action (Save, profile switch, remap, diagnostics):
+/// same worker as the action, so ordering is exact.
 fn flush_tuning_first(entries: Vec<PendingTuning>) -> Result<(), String> {
     if entries.is_empty() {
         Ok(())
@@ -984,7 +956,6 @@ fn flush_tuning_first(entries: Vec<PendingTuning>) -> Result<(), String> {
     }
 }
 
-/// Material You accent palette (40 ARGB colours) and a flag set when it changes.
 static SYSTEM_ACCENTS: Mutex<Vec<u32>> = Mutex::new(Vec::new());
 static ACCENTS_DIRTY: AtomicBool = AtomicBool::new(false);
 
@@ -1464,10 +1435,11 @@ fn calibration_step(payload: &[u8], done: &str) -> Result<BleOutcome, String> {
     Ok(BleOutcome::Log(t(done)))
 }
 
-/// Run a blocking BLE operation on a worker thread; UI updates happen on the
-/// Slint event loop, so the Android UI never hits its ANR watchdog.
+/// Serializes controller operations so frames never interleave.
 static CONTROLLER_OP_LOCK: Mutex<()> = Mutex::new(());
 
+/// Runs a blocking controller operation on a worker thread; UI updates
+/// happen on the Slint event loop, so the UI never hits the ANR watchdog.
 fn spawn_ble<F>(ui: &AppWindow, log: &Log, f: F)
 where
     F: FnOnce() -> Result<BleOutcome, String> + Send + 'static,
@@ -1485,8 +1457,6 @@ where
     std::thread::spawn(move || {
         let access = prepare();
         let started_transport = access.is_ok();
-        // One controller operation at a time: a coalesced tuning flush
-        // (timer) must not interleave frames with e.g. calibration.
         // Operations that must observe queued tuning edits flush them
         // inside their own worker instead of relying on lock order.
         let res = access.and_then(|()| {
@@ -1546,8 +1516,7 @@ where
                     activity_log::push(&ui, &log, text, error);
                 }
                 Ok(BleOutcome::Tuning(text, tuning, profile)) => {
-                    // A flush may confirm a profile the UI has since
-                    // left; neither its record nor its summary may
+                    // A stale profile's record/summary must not
                     // overwrite the current profile's tuning view.
                     if profile.is_none_or(|p| p == ui.get_current_profile()) {
                         ui.set_tuning_text(text.into());
@@ -1559,10 +1528,8 @@ where
                     }
                 }
                 Ok(BleOutcome::TuningFailed(error)) => {
-                    // The action that flushed first (Save, profile
-                    // switch, remap) was aborted and the entries are
-                    // parked for a retry; restore the Save bar that
-                    // the click already hid.
+                    // The flushing action was aborted and its entries
+                    // parked; restore the Save bar the click hid.
                     ui.set_unsaved(true);
                     toast(&ui, &error, true);
                     activity_log::push(&ui, &log, error, true);
@@ -1665,18 +1632,10 @@ pub extern "system" fn Java_dev_stadia_hidconfig_platform_NativeBridge_initJavaB
 fn android_main(app: slint::android::AndroidApp) {
     slint::android::init(app).expect("slint android init");
 
-    // Language choice: -1 = Auto (device language), 0 = English,
-    // 1 = Russian, 2 = Simplified Chinese. On Android 13+ Kotlin already resolved it from the
-    // system per-app language setting before this thread started.
-    // Bundled translations are selected by language code.
-    i18n::set_language(&SYSTEM_LANGUAGE.lock().unwrap());
+    // On Android 13+ Kotlin already resolved the choice from the system
+    // per-app language setting before this thread started.
     let language_choice = SAVED_LANG.load(Ordering::Relaxed).clamp(-1, 2);
-    match language_choice {
-        0 => i18n::set_language("en"),
-        1 => i18n::set_language("ru"),
-        2 => i18n::set_language("zh"),
-        _ => {}
-    }
+    set_language_choice(language_choice);
 
     let ui = AppWindow::new().expect("ui");
     *UI_WEAK.lock().unwrap() = Some(ui.as_weak());
@@ -1718,32 +1677,19 @@ fn android_main(app: slint::android::AndroidApp) {
     ui.on_language_chosen({
         let weak = ui.as_weak();
         move |index: i32| {
-            // -1 = Auto, 0 = English, 1 = Russian, 2 = Chinese.
             if !(-1..=2).contains(&index) {
                 return;
             }
             SAVED_LANG.store(index, Ordering::Relaxed);
-            match index {
-                0 => i18n::set_language("en"),
-                1 => i18n::set_language("ru"),
-                2 => i18n::set_language("zh"),
-                _ => {
-                    let system = SYSTEM_LANGUAGE.lock().unwrap().clone();
-                    i18n::set_language(&system);
-                }
-            }
-            // On Android 13+ this also writes the system per-app
-            // language, which recreates the activity; applying the
-            // translation here first gives instant feedback, and the
-            // recreated UI resolves the same choice from the system
-            // setting without writing back (no recreation loop).
+            set_language_choice(index);
+            // On Android 13+ save_pref also writes the system per-app
+            // language, recreating the activity; applying the translation
+            // first gives instant feedback, and the recreated UI resolves
+            // the same choice without writing back (no recreation loop).
             save_pref("lang", index);
             let _ = slint::select_bundled_translation(i18n::language());
             let Some(ui) = weak.upgrade() else { return };
             ui.set_language_index(index);
-            if !ui.get_connected() {
-                ui.set_status_text(t("Not connected").into());
-            }
         }
     });
     let log = SESSION_LOG.get_or_init(Log::default).clone();
@@ -1761,8 +1707,6 @@ fn android_main(app: slint::android::AndroidApp) {
             let Some(ui) = input_ui.upgrade() else { return };
             push_back_enabled(&ui);
             apply_pending_destination(&ui);
-            // Coalesced tuning edits: one batched write once the
-            // debounce deadline passes (postponed while busy).
             if let Some(entries) = take_expired_tuning(ui.get_ble_busy()) {
                 spawn_ble(&ui, &timer_log, move || {
                     match flush_pending_tuning(entries) {
@@ -1801,7 +1745,6 @@ fn android_main(app: slint::android::AndroidApp) {
                 ui.global::<M3Theme>()
                     .set_system_accents(ModelRc::new(VecModel::from(colors)));
             }
-            // Persist the theme choice whenever it changes.
             let mode = ui.global::<M3Theme>().get_mode();
             if LAST_THEME.swap(mode, Ordering::Relaxed) != mode {
                 save_pref("theme", mode);
@@ -1897,8 +1840,8 @@ fn android_main(app: slint::android::AndroidApp) {
         let log = log.clone();
         move || {
             let Some(ui) = weak.upgrade() else { return };
-            // A new session re-reads tuning from the controller; a
-            // queued edit from the previous one must not land on it.
+            // A queued edit from the previous session must not land on
+            // the new one, which re-reads tuning from the controller.
             cancel_pending_tuning();
             spawn_with_access(
                 &ui,
@@ -1992,8 +1935,7 @@ fn android_main(app: slint::android::AndroidApp) {
                 let profile = ui.get_current_profile();
                 for entry in pending.iter().filter(|entry| entry.profile == profile) {
                     record[entry.key as usize] = entry.value as u8;
-                    // The flush bumps the trigger high when the low
-                    // was raised above it (see order_pending_tuning).
+                    // Mirror the flush's trigger-high bump.
                     if entry.key == 3
                         && entry.value > entry.current_max
                         && !pending
@@ -2171,11 +2113,9 @@ fn android_main(app: slint::android::AndroidApp) {
             {
                 return;
             }
-            // Coalesce: keyboard repeats and fast slider releases
-            // overwrite the queued value per key; the UI timer writes
-            // one batch after a short debounce (see TuningCoalescer).
-            // Save / profile switch / remap flush the queue first, in
-            // their own worker, so the last value is never skipped.
+            // Coalesced: repeats overwrite the queued value per key and
+            // the UI timer writes one batch after the debounce. Save,
+            // profile switch and remap flush first, in their own worker.
             let record = tuning_from_ui(&ui);
             queue_tuning(PendingTuning {
                 profile,
@@ -2195,9 +2135,8 @@ fn android_main(app: slint::android::AndroidApp) {
             if !(0..5).contains(&profile) {
                 return;
             }
-            // Undo also drops edits still queued in the coalescer:
-            // they were never written, so the confirmed model the
-            // diff below reads is the controller state.
+            // Undo drops still-queued edits: never written, so the
+            // model the diff below reads is the controller state.
             cancel_pending_tuning();
             let Some(saved) = *SAVED_TUNING.lock().unwrap() else {
                 return;
@@ -2331,8 +2270,8 @@ fn android_main(app: slint::android::AndroidApp) {
             {
                 return;
             }
-            // Same tuning record: queued slider edits land first so
-            // the confirmed record returned here includes both.
+            // Queued slider edits land first, so the confirmed record
+            // returned here includes them.
             let pending = drain_pending_tuning();
             spawn_ble(&ui, &log, move || {
                 if let Err(error) = flush_tuning_first(pending) { return Ok(BleOutcome::TuningFailed(error)); }
@@ -2396,8 +2335,7 @@ fn android_main(app: slint::android::AndroidApp) {
                 );
                 return;
             }
-            // The controller reboots; a queued unsaved edit must not
-            // race the reboot (it would be lost on reboot anyway).
+            // A queued unsaved edit must not race the reboot.
             cancel_pending_tuning();
             if usb_is_open() {
                 spawn_ble(&ui, &log, || usb_action(OP_SDP, "reboot to SDP"));

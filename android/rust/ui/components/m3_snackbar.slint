@@ -1,9 +1,8 @@
 import { M3Theme, M3Shape, M3Motion, M3Type } from "../theme.slint";
 import { Icon, M3Icon } from "../../../../shared/ui/m3_icon.slint";
 
-// Transient message: slides up, hides on its own after a few seconds, or
-// on tap/swipe (the whole container follows the finger, like Compose).
-// Errors use the error container, stay longer and offer an action.
+// Transient message: auto-hides, or dismisses on tap/swipe. Errors use
+// the error container, stay longer and offer an action.
 export component M3Snackbar inherits Rectangle {
     in property <string> action-label;
     out property <bool> showing;
@@ -30,7 +29,6 @@ export component M3Snackbar inherits Rectangle {
     clip: true;
     opacity: root.showing ? max(0, 1 - abs(root.drag) / 160px) : 0;
     animate opacity { duration: M3Motion.effects; easing: M3Motion.standard-ease; }
-    // Dragging follows the finger 1:1; releasing springs back or dismisses.
     animate drag {
         duration: touch.pressed ? 0ms : 280ms;
         easing: M3Motion.spring-soft;
@@ -64,7 +62,6 @@ export component M3Snackbar inherits Rectangle {
 
     container := Rectangle {
         x: root.drag;
-        // Slide up on show, sink back on hide, like the Compose snackbar.
         y: root.showing ? 0px : 16px;
         width: parent.width;
         height: parent.height;

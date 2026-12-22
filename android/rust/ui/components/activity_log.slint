@@ -122,11 +122,8 @@ export component ActivityLog inherits FocusScope {
         }
     }
 
-    // During a predictive-back gesture the log slides toward the edge the
-    // gesture came from and fades, previewing the screen underneath.
-    // While the clear confirmation sheet is open, Back dismisses the
-    // sheet instead, so the sheet previews (slides down) and the log
-    // itself stays put.
+    // Predictive-back preview: slide toward the gesture edge and fade.
+    // Suppressed while the clear sheet is open — Back dismisses it instead.
     x: root.back-active && !root.confirming-clear
         ? (root.back-edge == 1 ? -1 : 1) * root.back-progress * root.width * 0.18 : 0px;
     y: root.open ? 0px : 24px;
@@ -171,7 +168,7 @@ export component ActivityLog inherits FocusScope {
                 height: 48px;
 
                 back-button := M3IconButton {
-                        suppress-click-after-long-press: true;
+                    suppress-click-after-long-press: true;
                     icon: Icon.chevron_left;
                     label: @tr("Back");
                     clicked => { root.go-back(); }
@@ -191,7 +188,7 @@ export component ActivityLog inherits FocusScope {
                 height: 48px;
 
                 copy-button := M3IconButton {
-                        suppress-click-after-long-press: true;
+                    suppress-click-after-long-press: true;
                     icon: Icon.copy;
                     label: @tr("Copy results");
                     enabled: root.entries.length > 0;
@@ -204,7 +201,7 @@ export component ActivityLog inherits FocusScope {
                 height: 48px;
 
                 clear-button := M3IconButton {
-                        suppress-click-after-long-press: true;
+                    suppress-click-after-long-press: true;
                     icon: Icon.trash;
                     label: @tr("Clear log");
                     enabled: root.total > 0;
@@ -244,10 +241,8 @@ export component ActivityLog inherits FocusScope {
             }
 
             clear-search := M3Button {
-                // Outside a layout an element without width/height fills
-                // its parent, so size the button explicitly: otherwise it
-                // covers the whole search bar as soon as it becomes
-                // visible and the TextInput width above goes negative.
+                // Explicit size: outside a layout an unsized element fills
+                // its parent and would cover the whole search bar.
                 width: self.preferred-width;
                 height: self.min-height;
                 x: parent.width - self.width - 4px;
@@ -359,8 +354,7 @@ export component ActivityLog inherits FocusScope {
         }
     }
 
-    // Header tooltips, declared after the content so their bubbles are
-    // not covered by the search bar below the header row.
+    // Header tooltips, after the content so bubbles paint above it.
     M3Tooltip {
         width: 48px;
         height: 48px;
@@ -403,9 +397,8 @@ export component ActivityLog inherits FocusScope {
     M3Dialog {
         open: root.confirming-clear;
         width: root.width;
-        // Anchor the sheet above the keyboard while it is up; without a
-        // keyboard the sheet surface extends into the bottom inset like
-        // the other sheets.
+        // Anchor above the keyboard while it is up; otherwise the sheet
+        // extends into the bottom inset.
         height: root.keyboard-top > 0px ? root.keyboard-top : root.height;
         insets: root.keyboard-top > 0px
             ? { top: root.insets.top, bottom: 0px, left: root.insets.left, right: root.insets.right }

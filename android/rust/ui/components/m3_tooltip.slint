@@ -1,19 +1,14 @@
 import { M3Theme, M3Shape, M3Type, M3Motion } from "../theme.slint";
 
-// Material 3 plain tooltip for icon-only controls. It is a non-interactive
-// overlay sized to its anchor: place it over the anchor in a same-sized
-// Rectangle and bind anchor-pressed / anchor-hovered to the anchor's
-// M3Control state. Observing the anchor instead of taking touches keeps
-// the anchor's ripple, click and focus intact, and a scroll that captures
-// the gesture cancels the anchor press, which resets the long-press timer.
-//
-// Shows after a ~500ms long-press (700ms hover), hides on release, and
-// auto-hides after 2.5s without re-showing until the next press.
+// Plain tooltip for icon-only controls: a non-interactive overlay sized
+// to its anchor — bind anchor-pressed/anchor-hovered to the anchor's
+// M3Control state. Observing instead of taking touches keeps the anchor's
+// ripple/click/focus intact; a scroll capture cancels the press and timer.
+// Shows after ~500ms long-press (700ms hover), auto-hides after 2.5s.
 export component M3Tooltip inherits Rectangle {
     in property <string> text;
     in property <bool> anchor-pressed;
     in property <bool> anchor-hovered;
-    // Show under the anchor instead of above it (top app bar, log header).
     in property <bool> below;
 
     private property <bool> shown;

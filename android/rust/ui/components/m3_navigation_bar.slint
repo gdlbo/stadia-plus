@@ -1,4 +1,4 @@
-import { M3Theme, M3Haptics, M3Shape, M3Type, M3Motion } from "../theme.slint";
+import { M3Theme, M3Haptics, M3Type, M3Motion } from "../theme.slint";
 import { M3Control } from "m3_control.slint";
 import { Icon, M3Icon } from "../../../../shared/ui/m3_icon.slint";
 
@@ -8,9 +8,7 @@ export component M3NavItem inherits M3Control {
     in property <bool> selected;
 
     background: transparent;
-    // No pressed/hover state layer or ripple: holding a nav item must
-    // not paint the cell behind the indicator pill and label or change
-    // how the label looks. Only the selected indicator shows.
+    // No state layer/ripple: only the selected indicator shows.
     state-layer-enabled: false;
     border-width: 0px;
     ink: root.selected ? M3Theme.on-surface : M3Theme.on-surface-variant;
@@ -19,7 +17,6 @@ export component M3NavItem inherits M3Control {
     accessible-item-selectable: true;
     accessible-item-selected: root.selected;
 
-    // Active indicator: grows from the centre of the icon when selected.
     indicator := Rectangle {
         x: (parent.width - self.width) / 2;
         y: 6px;

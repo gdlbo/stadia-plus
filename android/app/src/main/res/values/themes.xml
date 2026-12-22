@@ -1,9 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- Splash/startup theme: the window background matches the Slint
-         surface colour so cold start does not flash a foreign colour.
-         Light values here, dark in values-night; the Android 12+
-         splash attributes live in values-v31 / values-night-v31. -->
+    <!-- Window background = Slint surface colour, so cold start
+         does not flash. Dark in values-night, splash in v31. -->
     <style name="Theme.StadiaPlus" parent="@android:style/Theme.Material.Light.NoActionBar">
         <item name="android:windowBackground">#F5F6FA</item>
         <item name="android:statusBarColor">@android:color/transparent</item>

@@ -2,11 +2,8 @@ import { M3Theme, M3Motion } from "../theme.slint";
 import { M3Control } from "m3_control.slint";
 import { Icon, M3Icon } from "../../../../shared/ui/m3_icon.slint";
 
-// Material 3 switch with an icon in the thumb: check when on, close when
-// off. The thumb is 24px (the with-icon size) and morphs to 28px while
-// pressed, sliding with a spring. The control is 48px tall for the touch
-// target; the 52x32 track is centred in it, and the shared state layer /
-// ripple from M3Control is clipped to the round 52x48 shape.
+// Material 3 switch with an icon in the thumb (24px, 28px pressed). The
+// 52x32 track is centred in a 48px touch target.
 export component M3Switch inherits M3Control {
     in property <bool> checked;
     in property <string> label;
@@ -40,8 +37,7 @@ export component M3Switch inherits M3Control {
 
         thumb := Rectangle {
             private property <length> size: root.is-pressed ? 28px : 24px;
-            // Thumb centres sit 14px from each track edge; growing while
-            // pressed keeps the centre, like the Compose switch.
+            // Thumb centres sit 14px from each track edge.
             x: (root.checked ? 38px : 14px) - self.size / 2;
             y: (parent.height - self.size) / 2;
             width: self.size;

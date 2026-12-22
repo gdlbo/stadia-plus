@@ -1,24 +1,9 @@
 import { M3Theme, M3Shape, M3Motion, M3Haptics } from "../theme.slint";
 import { M3ScrollView } from "m3_scroll_view.slint";
 
-// Modal bottom sheet: scrim, drag-handle surface, slides up with an emphasized ease.
-//
-// Dismissal follows the Android model:
-//  - drag down by the handle/header strip or by the sheet body: the panel
-//    follows the finger, and on release either settles back or closes,
-//    decided by distance and velocity (ModalBottomSheet feel);
-//  - predictive-back progress (0..1, pushed from the platform) slides the
-//    panel down and fades the scrim while the gesture is in flight. It
-//    drives dismiss-offset directly and is independent of scroll motion.
-//
-// Body-drag arbitration is nested scrolling, owned by the inner
-// M3ScrollView's single SwipeGestureHandler (no second handler here):
-// the header strip still grabs immediately, while a body drag first
-// scrolls the content back to its top and only the excess past the top
-// moves the sheet (pull-down-* callbacks). Controls inside keep their
-// taps; a body drag starts only after the touch slop in a mostly
-// vertical downward direction, which cancels the child's press instead
-// of clicking on release, and horizontal slider drags never capture.
+// Modal bottom sheet: drag down (header strip, or body via the inner
+// M3ScrollView's pull-down) or predictive-back (back-progress 0..1)
+// dismisses; release settles or closes by distance and velocity.
 export component M3Sheet inherits Rectangle {
     in property <bool> open;
     in property <Edges> insets;
@@ -33,12 +18,10 @@ export component M3Sheet inherits Rectangle {
     private property <length> drag-start-y: 0px;
     private property <length> drag-last-y: 0px;
     private property <duration> drag-last-tick: 0ms;
-    // Downward finger velocity in px/s, smoothed over move events
-    // (header strip; body drags report theirs from the scroll view).
+    // Header-strip finger velocity, px/s, smoothed over move events.
     private property <float> drag-velocity: 0;
-    // Body drag via the scroll view's pull-down handoff: pull-base is
-    // the panel offset when the excess started (non-zero when grabbing
-    // the sheet mid spring-back), so the panel does not jump.
+    // pull-base: panel offset when the pull-down excess started (non-zero
+    // mid spring-back), so the panel does not jump.
     private property <bool> body-dragging: false;
     private property <length> pull-base: 0px;
     private property <length> panel-height: panel.height;
@@ -46,7 +29,7 @@ export component M3Sheet inherits Rectangle {
         + (root.back-active ? root.back-progress * root.panel-height : 0px);
     private property <float> dismiss-fraction: root.panel-height > 0px
         ? clamp(root.dismiss-offset / root.panel-height, 0, 1) : 0;
-    // Crossing the dismiss distance ticks once, like system sheets.
+    // Crossing the dismiss distance ticks once.
     private property <bool> past-threshold: root.dragging
         && root.drag-offset > root.panel-height * 0.35;
     changed past-threshold => {
@@ -71,25 +54,21 @@ export component M3Sheet inherits Rectangle {
         }
     }
 
-    // Release decision shared by header and body drags: a downward
-    // fling past 500px/s (with a minimum travel, so a flick at rest
-    // does not dismiss) or a drag past 35% of the panel closes;
-    // anything else springs back. Velocity is px/s, positive down.
+    // Release decision (header and body): fling past 500px/s with minimum
+    // travel, or drag past 35% of the panel, closes; else spring back.
     function finish-drag(velocity: float) {
         let fling = velocity > 500 && root.drag-offset > 24px;
         let far-enough = root.drag-offset > root.panel-height * 0.35;
         root.dragging = false;
         root.body-dragging = false;
-        // The open=false slide-down animation continues from the
-        // dragged position, so reset the offset first either way;
-        // without closing, the reset is the spring-back.
+        // Reset first either way: the slide-down continues from the
+        // dragged position, and without closing this is the spring-back.
         root.drag-offset = 0px;
         if (fling || far-enough) { root.closed(); }
         root.drag-velocity = 0;
     }
 
-    // Spring the panel back after a cancelled drag; while the finger is down
-    // (or a back gesture is driving the offset) there is no easing lag.
+    // No easing lag while the finger (or back gesture) drives the offset.
     animate drag-offset {
         duration: root.dragging ? 0ms : 280ms;
         easing: M3Motion.emphasized;
@@ -121,9 +100,8 @@ export component M3Sheet inherits Rectangle {
             easing: root.open ? M3Motion.emphasized : M3Motion.standard-ease;
         }
 
-        // Focus trap: while the sheet is open this scope is enabled and
-        // the host disables the background, so Tab cannot leave the
-        // sheet. A closed sheet is out of the Tab order entirely.
+        // Focus trap: host disables the background while open, so Tab
+        // cannot leave; a closed sheet is out of the Tab order.
         sheet-focus := FocusScope {
             width: parent.width;
             height: parent.height;
@@ -145,14 +123,11 @@ export component M3Sheet inherits Rectangle {
             panel-scroll := M3ScrollView {
                 height: panel.height - root.insets.bottom;
                 content-height: panel-content.preferred-height;
-                // Body drag: excess pull past the content top moves
-                // the sheet; see the header comment for arbitration.
                 pull-down-enabled: root.open;
                 pull-down-moved(offset) => {
                     if (offset <= 0px) {
-                        // Back at the top: the sheet springs back and
-                        // the rest of the gesture scrolls the content.
-                        // Pulling down again re-engages below.
+                        // Back at the top: spring back; the rest of the
+                        // gesture scrolls content, re-pulling re-engages.
                         if (root.body-dragging) {
                             root.body-dragging = false;
                             root.dragging = false;
@@ -201,11 +176,9 @@ export component M3Sheet inherits Rectangle {
                 }
             }
 
-            // Drag strip over the handle and the title area. It sits above the
-            // scroll view but only covers the header, so grabbing the pill
-            // drags the sheet immediately even when the content is scrolled,
-            // while the body below goes through nested scrolling. Absolute
-            // coordinates are used because the panel moves with the finger.
+            // Header drag strip above the scroll view: grabs immediately
+            // even when content is scrolled. Absolute coordinates because
+            // the panel moves with the finger.
             drag-strip := TouchArea {
                 width: panel.width;
                 height: 72px;

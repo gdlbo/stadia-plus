@@ -1,6 +1,5 @@
 package dev.stadia.hidconfig.platform
 
-import android.util.Log
 import dev.stadia.hidconfig.appearance.SafeArea
 import dev.stadia.hidconfig.bluetooth.BluetoothStatus
 import dev.stadia.hidconfig.input.GamepadState
@@ -23,17 +22,10 @@ internal object NativeBridge {
     @Volatile
     private var predictiveBack = WeakReference<PredictiveBack>(null)
 
-    /** Last can-go-back value pushed from Rust; -1 = none yet. Log-only. */
-    @Volatile
-    private var backEnabledPushed = -1
-
     /**
-     * Language choice the native UI was last told about (startup push,
-     * in-app pick via [savePref], or [pushLanguageChoice]). Lets
-     * MainActivity tell an external per-app language change (system
-     * Settings picker, delivered as a configuration change now that
-     * locale is in configChanges) apart from the echo of our own
-     * LocaleManager write after an in-app pick.
+     * Language choice the native UI was last told about. Lets
+     * MainActivity tell an external change apart from the echo of
+     * our own LocaleManager write after an in-app pick.
      */
     @Volatile
     var languageChoice: Int = AppLanguage.AUTO
@@ -72,13 +64,6 @@ internal object NativeBridge {
     /** Called from Rust when Back gains/loses an in-app destination. */
     @JvmStatic
     fun setBackEnabled(enabled: Int) {
-        if (enabled != backEnabledPushed) {
-            backEnabledPushed = enabled
-            Log.i(
-                PredictiveBack.TAG,
-                "setBackEnabled($enabled), predictiveBack attached=${predictiveBack.get() != null}",
-            )
-        }
         predictiveBack.get()?.setEnabled(enabled != 0)
     }
 
@@ -87,28 +72,16 @@ internal object NativeBridge {
         setSavedPrefs(value.theme, value.accent, value.language)
     }
 
-    /** Pushes the device language (Auto resolution) and remembers it. */
     fun pushSystemLanguage(language: String) {
         systemLanguagePushed = language
         setSystemLanguage(language)
     }
 
-    /**
-     * Tells the running native UI to switch language live. Used when
-     * the choice changed outside the in-app picker (system Settings
-     * per-app language, or the device language under Auto): with
-     * locale in configChanges the activity is not recreated, so
-     * android_main does not re-read the startup statics.
-     */
+    // Live switch for external changes: locale is in configChanges,
+    // so android_main does not re-read the startup statics.
     fun pushLanguageChoice(choice: Int) {
         languageChoice = choice
-        try {
-            applyLanguageChoice(choice)
-        } catch (error: UnsatisfiedLinkError) {
-            // Native side without the live-switch entry point yet: the
-            // choice still applies on next cold start via preferences.
-            Log.w("StadiaLanguage", "applyLanguageChoice not in native library", error)
-        }
+        applyLanguageChoice(choice)
     }
 
     fun safeArea(value: SafeArea) = setSystemInsets(value.left, value.top, value.right, value.bottom)
@@ -139,9 +112,8 @@ internal object NativeBridge {
         key: String,
         value: Int,
     ) {
-        // The in-app picker already applied this choice in the native
-        // UI; remember it so the LocaleManager configuration change
-        // that follows is not mistaken for an external change.
+        // The picker already applied this in the UI; remember it so
+        // the LocaleManager echo is not read as an external change.
         if (key == "lang" && value in AppLanguage.AUTO..AppLanguage.CHINESE) {
             languageChoice = value
         }
@@ -179,11 +151,8 @@ internal object NativeBridge {
     @JvmStatic
     external fun backGesture(kind: Int, progress: Float, edge: Int)
 
-    /**
-     * App-shortcut destination: 0 = activity log, 1 = settings,
-     * 2 = test page. Rust queues it and applies it on the UI timer,
-     * so it works both before android_main starts and while running.
-     */
+    // Shortcut destination: 0 = log, 1 = settings, 2 = test. Rust
+    // queues it, so it works before android_main starts too.
     @JvmStatic
     external fun openDestination(destination: Int)
 
@@ -193,13 +162,8 @@ internal object NativeBridge {
     @JvmStatic
     external fun setSystemLanguage(language: String)
 
-    /**
-     * Live language switch for the running UI: choice encoding is
-     * AppLanguage (-1 Auto, 0 English, 1 Russian, 2 Chinese zh-CN).
-     * Rust must hop to the Slint event loop, re-select the bundled
-     * translation and update language-index; Auto resolves through
-     * the last [setSystemLanguage] value ("zh" means zh-CN).
-     */
+    // Live language switch (AppLanguage encoding); Auto resolves
+    // through the last [setSystemLanguage] value ("zh" = zh-CN).
     @JvmStatic
     external fun applyLanguageChoice(choice: Int)
 

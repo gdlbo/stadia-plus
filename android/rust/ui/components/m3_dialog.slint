@@ -3,14 +3,8 @@ import { M3Button, ButtonVariant } from "m3_button.slint";
 import { M3Sheet } from "m3_sheet.slint";
 import { Icon, M3Icon } from "../../../../shared/ui/m3_icon.slint";
 
-// Confirmation sheet: icon and headline, supporting text and two actions,
-// presented as a bottom sheet with the shared M3Sheet chrome (handle pill,
-// scrim, top rounding, drag down to dismiss, predictive-back preview and
-// slide-down exit) instead of a centred dialog. The name and API stay from
-// the old dialog component so call sites only gain `insets`.
-//
-// Dismissing the sheet without confirming — scrim tap, drag, Escape or
-// Back — reports `cancelled`, exactly like the old Cancel action.
+// Confirmation presented as a bottom sheet (M3Sheet chrome). Dismissing
+// without confirming (scrim, drag, Escape, Back) reports `cancelled`.
 export component M3Dialog inherits Rectangle {
     in property <bool> open;
     in property <Edges> insets;
@@ -27,9 +21,8 @@ export component M3Dialog inherits Rectangle {
     callback cancelled();
     callback confirmed();
 
-    // The sheet moves focus to its own scope when it opens; defer by a
-    // frame so Cancel — the safe action — ends up focused, as it was in
-    // the centred dialog.
+    // Defer a frame past the sheet's own focus grab so Cancel — the safe
+    // action — ends up focused.
     focus-cancel := Timer {
         interval: 1ms;
         running: false;
@@ -43,10 +36,8 @@ export component M3Dialog inherits Rectangle {
         if (root.open) { focus-cancel.running = true; }
     }
 
-    // Focus trap: Tab and Shift+Tab cycle between the two actions and
-    // never leave the confirmation. Escape is handled by the sheet
-    // itself, which reports it through `closed` below. A closed or
-    // leaving sheet is out of the Tab order entirely.
+    // Focus trap: Tab/Shift+Tab cycle between the two actions; Escape is
+    // handled by the sheet and reported through `closed`.
     FocusScope {
         width: parent.width;
         height: parent.height;

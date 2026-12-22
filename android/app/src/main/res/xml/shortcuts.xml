@@ -1,9 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Static launcher shortcuts (long-press the app icon). The
-     destination extra is read by MainActivity and forwarded to Rust:
-     log = activity log, settings = settings sheet, test = test page.
-     Icons reuse the launcher icon; swap in dedicated shortcut icons
-     here if they are ever drawn. -->
+<!-- Launcher shortcuts; the destination extra is read by
+     MainActivity and forwarded to Rust (log/settings/test). -->
 <shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
     <shortcut
         android:shortcutId="activity_log"
