@@ -306,7 +306,9 @@ static void usb_handle_setup(void) {
             } /* no IAD without audio */
             if (wired_xbox())
                 profile_put16(b + 10, STADIA_XUSB_PID);
-            profile_put16(b + 12, 0x316);
+            /* Switch profile reports the genuine Pro Controller bcdDevice:
+             * SDL folds it into the joystick GUID Steam Input keys on. */
+            profile_put16(b + 12, g_controller_profile == PROFILE_SWITCH ? 0x200 : 0x316);
             usb_ep0_tx(b, 18, wLen);
             return;
         }
@@ -339,9 +341,32 @@ static void usb_handle_setup(void) {
             usb_ep0_tx(b, n, wLen);
             return;
         }
+        /* Switch profile USB identity matches a genuine Pro Controller.
+         * SDL builds the joystick name from manufacturer + product
+         * ("Nintendo Co., Ltd." is shortened to "Nintendo"), CRCs it into
+         * the GUID, and Steam Input only forwards rumble to the known
+         * "Nintendo Switch Pro Controller" GUID (crc fb56). With the
+         * Stadia manufacturer string the GUID was an unknown generic
+         * controller (crc f1c9): input and HOME LED worked, Steam never
+         * sent rumble packets. */
+        if (dt == 3 && (wVal & 255) == 1 && g_controller_profile == PROFILE_SWITCH) {
+            const char *s = "Nintendo Co., Ltd.";
+            unsigned n = 2;
+            while (*s && n < 250) {
+                b[n++] = *s++;
+                b[n++] = 0;
+            }
+            b[0] = n;
+            b[1] = 3;
+            usb_ep0_tx(b, n, wLen);
+            return;
+        }
         if (dt == 3 && ((wVal & 255) == 2 || (wVal & 255) == 3)) {
             const char *s = (wVal & 255) == 2
-                                ? (wired_xbox() ? "Xbox 360 Controller" : controller_profile_name())
+                                ? (wired_xbox() ? "Xbox 360 Controller"
+                                   : g_controller_profile == PROFILE_SWITCH
+                                       ? "Switch Pro Controller"
+                                       : controller_profile_name())
                             : wired_xbox()                               ? "A16X"
                             : g_controller_profile == PROFILE_STADIA_BLE ? "A16B"
                             : g_controller_profile == PROFILE_STADIA     ? "A16C"
