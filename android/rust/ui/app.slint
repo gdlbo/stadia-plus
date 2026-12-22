@@ -282,7 +282,7 @@ export component AppWindow inherits LogHost {
     private property <length> inset-bottom: root.system-insets.bottom;
     private property <string> profile-name: root.current-profile >= 0 && root.current-profile < root.profiles.length ? root.profiles[root.current-profile] : "—";
     private property <string> link-name: !root.connected ? @tr("Not connected") : root.transport == "BLE" ? "BLE" : "USB";
-    private property <int> remap-count: root.current-profile == 2 || root.current-profile == 3 ? 17 : 16;
+    private property <int> remap-count: 16;
 
     // Short, user-facing result messages (the full text goes to the log).
     public function show-toast(text: string, is-error: bool) {
@@ -1012,12 +1012,11 @@ export component AppWindow inherits LogHost {
                         "Down",
                         "Left",
                         "Right",
-                        "Capture",
-                        "Assistant"
+                        "Capture"
                     ]: M3Control {
                         row: floor(i / 4);
                         col: mod(i, 4);
-                        colspan: i == 16 ? 2 : 1;
+                        colspan: 1;
                         height: 40px;
                         border-top-left-radius: root.remap-button == i ? 20px : M3Shape.radius-sm;
                         border-top-right-radius: root.remap-button == i ? 20px : M3Shape.radius-sm;
@@ -1143,7 +1142,6 @@ export component AppWindow inherits LogHost {
                                 press-left: root.pad-left;
                                 press-right: root.pad-right;
                                 press-capture: root.pad-capture;
-                                press-assistant: root.pad-assistant;
                                 label-ink: M3Theme.on-surface-variant;
                                 stick-travel: 8px;
                                 down-is-positive: true;

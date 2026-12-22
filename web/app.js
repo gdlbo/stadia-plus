@@ -165,7 +165,7 @@ const STRINGS = {
     diagUsbNote:'Battery, profile and firmware are available after connecting over USB',
     footerDisclaimer:'Open experimental project, not affiliated with Google, Nintendo, Microsoft or Sony',
     themeLight:'Light theme', themeDark:'Dark theme',
-    btnNames:['A','B','X','Y','LB','RB','LT','RT','Options','Menu','Assistant','Capture','L3','R3','D-Up','D-Down','D-Left'],
+    btnNames:['A','B','X','Y','LB','RB','L3','R3','Menu','Options','Stadia','D-Up','D-Down','D-Left','D-Right','Capture'],
   },
   ru: {
     tabOverview:'Обзор', tabFlash:'Прошивка', tabTuning:'Тюнинг', tabProfiles:'Профили', tabTest:'Тест',
@@ -287,7 +287,7 @@ const STRINGS = {
     diagUsbNote:'Батарея, профиль и прошивка доступны после подключения по USB',
     footerDisclaimer:'Открытый экспериментальный проект, не аффилирован с Google, Nintendo, Microsoft и Sony',
     themeLight:'Светлая тема', themeDark:'Тёмная тема',
-    btnNames:['A','B','X','Y','LB','RB','LT','RT','Options','Menu','Assistant','Capture','L3','R3','Вверх','Вниз','Влево'],
+    btnNames:['A','B','X','Y','LB','RB','L3','R3','Menu','Options','Stadia','Вверх','Вниз','Влево','Вправо','Capture'],
   },
 };
 
@@ -835,7 +835,9 @@ const profileDropdown = createDropdown($('tuning-profile-dd'), PROFILES, state.t
 });
 
 // ------------------------------------------------------------------ tuning
-const BUTTON_COUNT = 17;
+// Firmware remap order without Assistant (index 16): it is reserved for
+// controller gestures, so it is neither remappable nor an output target.
+const BUTTON_COUNT = 16;
 const SLIDER_DEFS = {
   led:     { key: KEY.LED, label: 'led', max: 4, unit: '' },
   dzL:     { key: KEY.DEADZONE, label: 'dzLeft', max: 40, unit: '%' },
@@ -1151,12 +1153,12 @@ for (const [id, bit] of [['opt-battery', 1], ['opt-debug', 2]]) {
 const GRID_BUTTONS = [
   ['A',0],['B',1],['X',2],['Y',3],['LB',4],['RB',5],
   ['L3',10],['R3',11],['Start',9],['Back',8],['Guide',16],['Capture',17],
-  ['up',12],['down',13],['left',14],['right',15],['Assistant',18],null,
+  ['up',12],['down',13],['left',14],['right',15],null,null,
 ];
 const SVG_BUTTONS = {
   0:'btn-a',1:'btn-b',2:'btn-x',3:'btn-y',4:'btn-lb',5:'btn-rb',
   8:'btn-back',9:'btn-start',12:'btn-up',13:'btn-down',14:'btn-left',15:'btn-right',
-  16:'btn-guide',17:'btn-capture',18:'btn-assistant',
+  16:'btn-guide',17:'btn-capture',
 };
 function renderButtonsGrid() {
   const grid = $('buttons-grid');
@@ -1178,17 +1180,16 @@ let gamepadRaf = null;
 const DIAG_BUTTONS = [
   ['A',0],['B',1],['X',2],['Y',3],['LB',4],['RB',5],['LT',6],['RT',7],
   ['Back',8],['Start',9],['L3',10],['R3',11],['↑',12],['↓',13],['←',14],['→',15],
-  ['Guide',16],['Capture',17],['Assistant',18],
+  ['Guide',16],['Capture',17],
 ];
 const diag = {
   pad: null, seen: new Set(), drift: null, driftSamples: null,
   maxTravel: { lt: 0, rt: 0, l: 0, r: 0 }, stamps: [], lastStamp: null, rate: 0,
 };
 function diagExpected() {
-  // Not every profile exposes every button: Switch Pro report 0x30 has no
-  // Assistant bit (firmware clears the reserved bit), Xbox/DualSense have
-  // no Assistant/Capture either. Count only what the pad actually reports,
-  // otherwise the checklist can never reach full.
+  // Assistant is not part of the test: it is reserved for gestures and
+  // most profiles do not report it at all. Count only what the pad
+  // actually reports, otherwise the checklist can never reach full.
   const n = diag.pad?.buttons?.length;
   return DIAG_BUTTONS.filter(([, i]) => !n || i < n);
 }

@@ -1,7 +1,9 @@
 // Names and gestures both apps show, from one place so they cannot drift.
 // Order of button lists = firmware remap order (a20_tuning.h): A B X Y,
-// L1 R1, L3 R3, Menu Options, Stadia, D-pad up down left right, Capture,
-// Assistant. Profile indices are the apps' UI order:
+// L1 R1, L3 R3, Menu Options, Stadia, D-pad up down left right, Capture.
+// Assistant (index 16) is reserved for controller gestures: it is not
+// remappable and not an output target, so it is not listed here.
+// Profile indices are the apps' UI order:
 // 0 Switch Pro, 1 Xbox, 2 Stadia Classic, 3 Stadia BLE, 4 DualSense.
 
 export struct Hotkey {
@@ -33,7 +35,6 @@ export global PadGuide {
         @tr("D-pad left"),
         @tr("D-pad right"),
         @tr("Capture"),
-        "Assistant",
     ];
 
     // Output buttons in the host's own terms. Switch faces follow position:
@@ -102,9 +103,9 @@ export global PadGuide {
         return root.physical-names;
     }
 
-    // Outputs the profile can send: only Stadia modes have an Assistant button.
+    // Outputs the profile can send. Assistant is never one of them.
     pure public function output-count(profile: int) -> int {
-        return profile == 2 || profile == 3 ? 17 : 16;
+        return 16;
     }
 
     out property <[Hotkey]> hotkeys: [
@@ -132,7 +133,7 @@ export global PadGuide {
         { chord: @tr("Assistant + Options + Menu 5 s"), action: @tr("Power off") },
         {
             chord: @tr("Assistant alone"),
-            action: @tr("Sends Assistant in Stadia modes; in other modes remap it to any button in the app")
+            action: @tr("Sends Assistant in Stadia modes; reserved for gestures in other modes")
         },
     ];
 

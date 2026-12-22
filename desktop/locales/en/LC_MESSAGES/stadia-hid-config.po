@@ -1472,8 +1472,8 @@ msgstr "Power off"
 msgid "Assistant alone"
 msgstr "Assistant alone"
 
-msgid "Sends Assistant in Stadia modes; in other modes remap it to any button in the app"
-msgstr "Sends Assistant in Stadia modes; in other modes remap it to any button in the app"
+msgid "Sends Assistant in Stadia modes; reserved for gestures in other modes"
+msgstr "Sends Assistant in Stadia modes; reserved for gestures in other modes"
 
 msgid "D-pad right + B"
 msgstr "D-pad right + B"
