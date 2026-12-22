@@ -385,14 +385,22 @@ static uint16_t sdp_build_hid_record(uint8_t *dst) {
         dst[p++] = (uint8_t)sname[i];
     }
 
-    /* 0x0200: HIDDeviceReleaseNumber = BCD 99.99 (see
-     * PROFILE_REPORTED_FW_BCD: never read as outdated firmware). */
-    dst[p++] = 0x09u;
-    dst[p++] = 0x02u;
-    dst[p++] = 0x00u;
-    dst[p++] = 0x09u;
-    dst[p++] = 0x99u;
-    dst[p++] = 0x99u;
+    /* 0x0200: HIDDeviceReleaseNumber. Emulated profiles report BCD 99.99
+     * (PROFILE_REPORTED_FW_BCD: never read as outdated firmware); the
+     * native Stadia profile reports the stock 1.00
+     * (STADIA_REPORTED_FW_BCD). */
+    {
+        uint16_t rel = (g_controller_profile == PROFILE_STADIA ||
+                        g_controller_profile == PROFILE_STADIA_BLE)
+                           ? STADIA_REPORTED_FW_BCD
+                           : PROFILE_REPORTED_FW_BCD;
+        dst[p++] = 0x09u;
+        dst[p++] = 0x02u;
+        dst[p++] = 0x00u;
+        dst[p++] = 0x09u;
+        dst[p++] = (uint8_t)(rel >> 8);
+        dst[p++] = (uint8_t)rel;
+    }
 
     /* 0x0201: HIDParserVersion = 0x0111 */
     dst[p++] = 0x09u;
@@ -617,13 +625,19 @@ static uint16_t sdp_build_pnp_record(uint8_t *dst) {
     dst[p++] = (uint8_t)(product >> 8);
     dst[p++] = (uint8_t)product;
 
-    /* 0x0203: Version = BCD 99.99 (PROFILE_REPORTED_FW_BCD). */
-    dst[p++] = 0x09u;
-    dst[p++] = 0x02u;
-    dst[p++] = 0x03u;
-    dst[p++] = 0x09u;
-    dst[p++] = 0x99u;
-    dst[p++] = 0x99u;
+    /* 0x0203: Version, same split as HIDDeviceReleaseNumber above. */
+    {
+        uint16_t rel = (g_controller_profile == PROFILE_STADIA ||
+                        g_controller_profile == PROFILE_STADIA_BLE)
+                           ? STADIA_REPORTED_FW_BCD
+                           : PROFILE_REPORTED_FW_BCD;
+        dst[p++] = 0x09u;
+        dst[p++] = 0x02u;
+        dst[p++] = 0x03u;
+        dst[p++] = 0x09u;
+        dst[p++] = (uint8_t)(rel >> 8);
+        dst[p++] = (uint8_t)rel;
+    }
 
     /* 0x0204: PrimaryRecord = true */
     dst[p++] = 0x09u;
