@@ -519,3 +519,18 @@ input[type="range"]::-moz-range-thumb { width:4px; height:24px; border-radius:2p
   .overview-actions { flex-direction:column; align-items:stretch; }
   .overview-actions .btn { width:100%; flex:none; }
 }
+
+/* test diagnostics */
+.diag-grid { display:grid; grid-template-columns:1fr 1fr; gap:16px; align-items:stretch; }
+.diag-card { display:flex; flex-direction:column; }
+.diag-card h2 { margin-bottom:8px; }
+.diag-card .row.wrap { margin-top:auto; padding-top:12px; }
+.diag-result { margin:12px 0 0; font-size:13px; color:var(--on-surface-variant); min-height:20px; font-variant-numeric:tabular-nums; }
+.checklist { display:flex; flex-wrap:wrap; gap:8px; margin-top:12px; }
+.check-chip { display:inline-flex; align-items:center; height:30px; padding:0 12px; border-radius:999px; background:var(--surface-container); color:var(--on-surface-variant); font-size:13px; font-weight:600; }
+.check-chip.done { background:var(--success-container); color:var(--on-success-container); }
+.diag-info { display:grid; gap:8px; margin:12px 0 0; font-size:13px; }
+.diag-info > div { display:flex; justify-content:space-between; gap:16px; }
+.diag-info dt { color:var(--on-surface-variant); font-family:inherit; }
+.diag-info dd { margin:0; text-align:right; font-variant-numeric:tabular-nums; }
+@media (max-width:860px) { .diag-grid { grid-template-columns:1fr; } }
