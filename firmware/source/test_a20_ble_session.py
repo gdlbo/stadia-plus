@@ -43,6 +43,7 @@ static int ble_equal(const uint8_t *a,const uint8_t *b,unsigned n){return !memcm
 static void ble_put16(uint8_t *p,uint16_t n){p[0]=(uint8_t)n;p[1]=(uint8_t)(n>>8);}
 static uint16_t ble_u16(const uint8_t *p){return (uint16_t)(p[0]|((uint16_t)p[1]<<8));}
 static void ble_sc_abort(void){}
+static void profile_bt_rumble_reset(void){}
 static void ble_sc_bond(void){}
 static void sc_wipe(void *p,unsigned n){memset(p,0,n);}
 static void ble_command(uint16_t op,const uint8_t *p,unsigned n){(void)op;(void)p;(void)n;}

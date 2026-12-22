@@ -995,8 +995,12 @@ void bt_set_rumble(uint8_t left_pct, uint8_t right_pct) {
     g_rumble_r = right_pct;
     haptics_set_motor(0, left_pct);
     haptics_set_motor(1, right_pct);
-    g_rumble_wdog =
-        (left_pct || right_pct) ? 18000u : 0u; /* ~1.5 s safety watchdog @ ~12k ticks/s */
+    /* ~10 s safety watchdog @ ~12k ticks/s. SDL and games commonly set a
+     * rumble effect once and refresh it seconds later (or rely on the
+     * effect duration), so the old ~1.5 s cut long effects short; 10 s
+     * still bounds a host that dies mid-effect. The config-app motor test
+     * keeps its own short override below. */
+    g_rumble_wdog = (left_pct || right_pct) ? 120000u : 0u;
     if (changed && g_usb_cfg && g_usb_dtr) {
         uint16_t fsts = REG16(PWM4_BASE + 0x18Eu);
         uint16_t mctrl = REG16(PWM4_BASE + 0x188u);
@@ -4569,7 +4573,10 @@ uint32_t ble_clock(void) {
     return ux_now_us();
 }
 uint8_t ble_battery(void) {
-    return g_bat_soc <= 100u ? (uint8_t)g_bat_soc : 0u;
+    /* Unknown SOC (gauge not answered yet) reports full, not 0%: see
+     * profile_battery_percent(). g_bat_soc keeps the last valid reading,
+     * so this only covers boot before the first successful poll. */
+    return profile_battery_percent(g_bat_soc);
 }
 #endif
 
@@ -5985,7 +5992,7 @@ static void __attribute__((used, noinline)) app_entry(void) {
         }
         DIAG_STATUS->ticks += 1u;
 
-        /* Haptics safety watchdog: auto-stop motors if host stops updating (~1.5 s) */
+        /* Haptics safety watchdog: auto-stop motors if host stops updating (~10 s) */
         if (g_rumble_wdog > 0u) {
             g_rumble_wdog--;
             if (g_rumble_wdog == 0u) {
@@ -6640,11 +6647,10 @@ static void __attribute__((used, noinline)) app_entry(void) {
 
         uint32_t btn_packed =
             (uint32_t)in.btn_right | ((uint32_t)in.btn_shared << 8) | ((uint32_t)in.btn_left << 16);
-        /* Input fingerprint for change detection: buttons plus the axes and
-         * triggers at 8-bit precision, so ADC noise does not count as input. */
-        uint8_t in_sig[9] = {in.btn_right,          in.btn_shared,         in.btn_left,
-                             (uint8_t)(in.lx >> 4), (uint8_t)(in.ly >> 4), (uint8_t)(in.rx >> 4),
-                             (uint8_t)(in.ry >> 4), (uint8_t)(in.lt >> 2), (uint8_t)(in.rt >> 2)};
+        /* Input fingerprint for change detection (axes at >>2, see
+         * wireless_input_signature in report_pacer.h). */
+        uint8_t in_sig[WIRELESS_SIGNATURE_SIZE];
+        wireless_input_signature(&in, in_sig);
         uint32_t report_now = g_ux_timer_ready ? ux_now_us() : DIAG_STATUS->ticks * 83u;
 #if STADIA_BLE_PROFILE
         if (has_bt && g_controller_profile == PROFILE_STADIA_BLE) {

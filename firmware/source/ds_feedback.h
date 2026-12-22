@@ -20,9 +20,23 @@ static void ds_sign(uint8_t seed, uint8_t *p, unsigned n) {
     for (unsigned i = 0; i < 4; i++)
         p[n - 4 + i] = (uint8_t)(c >> (8 * i));
 }
+/* Battery status byte (common report offset 52): low nibble level 0..10,
+ * high nibble power state (0 discharging, 1 charging, 2 complete). */
+static uint8_t ds_battery_status(uint8_t percent, int charging) {
+    unsigned level = ((unsigned)percent + 5u) / 10u;
+    if (level > 10u)
+        level = 10u;
+    unsigned state = !charging ? 0u : percent >= 100u ? 2u : 1u;
+    return (uint8_t)((state << 4) | level);
+}
 /* Returns a HOST_LOG_* result. */
 static int ds_output(const uint8_t *r, unsigned n) {
-    if (n != 78 || r[0] != 0x31 || r[2] != 0x10) {
+    /* Two BT framings carry the same 47-byte common block: SDL sends
+     * [0x31][seq<<4|0x02][common], Linux hid-playstation sends
+     * [0x31][seq<<4][0x10][common]. The low nibble of byte 1 tells them
+     * apart (2 vs 0); accepting only the Linux form silently dropped
+     * every SDL rumble/LED packet over Bluetooth. */
+    if (n != 78 || r[0] != 0x31 || ((r[1] & 0x0f) != 2 && ((r[1] & 0x0f) != 0 || r[2] != 0x10))) {
         ds_fb.bad++;
         return HOST_LOG_REJECTED;
     }
@@ -32,7 +46,7 @@ static int ds_output(const uint8_t *r, unsigned n) {
             ds_fb.bad++;
             return HOST_LOG_REJECTED;
         }
-    const uint8_t *c = r + 3;
+    const uint8_t *c = r + ((r[1] & 0x0f) == 2 ? 2 : 3);
     ds_fb.ok++;
     ds_fb.extended = 1;
     int motor_applied = 0;
@@ -56,7 +70,10 @@ static int ds_output(const uint8_t *r, unsigned n) {
     }
     return motor_applied ? host_log_result_motor() : HOST_LOG_ACCEPTED;
 }
-static void ds_input_full(const pro_input_t *in, uint8_t r[78], uint8_t battery, uint32_t time_us) {
+/* battery is a ds_battery_status() byte; connect is the connect-state byte
+ * (0x08 = USB attached, 0x01 = headphone) SDL reads at common offset 53. */
+static void ds_input_full(const pro_input_t *in, uint8_t r[78], uint8_t battery, uint8_t connect,
+                          uint32_t time_us) {
     uint8_t s[18];
     profile_bt_input_frame(in, s);
     for (unsigned i = 0; i < 78; i++)
@@ -74,6 +91,7 @@ static void ds_input_full(const pro_input_t *in, uint8_t r[78], uint8_t battery,
     c[9] = s[8];
     c[32] = c[36] = 0x80;
     c[52] = battery;
+    c[53] = connect;
     uint32_t t = time_us * 3u;
     for (unsigned i = 0; i < 4; i++)
         c[27 + i] = (uint8_t)(t >> (8 * i));
@@ -87,9 +105,21 @@ static unsigned ds_feature(uint8_t id, const uint8_t addr[6], uint8_t r[64]) {
     for (unsigned i = 0; i < n; i++)
         r[i] = 0;
     r[0] = id;
+    /* Reading any of these over Bluetooth switches a real DualSense to
+     * enhanced (0x31) reports; SDL reads 0x09 (serial) and 0x20 (firmware)
+     * during init and may never read 0x05, so all three must enable it.
+     * The USB feature path saves/restores ds_fb.extended around this call,
+     * so a wired read does not flip the Bluetooth mode. */
+    ds_fb.extended = 1;
     if (id == 9) {
         for (unsigned i = 0; i < 6; i++)
             r[i + 1] = addr[i];
+    }
+    if (id == 0x20) {
+        /* Firmware version, LE at offset 44. SDL enables enhanced rumble
+         * (valid_flag2 bit2) only for >= 0x0224, and a zero version over
+         * USB reads as ancient firmware, so report exactly that floor. */
+        profile_put16(r + 44, 0x0224);
     }
     if (id == 5) {
         for (unsigned i = 7; i < 19; i += 4) {
@@ -102,7 +132,6 @@ static unsigned ds_feature(uint8_t id, const uint8_t addr[6], uint8_t r[64]) {
             profile_put16(r + i, 8192);
             profile_put16(r + i + 2, (uint16_t)-8192);
         }
-        ds_fb.extended = 1;
     }
     ds_sign(0xa3, r, n);
     return n;

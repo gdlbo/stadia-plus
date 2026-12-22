@@ -1,5 +1,6 @@
 #pragma once
 #include <stdint.h>
+#include "controller_profile.h"
 
 /* Wireless input-report pacing on the microsecond GPT clock.
  *
@@ -38,4 +39,25 @@ static void report_pacer_sent(report_pacer_t *p, uint32_t now, const uint8_t *st
 
 static void report_pacer_reset(report_pacer_t *p) {
     p->primed = 0u;
+}
+
+/* Input fingerprint for wireless change detection: buttons plus axes and
+ * triggers. Axes are 12-bit and enter at >>2 (10 bits, two bytes each):
+ * the old >>4 (8-bit) signature swallowed up to 15 counts of stick travel,
+ * so slow precise movement produced no report until it crossed a 16-count
+ * boundary and then jumped. 4-count steps stay above ADC noise while the
+ * pacer's min interval still caps the report rate. Triggers are 0..1023,
+ * so >>2 fits one byte. 13 bytes total, within report_pacer_t.last[16]. */
+#define WIRELESS_SIGNATURE_SIZE 13u
+static void wireless_input_signature(const pro_input_t *in, uint8_t out[WIRELESS_SIGNATURE_SIZE]) {
+    const uint16_t axes[4] = {in->lx, in->ly, in->rx, in->ry};
+    out[0] = in->btn_right;
+    out[1] = in->btn_shared;
+    out[2] = in->btn_left;
+    for (unsigned i = 0; i < 4; ++i) {
+        out[3 + 2 * i] = (uint8_t)(axes[i] >> 2);
+        out[4 + 2 * i] = (uint8_t)(axes[i] >> 10);
+    }
+    out[11] = (uint8_t)(in->lt >> 2);
+    out[12] = (uint8_t)(in->rt >> 2);
 }
