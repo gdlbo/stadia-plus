@@ -6458,10 +6458,18 @@ static void __attribute__((used, noinline)) app_entry(void) {
             calibration_count[ch_idx]++;
             if (calibration_count[0] == 64u && calibration_count[1] == 64u &&
                 calibration_count[2] == 64u && calibration_count[3] == 64u) {
-                /* Keep the learned center across profile changes and STOP wake. */
-                for (unsigned axis = 0; axis < 4; axis++) {
-                    idle_sticks[axis] = g_stick_center_cal[axis] =
-                        (uint16_t)((calibration_sum[axis] + 32u) / 64u);
+                /* Keep the learned center across profile changes and STOP wake.
+                 * Range extents were measured from the old centre, so shift
+                 * them by the same delta instead of leaving them stale. */
+                {
+                    uint16_t old_centers[4], new_centers[4];
+                    for (unsigned axis = 0; axis < 4; axis++) {
+                        old_centers[axis] = idle_sticks[axis];
+                        new_centers[axis] = (uint16_t)((calibration_sum[axis] + 32u) / 64u);
+                    }
+                    a20_range_recenter(&g_stick_range, old_centers, new_centers);
+                    for (unsigned axis = 0; axis < 4; axis++)
+                        idle_sticks[axis] = g_stick_center_cal[axis] = new_centers[axis];
                 }
                 g_stick_center_calibrated = 1u;
                 g_stick_calibrating = 0u;
