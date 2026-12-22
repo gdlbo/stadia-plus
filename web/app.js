@@ -6,8 +6,8 @@ import {
   exportRecord, importRecord, parseOptions, statusName, validateImage,
   HOST_LOG_CLEAR, HOST_LOG_TRANSPORTS, HOST_LOG_PROFILES, HOST_LOG_RESULTS,
   parseHostLogPage, formatHostLog, formatHostLogBytes,
-} from './protocol.js?v=20261222h';
-import { WebHidTransport, loadFlashloader, Flashloader, sdpUnlockState, pickHidDevice, outputReportSizes } from './flasher.js?v=20261222h';
+} from './protocol.js?v=20261222g';
+import { WebHidTransport, loadFlashloader, Flashloader, sdpUnlockState, pickHidDevice, outputReportSizes } from './flasher.js?v=20261222g';
 
 const $ = id => document.getElementById(id);
 const sleep = ms => new Promise(r => setTimeout(r, ms));
