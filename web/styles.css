@@ -70,8 +70,8 @@ button { font:inherit; color:inherit; background:none; border:0; cursor:pointer;
 .tabs button:hover { color:var(--on-surface); }
 .tabs button[aria-selected="true"] { color:var(--on-surface); }
 .tabs button[aria-selected="true"]::after { content:""; position:absolute; left:0; right:0; bottom:0; height:3px; border-radius:3px 3px 0 0; background:var(--primary); }
-.topbar-actions { display:flex; align-items:center; gap:8px; margin-left:auto; }
-.tabs:not([hidden]) + .topbar-actions { margin-left:0; }
+.topbar-actions { display:flex; align-items:center; gap:4px; margin-left:auto; flex:none; }
+.topbar-actions .icon-btn, .topbar-actions .lang-toggle { align-self:center; }
 .log-badge { position:absolute; top:2px; right:2px; min-width:16px; height:16px; padding:0 3px; border:2px solid var(--surface); border-radius:999px; background:var(--primary); color:var(--on-primary); font-size:10px; font-weight:700; line-height:12px; text-align:center; font-variant-numeric:tabular-nums; }
 .log-badge.has-error { background:var(--error-container); color:var(--on-error-container); }
 .icon-btn { width:36px; height:36px; border-radius:50%; display:grid; place-items:center; color:var(--on-surface-variant); flex:none; }
@@ -459,7 +459,7 @@ input[type="range"]::-moz-range-thumb { width:4px; height:24px; border-radius:2p
   /* landing top bar: brand left, compact Test + utilities right, one row */
   .landing-nav { position:static; transform:none; margin-left:auto; }
   .landing-nav button[data-scroll] { display:none; }
-  .landing-nav + .topbar-actions, .topbar-actions { margin-left:0; }
+  .landing-nav:not([hidden]) ~ .topbar-actions { margin-left:0; }
 }
 @media (max-width:700px) {
   .card { padding:20px; }
@@ -499,3 +499,23 @@ input[type="range"]::-moz-range-thumb { width:4px; height:24px; border-radius:2p
   .platform-badges { justify-content:center; }
 }
 .preview-sticks, #preview-curve { max-width:360px; margin-left:auto; margin-right:auto; }
+
+/* Alignment polish: one axis for topbar utilities, stretch/center where narrow
+   layouts left orphan buttons or empty right halves. */
+.file-checklist .fname { flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; word-break:normal; }
+.preview-legend { justify-content:center; }
+.remap-grid { grid-template-columns:repeat(auto-fit,minmax(150px,1fr)); }
+@media (max-width:900px) {
+  .overview-actions .btn, .fuse-actions .btn { flex:1 1 0; }
+  .tuning-toolbar > * { flex:1 1 auto; }
+  .tuning-toolbar .row { flex:1 1 100%; }
+  .tuning-toolbar .row .btn { flex:1 1 0; }
+}
+@media (max-width:700px) {
+  .stage-list .btn { flex:1 1 calc(100% - 48px); margin-left:48px; }
+  .profile-pick, .profile-status { margin-left:auto; }
+}
+@media (max-width:560px) {
+  .overview-actions { flex-direction:column; align-items:stretch; }
+  .overview-actions .btn { width:100%; flex:none; }
+}
