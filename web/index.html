@@ -5,7 +5,20 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="color-scheme" content="light dark">
 <title>Stadia+ Web</title>
-<meta name="description" content="Flash firmware and tune your Stadia controller from the browser over WebHID.">
+<meta name="description" content="Switch emulation modes, tune sticks and triggers, and update Stadia+ firmware in the browser over USB">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Stadia+ Web">
+<meta property="og:title" content="Stadia+ for Google Stadia Controller">
+<meta property="og:description" content="Switch emulation modes, tune sticks and triggers, and update Stadia+ firmware in the browser over USB">
+<meta property="og:url" content="https://gdlbo.github.io/stadia-plus/">
+<meta property="og:image" content="https://gdlbo.github.io/stadia-plus/assets/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Stadia+ Web — Google Stadia Controller">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Stadia+ for Google Stadia Controller">
+<meta name="twitter:description" content="Switch emulation modes, tune sticks and triggers, and update Stadia+ firmware in the browser over USB">
+<meta name="twitter:image" content="https://gdlbo.github.io/stadia-plus/assets/og.png">
 <link rel="icon" href="assets/logo.svg" type="image/svg+xml">
 <link rel="stylesheet" href="styles.css">
 <script>
@@ -549,6 +562,42 @@
             <h3 data-i18n="testStateTitle"></h3>
             <div class="active-presses" id="active-presses"></div>
             <p class="mono test-summary" id="test-summary"></p>
+          </div>
+        </div>
+      </div>
+      <div class="diag-grid">
+        <div class="card diag-card">
+          <h2 data-i18n="diagRumbleTitle"></h2>
+          <p class="muted small" data-i18n="diagRumbleHint"></p>
+          <div class="row wrap">
+            <button class="btn tonal" type="button" id="diag-rumble-weak" data-i18n="diagWeak"></button>
+            <button class="btn filled" type="button" id="diag-rumble-strong" data-i18n="diagStrong"></button>
+            <button class="btn outlined" type="button" id="diag-rumble-stop" data-i18n="diagStop"></button>
+          </div>
+          <p class="mono diag-result" id="diag-rumble-status"></p>
+        </div>
+        <div class="card diag-card">
+          <h2 data-i18n="diagDriftTitle"></h2>
+          <p class="muted small" data-i18n="diagDriftHint"></p>
+          <div class="row wrap">
+            <button class="btn tonal" type="button" id="diag-drift-start" data-i18n="diagDriftStart"></button>
+          </div>
+          <p class="mono diag-result" id="diag-drift-result"></p>
+        </div>
+        <div class="card diag-card">
+          <h2 data-i18n="diagChecklistTitle"></h2>
+          <p class="muted small"><span id="diag-checklist-count"></span> · <span data-i18n="diagChecklistHint"></span></p>
+          <div class="checklist" id="diag-checklist"></div>
+          <div class="row wrap">
+            <button class="btn text" type="button" id="diag-reset" data-i18n="diagReset"></button>
+          </div>
+        </div>
+        <div class="card diag-card">
+          <h2 data-i18n="diagInfoTitle"></h2>
+          <dl class="diag-info mono" id="diag-info"></dl>
+          <div class="row wrap">
+            <button class="btn tonal" type="button" id="diag-copy" data-i18n="diagCopy"></button>
+            <button class="btn outlined" type="button" id="diag-download" data-i18n="diagDownload"></button>
           </div>
         </div>
       </div>
