@@ -1,7 +1,6 @@
 // Vertical scroll view with Android/Compose motion instead of Flickable:
 //  - content follows the finger 1:1 after the 8px touch slop;
-//  - at an edge the content simply stops: no overscroll stretch, no
-//    scale, no gap (the jelly effect was removed on user feedback);
+//  - at an edge the content simply stops, with no overscroll effect;
 //  - release flings along the Android OverScroller spline: distance and
 //    duration from its logarithmic deceleration law, position along the
 //    spline, which is exactly cubic-bezier(0.175, 0.5, 0.35, 1);
@@ -17,9 +16,9 @@
 // handoff is seamless in one gesture: content scrolled away from the
 // top scrolls back first, only the excess beyond the top moves the
 // sheet, and reversing back past the top scrolls the content again.
-// When the content fits the viewport the handler stays disabled, so
-// taps on controls in a short sheet are instant; such sheets drag by
-// their header strip instead of the body.
+// The handler also stays enabled when the content fits the viewport,
+// so a short sheet drags by its whole body; only swipe-down is
+// handled then, leaving taps and horizontal controls alone.
 //
 // Arbitration with children goes through SwipeGestureHandler, the only
 // .slint-level intercept: presses are forwarded to children (with the
@@ -270,9 +269,11 @@ export component M3ScrollView inherits Rectangle {
         }
 
         gesture := SwipeGestureHandler {
-            handle-swipe-up: true;
-            handle-swipe-down: true;
-            enabled: root.interactive && root.scrollable;
+            // Swipe-up only scrolls; swipe-down also pulls the sheet.
+            handle-swipe-up: root.scrollable;
+            handle-swipe-down: root.scrollable || root.pull-down-enabled;
+            enabled: root.interactive
+                && (root.scrollable || root.pull-down-enabled);
 
             // A new press grabs the content wherever it currently is:
             // stop fling/wheel motion at the displayed value.
