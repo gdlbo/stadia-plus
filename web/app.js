@@ -1692,6 +1692,8 @@ function startGamepadLoop() {
   stopGamepadLoop();
   const fmt = v => `${v >= 0 ? '+' : '−'}${Math.abs(v).toFixed(2)}`;
   const tick = () => {
+    // Schedule first: one bad frame must not kill the tester loop for good.
+    gamepadRaf = requestAnimationFrame(tick);
     // A fresh WebHID report wins over the Gamepad API entry: Chrome may list
     // the Switch Pro (so it looks connected/selectable) while delivering
     // frozen zero axes/buttons because Nintendo init never completed.
@@ -1705,7 +1707,17 @@ function startGamepadLoop() {
     if (pad && pad.buttons.length > 18 && /18d1/i.test(pad.id) && /9400/.test(pad.id)) {
       const buttons = [...pad.buttons];
       [buttons[17], buttons[18]] = [buttons[18], buttons[17]];
-      pad = { ...pad, buttons };
+      // Gamepad attributes are WebIDL getters on the prototype, not own
+      // properties: { ...pad } copies none of them, leaving id/axes/
+      // timestamp undefined and killing the loop on pad.axes[0]. Copy the
+      // fields the tester and diagnostics use explicitly.
+      pad = {
+        id: pad.id, index: pad.index, connected: pad.connected,
+        timestamp: pad.timestamp, mapping: pad.mapping,
+        axes: pad.axes, buttons,
+        vibrationActuator: pad.vibrationActuator,
+        hapticActuators: pad.hapticActuators,
+      };
     }
     diag.pad = pad || null;
     if (!!pad !== !!window.__padVisible) { window.__padVisible = !!pad; renderStatus(); }
@@ -1789,7 +1801,6 @@ function startGamepadLoop() {
     const rtFill = document.getElementById('rt-fill');
     if (ltFill) ltFill.setAttribute('width', String(lt * 52));
     if (rtFill) rtFill.setAttribute('width', String(rt * 52));
-    gamepadRaf = requestAnimationFrame(tick);
   };
   tick();
 }
