@@ -6,9 +6,20 @@ import {
   parseRecord, recordWrite, exportRecord, importRecord, DEFAULT_RECORD,
   validateImage, IMAGE_SIZE,
   HOST_LOG_CLEAR, parseHostLogPage, formatHostLog, formatHostLogEntry,
+  MIN_FLASH_BATTERY_PERCENT, flashBatteryCheck,
 } from '../protocol.js';
 import { Flashloader, loadFlashloader, sdpUnlocked, sdpUnlockState, WebHidTransport, outputReportSizes, pickHidDevice } from '../flasher.js';
 
+// flash battery gate: known-low blocks, unknown (SDP/stock) only warns
+{
+  assert.equal(MIN_FLASH_BATTERY_PERCENT, 10);
+  assert.equal(flashBatteryCheck(100), 'ok');
+  assert.equal(flashBatteryCheck(10), 'ok');
+  assert.equal(flashBatteryCheck(9), 'low');
+  assert.equal(flashBatteryCheck(0), 'low');
+  assert.equal(flashBatteryCheck(null), 'unknown');
+  assert.equal(flashBatteryCheck(undefined), 'unknown');
+}
 // frame/parse round-trip + checksum
 {
   const f = frame(OP.INFO);

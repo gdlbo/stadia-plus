@@ -719,3 +719,9 @@ msgstr ""
 msgid "Latency estimate: measuring… move a stick"
 msgstr ""
 
+
+msgid "Battery {}% is below {}%: charge the controller before flashing"
+msgstr "Battery {}% is below {}%: charge the controller before flashing"
+
+msgid "Battery is below 10%: charge the controller before flashing"
+msgstr "Battery is below 10%: charge the controller before flashing"

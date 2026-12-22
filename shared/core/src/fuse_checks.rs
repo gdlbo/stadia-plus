@@ -36,6 +36,35 @@ pub const FORBIDDEN_SERIAL_PREFIXES: [&str; 4] = ["91", "92", "93", "94"];
 /// while an unknown reading (SDP exposes no telemetry) only warns.
 pub const MIN_BATTERY_PERCENT: u8 = 30;
 
+/// Minimum known battery level to start flashing firmware. Flashing runs
+/// over USB, so the cable supplies power, but a nearly empty battery can
+/// still brown out if the cable is disturbed mid-write; charge past this
+/// first. Lower than the unlock threshold: a failed flash is recoverable
+/// through SDP, a failed fuse burn is not.
+pub const MIN_FLASH_BATTERY_PERCENT: u8 = 10;
+
+/// Battery verdict for starting a firmware flash.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum FlashBatteryVerdict {
+    /// Known level at or above [`MIN_FLASH_BATTERY_PERCENT`].
+    Ok,
+    /// Known level below the minimum: block and tell the user to charge.
+    Low(u8),
+    /// No reading (stock firmware, SDP, flashloader expose no telemetry).
+    /// Warn but allow: SDP flashing is also the recovery path, and
+    /// blocking it on an unreadable battery would brick recovery.
+    Unknown,
+}
+
+/// Judge a battery reading for flashing. Pure: no I/O.
+pub fn flash_battery_check(percent: Option<u8>) -> FlashBatteryVerdict {
+    match percent {
+        Some(percent) if percent >= MIN_FLASH_BATTERY_PERCENT => FlashBatteryVerdict::Ok,
+        Some(percent) => FlashBatteryVerdict::Low(percent),
+        None => FlashBatteryVerdict::Unknown,
+    }
+}
+
 /// FIELD_RETURN fuse state as far as it can be known right now.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum UnlockState {
@@ -408,5 +437,25 @@ pub fn post_check(
         UnlockState::Unlocked => PostCheck::ConfirmedUnlocked,
         UnlockState::Locked => PostCheck::StillLocked,
         UnlockState::Unknown => PostCheck::UnknownState,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn flash_battery_threshold() {
+        assert_eq!(flash_battery_check(Some(100)), FlashBatteryVerdict::Ok);
+        assert_eq!(
+            flash_battery_check(Some(MIN_FLASH_BATTERY_PERCENT)),
+            FlashBatteryVerdict::Ok
+        );
+        assert_eq!(
+            flash_battery_check(Some(MIN_FLASH_BATTERY_PERCENT - 1)),
+            FlashBatteryVerdict::Low(MIN_FLASH_BATTERY_PERCENT - 1)
+        );
+        assert_eq!(flash_battery_check(Some(0)), FlashBatteryVerdict::Low(0));
+        assert_eq!(flash_battery_check(None), FlashBatteryVerdict::Unknown);
     }
 }

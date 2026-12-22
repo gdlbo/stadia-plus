@@ -22,8 +22,10 @@ the desktop app.
 - **Bricking is possible.** Unplugging the cable mid-install or
   installing a wrong file can leave the controller unusable. Recovery
   usually works, but it is not guaranteed
-- **Prepare:** charge the controller (30 minutes is a good rule), use a
-  USB-C data cable, plug directly into the computer without a hub
+- **Prepare:** charge the controller (30 minutes is a good rule; the
+  apps refuse to start flashing below 10% when the level is readable,
+  and unlocking wants at least 30%), use a USB-C data cable, plug
+  directly into the computer without a hub
 
 Official Google firmware does not need the unlock — to reinstall
 stock, skip to [Install](#2-install-the-firmware).

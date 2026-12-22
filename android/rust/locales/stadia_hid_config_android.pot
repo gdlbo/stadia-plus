@@ -711,3 +711,9 @@ msgstr ""
 
 msgid "calibration reset; save to keep it"
 msgstr ""
+
+msgid "Battery {}% is below {}%: charge the controller before flashing"
+msgstr ""
+
+msgid "Battery is below 10%: charge the controller before flashing"
+msgstr ""

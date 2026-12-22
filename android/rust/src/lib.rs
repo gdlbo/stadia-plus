@@ -1874,6 +1874,24 @@ fn android_main(app: slint::android::AndroidApp) {
         let log = log.clone();
         move || {
             let Some(ui) = weak.upgrade() else { return };
+            // Minimum charge before entering update mode for flashing.
+            // Unknown (-1, no telemetry) only warns via the dialog text:
+            // SDP is also the recovery path and must stay reachable.
+            let percent = BATTERY_PERCENT.load(Ordering::Relaxed);
+            if percent >= 0
+                && stadia_core::fuse_checks::flash_battery_check(Some(percent as u8))
+                    != stadia_core::fuse_checks::FlashBatteryVerdict::Ok
+            {
+                toast(
+                    &ui,
+                    &tf(
+                        "Battery {}% is below {}%: charge the controller before flashing",
+                        &[&percent, &stadia_core::fuse_checks::MIN_FLASH_BATTERY_PERCENT],
+                    ),
+                    true,
+                );
+                return;
+            }
             if usb_is_open() {
                 spawn_ble(&ui, &log, || usb_action(OP_SDP, "reboot to SDP"));
             } else {
