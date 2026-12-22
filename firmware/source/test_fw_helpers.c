@@ -71,6 +71,13 @@ static void switch_rumble(void) {
     assert(switch_rumble_decode(left_only, &l, &r) && l == 100 && r == 0);
     const uint8_t quiet[8] = {0x00,0x02,0x40,0x40, 0x00,0x01,0x40,0x40};
     assert(switch_rumble_decode(quiet, &l, &r) && l > 0 && r == 0);
+    /* Host spelling variants: zero placeholder, MCU report 0x11. */
+    const uint8_t prefixed[3] = {0x00,0x10,0x00};
+    assert(switch_output_skip(prefixed, 3) == 1u);
+    const uint8_t plain[2] = {0x10,0x00};
+    assert(switch_output_skip(plain, 2) == 0u);
+    assert(switch_output_is_rumble_only(0x10) && switch_output_is_rumble_only(0x11));
+    assert(!switch_output_is_rumble_only(0x01));
 }
 
 int main(void) {

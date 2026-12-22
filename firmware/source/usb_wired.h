@@ -88,6 +88,7 @@ static unsigned wired_reply_pop(uint8_t *out){
  * subcommand 0x48 (e.g. WebHID pages that only set report mode). */
 static uint8_t wired_sw_enabled=1u;
 static uint32_t wired_out_count,wired_in_count,wired_bad;
+static uint8_t wired_last_id,wired_last_len;
 /* USB report encoder is separate from Classic HIDP/LE HOGP encoders; never put
  * Bluetooth framing bytes (A1/A2) on the USB interrupt endpoints. */
 static unsigned wired_input(uint8_t *p){const pro_input_t *in=&wired_state;
@@ -116,8 +117,13 @@ static int wired_output(const uint8_t *p,unsigned n){uint8_t l,r;if(!n||n>64)ret
         if(c[1]&4){ds_fb.light=1;ds_fb.r=c[44];ds_fb.g=c[45];ds_fb.b=c[46];ds_fb.lights++;}
         if(!(c[0]&1)&&!(c[38]&4)&&(c[0]||c[1]||c[38]))return 1;
         l=c[3]*100u/255;r=c[2]*100u/255;ds_fb.motors++;}
-    else if(g_controller_profile==PROFILE_SWITCH){if(p[0]==0x80&&n>=2){uint8_t reply[64]={0};reply[0]=0x81;reply[1]=p[1];if(p[1]==1){reply[3]=3;for(unsigned i=0;i<6;i++)reply[4+i]=g_bt.bd_addr[i];}wired_reply_push(reply,64);return 1;}
-        if(n<10||(p[0]!=1&&p[0]!=0x10))return 0;
+    else if(g_controller_profile==PROFILE_SWITCH){unsigned skip=switch_output_skip(p,n);p+=skip;n-=skip;
+        wired_last_id=p[0];wired_last_len=(uint8_t)n;
+        if(p[0]==0x80&&n>=2){uint8_t reply[64]={0};reply[0]=0x81;reply[1]=p[1];if(p[1]==1){reply[3]=3;for(unsigned i=0;i<6;i++)reply[4+i]=g_bt.bd_addr[i];}wired_reply_push(reply,64);return 1;}
+        if(switch_output_is_rumble_only(p[0])&&n==9){/* id + rumble, no packet-number byte */
+            uint8_t l,r;switch_rumble_decode(p+1,&l,&r);
+            bt_set_rumble(wired_sw_enabled?l:0u,wired_sw_enabled?r:0u);return 1;}
+        if(n<10||(p[0]!=1&&!switch_output_is_rumble_only(p[0])))return 0;
         uint8_t frame[65]={0xa2};for(unsigned i=0;i<n;i++)frame[1+i]=p[i];
         uint8_t e=g_bt.rumble_enabled,m=g_bt.report_mode,a=g_bt.player_leds,t=g_bt.timer;
         g_bt.rumble_enabled=wired_sw_enabled;g_bt.report_mode=wired_sw_mode;g_bt.player_leds=wired_sw_led;wired_switch_dispatch=1;hid_handle_output(frame,n+1,&wired_state);wired_switch_dispatch=0;

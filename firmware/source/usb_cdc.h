@@ -262,6 +262,7 @@ static void usb_handle_setup(void) {
     } while ((USB_USBCMD & (1u << 13)) == 0u);
     USB_USBCMD &= ~(1u << 13);
     USB_EPSETUPSR = 1u;
+    USB_EPCTRL(0) &= ~0x10001u; /* a SETUP packet clears EP0 stall */
 
     uint8_t bmReq = (uint8_t)(s0 & 0xFFu);
     uint8_t bReq  = (uint8_t)((s0 >> 8) & 0xFFu);
@@ -300,7 +301,7 @@ static void usb_handle_setup(void) {
         if(bmReq==0x81&&bReq==6&&wVal==0x2200){unsigned n;const uint8_t *m=wired_map(&n);usb_ep0_tx(m,n,wLen);return;}
         if(bmReq==0x81&&bReq==6&&wVal==0x2100){wired_hid_desc(b);usb_ep0_tx(b,9,wLen);return;}
         if(bmReq==0xa1&&bReq==1){unsigned n=0;if((wVal>>8)==1){n=wired_input(b);if(b[0]!=(wVal&255))n=0;}else if((wVal>>8)==3&&g_controller_profile==PROFILE_DS){uint8_t ext=ds_fb.extended;n=ds_feature(wVal,g_bt.bd_addr,b);ds_fb.extended=ext;if(n)for(unsigned i=n-4;i<n;i++)b[i]=0;}if(n)usb_ep0_tx(b,n,wLen);else USB_EPCTRL(0)|=0x10001;return;}
-        if(bmReq==0x21&&bReq==9&&(wVal>>8)==2&&wLen&&wLen<=64){wired_set_len=wLen;wired_set_id=(uint8_t)wVal; /* wValue high byte is report type, low byte is ID */usb_start_dtd(0,USB_OCRAM->ctrl_rx,wLen);return;}
+        if(bmReq==0x21&&bReq==9&&((wVal>>8)==2||(wVal>>8)==3)&&wLen&&wLen<=64){wired_set_len=wLen;wired_set_id=(uint8_t)wVal; /* wValue high byte is report type, low byte is ID */usb_start_dtd(0,USB_OCRAM->ctrl_rx,wLen);return;}
         if(bmReq==0x21&&bReq==10){wired_idle=wVal>>8;usb_ep0_ack();return;}if(bmReq==0xa1&&bReq==2){usb_ep0_tx(&wired_idle,1,wLen);return;}}
     if(wIndex==wired_audio_as_ifnum()&&wired_channels()&&g_usb_cfg){if(bmReq==0x81&&bReq==10){usb_ep0_tx(&wired_alt,1,wLen);return;}
         if(bmReq==1&&bReq==11){if(wVal>1){USB_EPCTRL(0)|=0x10001;return;}if(!wired_flush_audio())return;USB_EPCOMPLETE=1<<4;wired_alt=wVal;USB_EPCTRL(4)=wVal?(1u<<7)|(1u<<2):0;
@@ -425,6 +426,16 @@ static void usb_handle_setup(void) {
                 uint32_t stall = (wIndex & 0x80u) ? (1u << 16) : 1u;
                 uint32_t reset = (wIndex & 0x80u) ? (1u << 22) : (1u << 6);
                 USB_EPCTRL(ep) = (USB_EPCTRL(ep) & ~stall) | reset;
+#if STADIA_A16
+                /* Clearing halt must re-arm the OUT dTD, otherwise host
+                 * rumble writes (Steam/SDL) never complete again. */
+                if(ep==3u&&!(wIndex&0x80u)&&g_usb_cfg)
+                    usb_start_dtd(6u,USB_OCRAM->xbox_rx,
+#if STADIA_A17
+                        wired_xbox()?32u:
+#endif
+                        64u);
+#endif
                 usb_ep0_ack();
             } else USB_EPCTRL(0) |= (1u << 16) | 1u;
         } else {
