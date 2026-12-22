@@ -40,7 +40,7 @@ static int nvm_save_options(void){return 0;}
 static uint8_t a20_tuning_profile(uint8_t p,uint8_t x){(void)p;(void)x;return 0;}
 static void a20_unused_stubs(void){(void)g_usb_restart_req;(void)g_usb_restart_wait;(void)nvm_save_options;}
 ''' + helpers + r'''
-static uint8_t g_a20_cal_request,g_stick_calibrating,g_req_led_level;
+static uint8_t g_a20_cal_request,g_stick_calibrating,g_req_led_level,g_a20_reset_centers;
 static unsigned g_rumble_wdog, calls, saves, commits; static uint8_t result;
 static void hid_cfg_reply(uint8_t op,const uint8_t *data,uint8_t len,uint8_t status)
 { (void)op;(void)data;(void)len;result=status; }
@@ -86,6 +86,7 @@ int main(void) {
     command(0x2C,0,0,0); assert(result==4); /* missing start */
     g_hid_cfg_from_ble=0;
     command(0x2C,1,0xff,0); assert(result==0 && host_log_total()==0); /* USB clear */
+    command(0x24,1,5,0); assert(result==0 && g_a20_reset_centers); /* USB reset calibration */
     return 0;
 }
 '''
