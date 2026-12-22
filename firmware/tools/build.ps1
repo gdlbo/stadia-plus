@@ -1,20 +1,23 @@
 <#
 .SYNOPSIS
-    Build the Stadia A20 firmware payload and package a bootable NOR image.
+    Build the Stadia+ firmware payload and package a bootable NOR image.
 
 .DESCRIPTION
     Compiles source\main.c with arm-none-eabi-gcc, converts the ELF to the
     expected 1 MiB raw payload, then optionally merges the Bruce IVT/CSF tail
     and validates the result.
 
-    The shipped production image (startfix2) is built with the defaults:
+    The production image is built with the defaults:
       * production descriptor without CDC (no COM port),
       * BLE settings service, SC/RPA fix, Assistant brightness,
       * STADIA_START_RECONNECT compiled out, so Start is never consumed by the
         wireless reconnect gesture.
 
 .PARAMETER Out
-    Base name for the raw ELF/BIN in source\build.
+    Base name for the output files, without extension.  Defaults to
+    stadia-plus-firmware-<version>-<commit>, plus -diag for a diagnostic
+    image and -start-reconnect when that gesture is enabled.  The packaged
+    image is <name>.bin, with <name>.bin.sha256 and <name>.json beside it.
 
 .PARAMETER StartReconnect
     Re-enable the wireless Start-to-reconnect gesture.  Do not use this on the
@@ -30,10 +33,10 @@
     powershell -ExecutionPolicy Bypass -File firmware\tools\build.ps1
 
 .EXAMPLE
-    powershell -ExecutionPolicy Bypass -File firmware\tools\build.ps1 -DiagnosticCdc -Out stadia_nor_a20_diag
+    powershell -ExecutionPolicy Bypass -File firmware\tools\build.ps1 -DiagnosticCdc
 #>
 param(
-    [string]$Out = 'stadia_nor_a20_prod_startfix2',
+    [string]$Out = '',
     [switch]$StartReconnect,
     [switch]$DiagnosticCdc,
     [switch]$NoPackage
@@ -78,6 +81,12 @@ $buildId = '{0}+{1}.{2}' -f $version, $commit, $stamp.ToString('yyyyMMdd\THHmm\Z
 if ($buildId -notmatch '^[\x21-\x7e]{8,56}$') { throw "invalid build id '$buildId'" }
 [System.IO.File]::WriteAllText((Join-Path $buildDir 'build_id.h'), "#define STADIA_BUILD_ID `"$buildId`"`n")
 Write-Host "build id: $buildId"
+
+if (-not $Out) {
+    $Out = "stadia-plus-firmware-$version-$commit"
+    if ($DiagnosticCdc) { $Out += '-diag' }
+    if ($StartReconnect) { $Out += '-start-reconnect' }
+}
 
 $startReconnectFlag = if ($StartReconnect) { '1' } else { '0' }
 $sbc = @(Get-ChildItem (Join-Path (Join-Path (Join-Path (Join-Path $source 'vendor') 'sbc_decoder') 'srce') '*.c') | ForEach-Object { $_.FullName })
@@ -125,7 +134,7 @@ try {
 
 if ($NoPackage) { return }
 
-$image = Join-Path $outDir "$Out.nor.bin"
+$image = Join-Path $outDir "$Out.bin"
 Write-Host "assembling NOR image ..."
 & $python (Join-Path $tools 'assemble_image.py') $bin $base $image --bruce-vectors
 if ($LASTEXITCODE -ne 0) { throw "assemble_image.py failed ($LASTEXITCODE)" }
@@ -145,5 +154,5 @@ $meta = [ordered]@{
     size    = (Get-Item $image).Length
     sha256  = $sha
 } | ConvertTo-Json
-[System.IO.File]::WriteAllText((Join-Path $outDir "$Out.build.json"), "$meta`n")
-Write-Host ("NOR image: {0} ({1} bytes, build {2}, sha256={3})" -f $image, (Get-Item $image).Length, $buildId, $sha)
+[System.IO.File]::WriteAllText((Join-Path $outDir "$Out.json"), "$meta`n")
+Write-Host ("firmware image: {0} ({1} bytes, build {2}, sha256={3})" -f $image, (Get-Item $image).Length, $buildId, $sha)
