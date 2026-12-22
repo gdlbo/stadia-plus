@@ -3079,9 +3079,15 @@ static void hid_cfg_poll(void) {
             break;
         }
         if (n == 1u) {
-            /* Calibration: 1 range start, 2 range finish, 3 range cancel,
-             * 4 forget range, 5 reset center and range to factory. */
-            if (c[3] == 1u && !g_stick_calibrating) {
+            /* Calibration: 0 center (alias of the empty payload, sent by
+             * older web builds), 1 range start, 2 range finish, 3 range
+             * cancel, 4 forget range, 5 reset center and range to factory. */
+            if (c[3] == 0u) {
+                g_range_capture.active = 0u;
+                if (!g_stick_calibrating)
+                    g_a20_cal_request = 1u;
+                g_a20_led_refresh = 1u;
+            } else if (c[3] == 1u && !g_stick_calibrating) {
                 a20_range_capture_start(&g_range_capture);
                 g_a20_led_refresh = 1u;
             } else if (c[3] == 2u && g_range_capture.active) {
@@ -3112,11 +3118,16 @@ static void hid_cfg_poll(void) {
             hid_cfg_reply(op, r, 1u, 0u);
             break;
         }
-        if (n != 0u || g_stick_calibrating || g_a20_cal_request || g_range_capture.active) {
+        if (n != 0u) {
             hid_cfg_reply(op, 0, 0u, 4u);
             break;
         }
-        g_a20_cal_request = 1u;
+        /* Idempotent: a repeated center request while sampling (or with a
+         * range capture open) is not an error. The old BAD_ARG here made
+         * the center button look dead right after a reset. */
+        g_range_capture.active = 0u;
+        if (!g_stick_calibrating)
+            g_a20_cal_request = 1u;
         hid_cfg_reply(op, 0, 0u, 0u);
         break;
     case 0x25u:

@@ -137,7 +137,7 @@ const STRINGS = {
     calibRangeTitle:'2 · Range — reach the edges', calibRangeHint:'If a stick does not reach 100%: press Start, roll both sticks around their edges, then press Done',
     rangeHint:'Roll both sticks around their edges a few times, then press Done',
     calibResetHint:'Back to the factory center and range', calibReset:'Reset calibration',
-    calibSaveHint:'Save to flash to keep the result', calibResetDone:'Calibration reset — save to flash to keep it',
+    calibSaveHint:'Save to flash to keep the result', calibResetDone:'Calibration reset — save to flash to keep it', calibResetRangeOnly:'Firmware is older: range reset only, update firmware for a full reset',
     calibCenterDone:'Center calibrated — save to flash to keep it', calibRangeDone:'Range calibrated — save to flash to keep it',
     calibFailed:'Calibration failed — see the log', saveFailed:'Save failed — see the log',
     ledOff:'Off', rumbleCheck:'Check',
@@ -289,7 +289,7 @@ const STRINGS = {
     calibRangeTitle:'2 · Диапазон — до краёв', calibRangeHint:'Если стик не достаёт до 100%: нажмите «Старт», покрутите оба стика по краям и нажмите «Готово»',
     rangeHint:'Покрутите оба стика по краям несколько раз, затем нажмите «Готово»',
     calibResetHint:'Вернуть заводские центр и диапазон', calibReset:'Сбросить калибровку',
-    calibSaveHint:'Сохраните во флеш, чтобы результат остался', calibResetDone:'Калибровка сброшена — сохраните во флеш',
+    calibSaveHint:'Сохраните во флеш, чтобы результат остался', calibResetDone:'Калибровка сброшена — сохраните во флеш', calibResetRangeOnly:'Прошивка старая: сброшен только диапазон, обновите прошивку для полного сброса',
     calibCenterDone:'Центр откалиброван — сохраните во флеш', calibRangeDone:'Диапазон откалиброван — сохраните во флеш',
     calibFailed:'Калибровка не удалась — посмотрите журнал', saveFailed:'Не удалось сохранить — посмотрите журнал',
     ledOff:'Выкл', rumbleCheck:'Проверить',
@@ -1352,13 +1352,30 @@ $('tuning-import').onclick = () => {
 const calibrate = step => async () => {
   try {
     // Firmware protocol: center calibration is OP.CALIBRATE with an empty
-    // payload; steps 1-5 (range/reset) carry one byte. Sending [0] was
-    // rejected as invalid, so the center button silently did nothing.
+    // payload; steps 1-5 (range/reset) carry one byte.
     const payload = await checked(OP.CALIBRATE,
       step === 0 ? new Uint8Array(0) : new Uint8Array([step]));
     log(`calibrate step ${step} -> ${payload[0] ?? 0}`, 'ok');
     return true;
-  } catch (e) { log(`calibrate: ${e.message}`); toast(t('calibFailed')); return false; }
+  } catch (e) {
+    // Graceful fallbacks for firmware/web version skew: center also as
+    // [0], and a reset the firmware does not know (step 5) degrades to
+    // forgetting the range (step 4), which older firmware supports.
+    try {
+      if (step === 0 && e.message === 'BAD_ARG') {
+        await checked(OP.CALIBRATE, new Uint8Array([0]));
+        log('calibrate step 0 -> ok (fallback [0])', 'ok');
+        return true;
+      }
+      if (step === 5 && e.message === 'BAD_ARG') {
+        await checked(OP.CALIBRATE, new Uint8Array([4]));
+        log('calibrate step 5 -> BAD_ARG, fell back to step 4 (range only)', 'warn');
+        toast(t('calibResetRangeOnly'));
+        return 'fallback';
+      }
+    } catch { /* fall through to the original error */ }
+    log(`calibrate step ${step}: ${e.message}`); toast(t('calibFailed')); return false;
+  }
 };
 $('calibrate-btn').onclick = async () => {
   if (await calibrate(0)()) markCalibrationDirty(t('calibCenterDone'));
@@ -1375,7 +1392,7 @@ $('range-finish').onclick = async () => {
 };
 $('range-cancel').onclick = async () => { await calibrate(3)(); setRangeActive(false); };
 $('calibration-reset').onclick = async () => {
-  if (await calibrate(5)()) markCalibrationDirty(t('calibResetDone'));
+  const r = await calibrate(5)(); if (r === true) markCalibrationDirty(t('calibResetDone')); else if (r) markCalibrationDirty();
 };
 for (const [id, bit] of [['opt-battery', 1], ['opt-debug', 2]]) {
   $(id).onchange = async e => {

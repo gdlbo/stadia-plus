@@ -87,6 +87,10 @@ int main(void) {
     g_hid_cfg_from_ble=0;
     command(0x2C,1,0xff,0); assert(result==0 && host_log_total()==0); /* USB clear */
     command(0x24,1,5,0); assert(result==0 && g_a20_reset_centers); /* USB calibration reset */
+    g_a20_reset_centers=0; g_a20_cal_request=0;
+    command(0x24,1,0,0); assert(result==0 && g_a20_cal_request); /* center alias [0] */
+    command(0x24,0,0,0); assert(result==0); /* repeated center: idempotent */
+    g_stick_calibrating=1; command(0x24,0,0,0); assert(result==0); /* while sampling */
     return 0;
 }
 '''
