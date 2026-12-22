@@ -166,7 +166,6 @@ const STRINGS = {
     resetConfirmBody:'Profiles, tuning and calibration will return to defaults',
     cancel:'Cancel', resetConfirm:'Reset',
     testHint:'Press any button on the controller so the browser can see it',
-    testWebHidBanner:'Switch Pro may not appear via Gamepad API — connect with WebHID for direct input', testWebHidBtn:'Connect via WebHID',
     digitalButtons:'Digital buttons', leftStick:'Left stick', rightStick:'Right stick',
     testStateTitle:'State', testNoPresses:'No buttons pressed', testPressed:'Pressed',
     diagRumbleTitle:'Rumble test', diagRumbleHint:'Rumble motors via the browser or WebHID',
@@ -310,7 +309,6 @@ const STRINGS = {
     resetConfirmBody:'Профили, тюнинг и калибровка вернутся к значениям по умолчанию',
     cancel:'Отмена', resetConfirm:'Сбросить',
     testHint:'Нажмите любую кнопку на контроллере, чтобы браузер его увидел',
-    testWebHidBanner:'Профиль Switch Pro иногда не виден браузеру — WebHID читает данные напрямую', testWebHidBtn:'Подключить по WebHID',
     digitalButtons:'Цифровые кнопки', leftStick:'Левый стик', rightStick:'Правый стик',
     testStateTitle:'Состояние', testNoPresses:'Нажатий нет', testPressed:'Нажато',
     diagRumbleTitle:'Проверка вибрации', diagRumbleHint:'Проверка вибромоторов через браузер или WebHID',
@@ -1672,18 +1670,6 @@ async function attachSwitchDevice(device) {
     device.sendReport(0x01, vib).catch(e => log(`test WebHID: vibration: ${e.message}`));
   }
 }
-async function connectSwitchWebHid() {
-  try {
-    // Chrome returns one HIDDevice per top-level collection: the vendor
-    // config collection and the gamepad collection are separate objects.
-    // Listening only to devices[0] can attach to the config collection,
-    // which never sends 0x30 — attach to all of them.
-    const devices = await navigator.hid.requestDevice({ filters: [{ vendorId: 0x057E, productId: 0x2009 }] });
-    if (!devices.length) return;
-    for (const device of devices) await attachSwitchDevice(device);
-    log(`test WebHID: ${devices[0].productName || 'Switch Pro'} opened (${devices.length} collection(s))`);
-  } catch (e) { log(`test WebHID: ${e.message}`); }
-}
 function startGamepadLoop() {
   stopGamepadLoop();
   const fmt = v => `${v >= 0 ? '+' : '−'}${Math.abs(v).toFixed(2)}`;
@@ -1692,7 +1678,17 @@ function startGamepadLoop() {
     // the Switch Pro (so it looks connected/selectable) while delivering
     // frozen zero axes/buttons because Nintendo init never completed.
     const freshWebHid = webHidPad && performance.now() - webHidPad.timestamp < 1000 ? webHidPad : null;
-    const pad = freshWebHid || [...navigator.getGamepads()].find(Boolean);
+    let pad = freshWebHid || [...navigator.getGamepads()].find(Boolean);
+    // Stadia stock report (BLE and USB): Capture is HID usage 18 and
+    // Assistant usage 17, so Chrome puts Assistant on button 17 and
+    // Capture on 18 — the reverse of every other profile, where Capture/
+    // Share is 17. Swap them back so the Capture chip means Capture and
+    // Assistant (reserved for gestures) lights nothing in the test.
+    if (pad && pad.buttons.length > 18 && /18d1/i.test(pad.id) && /9400/.test(pad.id)) {
+      const buttons = [...pad.buttons];
+      [buttons[17], buttons[18]] = [buttons[18], buttons[17]];
+      pad = { ...pad, buttons };
+    }
     diag.pad = pad || null;
     if (!!pad !== !!window.__padVisible) { window.__padVisible = !!pad; renderStatus(); }
     if (pad) {
@@ -1779,7 +1775,6 @@ function startGamepadLoop() {
   };
   tick();
 }
-$('test-webhid').onclick = connectSwitchWebHid;
 function stopGamepadLoop() {
   if (gamepadRaf) cancelAnimationFrame(gamepadRaf);
   gamepadRaf = null;

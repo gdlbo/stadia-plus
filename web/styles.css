@@ -546,11 +546,7 @@ input[type="range"]::-moz-range-thumb { width:4px; height:24px; border-radius:2p
 .fuse-actions { margin-top:24px; }
 
 /* test: Switch Pro banner */
-.switch-banner { background:var(--surface-container-low); border:1px solid var(--outline-variant); border-radius:14px; padding:12px 16px; display:flex; align-items:center; justify-content:space-between; gap:16px; margin:0 0 16px; }
-.switch-banner p { margin:0; font-size:14px; color:var(--on-surface-variant); }
-.switch-banner .btn { flex-shrink:0; white-space:nowrap; }
-@media (max-width:700px) { .switch-banner { flex-direction:column; align-items:stretch; } .switch-banner .btn { width:100%; } }
-
+@media (max-width:700px) { 
 /* test: checklist progress integrated into digital buttons */
 .digital-head { display:flex; align-items:center; gap:12px; margin:20px 0 12px; }
 .digital-head h3 { margin:0; }
