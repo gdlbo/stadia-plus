@@ -12,6 +12,7 @@ export struct PadInput {
 
 export component TesterView inherits M3Card {
     in property <string> input-source;
+    in property <string> latency;
     in property <PadInput> pad;
 
     border-radius: M3Shape.radius-pane;
@@ -31,6 +32,12 @@ export component TesterView inherits M3Card {
                 vertical-alignment: center;
                 overflow: elide;
             }
+        }
+
+        if root.latency != "": M3Label {
+            text: root.latency;
+            font-weight: 400;
+            wrap: word-wrap;
         }
 
         Rectangle {

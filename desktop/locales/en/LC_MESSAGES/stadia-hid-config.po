@@ -1710,3 +1710,13 @@ msgstr "Reset calibration"
 
 msgid "Calibration reset · Save to keep it"
 msgstr "Calibration reset · Save to keep it"
+
+msgid "Latency estimate: measuring… move a stick"
+msgstr ""
+
+msgid "Latency estimate ~{} ms · {} reports/s · interval {} ms"
+msgstr ""
+
+msgid "Latency estimate: ~{} ms average wait for the next report (half the median interval); the physical button press itself is not visible to the app, so this is not a button-to-photon measurement"
+msgstr ""
+

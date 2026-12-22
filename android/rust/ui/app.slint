@@ -211,6 +211,7 @@ export component AppWindow inherits LogHost {
     in-out property <float> pad-lt: 0;
     in-out property <float> pad-rt: 0;
     in-out property <string> pad-buttons: "";
+    in-out property <string> pad-latency: "";
     in-out property <bool> pad-a: false;
     in-out property <bool> pad-b: false;
     in-out property <bool> pad-x: false;
@@ -1288,6 +1289,13 @@ export component AppWindow inherits LogHost {
                     color: root.pad-buttons == "" ? M3Theme.on-surface-variant : M3Theme.on-surface;
                     font-size: root.pad-buttons == "" ? M3Type.body-medium : M3Type.title-medium;
                     font-weight: root.pad-buttons == "" ? 400 : 600;
+                    wrap: word-wrap;
+                }
+
+                if root.pad-latency != "": Text {
+                    text: root.pad-latency;
+                    color: M3Theme.on-surface-variant;
+                    font-size: M3Type.body-medium;
                     wrap: word-wrap;
                 }
             }

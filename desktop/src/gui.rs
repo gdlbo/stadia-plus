@@ -341,6 +341,32 @@ impl ReportRate {
         self.hz != previous_rate
     }
 
+    fn median_interval_us(&self) -> Option<u64> {
+        if self.intervals_us.len() < 30 {
+            return None;
+        }
+        let mut sorted = self.intervals_us.iter().copied().collect::<Vec<_>>();
+        sorted.sort_unstable();
+        Some(sorted[(sorted.len() - 1) / 2])
+    }
+
+    /// Short line for the tester card, where the user actually looks.
+    fn short_summary(&self) -> String {
+        let (Some(hz), Some(median)) = (self.hz, self.median_interval_us()) else {
+            return t("Latency estimate: measuring… move a stick");
+        };
+        // An input lands uniformly between reports, so it waits half an
+        // interval on average before a report carries it to this app.
+        tf(
+            "Latency estimate ~{} ms · {} reports/s · interval {} ms",
+            &[
+                &format!("{:.1}", median as f64 / 2000.0),
+                &hz,
+                &format!("{:.1}", median as f64 / 1000.0),
+            ],
+        )
+    }
+
     fn summary(&self) -> String {
         let Some(hz) = self.hz else {
             return t("Observed input rate: measuring…");
@@ -376,7 +402,11 @@ impl ReportRate {
                 &format!("{:.2}", sorted[sorted.len() - 1] as f64 / 1000.0),
                 &interpretation,
             ],
-        )
+        ) + "\n"
+            + &tf(
+                "Latency estimate: ~{} ms average wait for the next report (half the median interval); the physical button press itself is not visible to the app, so this is not a button-to-photon measurement",
+                &[&format!("{:.2}", median as f64 / 2000.0)],
+            )
     }
 
     fn reset(&mut self) {
@@ -1150,6 +1180,11 @@ pub fn run() -> Result<(), slint::PlatformError> {
                 ui.set_pad_values(
                     format!("{}\n{}", gamepad::values_text(&pad), rate.summary()).into(),
                 );
+                ui.set_pad_latency(if pad.connected {
+                    rate.short_summary().into()
+                } else {
+                    "".into()
+                });
                 publish_preview(&ui, &pad, &diagnostics, &preview.get());
             }
             for message in messages {

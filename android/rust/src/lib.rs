@@ -58,6 +58,9 @@ static PAD_AXES: [AtomicU32; 6] = [
     AtomicU32::new(0),
 ];
 static PAD_BUTTONS: AtomicU64 = AtomicU64::new(0);
+/// Median report interval, data age and latency estimate in ms (f32 bits,
+/// negative while measuring), computed in Kotlin from event times.
+static PAD_LATENCY: [AtomicU32; 3] = [AtomicU32::new(0), AtomicU32::new(0), AtomicU32::new(0)];
 
 const SERVICE_UUID: Uuid = Uuid::from_u128(0x0000ff10_0000_1000_8000_00805f9b34fb);
 const RX_UUID: Uuid = Uuid::from_u128(0x0000ff11_0000_1000_8000_00805f9b34fb);
@@ -357,12 +360,18 @@ pub extern "system" fn Java_dev_stadia_hidconfig_platform_NativeBridge_updateGam
     rt: f32,
     buttons: jni::sys::jlong,
     connected: jni::sys::jboolean,
+    interval_ms: f32,
+    age_ms: f32,
+    estimate_ms: f32,
 ) {
     for (slot, value) in PAD_AXES.iter().zip([lx, ly, rx, ry, lt, rt]) {
         slot.store(value.to_bits(), Ordering::Relaxed);
     }
     PAD_BUTTONS.store(buttons as u64, Ordering::Relaxed);
     PAD_CONNECTED.store(connected != 0, Ordering::Relaxed);
+    for (slot, value) in PAD_LATENCY.iter().zip([interval_ms, age_ms, estimate_ms]) {
+        slot.store(value.to_bits(), Ordering::Relaxed);
+    }
 }
 
 impl Ble {
@@ -1387,6 +1396,26 @@ fn android_main(app: slint::android::AndroidApp) {
                 "Right",
                 "Capture",
             ];
+            let latency: [f32; 3] = std::array::from_fn(|index| {
+                f32::from_bits(PAD_LATENCY[index].load(Ordering::Relaxed))
+            });
+            ui.set_pad_latency(
+                if !PAD_CONNECTED.load(Ordering::Relaxed) {
+                    String::new()
+                } else if latency[2] >= 0.0 {
+                    tf(
+                        "Latency estimate ~{} ms · interval {} ms · data age {} ms",
+                        &[
+                            &format!("{:.1}", latency[2]),
+                            &format!("{:.0}", latency[0]),
+                            &format!("{:.0}", latency[1]),
+                        ],
+                    )
+                } else {
+                    t("Latency estimate: measuring… move a stick")
+                }
+                .into(),
+            );
             ui.set_pad_buttons(
                 names
                     .iter()

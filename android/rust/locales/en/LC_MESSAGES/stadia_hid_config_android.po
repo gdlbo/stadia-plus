@@ -712,3 +712,10 @@ msgstr "range calibration cancelled"
 
 msgid "calibration reset; save to keep it"
 msgstr "calibration reset; save to keep it"
+
+msgid "Latency estimate ~{} ms · interval {} ms · data age {} ms"
+msgstr ""
+
+msgid "Latency estimate: measuring… move a stick"
+msgstr ""
+

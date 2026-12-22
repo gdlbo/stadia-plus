@@ -187,7 +187,10 @@ const STRINGS = {
     diagHostLogCleared:'Host packet log cleared',
     diagInfoTitle:'Diagnostics', diagCopy:'Copy report', diagDownload:'Download JSON', diagCopied:'Report copied',
     diagBattery:'Battery', diagProfile:'Profile', diagFirmware:'Firmware', diagMapping:'Mapping', diagAxesButtons:'Inputs',
-    diagActuator:'Rumble', diagUpdateRate:'Polling rate', diagMaxTravel:'Max travel', diagUnavailable:'—', diagHz:'Hz', diagAxesWord:'axes', diagButtonsWord:'buttons',
+    diagActuator:'Rumble', diagUpdateRate:'Browser update rate', diagReportInterval:'Report interval', diagDataAge:'Data age',
+    diagLatencyEstimate:'Latency estimate', diagMs:'ms', diagMedian:'median', diagMeasuring:'Measuring… move a stick',
+    diagLatencyHint:'Move a stick while measuring. The browser only sees updates at display refresh, so USB 1000 Hz will not show as 1000 Hz here; the estimate is half the interval plus data age, and the physical button press itself is not visible to the browser',
+    diagMaxTravel:'Max travel', diagUnavailable:'—', diagHz:'Hz', diagAxesWord:'axes', diagButtonsWord:'buttons',
     diagMappingStandard:'Standard', diagMotors:'2 motors (dual-rumble)', diagNoMotors:'None',
     diagUsbNote:'Battery, profile and firmware are available after connecting over USB',
     footerDisclaimer:'Open experimental project, not affiliated with Google, Nintendo, Microsoft or Sony',
@@ -334,7 +337,10 @@ const STRINGS = {
     diagHostLogCleared:'Лог хост-пакетов очищен',
     diagInfoTitle:'Диагностика', diagCopy:'Копировать отчёт', diagDownload:'Скачать JSON', diagCopied:'Отчёт скопирован',
     diagBattery:'Батарея', diagProfile:'Профиль', diagFirmware:'Прошивка', diagMapping:'Раскладка', diagAxesButtons:'Входы',
-    diagActuator:'Вибрация', diagUpdateRate:'Частота опроса', diagMaxTravel:'Макс. ход', diagUnavailable:'—', diagHz:'Гц', diagAxesWord:'оси', diagButtonsWord:'кнопок',
+    diagActuator:'Вибрация', diagUpdateRate:'Обновления в браузере', diagReportInterval:'Интервал репортов', diagDataAge:'Возраст данных',
+    diagLatencyEstimate:'Оценка задержки', diagMs:'мс', diagMedian:'медиана', diagMeasuring:'Замер… подвигайте стик',
+    diagLatencyHint:'Подвигайте стик во время замера. Браузер видит обновления только с частотой дисплея, поэтому USB 1000 Гц здесь не покажется как 1000 Гц; оценка — половина интервала плюс возраст данных, а само физическое нажатие браузеру не видно',
+    diagMaxTravel:'Макс. ход', diagUnavailable:'—', diagHz:'Гц', diagAxesWord:'оси', diagButtonsWord:'кнопок',
     diagMappingStandard:'Стандартная', diagMotors:'2 мотора (dual-rumble)', diagNoMotors:'Нет',
     diagUsbNote:'Батарея, профиль и прошивка доступны после подключения по USB',
     footerDisclaimer:'Открытый экспериментальный проект, не аффилирован с Google, Nintendo, Microsoft и Sony',
@@ -1393,7 +1399,40 @@ const DIAG_BUTTONS = [
 const diag = {
   pad: null, seen: new Set(), drift: null, driftSamples: null, hostLog: null,
   maxTravel: { lt: 0, rt: 0, l: 0, r: 0 }, stamps: [], lastStamp: null, rate: 0,
+  // Latency samples: {at, interval, age} from Gamepad timestamp changes
+  // observed in the rAF loop, plus direct WebHID report intervals for the
+  // Switch Pro fallback (those arrive as events, not capped by rAF).
+  samples: [], hidSamples: [], hidLast: null, padId: null,
 };
+const fmtMs = v => v.toFixed(1).replace('.', lang === 'ru' ? ',' : '.');
+function diagLatencyStats() {
+  const now = performance.now();
+  diag.samples = diag.samples.filter(x => now - x.at <= 4000);
+  diag.hidSamples = diag.hidSamples.filter(x => now - x.at <= 4000);
+  const useHid = diag.pad?.mapping === 'webhid' && diag.hidSamples.length >= 10;
+  const intervals = (useHid ? diag.hidSamples : diag.samples).map(x => x.interval);
+  const ages = diag.samples.map(x => x.age);
+  if (intervals.length < 10 || ages.length < 10) return null;
+  const stat = values => {
+    const sorted = [...values].sort((a, b) => a - b);
+    const at = q => sorted[Math.min(sorted.length - 1, Math.floor((sorted.length - 1) * q))];
+    return { median: at(0.5), p95: at(0.95) };
+  };
+  const interval = stat(intervals), age = stat(ages);
+  return {
+    source: useHid ? 'webhid' : 'gamepad',
+    samples: intervals.length,
+    rateHz: 1000 / interval.median,
+    intervalMedianMs: interval.median, intervalP95Ms: interval.p95,
+    ageMedianMs: age.median, ageP95Ms: age.p95,
+    // An input lands uniformly between reports, so it waits half an
+    // interval on average before a report carries it; the data is then
+    // age-old when the browser frame reads it. The physical press moment
+    // is not visible to the browser, so this is an estimate, not a
+    // button-to-photon measurement.
+    estimateMs: age.median + interval.median / 2,
+  };
+}
 function diagExpected() {
   // Assistant is not part of the test: it is reserved for gestures and
   // most profiles do not report it at all. Count only what the pad
@@ -1425,7 +1464,21 @@ function diagReport() {
     batteryPercent: state.battery,
     profile: state.info ? (PROFILES[state.info.profile] || state.info.profile) : null,
     firmware: state.build?.id || null,
-    dataUpdatesPerSecond: Math.round(diag.rate),
+    dataUpdatesPerSecond: Math.round(diagLatencyStats()?.rateHz || 0),
+    latency: (() => {
+      const st = diagLatencyStats();
+      if (!st) return null;
+      const round = v => Math.round(v * 10) / 10;
+      return {
+        source: st.source, samples: st.samples,
+        reportIntervalMedianMs: round(st.intervalMedianMs),
+        reportIntervalP95Ms: round(st.intervalP95Ms),
+        dataAgeMedianMs: round(st.ageMedianMs),
+        dataAgeP95Ms: round(st.ageP95Ms),
+        estimateMs: round(st.estimateMs),
+        note: 'Estimate is half the report interval plus data age at the browser frame; the physical button press is not visible to the browser, and Gamepad API updates are capped by display refresh',
+      };
+    })(),
     maxTravel: diag.maxTravel,
     drift: diag.drift,
     buttonsChecked: diagExpected().filter(([, i]) => diag.seen.has(i)).map(([n]) => n),
@@ -1452,7 +1505,25 @@ function renderDiagInfo() {
     [t('diagAxesButtons'), pad ? `${pad.axes.length} ${t('diagAxesWord')} · ${pad.buttons.length} ${t('diagButtonsWord')}` : t('diagUnavailable')],
     [t('diagActuator'), pad?.vibrationActuator?.type === 'dual-rumble' ? t('diagMotors')
       : pad?.vibrationActuator?.type || (state.device ? 'WebHID' : t('diagNoMotors'))],
-    [t('diagUpdateRate'), pad ? `~${Math.round(diag.rate)} ${t('diagHz')}` : t('diagUnavailable')],
+    ...(() => {
+      if (!pad) return [
+        [t('diagUpdateRate'), t('diagUnavailable')],
+        [t('diagLatencyEstimate'), t('diagUnavailable')],
+      ];
+      const st = diagLatencyStats();
+      if (!st) return [
+        [t('diagUpdateRate'), t('diagMeasuring')],
+        [t('diagLatencyEstimate'), t('diagMeasuring')],
+      ];
+      const pair = (median, p95) =>
+        `${t('diagMedian')} ${fmtMs(median)} ${t('diagMs')} · p95 ${fmtMs(p95)} ${t('diagMs')}`;
+      return [
+        [t('diagUpdateRate'), `~${Math.round(st.rateHz)} ${t('diagHz')}`],
+        [t('diagReportInterval'), pair(st.intervalMedianMs, st.intervalP95Ms)],
+        [t('diagDataAge'), pair(st.ageMedianMs, st.ageP95Ms)],
+        [t('diagLatencyEstimate'), `~${fmtMs(st.estimateMs)} ${t('diagMs')}`],
+      ];
+    })(),
     [t('diagMaxTravel'), `LT ${Math.round(diag.maxTravel.lt * 100)}% · RT ${Math.round(diag.maxTravel.rt * 100)}% · L ${diag.maxTravel.l.toFixed(2)} · R ${diag.maxTravel.r.toFixed(2)}`]);
   if (diag.hostLog) {
     rows.push([t('diagHostLogRead'),
@@ -1613,6 +1684,7 @@ $('diag-reset').onclick = () => {
   diag.seen.clear(); diag.drift = null; diag.hostLog = null;
   $('diag-hostlog-output').hidden = true;
   diag.maxTravel = { lt: 0, rt: 0, l: 0, r: 0 };
+  diag.samples = []; diag.hidSamples = []; diag.hidLast = null; diag.lastStamp = null;
   $('diag-drift-result').textContent = '';
   $('diag-drift-start').textContent = t('diagDriftStart');
   renderDiagChecklist(); renderDiagInfo();
@@ -1671,7 +1743,15 @@ async function attachSwitchDevice(device) {
       seenReports.add(e.reportId);
       log(`test WebHID: input report 0x${e.reportId.toString(16)} (${e.data.byteLength} bytes)`);
     }
-    if (e.reportId === 0x30) webHidPad = parseSwitchReport(e.data);
+    if (e.reportId === 0x30) {
+      const now = performance.now();
+      if (diag.hidLast != null) {
+        const interval = now - diag.hidLast;
+        if (interval > 0 && interval < 1000) diag.hidSamples.push({ at: now, interval });
+      }
+      diag.hidLast = now;
+      webHidPad = parseSwitchReport(e.data);
+    }
   });
   // Ask for full report mode 0x30 (subcommand 0x03) in case the firmware
   // waits for it like a real Pro Controller; harmless if it streams anyway.
@@ -1733,13 +1813,19 @@ function startGamepadLoop() {
       diag.maxTravel.l = Math.max(diag.maxTravel.l, Math.hypot(pad.axes[0] || 0, pad.axes[1] || 0));
       diag.maxTravel.r = Math.max(diag.maxTravel.r, Math.hypot(pad.axes[2] || 0, pad.axes[3] || 0));
       if (diag.driftSamples) diag.driftSamples.push([...pad.axes]);
+      if (pad.id !== diag.padId) {
+        diag.padId = pad.id;
+        diag.samples = []; diag.lastStamp = null;
+      }
       const stamp = pad.timestamp;
       if (stamp != null && stamp !== diag.lastStamp) {
-        diag.lastStamp = stamp;
         const now = performance.now();
-        diag.stamps.push(now);
-        diag.stamps = diag.stamps.filter(x => now - x <= 2000);
-        diag.rate = diag.stamps.length / 2;
+        const interval = diag.lastStamp != null ? stamp - diag.lastStamp : null;
+        const age = now - stamp;
+        diag.lastStamp = stamp;
+        if (interval > 0 && interval < 1000 && age >= -1 && age < 1000)
+          diag.samples.push({ at: now, interval, age: Math.max(0, age) });
+        diag.rate = diagLatencyStats()?.rateHz || 0;
       }
       if (!tick._diagAt || performance.now() - tick._diagAt > 500) {
         tick._diagAt = performance.now();

@@ -131,6 +131,7 @@ export component AppWindow inherits Window {
     in property <string> pad-kind: "";
     in property <string> pad-pressed: "";
     in property <string> pad-values: "";
+    in property <string> pad-latency: "";
     in property <string> raw-report: "";
     in property <float> lx: 0.0;
     in property <float> ly: 0.0;
@@ -331,6 +332,7 @@ export component AppWindow inherits Window {
                         width: tester-scroll.visible-width - (tester-scroll.visible-height < root.tester-min-height ? 12px : 0px);
                         height: clamp(tester-scroll.visible-height, root.tester-min-height, self.width * 0.7 + 212px);
                         input-source: root.input-source;
+                        latency: root.pad-latency;
                         pad: root.live-pad;
                     }
                 }

@@ -713,3 +713,10 @@ msgstr "калибровка диапазона отменена"
 
 msgid "calibration reset; save to keep it"
 msgstr "калибровка сброшена; сохраните, чтобы результат остался"
+
+msgid "Latency estimate ~{} ms · interval {} ms · data age {} ms"
+msgstr "Оценка задержки ~{} мс · интервал {} мс · возраст данных {} мс"
+
+msgid "Latency estimate: measuring… move a stick"
+msgstr "Оценка задержки: замер… подвигайте стик"
+
