@@ -1045,8 +1045,6 @@ fn usb_forget() -> Result<(), String> {
     Ok(())
 }
 
-/// Run a blocking BLE operation on a worker thread; UI updates happen on the
-/// Slint event loop, so the Android UI never hits its ANR watchdog.
 fn calibration_step(payload: &[u8], done: &str) -> Result<BleOutcome, String> {
     let r = if usb_is_open() {
         usb_cmd(OP_CALIBRATE, payload)?
@@ -1059,6 +1057,8 @@ fn calibration_step(payload: &[u8], done: &str) -> Result<BleOutcome, String> {
     Ok(BleOutcome::Log(t(done)))
 }
 
+/// Run a blocking BLE operation on a worker thread; UI updates happen on the
+/// Slint event loop, so the Android UI never hits its ANR watchdog.
 fn spawn_ble<F>(ui: &AppWindow, log: &Log, f: F)
 where
     F: FnOnce() -> Result<BleOutcome, String> + Send + 'static,
