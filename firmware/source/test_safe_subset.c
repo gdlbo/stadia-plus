@@ -104,6 +104,13 @@ static void sdp(void) {
         assert(contains(rec, n, battery, sizeof(battery)));
         assert(contains(rec, n, remote_wake, sizeof(remote_wake)));
         assert(contains(rec, n, supervision, sizeof(supervision)));
+        /* HIDDeviceReleaseNumber reports BCD 99.99, never outdated. */
+        static const uint8_t release[] = {0x09, 0x02, 0x00, 0x09, 0x99, 0x99};
+        assert(contains(rec, n, release, sizeof(release)));
+        /* PnP record version likewise. */
+        uint16_t m = sdp_build_pnp_record(rec);
+        static const uint8_t pnp_version[] = {0x09, 0x02, 0x03, 0x09, 0x99, 0x99};
+        assert(contains(rec, m, pnp_version, sizeof(pnp_version)));
     }
 }
 
@@ -121,6 +128,13 @@ static void ble_ppcp(void) {
     assert(k_ble_attrs[10].uuid == 0x2a05 && k_ble_attrs[17].uuid == 0x2a19);
     assert(k_ble_attrs[25].uuid == 0x2a4d && k_ble_attrs[26].uuid == 0x2902);
     assert(k_ble_attrs[37].uuid == 0xff11 && k_ble_attrs[39].uuid == 0xff12);
+    /* DIS PnP ID (handle 14): version BCD 99.99 for both identities. */
+    for (int xbox = 0; xbox <= 1; ++xbox) {
+        g_xbox_ble = (uint8_t)xbox;
+        assert(ble_attr_value(14, v) == 7);
+        assert(v[5] == 0x99 && v[6] == 0x99);
+    }
+    g_xbox_ble = 0;
     assert(BLE_LAST_HANDLE == 40);
     assert(ble_service_end(1) == 7 && ble_service_end(35) == BLE_LAST_HANDLE);
 }

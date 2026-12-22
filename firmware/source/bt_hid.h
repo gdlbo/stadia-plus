@@ -385,13 +385,14 @@ static uint16_t sdp_build_hid_record(uint8_t *dst) {
         dst[p++] = (uint8_t)sname[i];
     }
 
-    /* 0x0200: HIDDeviceReleaseNumber = 0x0100 */
+    /* 0x0200: HIDDeviceReleaseNumber = BCD 99.99 (see
+     * PROFILE_REPORTED_FW_BCD: never read as outdated firmware). */
     dst[p++] = 0x09u;
     dst[p++] = 0x02u;
     dst[p++] = 0x00u;
     dst[p++] = 0x09u;
-    dst[p++] = 0x01u;
-    dst[p++] = 0x00u;
+    dst[p++] = 0x99u;
+    dst[p++] = 0x99u;
 
     /* 0x0201: HIDParserVersion = 0x0111 */
     dst[p++] = 0x09u;
@@ -616,13 +617,13 @@ static uint16_t sdp_build_pnp_record(uint8_t *dst) {
     dst[p++] = (uint8_t)(product >> 8);
     dst[p++] = (uint8_t)product;
 
-    /* 0x0203: Version = 0x0100 */
+    /* 0x0203: Version = BCD 99.99 (PROFILE_REPORTED_FW_BCD). */
     dst[p++] = 0x09u;
     dst[p++] = 0x02u;
     dst[p++] = 0x03u;
     dst[p++] = 0x09u;
-    dst[p++] = 0x01u;
-    dst[p++] = 0x00u;
+    dst[p++] = 0x99u;
+    dst[p++] = 0x99u;
 
     /* 0x0204: PrimaryRecord = true */
     dst[p++] = 0x09u;
@@ -1090,9 +1091,12 @@ static int hid_handle_output_apply(const uint8_t *data, uint16_t len, const pro_
         uint8_t d[1] = {0x03u};
         hid_send_subcmd_reply(subcmd, 0x81u, d, 1u, in);
     } else if (subcmd == 0x02u) {
-        /* Request device info: Pro Controller (0x03), fw 4.22, MAC */
+        /* Request device info: Pro Controller (0x03), fw 9.99, MAC.
+         * Genuine pads report 4.x; 9.99 is above every release so the
+         * console/host never offers a controller update (decimal
+         * major/minor bytes here, not BCD). */
         uint8_t d[12] = {
-            0x04u,           0x16u, /* fw 4.22 */
+            0x09u,           0x63u, /* fw 9.99 */
             0x03u,           0x02u, /* Pro Controller */
             g_bt.bd_addr[5], g_bt.bd_addr[4], g_bt.bd_addr[3], g_bt.bd_addr[2],
             g_bt.bd_addr[1], g_bt.bd_addr[0], 0x01u,           0x01u /* Use SPI colors */

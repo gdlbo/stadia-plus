@@ -340,9 +340,12 @@ static void dualsense(void) {
         assert(ds_fb.extended == 1);
         assert(feat[0] == ids[i]);
     }
-    /* Firmware version at offset 44 meets SDL's enhanced-rumble floor. */
+    /* Firmware version at offset 44: above SDL's enhanced-rumble floor
+     * (0x0224) and above Sony's latest release (0x0641 in 2026), so
+     * Steam never offers a DualSense firmware update. */
     assert(ds_feature(0x20, addr, feat) == 64);
-    assert((feat[44] | (feat[45] << 8)) >= 0x0224);
+    assert((feat[44] | (feat[45] << 8)) == PROFILE_REPORTED_FW_BCD);
+    assert(PROFILE_REPORTED_FW_BCD > 0x0641);
     /* Battery status byte: level 0..10, state in the high nibble. */
     assert(ds_battery_status(0, 0) == 0x00);
     assert(ds_battery_status(55, 0) == 0x06);
