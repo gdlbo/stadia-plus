@@ -1653,3 +1653,32 @@ msgstr ""
 
 msgid "Unlock result"
 msgstr ""
+
+msgid "Host packet log"
+msgstr ""
+
+msgid "Clear host packet log"
+msgstr ""
+
+msgid "Host packet log: {} entries · out {} · bad {}"
+msgstr ""
+
+
+msgid "Host packet log cleared"
+msgstr ""
+
+msgid "This firmware does not support the host packet log. Update the controller firmware"
+msgstr ""
+
+msgid "Invalid host packet log response from the controller"
+msgstr ""
+
+
+msgid "Diagnostics"
+msgstr ""
+
+msgid "Packets the controller sent to the host, as recorded by the firmware. Entries are written to the Log tab"
+msgstr ""
+
+msgid "Host packet log: {} entries written to the Log tab"
+msgstr ""

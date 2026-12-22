@@ -14,23 +14,28 @@ typedef struct {
     uint8_t primed;
 } report_pacer_t;
 
-static int report_pacer_due(const report_pacer_t *p, uint32_t now,
-                            const uint8_t *state, unsigned n,
+static int report_pacer_due(const report_pacer_t *p, uint32_t now, const uint8_t *state, unsigned n,
                             uint32_t min_us, uint32_t keepalive_us) {
-    if (!p->primed) return 1;
+    if (!p->primed)
+        return 1;
     uint32_t since = now - p->sent_at;
-    if (since >= keepalive_us) return 1;
-    if (since < min_us) return 0;
+    if (since >= keepalive_us)
+        return 1;
+    if (since < min_us)
+        return 0;
     for (unsigned i = 0u; i < n && i < sizeof(p->last); ++i)
-        if (p->last[i] != state[i]) return 1;
+        if (p->last[i] != state[i])
+            return 1;
     return 0;
 }
 
-static void report_pacer_sent(report_pacer_t *p, uint32_t now,
-                              const uint8_t *state, unsigned n) {
+static void report_pacer_sent(report_pacer_t *p, uint32_t now, const uint8_t *state, unsigned n) {
     p->sent_at = now;
     p->primed = 1u;
-    for (unsigned i = 0u; i < n && i < sizeof(p->last); ++i) p->last[i] = state[i];
+    for (unsigned i = 0u; i < n && i < sizeof(p->last); ++i)
+        p->last[i] = state[i];
 }
 
-static void report_pacer_reset(report_pacer_t *p) { p->primed = 0u; }
+static void report_pacer_reset(report_pacer_t *p) {
+    p->primed = 0u;
+}

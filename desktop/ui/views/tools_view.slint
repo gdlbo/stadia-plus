@@ -78,7 +78,10 @@ export component ToolsView inherits M3ScrollView {
         root.firmware-mode == "stock" ? @tr("Stock or other firmware · update from SDP") :
         @tr("No controller detected");
 
+    in property <bool> connected;
     callback refresh();
+    callback host-log();
+    callback clear-host-log();
     callback input-chosen(int);
     callback config-chosen(int);
     callback image-chosen(int);
@@ -158,6 +161,50 @@ export component ToolsView inherits M3ScrollView {
 
                     DetailNote {
                         text: root.status;
+                    }
+                }
+            }
+        }
+
+        M3Card {
+            preferred-height: diagnostics-content.preferred-height;
+
+            diagnostics-content := VerticalLayout {
+                padding: 14px;
+                padding-left: 16px;
+                padding-right: 16px;
+                spacing: 8px;
+
+                M3Title {
+                    text: @tr("Diagnostics");
+                    font-size: 13px;
+                }
+
+                DetailNote {
+                    text: @tr("Packets the controller sent to the host, as recorded by the firmware. Entries are written to the Log tab");
+                }
+
+                HorizontalLayout {
+                    spacing: 6px;
+
+                    M3Button {
+                        label: @tr("Host packet log");
+                        variant: ButtonVariant.outlined;
+                        control-height: 32px;
+                        enabled: root.connected;
+                        clicked => { root.host-log(); }
+                    }
+
+                    M3Button {
+                        label: @tr("Clear host packet log");
+                        variant: ButtonVariant.text;
+                        control-height: 32px;
+                        enabled: root.connected;
+                        clicked => { root.clear-host-log(); }
+                    }
+
+                    Rectangle {
+                        horizontal-stretch: 1;
                     }
                 }
             }

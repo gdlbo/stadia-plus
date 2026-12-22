@@ -37,7 +37,8 @@ static int switch_rumble_decode(const uint8_t rumble[8], uint8_t *left, uint8_t 
 static unsigned switch_output_skip(const uint8_t *p, unsigned n) {
     return (n >= 2u && p[0] == 0u &&
             (p[1] == 0x01u || p[1] == 0x10u || p[1] == 0x11u || p[1] == 0x80u))
-               ? 1u : 0u;
+               ? 1u
+               : 0u;
 }
 static int switch_output_is_rumble_only(uint8_t id) {
     return id == 0x10u || id == 0x11u;

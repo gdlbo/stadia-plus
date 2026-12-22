@@ -16,22 +16,34 @@
  * becomes ready before the user lets go. */
 typedef struct {
     uint32_t changed_at;
-    uint8_t raw,down,candidate,consume;
+    uint8_t raw, down, candidate, consume;
 } start_reconnect_t;
-static int start_reconnect_step(start_reconnect_t *s,uint32_t now,int pressed,int eligible,int blocked) {
-    uint8_t raw=pressed?1u:0u;
-    if(raw!=s->raw){
-        s->raw=raw;s->changed_at=now;
-        if(raw){
-            s->candidate=eligible&&!blocked;
-            if(s->candidate)s->consume=1u;
+static int start_reconnect_step(start_reconnect_t *s, uint32_t now, int pressed, int eligible,
+                                int blocked) {
+    uint8_t raw = pressed ? 1u : 0u;
+    if (raw != s->raw) {
+        s->raw = raw;
+        s->changed_at = now;
+        if (raw) {
+            s->candidate = eligible && !blocked;
+            if (s->candidate)
+                s->consume = 1u;
         }
     }
-    if(!eligible||blocked)s->candidate=0u;
-    if((uint32_t)(now-s->changed_at)<20000u)return 0;
-    if(!raw){s->down=s->candidate=s->consume=0;return 0;}
-    if(s->down)return 0;
-    s->down=1u;
-    if(s->candidate){s->candidate=0u;return 1;}
+    if (!eligible || blocked)
+        s->candidate = 0u;
+    if ((uint32_t)(now - s->changed_at) < 20000u)
+        return 0;
+    if (!raw) {
+        s->down = s->candidate = s->consume = 0;
+        return 0;
+    }
+    if (s->down)
+        return 0;
+    s->down = 1u;
+    if (s->candidate) {
+        s->candidate = 0u;
+        return 1;
+    }
     return 0;
 }

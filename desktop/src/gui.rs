@@ -785,6 +785,18 @@ pub fn run() -> Result<(), slint::PlatformError> {
             refresh_catalog(weak.clone(), catalog.clone());
         }
     });
+    ui.on_tools_host_log({
+        let request = request.clone();
+        move || {
+            let _ = request.send(Request::HostLog);
+        }
+    });
+    ui.on_tools_clear_host_log({
+        let request = request.clone();
+        move || {
+            let _ = request.send(Request::ClearHostLog);
+        }
+    });
     ui.on_tools_change_setting({
         let request = request.clone();
         move |key, value| {

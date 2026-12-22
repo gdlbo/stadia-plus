@@ -639,3 +639,35 @@ msgstr "Необратимость подтверждена"
 
 msgid "Confirm below that the unlock is one-time and irreversible"
 msgstr "Подтвердите ниже, что разблокировка одноразовая и необратимая"
+
+msgid "Host packet log"
+msgstr "Журнал пакетов к хосту"
+
+msgid "Clear host packet log"
+msgstr "Очистить журнал пакетов к хосту"
+
+msgid "Host packet log: {} entries · out {} · bad {}"
+msgstr "Журнал пакетов к хосту: записей {} · out {} · bad {}"
+
+
+msgid "Host packet log cleared"
+msgstr "Журнал пакетов к хосту очищен"
+
+msgid "This firmware does not support the host packet log. Update the controller firmware"
+msgstr "Эта прошивка не поддерживает журнал пакетов к хосту. Обновите прошивку контроллера"
+
+msgid "Invalid host packet log response from the controller"
+msgstr "Некорректный ответ контроллера с журналом пакетов к хосту"
+
+
+msgid "Packets sent to the host, recorded by the firmware"
+msgstr "Пакеты, отправленные хосту и записанные прошивкой"
+
+msgid "Remove all recorded host packets"
+msgstr "Удалить все записанные пакеты к хосту"
+
+msgid "Host packet log copied"
+msgstr "Журнал пакетов к хосту скопирован"
+
+msgid "host packet log status {}"
+msgstr "статус журнала пакетов к хосту: {}"

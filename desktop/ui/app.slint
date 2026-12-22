@@ -165,6 +165,8 @@ export component AppWindow inherits Window {
     callback clear-log-clicked();
 
     callback tools-refresh();
+    callback tools-host-log();
+    callback tools-clear-host-log();
     callback tools-change-setting(int, int);
     callback tools-calibrate();
     callback tools-undo-settings();
@@ -503,7 +505,10 @@ export component AppWindow inherits Window {
                             config-index: root.tools-config-index;
                             images: root.tools-images;
                             image-index: root.tools-image-index;
+                            connected: root.connected;
                             refresh => { root.tools-refresh(); }
+                            host-log => { root.tools-host-log(); }
+                            clear-host-log => { root.tools-clear-host-log(); }
                             input-chosen(index) => { root.tools-input-chosen(index); }
                             config-chosen(index) => { root.tools-config-chosen(index); }
                             image-chosen(index) => { root.tools-image-chosen(index); }
