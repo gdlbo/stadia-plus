@@ -1184,11 +1184,23 @@ const diag = {
   pad: null, seen: new Set(), drift: null, driftSamples: null,
   maxTravel: { lt: 0, rt: 0, l: 0, r: 0 }, stamps: [], lastStamp: null, rate: 0,
 };
+function diagExpected() {
+  // Not every profile exposes every button: Switch Pro report 0x30 has no
+  // Assistant bit (firmware clears the reserved bit), Xbox/DualSense have
+  // no Assistant/Capture either. Count only what the pad actually reports,
+  // otherwise the checklist can never reach full.
+  const n = diag.pad?.buttons?.length;
+  return DIAG_BUTTONS.filter(([, i]) => !n || i < n);
+}
 function renderDiagChecklist() {
-  $('diag-checklist-count').textContent = `${diag.seen.size} / ${DIAG_BUTTONS.length}`;
-  $('diag-checklist-bar').style.width = `${diag.seen.size / DIAG_BUTTONS.length * 100}%`;
-  document.querySelectorAll('#buttons-grid .pad-btn[data-pad-index]').forEach(el =>
-    el.classList.toggle('checked', diag.seen.has(+el.dataset.padIndex)));
+  const expected = diagExpected();
+  const done = expected.filter(([, i]) => diag.seen.has(i)).length;
+  $('diag-checklist-count').textContent = `${done} / ${expected.length}`;
+  $('diag-checklist-bar').style.width = `${expected.length ? done / expected.length * 100 : 0}%`;
+  document.querySelectorAll('#buttons-grid .pad-btn[data-pad-index]').forEach(el => {
+    el.classList.toggle('checked', diag.seen.has(+el.dataset.padIndex));
+    el.classList.toggle('unavailable', !!diag.pad && +el.dataset.padIndex >= diag.pad.buttons.length);
+  });
   $('lt-checked').hidden = !diag.seen.has(6);
   $('rt-checked').hidden = !diag.seen.has(7);
 }
@@ -1207,8 +1219,8 @@ function diagReport() {
     dataUpdatesPerSecond: Math.round(diag.rate),
     maxTravel: diag.maxTravel,
     drift: diag.drift,
-    buttonsChecked: DIAG_BUTTONS.filter(([, i]) => diag.seen.has(i)).map(([n]) => n),
-    buttonsMissing: DIAG_BUTTONS.filter(([, i]) => !diag.seen.has(i)).map(([n]) => n),
+    buttonsChecked: diagExpected().filter(([, i]) => diag.seen.has(i)).map(([n]) => n),
+    buttonsMissing: diagExpected().filter(([, i]) => !diag.seen.has(i)).map(([n]) => n),
   };
 }
 function renderDiagInfo() {
@@ -1348,7 +1360,7 @@ function parseSwitchReport(data) {
   return {
     id: 'Switch Pro (WebHID) · 057e:2009', timestamp: performance.now(), mapping: 'webhid',
     axes: [axis12(lx), -axis12(ly), axis12(rx), -axis12(ry)],
-    buttons: Array.from({ length: 19 }, (_, i) => ({ pressed: !!pressed[i], value: pressed[i] ? 1 : 0 })),
+    buttons: Array.from({ length: 18 }, (_, i) => ({ pressed: !!pressed[i], value: pressed[i] ? 1 : 0 })),
   };
 }
 const switchListeners = new WeakSet();
@@ -1377,6 +1389,9 @@ async function attachSwitchDevice(device) {
     pkt[5] = 0x00; pkt[6] = 0x01; pkt[7] = 0x40; pkt[8] = 0x40; // neutral rumble R
     pkt[9] = 0x03; pkt[10] = 0x30; // subcommand: set report mode 0x30
     device.sendReport(0x01, pkt).catch(e => log(`test WebHID: report mode: ${e.message}`));
+    const vib = new Uint8Array(pkt);
+    vib[9] = 0x48; vib[10] = 0x01; // subcommand: enable vibration
+    device.sendReport(0x01, vib).catch(e => log(`test WebHID: vibration: ${e.message}`));
   }
 }
 async function connectSwitchWebHid() {
@@ -1425,6 +1440,7 @@ function startGamepadLoop() {
       if (!tick._diagAt || performance.now() - tick._diagAt > 500) {
         tick._diagAt = performance.now();
         renderDiagInfo();
+        renderDiagChecklist();
       }
     }
     $('gamepad-name').textContent = pad

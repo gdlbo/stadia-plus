@@ -562,6 +562,7 @@ input[type="range"]::-moz-range-thumb { width:4px; height:24px; border-radius:2p
 .pad-btn.checked::after { content:""; position:absolute; top:4px; right:4px; width:6px; height:6px; border-radius:50%; background:var(--success); }
 .pad-btn.on { border-color:transparent; }
 .pad-btn.on::after { display:none; }
+.pad-btn.unavailable { opacity:.35; }
 .trigger-label { position:relative; display:inline-flex; align-items:center; gap:5px; }
 .checked-dot { width:6px; height:6px; border-radius:50%; background:var(--success); flex:none; }
 
