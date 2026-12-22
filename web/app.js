@@ -97,7 +97,7 @@ const STRINGS = {
     flashloaderHintTitle:'Where do I get these files?',
     flashAdvancedBody:'They live in firmware/tools/stadiatool/data/ in the stadia-plus repository. The browser does not keep them between reloads, so keep them nearby',
     fileLoaded:'Loaded', fileMissing:'Not chosen', replace:'Replace file', flashloaderReady:'Flashloader files ready (3/3)', editFiles:'Change', bytesUnit:'B', copySha:'Copy SHA-256', shaCopied:'SHA-256 copied',
-    customImage:'Custom image, not in the catalog', slot:'Slot',
+    customImage:'Custom image, not in the catalog', slot:'Slot', imageFile:'File', imageSize:'Size', imageBuild:'Build', imageBuilt:'Built', localTime:'local',
     flashRisk:'I understand this is experimental and I flash at my own risk',
     missingImage:'firmware image', missingFlashloader:'flashloader files', missingRisk:'risk confirmation',
     flashMissingPrefix:'Still needed:', flashReady:'Everything is ready — start with step 1 or 2',
@@ -201,7 +201,7 @@ const STRINGS = {
     flashloaderHintTitle:'Где взять эти файлы?',
     flashAdvancedBody:'Они лежат в firmware/tools/stadiatool/data/ в репозитории stadia-plus. Браузер не сохраняет их между перезагрузками, держите их под рукой',
     fileLoaded:'Загружен', fileMissing:'Не выбран', replace:'Заменить файл', flashloaderReady:'Файлы flashloader готовы (3/3)', editFiles:'Изменить', bytesUnit:'Б', copySha:'Копировать SHA-256', shaCopied:'SHA-256 скопирован',
-    customImage:'Свой образ, не из каталога', slot:'Слот',
+    customImage:'Свой образ, не из каталога', slot:'Слот', imageFile:'Файл', imageSize:'Размер', imageBuild:'Сборка', imageBuilt:'Дата сборки', localTime:'локальное',
     flashRisk:'Понимаю, что это экспериментально, прошиваю на свой страх и риск',
     missingImage:'образ прошивки', missingFlashloader:'файлы flashloader', missingRisk:'подтверждение риска',
     flashMissingPrefix:'Ещё нужно:', flashReady:'Всё готово — начните с шага 1 или 2',
@@ -263,6 +263,30 @@ const escapeHtml = s => String(s).replace(/[&<>"']/g, c => ({
 const fmtBytes = n => n.toLocaleString(lang === 'ru' ? 'ru-RU' : 'en-US').replace(/,/g, ' ');
 const fmtSize = n => `${fmtBytes(n)} ${t('bytesUnit')}`;
 const fmtMB = n => `${(n / 1e6).toFixed(2).replace('.', lang === 'ru' ? ',' : '.')} ${lang === 'ru' ? 'МБ' : 'MB'}`;
+
+// Build stamps are stored in UTC ("2026-12-22 00:02 UTC"); show the
+// user's local time next to it so freshness is obvious at a glance.
+function buildTimes(built) {
+  const m = /^(\d{4})-(\d{2})-(\d{2}) (\d{2}):(\d{2}) UTC$/.exec(built || '');
+  if (!m) return null;
+  const date = new Date(Date.UTC(+m[1], +m[2] - 1, +m[3], +m[4], +m[5]));
+  const pad = n => String(n).padStart(2, '0');
+  const tz = new Intl.DateTimeFormat(lang === 'ru' ? 'ru-RU' : 'en-GB',
+    { timeZoneName: 'shortOffset' }).formatToParts(date)
+    .find(part => part.type === 'timeZoneName')?.value || '';
+  const sameDay = date.getFullYear() === +m[1] && date.getMonth() + 1 === +m[2] && date.getDate() === +m[3];
+  const local = (sameDay ? '' : `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())} `) +
+    `${pad(date.getHours())}:${pad(date.getMinutes())}${tz ? ` ${tz}` : ''}`;
+  const diffMin = Math.round((date - Date.now()) / 60000);
+  const abs = Math.abs(diffMin);
+  const [amount, unit] = abs < 60 ? [abs, lang === 'ru' ? 'мин' : 'm']
+    : abs < 60 * 24 ? [Math.round(abs / 60), lang === 'ru' ? 'ч' : 'h']
+    : [Math.round(abs / 1440), lang === 'ru' ? 'д' : 'd'];
+  const relative = diffMin <= 0
+    ? (lang === 'ru' ? `${amount} ${unit} назад` : `${amount}${unit} ago`)
+    : (lang === 'ru' ? `через ${amount} ${unit}` : `in ${amount}${unit}`);
+  return { local, relative };
+}
 
 // ------------------------------------------------------------------ state
 const isIos = /iPhone|iPad|iPod/i.test(navigator.userAgent);
@@ -1237,15 +1261,27 @@ function renderImageCard() {
     return;
   }
   el.className = 'image-card';
-  const build = image.build
-    ? `<span class="mono">Build ${image.build.version} · ${image.build.commit} · ${image.build.built}</span>` : '';
+  const times = image.build ? buildTimes(image.build.built) : null;
+  const detail = (label, value, cls = '') =>
+    `<div class="image-detail ${cls}"><span class="image-label">${label}</span>${value}</div>`;
+  const buildCells = image.build ? `
+    ${detail(t('imageBuild'), `<span class="mono">${escapeHtml(image.build.version)} · ${escapeHtml(image.build.commit)}</span>`)}
+    ${detail(t('imageBuilt'), `<span class="mono">${escapeHtml(image.build.built)}</span>` +
+      (times ? `<span class="mono image-local">${times.local} · ${t('localTime')} · ${times.relative}</span>` : ''))}` : '';
   el.innerHTML = `
     <div class="row"><strong>${escapeHtml(image.known || t('customImage'))}</strong>
       <button class="btn text" type="button" id="image-replace">${t('replace')}</button></div>
-    <span class="mono image-meta" title="${escapeHtml(image.filename)} · ${fmtSize(image.size)}">${escapeHtml(image.filename)} · ${fmtMB(image.size)} · ${t('slot')} ${image.partition.replace('Application ', '')} (0x${image.offset.toString(16)})</span>
-    ${build}
-    <div class="sha-row"><span class="mono sha-value" title="${image.sha256}">SHA-256: ${image.sha256}</span>
-      <button class="icon-btn sha-copy" type="button" id="image-copy-sha" title="${t('copySha')}" aria-label="${t('copySha')}">${icon('copy')}</button></div>`;
+    <div class="image-details">
+      ${detail(t('imageFile'), `<span class="mono image-filename">${escapeHtml(image.filename)}</span>`, 'wide')}
+      ${detail(t('imageSize'), `<span class="mono">${fmtMB(image.size)}</span><span class="image-sub">${fmtSize(image.size)}</span>`)}
+      ${detail(t('slot'), `<span class="mono image-slot">${image.partition.replace('Application ', '')} · 0x${image.offset.toString(16)}</span>`)}
+      ${buildCells}
+      <div class="image-detail wide">
+        <span class="image-label-row"><span class="image-label">SHA-256</span>
+          <button class="icon-btn sha-copy" type="button" id="image-copy-sha" title="${t('copySha')}" aria-label="${t('copySha')}">${icon('copy')}</button></span>
+        <span class="mono sha-value" title="${image.sha256}">${image.sha256.replace(/(.{8})/g, '$1 ').trim()}</span>
+      </div>
+    </div>`;
   $('image-replace').onclick = () => $('flash-file').click();
   $('image-copy-sha').onclick = async () => {
     await navigator.clipboard?.writeText(image.sha256);

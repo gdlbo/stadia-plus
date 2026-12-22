@@ -204,15 +204,21 @@ button.feature-card:hover .feature-arrow { color:var(--primary); }
 .dropzone.compact { padding:20px; }
 .drop-icon { color:var(--on-surface-variant); display:grid; place-items:center; }
 .drop-icon svg { width:24px; height:24px; }
-.image-card { display:grid; gap:6px; padding:16px 20px; border-radius:16px; background:var(--success-container); color:var(--on-success-container); font-size:14px; }
+.image-card { display:grid; gap:10px; padding:16px 20px; border-radius:16px; background:var(--success-container); color:var(--on-success-container); font-size:14px; }
 .image-card.error { background:var(--error-container); color:var(--on-error-container); }
-.image-card .mono { font-size:12px; }
-.image-meta { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
-.sha-row { display:flex; align-items:center; gap:8px; min-width:0; }
-.sha-value { flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
-.sha-copy { width:32px; height:32px; color:inherit; }
-.sha-copy svg { width:18px; height:18px; }
+.image-card .mono { font-size:12.5px; font-variant-numeric:tabular-nums; }
 .image-card .row { justify-content:space-between; }
+.image-details { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px 20px; }
+.image-detail { display:grid; align-content:start; gap:2px; min-width:0; }
+.image-detail.wide { grid-column:1 / -1; }
+.image-label { font-size:11px; font-weight:600; letter-spacing:.06em; text-transform:uppercase; opacity:.72; }
+.image-label-row { display:flex; align-items:center; justify-content:space-between; min-height:32px; }
+.image-filename { overflow-wrap:anywhere; }
+.image-slot { font-size:14px; font-weight:600; white-space:nowrap; }
+.image-sub, .image-local { font-size:12px; opacity:.78; font-variant-numeric:tabular-nums; }
+.sha-value { overflow-wrap:anywhere; line-height:1.55; }
+.sha-copy { width:32px; height:32px; color:inherit; flex:none; }
+.sha-copy svg { width:18px; height:18px; }
 .file-checklist { list-style:none; margin:12px 0 0; padding:0; display:grid; gap:2px; }
 .file-checklist li { display:flex; align-items:center; gap:10px; width:100%; text-align:left; background:var(--surface-container); padding:12px 16px; font-size:13.5px; cursor:pointer; border-radius:4px; }
 .file-checklist li:first-child { border-radius:16px 16px 4px 4px; }
