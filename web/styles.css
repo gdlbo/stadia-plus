@@ -540,3 +540,45 @@ input[type="range"]::-moz-range-thumb { width:4px; height:24px; border-radius:2p
 .diag-info dt { color:var(--on-surface-variant); font-family:inherit; }
 .diag-info dd { margin:0; text-align:right; font-variant-numeric:tabular-nums; }
 @media (max-width:860px) { .diag-grid { grid-template-columns:1fr; } }
+
+/* overview: cards keep natural height, expanding details must not stretch the left card */
+.overview-grid { align-items:start; }
+.overview-card, .fuse-card { height:auto; }
+.overview-actions { margin-top:24px; }
+.fuse-actions { margin-top:24px; }
+
+/* test: Switch Pro banner */
+.switch-banner { background:var(--surface-container-low); border:1px solid var(--outline-variant); border-radius:14px; padding:12px 16px; display:flex; align-items:center; justify-content:space-between; gap:16px; margin:0 0 16px; }
+.switch-banner p { margin:0; font-size:14px; color:var(--on-surface-variant); }
+.switch-banner .btn { flex-shrink:0; white-space:nowrap; }
+@media (max-width:700px) { .switch-banner { flex-direction:column; align-items:stretch; } .switch-banner .btn { width:100%; } }
+
+/* test: checklist progress integrated into digital buttons */
+.digital-head { display:flex; align-items:center; gap:12px; margin:20px 0 12px; }
+.digital-head h3 { margin:0; }
+.check-progress { margin-left:auto; display:inline-flex; align-items:center; gap:8px; color:var(--on-surface-variant); font-size:13px; font-variant-numeric:tabular-nums; }
+.mini-progress { width:64px; height:4px; border-radius:2px; background:var(--surface-container); overflow:hidden; display:inline-block; }
+.mini-progress i { display:block; height:100%; width:0; background:var(--success); border-radius:2px; transition:width .2s; }
+.small-btn { height:32px; padding:0 10px; font-size:13px; }
+.pad-btn { position:relative; border:1px solid transparent; }
+.pad-btn.checked { border-color:var(--success); }
+.pad-btn.checked::after { content:""; position:absolute; top:4px; right:4px; width:6px; height:6px; border-radius:50%; background:var(--success); }
+.pad-btn.on { border-color:transparent; }
+.pad-btn.on::after { display:none; }
+.trigger-label { position:relative; display:inline-flex; align-items:center; gap:5px; }
+.checked-dot { width:6px; height:6px; border-radius:50%; background:var(--success); flex:none; }
+
+/* test diagnostics layout */
+.diag-stack { display:grid; gap:16px; align-content:start; }
+.diag-card { padding:20px 24px; }
+.diag-card .row.wrap { margin-top:16px; }
+.rumble-group { width:100%; margin-top:16px; }
+.rumble-group .btn { flex:1 1 0; height:44px; }
+.rumble-group .btn.rumble-active { background:var(--primary); color:var(--on-primary); border-radius:999px; }
+.rumble-group .btn:disabled { opacity:.45; }
+.drift-progress { height:4px; border-radius:2px; background:var(--surface-container); overflow:hidden; margin-top:16px; }
+.drift-progress i { display:block; height:100%; width:0; background:var(--primary); border-radius:2px; }
+.drift-row { align-items:center; justify-content:space-between; }
+.drift-result { margin:0; }
+.diag-usb-note { margin:8px 0 0; }
+.diag-info-card .diag-actions { margin-top:auto; padding-top:20px; }
