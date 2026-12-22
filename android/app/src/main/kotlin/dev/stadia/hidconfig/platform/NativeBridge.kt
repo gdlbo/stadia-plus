@@ -116,6 +116,14 @@ internal object NativeBridge {
     @JvmStatic
     external fun backGesture(kind: Int, progress: Float, edge: Int)
 
+    /**
+     * App-shortcut destination: 0 = activity log, 1 = settings,
+     * 2 = test page. Rust queues it and applies it on the UI timer,
+     * so it works both before android_main starts and while running.
+     */
+    @JvmStatic
+    external fun openDestination(destination: Int)
+
     @JvmStatic
     external fun setBleAddress(address: String)
 

@@ -1,24 +1,393 @@
-import { ScrollView } from "std-widgets.slint";
+// Vertical scroll view with Android/Compose motion instead of Flickable:
+//  - content follows the finger 1:1 after the 8px touch slop;
+//  - pulling past an edge stretches the content from that edge
+//    (Android 12+ overscroll) with resistance, then springs back;
+//  - release flings along the Android OverScroller spline: distance and
+//    duration from its logarithmic deceleration law, position along the
+//    spline, which is exactly cubic-bezier(0.175, 0.5, 0.35, 1);
+//  - a fling that reaches an edge hands its remaining velocity to the
+//    stretch (absorb), like EdgeEffect.onAbsorb;
+//  - wheel/trackpad scrolling eases over 180ms and pulses the stretch
+//    when it pushes against an edge.
+//
+// Arbitration with children goes through SwipeGestureHandler, the only
+// .slint-level intercept: presses are forwarded to children (with the
+// same 100ms delay Flickable applies, so a tap still ripples and a
+// scroll cancels the child's press instead of clicking on release),
+// and crossing the slop in a mostly-vertical direction captures the
+// gesture. Horizontal drags (sliders) never capture. When the content
+// fits the viewport the handler is disabled entirely, so presses in a
+// short sheet are instant and nothing stretches.
+//
+// The public surface mirrors the ScrollView this replaced (content-x/y,
+// content-width/height, visible-width/height, page-scroll) so call
+// sites do not change. There is no scrollbar, as before.
+export component M3ScrollView inherits Rectangle {
+    in-out property <length> content-x: 0px;
+    in-out property <length> content-y: 0px;
+    in property <length> content-width: root.width;
+    in property <length> content-height: content.preferred-height;
+    out property <length> visible-width: root.width;
+    out property <length> visible-height: root.height;
+    in property <bool> interactive: true;
+    // Accepted for ScrollView parity; there is never a scrollbar.
+    in property <ScrollBarPolicy> horizontal-scrollbar-policy: always-off;
+    in property <ScrollBarPolicy> vertical-scrollbar-policy: always-off;
+    callback flicked();
 
-export component M3ScrollView inherits ScrollView {
-    private property <length> min-scroll-y: min(0px, root.visible-height - root.content-height);
+    clip: true;
 
-    horizontal-scrollbar-policy: always-off;
-    vertical-scrollbar-policy: always-off;
-    content-width: self.visible-width;
+    // ── Geometry ─────────────────────────────────────────────────────
+    private property <length> min-y: min(0px, root.height - root.content-height);
+    private property <bool> scrollable: root.min-y < -0.5px;
 
-    changed min-scroll-y => {
-        root.content-y = clamp(root.content-y, root.min-scroll-y, 0px);
+    // ── Motion state ─────────────────────────────────────────────────
+    // 0 idle, 1 dragging, 2 flinging, 3 wheel
+    private property <int> mode: 0;
+    private property <duration> anim-duration: 0ms;
+    private property <easing> anim-easing: linear;
+    animate content-y {
+        duration: root.anim-duration;
+        easing: root.anim-easing;
+    }
+
+    // Signed pull past an edge in px: positive beyond the top,
+    // negative beyond the bottom. Displayed as stretch, never as a gap.
+    private property <length> overscroll: 0px;
+    private property <duration> stretch-duration: 0ms;
+    private property <easing> stretch-easing: linear;
+    animate overscroll {
+        duration: root.stretch-duration;
+        easing: root.stretch-easing;
+    }
+    // Stretch amount: saturating resistance, at most +12% scale-y.
+    // Pulling 0.35 viewport heights reaches half of that.
+    private property <float> stretch: root.height > 0px
+        ? 0.12 * (abs(root.overscroll) / root.height)
+            / (abs(root.overscroll) / root.height + 0.35)
+        : 0;
+
+    // Drag bookkeeping. drag-base is the virtual raw position
+    // (content-y + overscroll) when the swipe was recognized, so
+    // grabbing mid-stretch or mid-fling does not jump.
+    private property <length> drag-base: 0px;
+    private property <float> drag-sign: 1;
+    // Velocity samples (finger y, tick), newest first.
+    private property <length> sample-y-0: 0px;
+    private property <length> sample-y-1: 0px;
+    private property <length> sample-y-2: 0px;
+    private property <length> sample-y-3: 0px;
+    private property <length> sample-y-4: 0px;
+    private property <duration> sample-t-0: 0ms;
+    private property <duration> sample-t-1: 0ms;
+    private property <duration> sample-t-2: 0ms;
+    private property <duration> sample-t-3: 0ms;
+    private property <duration> sample-t-4: 0ms;
+    private property <int> sample-count: 0;
+
+    // Wheel target accumulates while the ease is still running.
+    private property <length> wheel-target: 0px;
+
+    // Pending absorb/spring-back stages.
+    private property <length> pending-peak: 0px;
+    private property <int> pending-stage: 0; // 1 = absorb peak, 2 = spring back
+
+    function push-sample(y: length) {
+        root.sample-y-4 = root.sample-y-3;
+        root.sample-t-4 = root.sample-t-3;
+        root.sample-y-3 = root.sample-y-2;
+        root.sample-t-3 = root.sample-t-2;
+        root.sample-y-2 = root.sample-y-1;
+        root.sample-t-2 = root.sample-t-1;
+        root.sample-y-1 = root.sample-y-0;
+        root.sample-t-1 = root.sample-t-0;
+        root.sample-y-0 = y;
+        root.sample-t-0 = animation-tick();
+        root.sample-count = min(root.sample-count + 1, 5);
+    }
+
+    // Finger velocity in px/s over the last ~100ms, like Android's
+    // VelocityTracker window. A held-still finger releases at zero.
+    function release-velocity() -> float {
+        let now = animation-tick();
+        // Oldest sample still inside the 100ms window.
+        let index = root.sample-count > 4 && now - root.sample-t-4 <= 100ms ? 4
+            : root.sample-count > 3 && now - root.sample-t-3 <= 100ms ? 3
+            : root.sample-count > 2 && now - root.sample-t-2 <= 100ms ? 2
+            : root.sample-count > 1 && now - root.sample-t-1 <= 100ms ? 1 : 0;
+        let y = index == 4 ? root.sample-y-4
+            : index == 3 ? root.sample-y-3
+            : index == 2 ? root.sample-y-2
+            : index == 1 ? root.sample-y-1 : root.sample-y-0;
+        let t = index == 4 ? root.sample-t-4
+            : index == 3 ? root.sample-t-3
+            : index == 2 ? root.sample-t-2
+            : index == 1 ? root.sample-t-1 : root.sample-t-0;
+        let dt = (root.sample-t-0 - t) / 1ms;
+        if (dt < 8 || now - root.sample-t-0 > 40ms) { return 0; }
+        return clamp((root.sample-y-0 - y) / 1px / dt * 1000, -8000, 8000);
+    }
+
+    function stop-pending() {
+        root.pending-stage = 0;
+        stage-timer.running = false;
+        finish-timer.running = false;
+    }
+
+    // When a fling/wheel ease ends, return to idle with zero animation
+    // duration so a later external content-y assignment jumps instead
+    // of animating with the stale fling parameters.
+    function arm-finish() {
+        finish-timer.interval = max(root.anim-duration, 1ms);
+        finish-timer.running = true;
+    }
+
+    finish-timer := Timer {
+        interval: 1ms;
+        running: false;
+        triggered => {
+            self.running = false;
+            if (root.mode == 2 || root.mode == 3) {
+                root.mode = 0;
+                root.anim-duration = 0ms;
+                root.anim-easing = linear;
+            }
+        }
+    }
+
+    // Freeze any running motion where it is displayed.
+    function freeze() {
+        root.stop-pending();
+        root.anim-duration = 0ms;
+        root.content-y = root.content-y;
+        root.stretch-duration = 0ms;
+        root.overscroll = root.overscroll;
+        root.mode = 0;
+    }
+
+    function spring-back() {
+        root.stretch-duration = 350ms;
+        // Slight overshoot, like EdgeEffect's near-critically-damped
+        // spring (natural frequency 24.657, damping ratio 0.98).
+        root.stretch-easing = cubic-bezier(0.22, 1.25, 0.36, 1);
+        root.overscroll = 0px;
+    }
+
+    // Stretch to a peak pull, then spring back (absorb / wheel pulse).
+    function absorb(peak: length) {
+        root.pending-peak = peak;
+        root.pending-stage = 1;
+        stage-timer.interval = 1ms;
+        stage-timer.running = true;
+    }
+
+    stage-timer := Timer {
+        interval: 1ms;
+        running: false;
+        triggered => {
+            if (root.pending-stage == 1) {
+                root.pending-stage = 2;
+                root.stretch-duration = 80ms;
+                root.stretch-easing = ease-out;
+                root.overscroll = root.pending-peak;
+                self.interval = 80ms;
+            } else {
+                root.pending-stage = 0;
+                self.running = false;
+                root.spring-back();
+            }
+        }
+    }
+
+    // Spline fling from the current position with finger velocity
+    // v px/s (positive = finger moving down, content-y grows).
+    function fling(v: float) {
+        // OverScroller: l = ln(INFLEXION*|v| / (friction*physicalCoeff)),
+        // physicalCoeff = 9.80665 * 39.37 * 160 * 0.84 at density 1,
+        // friction = 0.015, so friction*physicalCoeff = 778.35.
+        let l = ln(0.35 * abs(v) / 778.35);
+        let rate = 2.3582017; // ln(0.78) / ln(0.9)
+        let distance = 778.35 * exp(rate / (rate - 1) * l);
+        let duration-ms = 1000 * exp(l / (rate - 1));
+        let target = root.content-y + (v > 0 ? distance : -distance) * 1px;
+        let clamped = clamp(target, root.min-y, 0px);
+        root.mode = 2;
+        if (abs(clamped - target) < 0.01px) {
+            root.anim-duration = duration-ms * 1ms;
+            root.anim-easing = cubic-bezier(0.175, 0.5, 0.35, 1);
+            root.content-y = clamped;
+        } else {
+            // The spline is truncated at the edge: keep the time and
+            // the entry/exit velocities of the truncated segment
+            // (position fraction p of the full spline, approximated
+            // by 1-(1-t)^2.86) instead of compressing the whole curve,
+            // then hand the remaining velocity to the stretch.
+            let travel = abs(clamped - root.content-y) / 1px;
+            let p = clamp(travel / distance, 0, 1);
+            let t = 1 - pow(1 - p, 0.3497);
+            root.anim-duration = max(duration-ms * t, 1) * 1ms;
+            if (p >= 0.85) {
+                root.anim-easing = cubic-bezier(0.2, 0.33, 0.55, 0.8);
+            } else if (p >= 0.6) {
+                root.anim-easing = cubic-bezier(0.2, 0.26, 0.55, 0.69);
+            } else if (p >= 0.4) {
+                root.anim-easing = cubic-bezier(0.2, 0.25, 0.55, 0.65);
+            } else if (p >= 0.2) {
+                root.anim-easing = cubic-bezier(0.2, 0.22, 0.55, 0.59);
+            } else {
+                root.anim-easing = cubic-bezier(0.2, 0.2, 0.55, 0.57);
+            }
+            root.content-y = clamped;
+            let v-edge = abs(v) * pow(1 - p, 0.65);
+            if (v-edge > 120) {
+                let peak = min(v-edge * 0.04, root.height * 0.22 / 1px) * 1px;
+                root.pending-peak = v > 0 ? peak : -peak;
+                root.pending-stage = 1;
+                stage-timer.interval = root.anim-duration;
+                stage-timer.running = true;
+            }
+        }
+        root.arm-finish();
+        root.flicked();
+    }
+
+    function end-drag() {
+        let v = root.release-velocity();
+        root.mode = 0;
+        if (abs(root.overscroll) > 0.01px) {
+            let into-edge = (root.overscroll > 0px && v > 50)
+                || (root.overscroll < 0px && v < -50);
+            let away = (root.overscroll > 0px && v < -50)
+                || (root.overscroll < 0px && v > 50);
+            if (into-edge) {
+                // Flinging during a stretch enhances it, then recedes.
+                let peak = clamp(root.overscroll + v * 0.025px,
+                    -root.height * 0.28, root.height * 0.28);
+                root.absorb(peak);
+            } else {
+                root.spring-back();
+                if (away) { root.fling(v); }
+            }
+        } else if (abs(v) >= 50) {
+            root.fling(v);
+        }
+    }
+
+    changed min-y => {
+        if (root.content-y < root.min-y) {
+            root.freeze();
+            root.content-y = root.min-y;
+        }
     }
 
     public function page-scroll(key: string) -> EventResult {
-        if (key == Key.Home) { root.content-y = 0px; return accept; }
-        if (key == Key.End) { root.content-y = root.min-scroll-y; return accept; }
-        if (key == Key.PageUp || key == Key.PageDown) {
+        if (key == Key.Home || key == Key.End
+            || key == Key.PageUp || key == Key.PageDown) {
+            root.freeze();
+            if (key == Key.Home) { root.content-y = 0px; return accept; }
+            if (key == Key.End) { root.content-y = root.min-y; return accept; }
             let direction = key == Key.PageUp ? 1 : -1;
-            root.content-y = clamp(root.content-y + direction * root.visible-height, root.min-scroll-y, 0px);
+            root.content-y = clamp(root.content-y + direction * root.visible-height,
+                root.min-y, 0px);
             return accept;
         }
         return reject;
+    }
+
+    wheel-area := TouchArea {
+        scroll-event(event) => {
+            if (!root.interactive || !root.scrollable) { return reject; }
+            // delta-y is positive when scrolling up (content moves
+            // down), matching Flickable's wheel convention; shift
+            // swaps the axes, also like Flickable.
+            let delta = event.modifiers.shift ? event.delta-x : event.delta-y;
+            if (delta == 0px) { return reject; }
+            if (root.mode == 1) { return accept; }
+            root.stop-pending();
+            let base = root.mode == 3 ? root.wheel-target : root.content-y;
+            let raw = base + delta;
+            let clamped = clamp(raw, root.min-y, 0px);
+            root.wheel-target = clamped;
+            root.mode = 3;
+            root.anim-duration = 180ms;
+            root.anim-easing = ease-out;
+            root.content-y = clamped;
+            if (abs(raw - clamped) > 0.01px) {
+                // Pushing against the edge pulses the stretch.
+                let excess = clamp((raw - clamped) * 0.35,
+                    -root.height * 0.16, root.height * 0.16);
+                root.absorb(excess);
+            } else if (abs(root.overscroll) > 0.01px) {
+                root.spring-back();
+            }
+            root.arm-finish();
+            root.flicked();
+            return accept;
+        }
+
+        gesture := SwipeGestureHandler {
+            handle-swipe-up: true;
+            handle-swipe-down: true;
+            enabled: root.interactive && root.scrollable;
+
+            // A new press grabs the content wherever it currently is:
+            // stop fling/wheel/stretch motion at the displayed value.
+            // (A press at the exact same coordinates as the previous
+            // one does not retrigger this; the swipe recognition below
+            // still captures the content where it then is.)
+            changed pressed-position => {
+                root.freeze();
+                root.sample-count = 0;
+                root.push-sample(self.pressed-position.y);
+            }
+
+            moved => {
+                root.push-sample(self.current-position.y);
+                if (!self.swiping) { return; }
+                if (root.mode != 1) {
+                    root.mode = 1;
+                    root.stop-pending();
+                    root.anim-duration = 0ms;
+                    root.stretch-duration = 0ms;
+                    root.drag-base = root.content-y + root.overscroll;
+                    root.drag-sign = self.current-position.y
+                        >= self.pressed-position.y ? 1 : -1;
+                }
+                // 1:1 with the finger, minus the consumed touch slop.
+                let raw = root.drag-base
+                    + (self.current-position.y - self.pressed-position.y)
+                    - root.drag-sign * 8px;
+                let clamped = clamp(raw, root.min-y, 0px);
+                root.content-y = clamped;
+                root.overscroll = abs(raw - clamped) < 0.01px ? 0px : raw - clamped;
+                root.flicked();
+            }
+            swiped => {
+                root.push-sample(self.current-position.y);
+                root.end-drag();
+            }
+            cancelled => {
+                root.mode = 0;
+                root.spring-back();
+            }
+
+            content := Rectangle {
+                y: clamp(root.content-y, root.min-y, 0px);
+                width: root.width;
+                height: root.content-height;
+                // Stretch from the edge being pulled: the edge stays
+                // anchored, the rest of the content scales away from
+                // it and squeezes slightly horizontally.
+                transform-scale-y: 1 + root.stretch;
+                transform-scale-x: 1 - root.stretch * 0.4;
+                transform-origin: {
+                    x: root.width / 2,
+                    y: root.overscroll >= 0px
+                        ? -clamp(root.content-y, root.min-y, 0px)
+                        : -clamp(root.content-y, root.min-y, 0px) + root.height,
+                };
+                @children
+            }
+        }
     }
 }

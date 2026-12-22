@@ -16,6 +16,7 @@ import { M3Segmented } from "m3_segmented.slint";
 import { M3Divider } from "m3_card.slint";
 import { M3Dialog } from "m3_dialog.slint";
 import { M3Snackbar } from "m3_snackbar.slint";
+import { M3Tooltip } from "m3_tooltip.slint";
 
 export struct LogEntry { time: string, message: string, error: bool }
 export enum LogFilter { all, events, errors }
@@ -162,10 +163,16 @@ export component ActivityLog inherits FocusScope {
             spacing: 4px;
             alignment: stretch;
 
-            M3IconButton {
-                icon: Icon.chevron_left;
-                label: @tr("Back");
-                clicked => { root.go-back(); }
+            Rectangle {
+                width: 48px;
+                height: 48px;
+
+                back-button := M3IconButton {
+                        suppress-click-after-long-press: true;
+                    icon: Icon.chevron_left;
+                    label: @tr("Back");
+                    clicked => { root.go-back(); }
+                }
             }
 
             M3Headline {
@@ -176,18 +183,30 @@ export component ActivityLog inherits FocusScope {
                 vertical-alignment: center;
             }
 
-            M3IconButton {
-                icon: Icon.copy;
-                label: @tr("Copy results");
-                enabled: root.entries.length > 0;
-                clicked => { root.copy-results(); }
+            Rectangle {
+                width: 48px;
+                height: 48px;
+
+                copy-button := M3IconButton {
+                        suppress-click-after-long-press: true;
+                    icon: Icon.copy;
+                    label: @tr("Copy results");
+                    enabled: root.entries.length > 0;
+                    clicked => { root.copy-results(); }
+                }
             }
 
-            clear-button := M3IconButton {
-                icon: Icon.trash;
-                label: @tr("Clear log");
-                enabled: root.total > 0;
-                clicked => { root.confirming-clear = true; }
+            Rectangle {
+                width: 48px;
+                height: 48px;
+
+                clear-button := M3IconButton {
+                        suppress-click-after-long-press: true;
+                    icon: Icon.trash;
+                    label: @tr("Clear log");
+                    enabled: root.total > 0;
+                    clicked => { root.confirming-clear = true; }
+                }
             }
         }
 
@@ -331,13 +350,49 @@ export component ActivityLog inherits FocusScope {
         }
     }
 
+    // Header tooltips, declared after the content so their bubbles are
+    // not covered by the search bar below the header row.
+    M3Tooltip {
+        width: 48px;
+        height: 48px;
+        x: content.x + 16px;
+        y: root.insets.top + 4px;
+        text: @tr("Back");
+        below: true;
+        anchor-pressed: back-button.is-pressed;
+        anchor-hovered: back-button.is-hovered;
+    }
+
+    M3Tooltip {
+        width: 48px;
+        height: 48px;
+        x: content.x + content.width - 116px;
+        y: root.insets.top + 4px;
+        text: @tr("Copy results");
+        below: true;
+        anchor-pressed: copy-button.is-pressed;
+        anchor-hovered: copy-button.is-hovered;
+    }
+
+    M3Tooltip {
+        width: 48px;
+        height: 48px;
+        x: content.x + content.width - 64px;
+        y: root.insets.top + 4px;
+        text: @tr("Clear log");
+        below: true;
+        anchor-pressed: clear-button.is-pressed;
+        anchor-hovered: clear-button.is-hovered;
+    }
+
     feedback := M3Snackbar {
         width: content.width - 32px;
         x: content.x + 16px;
         y: root.content-bottom - self.height - 16px;
     }
 
-    if root.confirming-clear: M3Dialog {
+    M3Dialog {
+        open: root.confirming-clear;
         width: root.width;
         y: root.insets.top;
         height: root.content-bottom - self.y;

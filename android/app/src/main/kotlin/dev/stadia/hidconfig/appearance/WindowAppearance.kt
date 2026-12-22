@@ -1,13 +1,17 @@
 package dev.stadia.hidconfig.appearance
 
+import android.annotation.TargetApi
 import android.app.Activity
+import android.app.ActivityManager
 import android.content.res.Configuration
+import android.graphics.Bitmap
 import android.graphics.Color
 import android.os.Build
 import android.view.View
 import android.view.WindowInsets
 import android.view.WindowInsetsController
 import android.view.WindowManager
+import dev.stadia.hidconfig.R
 
 internal data class SafeArea(
     val left: Float,
@@ -24,6 +28,7 @@ internal class WindowAppearance(
     private val publishFontScale: (Float) -> Unit,
 ) {
     private var themeMode = 0
+    private var taskDescriptionKey: Pair<String, Int>? = null
 
     @Suppress("DEPRECATION") // Compatibility for Android 8–10 and pre-enforcement edge-to-edge.
     fun attach(initialTheme: Int) {
@@ -91,7 +96,66 @@ internal class WindowAppearance(
     fun setThemeMode(mode: Int) {
         themeMode = mode
         updateSystemBarIcons()
+        updateTaskDescription()
     }
+
+    /**
+     * Recents header: app label plus the Slint surface colour for the
+     * effective theme (theme.slint `surface`, same values as the
+     * window background), so the task card matches the app instead of
+     * the default theme colour. Refreshed from [setThemeMode] and
+     * [refresh] (system night-mode change), deduplicated because both
+     * run on attach and resume.
+     */
+    private fun updateTaskDescription() {
+        val dark = themeMode == 2 || (themeMode == 0 && systemDark())
+        val color = if (dark) 0xFF111318.toInt() else 0xFFF5F6FA.toInt()
+        val label = activity.getString(R.string.app_name)
+        val key = label to color
+        if (taskDescriptionKey == key) return
+        taskDescriptionKey = key
+        activity.setTaskDescription(taskDescription(label, color))
+    }
+
+    private fun taskDescription(
+        label: String,
+        color: Int,
+    ): ActivityManager.TaskDescription =
+        when {
+            // Constructors are deprecated from API 33 in favour of Builder.
+            Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU ->
+                taskDescriptionWithBuilder(label, color)
+            Build.VERSION.SDK_INT >= Build.VERSION_CODES.P ->
+                taskDescriptionWithIcon(label, color)
+            else -> taskDescriptionLegacy(label, color)
+        }
+
+    @TargetApi(Build.VERSION_CODES.TIRAMISU)
+    private fun taskDescriptionWithBuilder(
+        label: String,
+        color: Int,
+    ): ActivityManager.TaskDescription =
+        ActivityManager.TaskDescription.Builder()
+            .setLabel(label)
+            .setIcon(R.mipmap.ic_launcher)
+            .setPrimaryColor(color)
+            .setBackgroundColor(color)
+            .build()
+
+    @Suppress("DEPRECATION") // Not deprecated on the API 28-32 this branch runs on.
+    @TargetApi(Build.VERSION_CODES.P)
+    private fun taskDescriptionWithIcon(
+        label: String,
+        color: Int,
+    ): ActivityManager.TaskDescription =
+        ActivityManager.TaskDescription(label, R.mipmap.ic_launcher, color)
+
+    @Suppress("DEPRECATION") // Bitmap-icon constructor is the only colour variant below API 28.
+    private fun taskDescriptionLegacy(
+        label: String,
+        color: Int,
+    ): ActivityManager.TaskDescription =
+        ActivityManager.TaskDescription(label, null as Bitmap?, color)
 
     fun refresh() {
         safeArea(activity.window.decorView.rootWindowInsets)?.let(publishSafeArea)
@@ -101,7 +165,11 @@ internal class WindowAppearance(
         // rows survive; Compose scales type the same way via sp.
         publishFontScale(activity.resources.configuration.fontScale.coerceIn(0.85f, 1.3f))
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-            // Light/dark pairs in the order read by Slint's Material theme.
+            // Material You palette in the order read by Slint's Material
+            // theme (see theme.slint): light/dark accent pairs first, then
+            // the full neutral1/neutral2 tonal ramps the surface roles are
+            // derived from. Android tone N maps to HCT tone 100 - N / 10
+            // (system_neutral1_50 is tone 95, _900 is tone 10, and so on).
             publishAccents(
                 intArrayOf(
                     color(android.R.color.system_accent1_600),
@@ -116,10 +184,42 @@ internal class WindowAppearance(
                     color(android.R.color.system_accent2_700),
                     color(android.R.color.system_accent2_900),
                     color(android.R.color.system_accent2_100),
+                    // Secondary (accent2 tone 40 light / tone 80 dark).
+                    color(android.R.color.system_accent2_600),
+                    color(android.R.color.system_accent2_200),
+                    // neutral1, tones 100 down to 0.
+                    color(android.R.color.system_neutral1_0),
+                    color(android.R.color.system_neutral1_10),
+                    color(android.R.color.system_neutral1_50),
+                    color(android.R.color.system_neutral1_100),
+                    color(android.R.color.system_neutral1_200),
+                    color(android.R.color.system_neutral1_300),
+                    color(android.R.color.system_neutral1_400),
+                    color(android.R.color.system_neutral1_500),
+                    color(android.R.color.system_neutral1_600),
+                    color(android.R.color.system_neutral1_700),
+                    color(android.R.color.system_neutral1_800),
+                    color(android.R.color.system_neutral1_900),
+                    color(android.R.color.system_neutral1_1000),
+                    // neutral2 (neutral variant), tones 100 down to 0.
+                    color(android.R.color.system_neutral2_0),
+                    color(android.R.color.system_neutral2_10),
+                    color(android.R.color.system_neutral2_50),
+                    color(android.R.color.system_neutral2_100),
+                    color(android.R.color.system_neutral2_200),
+                    color(android.R.color.system_neutral2_300),
+                    color(android.R.color.system_neutral2_400),
+                    color(android.R.color.system_neutral2_500),
+                    color(android.R.color.system_neutral2_600),
+                    color(android.R.color.system_neutral2_700),
+                    color(android.R.color.system_neutral2_800),
+                    color(android.R.color.system_neutral2_900),
+                    color(android.R.color.system_neutral2_1000),
                 ),
             )
         }
         updateSystemBarIcons()
+        updateTaskDescription()
     }
 
     @Suppress("DEPRECATION")

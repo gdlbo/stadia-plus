@@ -1,5 +1,6 @@
 package dev.stadia.hidconfig.platform
 
+import android.annotation.SuppressLint
 import android.app.Activity
 import android.content.ClipData
 import android.content.ClipboardManager
@@ -11,6 +12,7 @@ import android.view.HapticFeedbackConstants
 import dev.stadia.hidconfig.R
 import dev.stadia.hidconfig.appearance.WindowAppearance
 import dev.stadia.hidconfig.bluetooth.BluetoothController
+import dev.stadia.hidconfig.settings.AppLanguage
 import dev.stadia.hidconfig.settings.UiPreferences
 
 /** Routes JNI calls that require an Activity to the Android main thread. */
@@ -24,6 +26,20 @@ internal class PlatformActions(
         key: String,
         value: Int,
     ) {
+        if (key == "lang") {
+            if (value !in -1..1) return
+            // Mirror first (committed), then write the system per-app
+            // language on Android 13+. That write recreates the
+            // activity; the new instance reads the choice back from
+            // the system setting and does not write again, so there
+            // is no recreation loop. Below Android 13 the preference
+            // is the only store and the sync marker stays untouched,
+            // so an OS upgrade still migrates this choice.
+            val synced = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) true else null
+            preferences.saveLanguage(value, synced)
+            onMainThread("apply app language") { AppLanguage.applyChoice(activity, value) }
+            return
+        }
         preferences.save(key, value)
         if (key == "theme" && value in 0..2) {
             onMainThread("change system bar appearance") { appearance.setThemeMode(value) }
@@ -39,6 +55,9 @@ internal class PlatformActions(
      * 6 gesture threshold. Tick-like kinds are throttled so a fast
      * slider drag cannot queue a buzz per value.
      */
+    // Constants are inlined ints and every newer one is SDK-guarded
+    // above its fallback, so referencing them is safe on minSdk 26.
+    @SuppressLint("InlinedApi")
     fun haptic(kind: Int) {
         val api = Build.VERSION.SDK_INT
         val feedback =

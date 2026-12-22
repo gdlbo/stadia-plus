@@ -12,6 +12,7 @@ import dev.stadia.hidconfig.input.GamepadInput
 import dev.stadia.hidconfig.platform.NativeBridge
 import dev.stadia.hidconfig.platform.PlatformActions
 import dev.stadia.hidconfig.platform.PredictiveBack
+import dev.stadia.hidconfig.settings.AppLanguage
 import dev.stadia.hidconfig.settings.UiPreferences
 
 /** Adapts Android lifecycle and input events to the native Slint application. */
@@ -23,9 +24,25 @@ class MainActivity : NativeActivity() {
     private lateinit var predictiveBack: PredictiveBack
 
     override fun onCreate(savedInstanceState: Bundle?) {
-        super.onCreate(savedInstanceState)
+        // Resolve and push preferences/language before super.onCreate
+        // starts the native thread: android_main reads them at startup,
+        // and on recreation (per-app language change) the statics still
+        // hold the previous choice, so pushing afterwards would race
+        // the new UI. The bridge setters only store values in the
+        // already-loadable native library; attach() still runs below.
         val preferences = UiPreferences(this)
-        val saved = preferences.read()
+        val language = AppLanguage.resolveAtStartup(this, preferences)
+        val saved = preferences.read().copy(language = language)
+        NativeBridge.preferences(saved)
+        NativeBridge.setSystemLanguage(AppLanguage.systemLanguage(this))
+        // App-shortcut destination (res/xml/shortcuts.xml). Only on a
+        // fresh create: recreation (language change, process restore)
+        // redelivers the original intent, and the restored UI state
+        // must win over re-opening the shortcut screen.
+        if (savedInstanceState == null) {
+            shortcutDestination(intent)?.let(NativeBridge::openDestination)
+        }
+        super.onCreate(savedInstanceState)
         appearance =
             WindowAppearance(
                 this,
@@ -41,9 +58,15 @@ class MainActivity : NativeActivity() {
         predictiveBack = PredictiveBack(this)
         NativeBridge.attach(actions, UsbHid::class.java)
         NativeBridge.attachPredictiveBack(predictiveBack)
-        NativeBridge.preferences(saved)
-        NativeBridge.setSystemLanguage(resources.configuration.locales[0]?.language ?: "en")
         appearance.attach(saved.theme)
+    }
+
+    // singleTop: a shortcut tap while the app is already running
+    // lands here instead of stacking a second NativeActivity.
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        shortcutDestination(intent)?.let(NativeBridge::openDestination)
     }
 
     override fun onResume() {
@@ -97,5 +120,17 @@ class MainActivity : NativeActivity() {
     ) {
         super.onActivityResult(requestCode, resultCode, data)
         bluetooth.activityResult(requestCode)
+    }
+
+    private fun shortcutDestination(intent: Intent?): Int? =
+        when (intent?.getStringExtra(EXTRA_DESTINATION)) {
+            "log" -> 0
+            "settings" -> 1
+            "test" -> 2
+            else -> null
+        }
+
+    private companion object {
+        const val EXTRA_DESTINATION = "dev.stadia.hidconfig.extra.DESTINATION"
     }
 }

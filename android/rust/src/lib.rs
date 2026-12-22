@@ -1,9 +1,10 @@
 //! Android app (Slint) — BLE transport for the settings protocol.
 
+use std::collections::BTreeMap;
 use std::sync::atomic::{AtomicBool, AtomicI32, AtomicU32, AtomicU64, Ordering};
 use std::sync::mpsc::{channel, Receiver};
 use std::sync::{Mutex, OnceLock};
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use btleplug::api::{Central, Manager as _, Peripheral as _, ScanFilter, WriteType};
 use btleplug::platform::Manager;
@@ -83,6 +84,14 @@ static NATIVE_BRIDGE_CLASS: OnceLock<GlobalRef> = OnceLock::new();
 static UI_WEAK: Mutex<Option<slint::Weak<AppWindow>>> = Mutex::new(None);
 /// Last can-go-back state pushed to Kotlin (-1 = not pushed yet).
 static BACK_ENABLED_PUSHED: AtomicI32 = AtomicI32::new(-1);
+/// Timer ticks since start, for the periodic back-enabled re-push.
+static BACK_PUSH_TICKS: AtomicU32 = AtomicU32::new(0);
+static BACK_PUSH_ERROR_LOGGED: AtomicBool = AtomicBool::new(false);
+/// App-shortcut destination queued by Kotlin (-1 = none, 0 = activity
+/// log, 1 = settings, 2 = test page). Applied by the UI timer, so it
+/// works both before android_main starts (cold start) and while the
+/// UI is already running (onNewIntent).
+static PENDING_DESTINATION: AtomicI32 = AtomicI32::new(-1);
 static USB_HID_CLASS: OnceLock<GlobalRef> = OnceLock::new();
 static BLE_BRIDGE_READY: OnceLock<bool> = OnceLock::new();
 
@@ -269,7 +278,8 @@ fn ble_open() -> Result<Ble, String> {
     Err(last_err)
 }
 
-/// Language of the Android locale, pushed by the Android bridge before the UI starts.
+/// Device language (ignoring the per-app locale override), pushed by
+/// the Android bridge before the UI starts. Resolves the Auto choice.
 static SYSTEM_LANGUAGE: Mutex<String> = Mutex::new(String::new());
 static SYSTEM_INSETS: Mutex<Option<[f32; 4]>> = Mutex::new(None);
 static SESSION_LOG: OnceLock<Log> = OnceLock::new();
@@ -425,21 +435,79 @@ pub extern "system" fn Java_dev_stadia_hidconfig_platform_NativeBridge_backGestu
     });
 }
 
+/// App-shortcut destination from Kotlin (see PENDING_DESTINATION).
+#[no_mangle]
+pub extern "system" fn Java_dev_stadia_hidconfig_platform_NativeBridge_openDestination(
+    _env: jni::JNIEnv,
+    _class: jni::objects::JClass,
+    destination: jni::sys::jint,
+) {
+    if (0..=2).contains(&destination) {
+        PENDING_DESTINATION.store(destination, Ordering::Relaxed);
+    }
+}
+
+fn apply_pending_destination(ui: &AppWindow) {
+    let destination = PENDING_DESTINATION.swap(-1, Ordering::Relaxed);
+    if !(0..=2).contains(&destination) {
+        return;
+    }
+    // Sheets and dialogs are declared after the pages (and the
+    // connect/calibrate sheets after settings), so a destination
+    // opened under one of them would stay invisible. A shortcut tap
+    // is an explicit navigation: close every overlay first.
+    ui.set_connect_open(false);
+    ui.set_calibrate_open(false);
+    ui.set_info_open(false);
+    ui.set_report_open(false);
+    ui.set_host_log_open(false);
+    ui.set_reset_armed(false);
+    ui.set_reset_defaults_armed(false);
+    ui.set_sdp_armed(false);
+    match destination {
+        0 => {
+            ui.set_settings_open(false);
+            ui.set_activity_log_open(true);
+        }
+        1 => {
+            ui.set_activity_log_open(false);
+            ui.set_settings_open(true);
+        }
+        _ => {
+            ui.set_activity_log_open(false);
+            ui.set_settings_open(false);
+            ui.set_page(2);
+        }
+    }
+}
+
 /// Tell Kotlin whether Back currently has an in-app destination, so it
 /// registers the predictive-back callback only then. At the root the
 /// system keeps its own back-to-home animation.
 fn push_back_enabled(ui: &AppWindow) {
     let enabled = i32::from(ui.get_can_go_back());
-    if BACK_ENABLED_PUSHED.swap(enabled, Ordering::Relaxed) == enabled {
+    // Re-push about once a second even when unchanged: a push can be
+    // silently lost while Kotlin has no PredictiveBack attached yet
+    // (cold start, activity recreation — the statics survive it, the
+    // Kotlin side does not), and with change-only pushes the callback
+    // would then stay unregistered until can-go-back next toggles.
+    let force = BACK_PUSH_TICKS.fetch_add(1, Ordering::Relaxed) % 30 == 29;
+    if !force && BACK_ENABLED_PUSHED.swap(enabled, Ordering::Relaxed) == enabled {
         return;
     }
-    if let Err(error) = with_java_class(&NATIVE_BRIDGE_CLASS, |env, class| {
+    BACK_ENABLED_PUSHED.store(enabled, Ordering::Relaxed);
+    match with_java_class(&NATIVE_BRIDGE_CLASS, |env, class| {
         env.call_static_method(class, "setBackEnabled", "(I)V", &[JValue::Int(enabled)])?;
         Ok(())
     }) {
-        // Bridge not ready yet; retry on the next timer tick.
-        BACK_ENABLED_PUSHED.store(-1, Ordering::Relaxed);
-        eprintln!("Android predictive back toggle: {error}");
+        Ok(()) => BACK_PUSH_ERROR_LOGGED.store(false, Ordering::Relaxed),
+        Err(error) => {
+            // Bridge not ready yet; the periodic re-push retries
+            // within a second instead of hammering JNI every tick.
+            if !BACK_PUSH_ERROR_LOGGED.swap(true, Ordering::Relaxed) {
+                eprintln!("Android predictive back toggle: {error}");
+            }
+        }
     }
 }
 
@@ -491,7 +559,18 @@ enum BleOutcome {
     /// is an error. Errors travel as an outcome, not `Err`, so that old
     /// firmware without the log does not drop the connected state.
     HostLog(String, String, bool),
-    Tuning(String, Option<[u8; 25]>),
+    /// Summary, confirmed record, and the profile that record belongs
+    /// to (a coalesced flush may confirm a profile the UI has since
+    /// left; its record must not overwrite the current tuning model).
+    Tuning(String, Option<[u8; 25]>, Option<i32>),
+    /// A coalesced tuning flush failed; the unconfirmed entries are
+    /// parked back in the queue. Like `HostLog` errors this travels as
+    /// an outcome, not `Err`: the generic error path drops the
+    /// connected state, after which the only way back is a reconnect
+    /// that cancels the parked entries — the exact values the queue
+    /// exists to preserve. Keeping the session lets the next Save,
+    /// profile switch or edit retry them.
+    TuningFailed(String),
     Log(String),
     Reverted([u8; 25]),
 }
@@ -586,7 +665,10 @@ static SYSTEM_DARK: AtomicBool = AtomicBool::new(true);
 /// System font scale as f32 bits, pushed by the Android bridge.
 static FONT_SCALE: std::sync::atomic::AtomicU32 =
     std::sync::atomic::AtomicU32::new(1.0f32.to_bits());
-/// Saved UI preferences pushed by Java before the UI starts (language -1 = follow the system).
+/// Saved UI preferences pushed by Java before the UI starts. Language
+/// is the user's choice: -1 = Auto (system), 0 = English, 1 = Russian.
+/// On Android 13+ Kotlin resolves it from the system per-app language
+/// setting, which is the source of truth there.
 static SAVED_THEME: std::sync::atomic::AtomicI32 = std::sync::atomic::AtomicI32::new(0);
 static SAVED_ACCENT: std::sync::atomic::AtomicI32 = std::sync::atomic::AtomicI32::new(0);
 static LAST_THEME: std::sync::atomic::AtomicI32 = std::sync::atomic::AtomicI32::new(0);
@@ -663,6 +745,191 @@ fn tuning_from_ui(ui: &AppWindow) -> Option<[u8; 25]> {
         *slot = model.row_data(i)?.clamp(0, 255) as u8;
     }
     Some(out)
+}
+
+/// One queued tuning edit. `current_min`/`current_max` are the trigger
+/// range as last confirmed by the controller when the edit was made;
+/// they decide the write order for the range keys (3 = low, 4 = high).
+#[derive(Clone, Copy)]
+struct PendingTuning {
+    profile: i32,
+    key: i32,
+    value: i32,
+    current_min: i32,
+    current_max: i32,
+}
+
+struct TuningCoalescer {
+    /// Last value per (profile, key): rapid slider/keyboard steps
+    /// overwrite instead of each becoming a controller write.
+    entries: BTreeMap<(i32, i32), PendingTuning>,
+    /// When the queued batch is flushed; `None` parks entries after a
+    /// failed write until the next edit or an explicit flush (Save,
+    /// profile switch, remap), so the last value is not lost but a
+    /// dead controller is not retried in a loop.
+    deadline: Option<Instant>,
+    batch_start: Option<Instant>,
+}
+
+static TUNING_COALESCER: Mutex<TuningCoalescer> = Mutex::new(TuningCoalescer {
+    entries: BTreeMap::new(),
+    deadline: None,
+    batch_start: None,
+});
+/// Trailing debounce after the last edit, capped by a max wait from
+/// the first queued edit so continuous input still reaches the
+/// controller periodically.
+const TUNING_DEBOUNCE: Duration = Duration::from_millis(350);
+const TUNING_MAX_WAIT: Duration = Duration::from_millis(1200);
+const TUNING_BUSY_RETRY: Duration = Duration::from_millis(150);
+
+fn queue_tuning(entry: PendingTuning) {
+    let mut state = TUNING_COALESCER.lock().unwrap();
+    state.entries.insert((entry.profile, entry.key), entry);
+    let now = Instant::now();
+    let start = *state.batch_start.get_or_insert(now);
+    state.deadline = Some((now + TUNING_DEBOUNCE).min(start + TUNING_MAX_WAIT));
+}
+
+/// Takes the whole queue for an immediate flush in the caller's worker.
+fn drain_pending_tuning() -> Vec<PendingTuning> {
+    let mut state = TUNING_COALESCER.lock().unwrap();
+    state.deadline = None;
+    state.batch_start = None;
+    std::mem::take(&mut state.entries).into_values().collect()
+}
+
+/// Drops queued edits that a following action supersedes (undo,
+/// reset to defaults, factory reset, SDP reboot, new session).
+fn cancel_pending_tuning() {
+    let _ = drain_pending_tuning();
+}
+
+/// Takes the queue once its debounce deadline passes. While another
+/// controller operation is busy the flush is postponed instead of
+/// spawning a concurrent worker.
+fn take_expired_tuning(busy: bool) -> Option<Vec<PendingTuning>> {
+    let mut state = TUNING_COALESCER.lock().unwrap();
+    let deadline = state.deadline?;
+    let now = Instant::now();
+    if deadline > now {
+        return None;
+    }
+    if busy {
+        state.deadline = Some(now + TUNING_BUSY_RETRY);
+        return None;
+    }
+    state.deadline = None;
+    state.batch_start = None;
+    Some(std::mem::take(&mut state.entries).into_values().collect())
+}
+
+fn requeue_pending_tuning(entries: &[PendingTuning]) {
+    let mut state = TUNING_COALESCER.lock().unwrap();
+    for entry in entries {
+        // A newer edit for the same key wins over the failed value.
+        state
+            .entries
+            .entry((entry.profile, entry.key))
+            .or_insert(*entry);
+    }
+    // Parked: the drain that fed this flush already cleared the
+    // deadline (see TuningCoalescer::deadline). A deadline set by an
+    // edit that arrived during the flush is left alone, so that edit
+    // still flushes on time and retries these entries with it.
+}
+
+/// Orders a batch for writing. Raising the trigger low (key 3) above
+/// the confirmed high first bumps the high to the same value, as the
+/// un-coalesced path did, unless the batch carries an explicit high.
+/// With both range keys queued, the one that keeps low < high against
+/// the confirmed range goes first.
+fn order_pending_tuning(entries: Vec<PendingTuning>) -> Vec<PendingTuning> {
+    let mut entries = entries;
+    let bumps: Vec<PendingTuning> = entries
+        .iter()
+        .filter(|entry| entry.key == 3 && entry.value > entry.current_max)
+        .filter(|low| {
+            !entries
+                .iter()
+                .any(|entry| entry.profile == low.profile && entry.key == 4)
+        })
+        .map(|low| PendingTuning { key: 4, ..*low })
+        .collect();
+    entries.extend(bumps);
+    let ranks: Vec<i32> = entries
+        .iter()
+        .map(|entry| {
+            let pair = |key: i32| {
+                entries
+                    .iter()
+                    .find(|other| other.profile == entry.profile && other.key == key)
+            };
+            match entry.key {
+                3 => match pair(4) {
+                    // Both lowered: low first, or the confirmed low
+                    // would sit above the new high.
+                    Some(high) if high.value <= entry.current_min => 0,
+                    Some(_) => 1,
+                    None => 0,
+                },
+                4 => match pair(3) {
+                    Some(low) if entry.value <= low.current_min => 1,
+                    _ => 0,
+                },
+                key => 2 + key,
+            }
+        })
+        .collect();
+    let mut indexed: Vec<(i32, i32, i32, PendingTuning)> = entries
+        .into_iter()
+        .zip(ranks)
+        .map(|(entry, rank)| (entry.profile, rank, entry.key, entry))
+        .collect();
+    indexed.sort_by_key(|(profile, rank, key, _)| (*profile, *rank, *key));
+    indexed.into_iter().map(|(_, _, _, entry)| entry).collect()
+}
+
+/// Writes a drained batch sequentially in the current worker and
+/// returns the last confirmed (profile, record). Entries that were
+/// not confirmed are parked back in the queue, so a later Save /
+/// profile switch / edit retries them instead of losing the value.
+fn flush_pending_tuning(entries: Vec<PendingTuning>) -> Result<(i32, [u8; 25]), String> {
+    let ordered = order_pending_tuning(entries);
+    let mut confirmed = None;
+    for (index, entry) in ordered.iter().enumerate() {
+        let mut command = |op, payload: &[u8]| {
+            if usb_is_open() {
+                usb_cmd(op, payload)
+            } else {
+                ble_open()?.cmd(op, payload)
+            }
+        };
+        match set_profile_tuning(
+            &mut command,
+            entry.profile as u8,
+            entry.key as u8,
+            entry.value as u8,
+        ) {
+            Ok(record) => confirmed = Some((entry.profile, record)),
+            Err(error) => {
+                requeue_pending_tuning(&ordered[index..]);
+                return Err(error);
+            }
+        }
+    }
+    confirmed.ok_or_else(|| t("Firmware does not support tuning"))
+}
+
+/// Flush-before-action for operations that must observe the queued
+/// edits (Save to flash, profile switch, remap, diagnostics): runs
+/// in the same worker, so ordering against the action is exact.
+fn flush_tuning_first(entries: Vec<PendingTuning>) -> Result<(), String> {
+    if entries.is_empty() {
+        Ok(())
+    } else {
+        flush_pending_tuning(entries).map(|_| ())
+    }
 }
 
 /// Material You accent palette (12 ARGB colours) and a flag set when it changes.
@@ -1144,6 +1411,8 @@ fn calibration_step(payload: &[u8], done: &str) -> Result<BleOutcome, String> {
 
 /// Run a blocking BLE operation on a worker thread; UI updates happen on the
 /// Slint event loop, so the Android UI never hits its ANR watchdog.
+static CONTROLLER_OP_LOCK: Mutex<()> = Mutex::new(());
+
 fn spawn_ble<F>(ui: &AppWindow, log: &Log, f: F)
 where
     F: FnOnce() -> Result<BleOutcome, String> + Send + 'static,
@@ -1161,7 +1430,16 @@ where
     std::thread::spawn(move || {
         let access = prepare();
         let started_transport = access.is_ok();
-        let res = access.and_then(|()| run_transport(f));
+        // One controller operation at a time: a coalesced tuning flush
+        // (timer) must not interleave frames with e.g. calibration.
+        // Operations that must observe queued tuning edits flush them
+        // inside their own worker instead of relying on lock order.
+        let res = access.and_then(|()| {
+            let _guard = CONTROLLER_OP_LOCK
+                .lock()
+                .unwrap_or_else(|error| error.into_inner());
+            run_transport(f)
+        });
         let _ = slint::invoke_from_event_loop(move || {
             let Some(ui) = weak.upgrade() else { return };
             ui.set_ble_busy(false);
@@ -1212,13 +1490,27 @@ where
                     // actions then copy the whole host packet log at once.
                     activity_log::push(&ui, &log, text, error);
                 }
-                Ok(BleOutcome::Tuning(text, tuning)) => {
-                    ui.set_tuning_text(text.into());
-                    if let Some(values) = tuning {
-                        ui.set_tuning_values(ModelRc::new(VecModel::from(
-                            values.into_iter().map(i32::from).collect::<Vec<_>>(),
-                        )));
+                Ok(BleOutcome::Tuning(text, tuning, profile)) => {
+                    // A flush may confirm a profile the UI has since
+                    // left; neither its record nor its summary may
+                    // overwrite the current profile's tuning view.
+                    if profile.is_none_or(|p| p == ui.get_current_profile()) {
+                        ui.set_tuning_text(text.into());
+                        if let Some(values) = tuning {
+                            ui.set_tuning_values(ModelRc::new(VecModel::from(
+                                values.into_iter().map(i32::from).collect::<Vec<_>>(),
+                            )));
+                        }
                     }
+                }
+                Ok(BleOutcome::TuningFailed(error)) => {
+                    // The action that flushed first (Save, profile
+                    // switch, remap) was aborted and the entries are
+                    // parked for a retry; restore the Save bar that
+                    // the click already hid.
+                    ui.set_unsaved(true);
+                    toast(&ui, &error, true);
+                    activity_log::push(&ui, &log, error, true);
                 }
                 Ok(BleOutcome::Log(msg)) => {
                     toast(&ui, &msg, false);
@@ -1318,10 +1610,13 @@ pub extern "system" fn Java_dev_stadia_hidconfig_platform_NativeBridge_initJavaB
 fn android_main(app: slint::android::AndroidApp) {
     slint::android::init(app).expect("slint android init");
 
-    // Start in the system language (Russian or English) and let the header
-    // toggle override it. Bundled translations are selected by language code.
+    // Language choice: -1 = Auto (device language), 0 = English,
+    // 1 = Russian. On Android 13+ Kotlin already resolved it from the
+    // system per-app language setting before this thread started.
+    // Bundled translations are selected by language code.
     i18n::set_language(&SYSTEM_LANGUAGE.lock().unwrap());
-    match SAVED_LANG.load(Ordering::Relaxed) {
+    let language_choice = SAVED_LANG.load(Ordering::Relaxed).clamp(-1, 1);
+    match language_choice {
         0 => i18n::set_language("en"),
         1 => i18n::set_language("ru"),
         _ => {}
@@ -1331,7 +1626,9 @@ fn android_main(app: slint::android::AndroidApp) {
     *UI_WEAK.lock().unwrap() = Some(ui.as_weak());
     // Slint requires a component to exist before a bundled language is selected.
     let _ = slint::select_bundled_translation(i18n::language());
-    ui.set_language_index(i18n::language_index());
+    // language-index carries the choice (-1/0/1), not the effective
+    // language, so the settings segmented control can show Auto.
+    ui.set_language_index(language_choice);
     ui.set_app_version(env!("CARGO_PKG_VERSION").into());
     ui.global::<M3Theme>()
         .set_system_dark(SYSTEM_DARK.load(Ordering::Relaxed));
@@ -1373,11 +1670,28 @@ fn android_main(app: slint::android::AndroidApp) {
     ui.on_language_chosen({
         let weak = ui.as_weak();
         move |index: i32| {
-            i18n::set_language(if index == 1 { "ru" } else { "en" });
-            save_pref("lang", if index == 1 { 1 } else { 0 });
+            // -1 = Auto, 0 = English, 1 = Russian.
+            if !(-1..=1).contains(&index) {
+                return;
+            }
+            SAVED_LANG.store(index, Ordering::Relaxed);
+            match index {
+                0 => i18n::set_language("en"),
+                1 => i18n::set_language("ru"),
+                _ => {
+                    let system = SYSTEM_LANGUAGE.lock().unwrap().clone();
+                    i18n::set_language(&system);
+                }
+            }
+            // On Android 13+ this also writes the system per-app
+            // language, which recreates the activity; applying the
+            // translation here first gives instant feedback, and the
+            // recreated UI resolves the same choice from the system
+            // setting without writing back (no recreation loop).
+            save_pref("lang", index);
             let _ = slint::select_bundled_translation(i18n::language());
             let Some(ui) = weak.upgrade() else { return };
-            ui.set_language_index(i18n::language_index());
+            ui.set_language_index(index);
             if !ui.get_connected() {
                 ui.set_status_text(t("Not connected").into());
             }
@@ -1389,6 +1703,7 @@ fn android_main(app: slint::android::AndroidApp) {
     ui.set_profiles(ModelRc::new(VecModel::from(profiles)));
     let input_timer = slint::Timer::default();
     let input_ui = ui.as_weak();
+    let timer_log = log.clone();
     let mut applied_insets = None;
     input_timer.start(
         slint::TimerMode::Repeated,
@@ -1396,6 +1711,24 @@ fn android_main(app: slint::android::AndroidApp) {
         move || {
             let Some(ui) = input_ui.upgrade() else { return };
             push_back_enabled(&ui);
+            apply_pending_destination(&ui);
+            // Coalesced tuning edits: one batched write once the
+            // debounce deadline passes (postponed while busy).
+            if let Some(entries) = take_expired_tuning(ui.get_ble_busy()) {
+                spawn_ble(&ui, &timer_log, move || {
+                    match flush_pending_tuning(entries) {
+                        Ok((profile, record)) => Ok(BleOutcome::Tuning(
+                            tf(
+                                "{} · use Save to persist",
+                                &[&tuning_summary(profile, record)],
+                            ),
+                            Some(record),
+                            Some(profile),
+                        )),
+                        Err(error) => Ok(BleOutcome::TuningFailed(error)),
+                    }
+                });
+            }
             // Keep the latest measurement for a new Slint window after Activity recreation.
             let system_insets = *SYSTEM_INSETS.lock().unwrap();
             if let Some([left, top, right, bottom]) =
@@ -1515,6 +1848,9 @@ fn android_main(app: slint::android::AndroidApp) {
         let log = log.clone();
         move || {
             let Some(ui) = weak.upgrade() else { return };
+            // A new session re-reads tuning from the controller; a
+            // queued edit from the previous one must not land on it.
+            cancel_pending_tuning();
             spawn_with_access(
                 &ui,
                 &log,
@@ -1545,6 +1881,7 @@ fn android_main(app: slint::android::AndroidApp) {
         let log = log.clone();
         move || {
             let Some(ui) = weak.upgrade() else { return };
+            cancel_pending_tuning();
             spawn_with_access(
                 &ui,
                 &log,
@@ -1576,10 +1913,19 @@ fn android_main(app: slint::android::AndroidApp) {
         let log = log.clone();
         move |idx: i32| {
             let Some(ui) = weak.upgrade() else { return };
+            // Queued edits belong to the profile being left; write
+            // them before switching, in the same worker.
+            let pending = drain_pending_tuning();
             if usb_is_open() {
-                spawn_ble(&ui, &log, move || usb_set_profile(idx));
+                spawn_ble(&ui, &log, move || {
+                    if let Err(error) = flush_tuning_first(pending) { return Ok(BleOutcome::TuningFailed(error)); }
+                    usb_set_profile(idx)
+                });
             } else {
-                spawn_ble(&ui, &log, move || ble_set_profile(idx));
+                spawn_ble(&ui, &log, move || {
+                    if let Err(error) = flush_tuning_first(pending) { return Ok(BleOutcome::TuningFailed(error)); }
+                    ble_set_profile(idx)
+                });
             }
         }
     });
@@ -1588,10 +1934,30 @@ fn android_main(app: slint::android::AndroidApp) {
         let log = log.clone();
         move || {
             let Some(ui) = weak.upgrade() else { return };
+            // Queued edits are written first, in the same worker, so
+            // Save cannot persist a stale record to flash.
+            let pending = drain_pending_tuning();
             // After a successful save the current values become the undo baseline.
-            let snapshot = tuning_from_ui(&ui);
+            let mut snapshot = tuning_from_ui(&ui);
+            if let Some(record) = snapshot.as_mut() {
+                let profile = ui.get_current_profile();
+                for entry in pending.iter().filter(|entry| entry.profile == profile) {
+                    record[entry.key as usize] = entry.value as u8;
+                    // The flush bumps the trigger high when the low
+                    // was raised above it (see order_pending_tuning).
+                    if entry.key == 3
+                        && entry.value > entry.current_max
+                        && !pending
+                            .iter()
+                            .any(|other| other.profile == profile && other.key == 4)
+                    {
+                        record[4] = entry.value as u8;
+                    }
+                }
+            }
             let use_usb = usb_is_open();
             spawn_ble(&ui, &log, move || {
+                if let Err(error) = flush_tuning_first(pending) { return Ok(BleOutcome::TuningFailed(error)); }
                 let result = if use_usb {
                     usb_action(OP_SAVE, "save: OK")
                 } else {
@@ -1609,12 +1975,15 @@ fn android_main(app: slint::android::AndroidApp) {
         let log = log.clone();
         move || {
             let Some(ui) = weak.upgrade() else { return };
+            let pending = drain_pending_tuning();
             if usb_is_open() {
-                spawn_ble(&ui, &log, || {
+                spawn_ble(&ui, &log, move || {
+                    if let Err(error) = flush_tuning_first(pending) { return Ok(BleOutcome::TuningFailed(error)); }
                     read_diagnostics(usb_cmd).map(BleOutcome::Diagnostics)
                 });
             } else {
-                spawn_ble(&ui, &log, || {
+                spawn_ble(&ui, &log, move || {
+                    if let Err(error) = flush_tuning_first(pending) { return Ok(BleOutcome::TuningFailed(error)); }
                     let b = ble_open()?;
                     read_diagnostics(|op, p| b.cmd(op, p)).map(BleOutcome::Diagnostics)
                 });
@@ -1743,37 +2112,28 @@ fn android_main(app: slint::android::AndroidApp) {
     });
     ui.on_tuning_changed({
         let weak = ui.as_weak();
-        let log = log.clone();
         move |key: i32, value: i32| {
             let Some(ui) = weak.upgrade() else { return };
             let profile = ui.get_current_profile();
-            if !(0..5).contains(&profile) || !(0..=u8::MAX as i32).contains(&value) {
+            // Slider/segmented keys only; button remap has its own path.
+            if !(0..5).contains(&profile)
+                || !(0..=7).contains(&key)
+                || !(0..=u8::MAX as i32).contains(&value)
+            {
                 return;
             }
-            let current_max = tuning_from_ui(&ui).map(|record| record[4]).unwrap_or(100);
-            spawn_ble(&ui, &log, move || {
-                let mut command = |op, payload: &[u8]| {
-                    if usb_is_open() {
-                        usb_cmd(op, payload)
-                    } else {
-                        ble_open()?.cmd(op, payload)
-                    }
-                };
-                let confirmed = if key == 3 {
-                    if value > i32::from(current_max) {
-                        set_profile_tuning(&mut command, profile as u8, 4, value as u8)?;
-                    }
-                    set_profile_tuning(&mut command, profile as u8, key as u8, value as u8)?
-                } else {
-                    set_profile_tuning(&mut command, profile as u8, key as u8, value as u8)?
-                };
-                Ok(BleOutcome::Tuning(
-                    tf(
-                        "{} · use Save to persist",
-                        &[&tuning_summary(profile, confirmed)],
-                    ),
-                    Some(confirmed),
-                ))
+            // Coalesce: keyboard repeats and fast slider releases
+            // overwrite the queued value per key; the UI timer writes
+            // one batch after a short debounce (see TuningCoalescer).
+            // Save / profile switch / remap flush the queue first, in
+            // their own worker, so the last value is never skipped.
+            let record = tuning_from_ui(&ui);
+            queue_tuning(PendingTuning {
+                profile,
+                key,
+                value,
+                current_min: record.map(|record| i32::from(record[3])).unwrap_or(0),
+                current_max: record.map(|record| i32::from(record[4])).unwrap_or(100),
             });
         }
     });
@@ -1786,6 +2146,10 @@ fn android_main(app: slint::android::AndroidApp) {
             if !(0..5).contains(&profile) {
                 return;
             }
+            // Undo also drops edits still queued in the coalescer:
+            // they were never written, so the confirmed model the
+            // diff below reads is the controller state.
+            cancel_pending_tuning();
             let Some(saved) = *SAVED_TUNING.lock().unwrap() else {
                 return;
             };
@@ -1865,6 +2229,8 @@ fn android_main(app: slint::android::AndroidApp) {
             if !(0..5).contains(&profile) {
                 return;
             }
+            // Defaults overwrite every key, queued edits included.
+            cancel_pending_tuning();
             spawn_ble(&ui, &log, move || {
                 let mut command = |op, payload: &[u8]| {
                     if usb_is_open() {
@@ -1899,6 +2265,7 @@ fn android_main(app: slint::android::AndroidApp) {
                         &[&tuning_summary(profile, record)],
                     ),
                     Some(record),
+                    Some(profile),
                 ))
             });
         }
@@ -1915,7 +2282,11 @@ fn android_main(app: slint::android::AndroidApp) {
             {
                 return;
             }
+            // Same tuning record: queued slider edits land first so
+            // the confirmed record returned here includes both.
+            let pending = drain_pending_tuning();
             spawn_ble(&ui, &log, move || {
+                if let Err(error) = flush_tuning_first(pending) { return Ok(BleOutcome::TuningFailed(error)); }
                 let mut command = |op, payload: &[u8]| {
                     if usb_is_open() {
                         usb_cmd(op, payload)
@@ -1935,6 +2306,7 @@ fn android_main(app: slint::android::AndroidApp) {
                         &[&tuning_summary(profile, record), &(button + 1), &target],
                     ),
                     Some(record),
+                    Some(profile),
                 ))
             });
         }
@@ -1944,6 +2316,7 @@ fn android_main(app: slint::android::AndroidApp) {
         let log = log.clone();
         move || {
             let Some(ui) = weak.upgrade() else { return };
+            cancel_pending_tuning();
             if usb_is_open() {
                 spawn_ble(&ui, &log, || usb_action(OP_RESET, "reset: OK"));
             } else {
@@ -1974,6 +2347,9 @@ fn android_main(app: slint::android::AndroidApp) {
                 );
                 return;
             }
+            // The controller reboots; a queued unsaved edit must not
+            // race the reboot (it would be lost on reboot anyway).
+            cancel_pending_tuning();
             if usb_is_open() {
                 spawn_ble(&ui, &log, || usb_action(OP_SDP, "reboot to SDP"));
             } else {

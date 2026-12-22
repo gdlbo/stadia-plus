@@ -1,4 +1,4 @@
-import { M3Theme, M3Shape, M3Type, M3Motion } from "../theme.slint";
+import { M3Theme, M3Type, M3Motion } from "../theme.slint";
 import { M3Control } from "m3_control.slint";
 
 // Compact connection pill for the app bar: dot plus transport. Tapping it
@@ -38,23 +38,111 @@ export component M3StatusPill inherits M3Control {
     }
 }
 
-// Expressive loading indicator: a single shape that continuously morphs
-// between a rounded square and a circle while it pulses in size.
+// Expressive loading indicator, following Compose's LoadingIndicator:
+// one shape morphs through the seven Material shapes (soft burst,
+// 9-sided cookie, pentagon, pill, sunny, 4-sided cookie, oval) every
+// 650ms on an overshooting spring, turning a quarter turn per morph on
+// top of a steady full turn every 4666ms. Slint has no polygon morph
+// engine, so each shape is a parametric radius function and the morph
+// interpolates the radius at 72 sampled angles; the active shape keeps
+// Compose's 38/48 scale inside the box.
 export component M3LoadingIndicator inherits Rectangle {
-    private property <float> t: mod(animation-tick() / 1800ms, 1.0);
-    // 0..1..0 three times per cycle, eased with a sine.
-    private property <float> wave: 0.5 - 0.5 * cos(root.t * 6 * 360deg);
+    private property <float> elapsed: animation-tick() / 1ms;
+    private property <int> morph-index: floor(root.elapsed / 650);
+    private property <float> phase: mod(root.elapsed, 650) / 650;
+    // Ease-out-back stand-in for Compose's morph spring (damping ratio
+    // 0.6, stiffness 200): fast rise, ~10% overshoot, settle by 650ms.
+    private property <float> morph: 1 + 2.70158 * (root.phase - 1) * (root.phase - 1) * (root.phase - 1)
+        + 1.70158 * (root.phase - 1) * (root.phase - 1);
+    private property <int> shape-a: mod(root.morph-index, 7);
+    private property <int> shape-b: mod(root.morph-index + 1, 7);
+    private property <float> rotation: mod(root.elapsed / 4666 * 360 + 90 * (mod(root.morph-index, 4) + root.morph), 360);
+
+    // Radius of a shape at an angle, normalised to a unit circumradius.
+    function radius(shape: int, angle: float) -> float {
+        if (shape == 0) {
+            // Soft burst: twelve soft points.
+            return 0.89 + 0.11 * cos(angle * 12 * 1deg);
+        } else if (shape == 1) {
+            // 9-sided cookie: nine scallops.
+            return 0.94 + 0.06 * cos(angle * 9 * 1deg);
+        } else if (shape == 2) {
+            // Pentagon: apothem over the angle inside one sector.
+            return 0.809 / cos((mod(mod(angle, 72) + 72, 72) - 36) * 1deg);
+        } else if (shape == 3) {
+            // Pill: capsule-like superellipse, 1 x 0.6.
+            return 1 / pow(pow(abs(cos(angle * 1deg)), 3.5) + pow(abs(sin(angle * 1deg)) / 0.6, 3.5), 1 / 3.5);
+        } else if (shape == 4) {
+            // Sunny: eight triangular rays.
+            return 0.82 + 0.18 * pow(abs(cos(angle * 4 * 1deg)), 1.5);
+        } else if (shape == 5) {
+            // 4-sided cookie: four scallops.
+            return 0.92 + 0.08 * cos(angle * 4 * 1deg);
+        }
+        // Oval: ellipse, 1 x 0.72.
+        return 1 / sqrt(pow(cos(angle * 1deg), 2) + pow(sin(angle * 1deg) / 0.72, 2));
+    }
+
+    function point-radius(angle: float) -> float {
+        let from = root.radius(root.shape-a, angle - root.rotation);
+        let to = root.radius(root.shape-b, angle - root.rotation);
+        return (from + (to - from) * root.morph) * 38 / 48 / 2 * 32;
+    }
+    function point-x(angle: float) -> float {
+        return 16 + cos(angle * 1deg) * root.point-radius(angle);
+    }
+    function point-y(angle: float) -> float {
+        return 16 + sin(angle * 1deg) * root.point-radius(angle);
+    }
+
     width: 32px;
     height: 32px;
     accessible-role: progress-indicator;
     accessible-label: @tr("Working…");
-    Rectangle {
-        width: 16px + 12px * (0.5 + 0.5 * sin(root.t * 2 * 360deg));
-        height: self.width;
-        x: (parent.width - self.width) / 2;
-        y: (parent.height - self.height) / 2;
-        border-radius: 3px + (self.width / 2 - 3px) * root.wave;
-        background: M3Theme.primary;
+    Path {
+        width: parent.width;
+        height: parent.height;
+        viewbox-x: 0;
+        viewbox-y: 0;
+        viewbox-width: 32;
+        viewbox-height: 32;
+        fill: M3Theme.primary;
+        commands: "M \{root.point-x(0)} \{root.point-y(0)} L \{root.point-x(5)} \{root.point-y(5)} "
+                + "L \{root.point-x(10)} \{root.point-y(10)} L \{root.point-x(15)} \{root.point-y(15)} "
+                + "L \{root.point-x(20)} \{root.point-y(20)} L \{root.point-x(25)} \{root.point-y(25)} "
+                + "L \{root.point-x(30)} \{root.point-y(30)} L \{root.point-x(35)} \{root.point-y(35)} "
+                + "L \{root.point-x(40)} \{root.point-y(40)} L \{root.point-x(45)} \{root.point-y(45)} "
+                + "L \{root.point-x(50)} \{root.point-y(50)} L \{root.point-x(55)} \{root.point-y(55)} "
+                + "L \{root.point-x(60)} \{root.point-y(60)} L \{root.point-x(65)} \{root.point-y(65)} "
+                + "L \{root.point-x(70)} \{root.point-y(70)} L \{root.point-x(75)} \{root.point-y(75)} "
+                + "L \{root.point-x(80)} \{root.point-y(80)} L \{root.point-x(85)} \{root.point-y(85)} "
+                + "L \{root.point-x(90)} \{root.point-y(90)} L \{root.point-x(95)} \{root.point-y(95)} "
+                + "L \{root.point-x(100)} \{root.point-y(100)} L \{root.point-x(105)} \{root.point-y(105)} "
+                + "L \{root.point-x(110)} \{root.point-y(110)} L \{root.point-x(115)} \{root.point-y(115)} "
+                + "L \{root.point-x(120)} \{root.point-y(120)} L \{root.point-x(125)} \{root.point-y(125)} "
+                + "L \{root.point-x(130)} \{root.point-y(130)} L \{root.point-x(135)} \{root.point-y(135)} "
+                + "L \{root.point-x(140)} \{root.point-y(140)} L \{root.point-x(145)} \{root.point-y(145)} "
+                + "L \{root.point-x(150)} \{root.point-y(150)} L \{root.point-x(155)} \{root.point-y(155)} "
+                + "L \{root.point-x(160)} \{root.point-y(160)} L \{root.point-x(165)} \{root.point-y(165)} "
+                + "L \{root.point-x(170)} \{root.point-y(170)} L \{root.point-x(175)} \{root.point-y(175)} "
+                + "L \{root.point-x(180)} \{root.point-y(180)} L \{root.point-x(185)} \{root.point-y(185)} "
+                + "L \{root.point-x(190)} \{root.point-y(190)} L \{root.point-x(195)} \{root.point-y(195)} "
+                + "L \{root.point-x(200)} \{root.point-y(200)} L \{root.point-x(205)} \{root.point-y(205)} "
+                + "L \{root.point-x(210)} \{root.point-y(210)} L \{root.point-x(215)} \{root.point-y(215)} "
+                + "L \{root.point-x(220)} \{root.point-y(220)} L \{root.point-x(225)} \{root.point-y(225)} "
+                + "L \{root.point-x(230)} \{root.point-y(230)} L \{root.point-x(235)} \{root.point-y(235)} "
+                + "L \{root.point-x(240)} \{root.point-y(240)} L \{root.point-x(245)} \{root.point-y(245)} "
+                + "L \{root.point-x(250)} \{root.point-y(250)} L \{root.point-x(255)} \{root.point-y(255)} "
+                + "L \{root.point-x(260)} \{root.point-y(260)} L \{root.point-x(265)} \{root.point-y(265)} "
+                + "L \{root.point-x(270)} \{root.point-y(270)} L \{root.point-x(275)} \{root.point-y(275)} "
+                + "L \{root.point-x(280)} \{root.point-y(280)} L \{root.point-x(285)} \{root.point-y(285)} "
+                + "L \{root.point-x(290)} \{root.point-y(290)} L \{root.point-x(295)} \{root.point-y(295)} "
+                + "L \{root.point-x(300)} \{root.point-y(300)} L \{root.point-x(305)} \{root.point-y(305)} "
+                + "L \{root.point-x(310)} \{root.point-y(310)} L \{root.point-x(315)} \{root.point-y(315)} "
+                + "L \{root.point-x(320)} \{root.point-y(320)} L \{root.point-x(325)} \{root.point-y(325)} "
+                + "L \{root.point-x(330)} \{root.point-y(330)} L \{root.point-x(335)} \{root.point-y(335)} "
+                + "L \{root.point-x(340)} \{root.point-y(340)} L \{root.point-x(345)} \{root.point-y(345)} "
+                + "L \{root.point-x(350)} \{root.point-y(350)} L \{root.point-x(355)} \{root.point-y(355)} Z";
     }
 }
 

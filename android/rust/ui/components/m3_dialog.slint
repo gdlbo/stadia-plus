@@ -3,7 +3,12 @@ import { M3Button, ButtonVariant } from "m3_button.slint";
 import { Icon, M3Icon } from "../../../../shared/ui/m3_icon.slint";
 
 // Basic dialog: icon, headline, supporting text and two text actions.
+// Always instantiated like the sheet, driven by `open`: entering fades and
+// scales the panel up from 92%, leaving fades and shrinks it back while
+// the scrim fades out. A closed (or leaving) dialog takes no input and is
+// out of the focus order; once the exit finishes it is not visible at all.
 export component M3Dialog inherits Rectangle {
+    in property <bool> open;
     in property <string> heading;
     in property <string> detail;
     in property <string> confirm-label;
@@ -14,34 +19,58 @@ export component M3Dialog inherits Rectangle {
     // Predictive-back gesture state, driven by the platform bridge.
     in property <float> back-progress: 0;
     in property <bool> back-active: false;
-    private property <bool> entered;
+
+    // Enter/exit progress. The panel geometry scales with it while the
+    // content keeps its final size, centred and clipped, so text does not
+    // reflow during the animation.
+    private property <float> reveal: root.open ? 1 : 0;
+    animate reveal {
+        duration: root.open ? 250ms : 150ms;
+        easing: root.open ? M3Motion.emphasized : M3Motion.standard-ease;
+    }
+    // Predictive-back fade, animated separately so cancelling the
+    // gesture eases the panel back instead of snapping to full opacity
+    // when the bridge resets the progress.
+    private property <float> back-fade: root.back-active ? 1 - root.back-progress * 0.4 : 1;
+    animate back-fade {
+        duration: root.back-active ? 0ms : M3Motion.effects;
+        easing: M3Motion.standard-ease;
+    }
+    private property <length> panel-width: min(312px, root.width - 48px);
+    private property <length> panel-height: min(dialog-content.preferred-height, root.height - 48px);
 
     callback cancelled();
     callback confirmed();
 
-    background: M3Theme.scrim;
+    visible: root.open || scrim.opacity > 0.01;
     accessible-role: region;
     accessible-label: root.heading;
     accessible-description: root.detail;
 
-    Timer {
-        running: !root.entered;
-        interval: 16ms;
-        triggered => {
-            root.entered = true;
-            cancel.focus();
-        }
+    changed open => {
+        if (root.open) { cancel.focus(); }
     }
 
-    TouchArea {
-        clicked => {
-            if (root.dismiss-on-scrim) { root.cancelled(); }
+    scrim := Rectangle {
+        background: M3Theme.scrim;
+        opacity: root.open ? 1 - (root.back-active ? root.back-progress * 0.6 : 0) : 0;
+        animate opacity {
+            duration: root.back-active ? 0ms : root.open ? 200ms : 150ms;
+            easing: M3Motion.standard-ease;
+        }
+        TouchArea {
+            enabled: root.open;
+            clicked => {
+                if (root.dismiss-on-scrim) { root.cancelled(); }
+            }
         }
     }
 
     FocusScope {
         width: parent.width;
         height: parent.height;
+        // A closed or leaving dialog is out of the Tab order entirely.
+        enabled: root.open;
         focus-on-click: false;
         focus-on-tab-navigation: false;
 
@@ -60,30 +89,34 @@ export component M3Dialog inherits Rectangle {
         }
 
         Rectangle {
-            width: min(312px, parent.width - 48px);
+            width: root.panel-width * (0.92 + 0.08 * root.reveal);
             // Never taller than the window (short landscape/split windows):
             // the content scrolls instead of sliding off-screen.
-            height: min(dialog-content.preferred-height, parent.height - 48px);
+            height: root.panel-height * (0.92 + 0.08 * root.reveal);
             clip: true;
             x: (parent.width - self.width) / 2;
             y: (parent.height - self.height) / 2
                 + (root.back-active ? root.back-progress * 32px : 0px);
             border-radius: M3Shape.radius-xl;
             background: M3Theme.surface-container-high;
-            opacity: root.entered ? 1 - (root.back-active ? root.back-progress * 0.4 : 0) : 0;
-            animate opacity {
-                duration: root.back-active ? 0ms : M3Motion.effects;
-                easing: M3Motion.standard-ease;
-            }
+            opacity: root.reveal * root.back-fade;
             animate y {
                 duration: root.back-active ? 0ms : M3Motion.effects;
                 easing: M3Motion.standard-ease;
             }
 
-            // Swallow taps on the dialog body so they do not reach the scrim.
+            // Swallow taps on the dialog body so they do not reach the
+            // scrim, and keep swallowing through the exit animation so a
+            // tap cannot land on the screen underneath mid-fade. When the
+            // dialog is fully closed the root is invisible, so this area
+            // stops intercepting.
             TouchArea { }
 
             dialog-content := VerticalLayout {
+                width: root.panel-width;
+                height: root.panel-height;
+                x: (parent.width - self.width) / 2;
+                y: (parent.height - self.height) / 2;
                 padding: 24px;
                 spacing: 16px;
 
@@ -123,6 +156,7 @@ export component M3Dialog inherits Rectangle {
                         label: @tr("Cancel");
                         variant: ButtonVariant.text;
                         ink: M3Theme.on-surface-variant;
+                        enabled: root.open;
                         clicked => { root.cancelled(); }
                     }
 
@@ -131,7 +165,7 @@ export component M3Dialog inherits Rectangle {
                         variant: root.destructive ? ButtonVariant.filled : ButtonVariant.text;
                         background: !root.ready ? M3Theme.disabled-container : root.destructive ? M3Theme.error : transparent;
                         ink: !root.ready ? M3Theme.disabled-label : root.destructive ? M3Theme.on-error : M3Theme.primary;
-                        enabled: root.ready;
+                        enabled: root.ready && root.open;
                         clicked => { root.confirmed(); }
                     }
                 }

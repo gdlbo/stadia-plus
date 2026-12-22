@@ -4,8 +4,6 @@ import android.app.Activity
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
-import android.window.BackEvent
-import android.window.OnBackAnimationCallback
 import android.window.OnBackInvokedCallback
 import android.window.OnBackInvokedDispatcher
 import java.lang.ref.WeakReference
@@ -21,7 +19,7 @@ import java.lang.ref.WeakReference
  *
  * Gesture events are forwarded to native code as (kind, progress, edge):
  * kind 0 = started, 1 = progressed, 2 = cancelled, 3 = invoked (commit);
- * progress is 0..1; edge follows [BackEvent] (0 = left, 1 = right,
+ * progress is 0..1; edge follows BackEvent (0 = left, 1 = right,
  * 2 = button). The UI slides/fades the topmost layer with progress,
  * rolls it back on cancel, and closes it on commit.
  *
@@ -74,32 +72,12 @@ internal class PredictiveBack(activity: Activity) {
 
     private fun createCallback(): OnBackInvokedCallback =
         if (Build.VERSION.SDK_INT >= 34) {
-            AnimationCallback()
+            PredictiveBackAnimationCallback()
         } else {
             OnBackInvokedCallback { NativeBridge.backGesture(KIND_INVOKED, 1f, EDGE_BUTTON) }
         }
 
-    // Only instantiated on API 34+; kept as a separate class so older
-    // runtimes never load the API 34 types.
-    private inner class AnimationCallback : OnBackAnimationCallback {
-        override fun onBackStarted(backEvent: BackEvent) {
-            NativeBridge.backGesture(KIND_STARTED, backEvent.progress, backEvent.swipeEdge)
-        }
-
-        override fun onBackProgressed(backEvent: BackEvent) {
-            NativeBridge.backGesture(KIND_PROGRESSED, backEvent.progress, backEvent.swipeEdge)
-        }
-
-        override fun onBackCancelled() {
-            NativeBridge.backGesture(KIND_CANCELLED, 0f, EDGE_BUTTON)
-        }
-
-        override fun onBackInvoked() {
-            NativeBridge.backGesture(KIND_INVOKED, 1f, EDGE_BUTTON)
-        }
-    }
-
-    private companion object {
+    internal companion object {
         const val KIND_STARTED = 0
         const val KIND_PROGRESSED = 1
         const val KIND_CANCELLED = 2

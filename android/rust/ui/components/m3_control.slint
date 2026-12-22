@@ -5,6 +5,9 @@ import { M3Theme, M3Motion } from "../theme.slint";
 // from the touch point, like Compose's indication.
 export component M3Control inherits Rectangle {
     in property <bool> enabled: true;
+    // Tooltip anchors: a long-press that shows the tooltip must not
+    // also fire the click on release, like Compose.
+    in property <bool> suppress-click-after-long-press;
     in property <color> ink: M3Theme.on-surface;
     in property <bool> outlined;
     in property <color> hover-layer: root.ink.with-alpha(0.08);
@@ -12,6 +15,12 @@ export component M3Control inherits Rectangle {
     out property <bool> has-focus: focus-target.has-focus;
     out property <bool> is-hovered: pointer.has-hover && !root.pointer-focus;
     private property <bool> key-down;
+    private property <bool> long-pressed;
+    Timer {
+        running: root.suppress-click-after-long-press && pointer.pressed && !root.long-pressed;
+        interval: 500ms;
+        triggered => { root.long-pressed = true; }
+    }
     private property <bool> pointer-focus;
     // Ripple geometry: a circle growing from the press point, clipped to
     // the control's corner radii by the state layer below.
@@ -89,6 +98,7 @@ export component M3Control inherits Rectangle {
         mouse-cursor: MouseCursor.pointer;
         pointer-event(event) => {
             if (event.kind == PointerEventKind.down) {
+                root.long-pressed = false;
                 root.start-ripple(self.mouse-x, self.mouse-y);
             } else if (event.kind == PointerEventKind.up
                 || event.kind == PointerEventKind.cancel) {
@@ -96,6 +106,10 @@ export component M3Control inherits Rectangle {
             }
         }
         clicked => {
+            if (root.long-pressed) {
+                root.long-pressed = false;
+                return;
+            }
             root.pointer-focus = true;
             focus-target.focus();
             root.clicked();
