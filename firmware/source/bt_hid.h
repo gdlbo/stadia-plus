@@ -488,6 +488,44 @@ static uint16_t sdp_build_hid_record(uint8_t *dst) {
         dst[p++] = descriptor[i];
     }
 
+    /* 0x0207: HIDLANGIDBaseList = { { 0x0409 (en-US), 0x0100 } }.
+     * Mandatory in the HID profile; hosts validating the record against
+     * the profile table rejected records without it. */
+    dst[p++] = 0x09u;
+    dst[p++] = 0x02u;
+    dst[p++] = 0x07u;
+    dst[p++] = 0x35u;
+    dst[p++] = 0x08u;
+    dst[p++] = 0x35u;
+    dst[p++] = 0x06u;
+    dst[p++] = 0x09u;
+    dst[p++] = 0x04u;
+    dst[p++] = 0x09u;
+    dst[p++] = 0x09u;
+    dst[p++] = 0x01u;
+    dst[p++] = 0x00u;
+
+    /* 0x0208: HIDSDPDisable = false (SDP and HID channels coexist) */
+    dst[p++] = 0x09u;
+    dst[p++] = 0x02u;
+    dst[p++] = 0x08u;
+    dst[p++] = 0x28u;
+    dst[p++] = 0x00u;
+
+    /* 0x0209: HIDBatteryPower = true */
+    dst[p++] = 0x09u;
+    dst[p++] = 0x02u;
+    dst[p++] = 0x09u;
+    dst[p++] = 0x28u;
+    dst[p++] = 0x01u;
+
+    /* 0x020A: HIDRemoteWake = false */
+    dst[p++] = 0x09u;
+    dst[p++] = 0x02u;
+    dst[p++] = 0x0Au;
+    dst[p++] = 0x28u;
+    dst[p++] = 0x00u;
+
     /* 0x020B: HIDProfileVersion = 0x0100 */
     dst[p++] = 0x09u;
     dst[p++] = 0x02u;
@@ -496,12 +534,29 @@ static uint16_t sdp_build_hid_record(uint8_t *dst) {
     dst[p++] = 0x01u;
     dst[p++] = 0x00u;
 
-    /* 0x020E: HIDNormallyConnectable = true */
+    /* 0x020C: HIDSupervisionTimeout = 0x0C80 slots (2 s) */
+    dst[p++] = 0x09u;
+    dst[p++] = 0x02u;
+    dst[p++] = 0x0Cu;
+    dst[p++] = 0x09u;
+    dst[p++] = 0x0Cu;
+    dst[p++] = 0x80u;
+
+    /* 0x020D: HIDNormallyConnectable = true. This was emitted as 0x020E,
+     * which is HIDBootDevice: hosts read a boot-device claim we do not
+     * implement and never saw the normally-connectable flag. */
+    dst[p++] = 0x09u;
+    dst[p++] = 0x02u;
+    dst[p++] = 0x0Du;
+    dst[p++] = 0x28u;
+    dst[p++] = 0x01u;
+
+    /* 0x020E: HIDBootDevice = false (report protocol only) */
     dst[p++] = 0x09u;
     dst[p++] = 0x02u;
     dst[p++] = 0x0Eu;
     dst[p++] = 0x28u;
-    dst[p++] = 0x01u;
+    dst[p++] = 0x00u;
 
     uint16_t inner = (uint16_t)(p - 3u);
     dst[seq_len_pos] = (uint8_t)(inner >> 8);
@@ -677,7 +732,10 @@ static void sdp_handle_pdu(const uint8_t *pdu, uint16_t plen) {
     uint16_t hcid = g_bt.l2cap_host_cid[0];
 
     uint8_t rsp[STADIA_XBOX_A2DP ? 32u : 24u];
-    static uint8_t full_list[STADIA_XBOX_A2DP ? 640u : 512u];
+    /* HID (457 B worst case, Xbox descriptor) + PnP + A2DP + outer header
+     * needs 583 B; the old 512 B non-A2DP size overflowed by one byte
+     * when HID+PnP were requested together. */
+    static uint8_t full_list[640u];
     uint16_t rlen = 0u;
 
     if (pdu_id == 0x02u) {

@@ -1,6 +1,6 @@
 #pragma once
 #include <stdint.h>
-#include "aes.h"
+#include "vendor/tiny_aes/aes.h" /* path works for host tests too */
 /* SMP wire values are little-endian; AES ECB API uses FIPS byte order. */
 static void ble_e(const uint8_t key[16], const uint8_t in[16], uint8_t out[16]) {
     uint8_t k[16], b[16];

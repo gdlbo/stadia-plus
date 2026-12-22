@@ -164,7 +164,8 @@ static unsigned usb_cdc_off_config(uint8_t *out, unsigned cap, int xbox, unsigne
     {
         unsigned cfgif = channels ? 3u : 1u;
         const uint8_t ifd[9] = {9, 4, (uint8_t)cfgif, 0, 1, 3, 0, 0, 0};
-        const uint8_t ep[7] = {7, 5, 0x85, 3, 8, 0, 10};
+        /* MPS 9: input report 0x11 is 8 bytes plus its report ID. */
+        const uint8_t ep[7] = {7, 5, 0x85, 3, 9, 0, 10};
         for (unsigned i = 0; i < 9; ++i)
             out[p++] = ifd[i];
         for (unsigned i = 0; i < 9; ++i)

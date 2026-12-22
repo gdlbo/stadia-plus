@@ -20,6 +20,10 @@ static battery_alert_t g_battery_alert;
 #define REPORT_BLE_MIN_US 7500u
 #define REPORT_SWITCH_US 15000u
 #define REPORT_KEEPALIVE_US 20000u
+/* BLE: with slave latency 0 the link is serviced every interval anyway, so
+ * duplicate idle reports only queue stale ACL packets. Changes still go
+ * out at REPORT_BLE_MIN_US; the keepalive just proves liveness. */
+#define REPORT_BLE_KEEPALIVE_US 100000u
 static report_pacer_t g_report_pacer;
 #if STADIA_A20
 #include "a20_tuning.h"
@@ -2009,8 +2013,8 @@ static void hall_probe_poll(void) {
 static void lp5562_set_rgbw(uint32_t base, uint8_t addr, uint8_t r, uint8_t g, uint8_t b,
                             uint8_t w);
 
-static uint8_t g_factory_bt_addr[6];
-static uint8_t g_factory_bt_addr_valid = 0u;
+/* g_factory_bt_addr{,_valid} live in usb_cdc.h: the USB serial string is
+ * built from the factory Bluetooth address. */
 static uint8_t g_bt_base_saved = 0u;
 static volatile uint8_t g_bt_link_dirty;
 static volatile uint16_t g_nvm_save_wait;
@@ -2129,11 +2133,14 @@ static int bt_boot_and_advertise_once(int has_led, uint32_t i2c_base, uint8_t lp
     }
 
 #if STADIA_XBOX_AUDIO_PROBE
-    if (profile_has_audio(g_controller_profile)) {
-        if (fast_uart && !audio_probe_fast_uart())
-            return 0;
+    /* 1.5 Mbaud HCI UART for every Bluetooth profile, not only audio ones:
+     * at 115200 a single ACL report costs ~1 ms of wire time and input,
+     * rumble and SDP all queue behind each other. The caller retries the
+     * whole bootstrap at 115200 if the switch or its verification fails. */
+    if (fast_uart && !audio_probe_fast_uart())
+        return 0;
+    if (profile_has_audio(g_controller_profile))
         audio_probe_query_radio();
-    }
 #endif
 
     /* Separate RAM-only Bluetooth identities avoid cached SDP descriptors from
@@ -2299,12 +2306,10 @@ static int bt_boot_and_advertise_once(int has_led, uint32_t i2c_base, uint8_t lp
 static int bt_boot_and_advertise(int has_led, uint32_t i2c_base, uint8_t lp_addr) {
 #if STADIA_XBOX_AUDIO_PROBE
     g_audio_probe = (audio_probe_state_t){0};
-    if (profile_has_audio(g_controller_profile)) {
-        if (bt_boot_and_advertise_once(has_led, i2c_base, lp_addr, 1))
-            return 1;
-        g_audio_probe.fallback = 1u;
-        return bt_boot_and_advertise_once(has_led, i2c_base, lp_addr, 0);
-    }
+    if (bt_boot_and_advertise_once(has_led, i2c_base, lp_addr, 1))
+        return 1;
+    g_audio_probe.fallback = 1u;
+    return bt_boot_and_advertise_once(has_led, i2c_base, lp_addr, 0);
 #endif
     return bt_boot_and_advertise_once(has_led, i2c_base, lp_addr, 0);
 }
@@ -5862,6 +5867,8 @@ static void __attribute__((used, noinline)) app_entry(void) {
     start_reconnect_t start_reconnect = {0};
 #endif
     uint32_t prev_btn_packed = 0u;
+    uint8_t prev_in_sig[WIRELESS_SIGNATURE_SIZE] = {0};
+    uint8_t prev_in_sig_valid = 0u;
 
     while (1) {
         usb_cdc_poll();
@@ -6660,9 +6667,12 @@ static void __attribute__((used, noinline)) app_entry(void) {
                 report_pacer_reset(&g_report_pacer);
             /* While a USB host is taking our input, stay off the radio: the
              * game must not see the same controller twice. */
+            /* Cap BLE input at 2 ACL packets in flight: deeper queues only
+             * deliver stale reports late (the controller has up to 8). */
             if (!g_wired_input && g_bt.acl_in_flight < g_acl_limit &&
+                g_bt.acl_in_flight < 2u &&
                 report_pacer_due(&g_report_pacer, report_now, in_sig, sizeof(in_sig),
-                                 REPORT_BLE_MIN_US, REPORT_KEEPALIVE_US)) {
+                                 REPORT_BLE_MIN_US, REPORT_BLE_KEEPALIVE_US)) {
                 ble_input(&in);
                 report_pacer_sent(&g_report_pacer, report_now, in_sig, sizeof(in_sig));
             }
@@ -6680,12 +6690,24 @@ static void __attribute__((used, noinline)) app_entry(void) {
                     hid_send_input_report(&in);
                     report_pacer_sent(&g_report_pacer, report_now, in_sig, sizeof(in_sig));
                 }
-            } else if (btn_packed != prev_btn_packed) {
-                /* 0x3F simple mode: only emit on button change (no unsolicited flood on pairing) */
-                hid_send_input_report(&in);
+            } else {
+                /* 0x3F simple mode: emit on any input change. Comparing only
+                 * buttons froze the sticks/triggers until a button moved;
+                 * the signature covers axes/triggers at >>2, so idle noise
+                 * in one bucket still sends nothing. */
+                if (!prev_in_sig_valid || wireless_signature_changed(in_sig, prev_in_sig)) {
+                    if (g_bt.l2cap_open[2] && g_bt.acl_in_flight < 4u) {
+                        hid_send_input_report(&in);
+                        for (unsigned i = 0u; i < sizeof(in_sig); ++i)
+                            prev_in_sig[i] = in_sig[i];
+                        prev_in_sig_valid = 1u;
+                    } /* else keep prev: retry once the ACL queue drains */
+                }
             }
-        } else
+        } else {
             report_pacer_reset(&g_report_pacer);
+            prev_in_sig_valid = 0u;
+        }
         prev_btn_packed = btn_packed;
 
         if (has_led) {
@@ -6731,23 +6753,12 @@ static void __attribute__((used, noinline)) app_entry(void) {
                 } else {
                     lp5562_set_rgbw(i2c_base, lp_addr, 0x00u, 0xFFu, 0x00u, 0x00u);
                 }
-            } else if (st == 1u || st == 0u) {
-                /* Idle blink: alternate without rewriting the chip on every
-                 * phase.  lp5562_set_rgbw() always rewrites, which made the
-                 * "LED blinking" state invisible. */
-                static const uint8_t k_blink_on[4] = {0u, 0u, 0u, 0xFFu};
-                static const uint8_t k_blink_off[4] = {0u, 0u, 0u, 0u};
-                static const uint8_t k_blink_regs[4] = {0x04u, 0x03u, 0x02u, 0x0Eu};
-                const uint8_t *rgbw = st ? k_blink_on : k_blink_off;
-                for (uint32_t i = 0u; i < 4u; ++i) {
-                    g_led_logical[i] = rgbw[i];
-                    lpi2c_write_reg(i2c_base, lp_addr, k_blink_regs[i], led_scale(rgbw[i]));
-                    g_led_written[i] = led_scale(rgbw[i]);
-                }
-                g_led_written_base = i2c_base;
-                g_led_written_addr = lp_addr;
-                g_led_written_valid = 1u;
             }
+            /* Blink on/off are distinct states (1/0, 5/6) handled above on
+             * the phase transition only. The old else-branch rewrote all
+             * four LP5562 PWM registers over I2C on every main-loop pass
+             * while blinking; lp5562_render() below already writes only
+             * when the desired output actually changes. */
         }
         if (has_led)
             lp5562_render(i2c_base, lp_addr);

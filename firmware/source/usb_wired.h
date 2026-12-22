@@ -182,6 +182,18 @@ static unsigned wired_config(uint8_t *out, unsigned cap, int hs, int other) {
         return 0;
     usb_profile_config(out, cap, g_controller_profile, hs, other);
     if (!wired_xbox()) {
+        /* Without DS_PC, usb_profile_config copies k_cfg_desc (67 B, no
+         * CDC IAD) but the gamepad interface is written at offset 75 to
+         * match the Xbox layout: bytes 67..74 were an uninitialised
+         * 8-byte hole in the configuration descriptor. Emit the same CDC
+         * IAD the Xbox descriptor carries. With DS_PC the source is
+         * already the Xbox descriptor (IAD at offset 9, CDC bulk IN at
+         * 67), so leave those bytes alone. */
+        if (!usb_has_xusb(g_controller_profile)) {
+            static const uint8_t iad[8] = {8, 0x0b, 0, 2, 2, 2, 1, 0};
+            for (unsigned i = 0; i < 8; i++)
+                out[67 + i] = iad[i];
+        }
         unsigned p = 75;
         const uint8_t hid[] = {9, 4, 2, 0, 2, 3, 0, 0, 0};
         for (unsigned i = 0; i < 9; i++)
@@ -202,7 +214,8 @@ static unsigned wired_config(uint8_t *out, unsigned cap, int hs, int other) {
     {
         unsigned cfgif = ch ? 5u : 3u;
         const uint8_t ifd[9] = {9, 4, (uint8_t)cfgif, 0, 1, 3, 0, 0, 0};
-        const uint8_t epd[7] = {7, 5, 0x85, 3, 8, 0, 10};
+        /* MPS 9: input report 0x11 is 8 bytes plus its report ID. */
+        const uint8_t epd[7] = {7, 5, 0x85, 3, 9, 0, 10};
         for (unsigned i = 0; i < 9; i++)
             out[len++] = ifd[i];
         for (unsigned i = 0; i < 9; i++)

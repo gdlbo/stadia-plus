@@ -1,6 +1,6 @@
 #pragma once
 #include <stdint.h>
-#include "aes.h"
+#include "vendor/tiny_aes/aes.h" /* path works for host tests too */
 /* SC crypto boundary: public keys, nonces, DHKey and resulting keys are HCI/SMP
  * little-endian. CMAC operates in the standard MSB-first byte convention.
  * No private scalar is generated in software or exported from the controller.
