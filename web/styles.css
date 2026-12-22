@@ -545,8 +545,7 @@ input[type="range"]::-moz-range-thumb { width:4px; height:24px; border-radius:2p
 
 .fuse-actions { margin-top:24px; }
 
-/* test: Switch Pro banner */
-@media (max-width:700px) { 
+
 /* test: checklist progress integrated into digital buttons */
 .digital-head { display:flex; align-items:center; gap:12px; margin:20px 0 12px; }
 .digital-head h3 { margin:0; }
@@ -592,6 +591,13 @@ input[type="range"]::-moz-range-thumb { width:4px; height:24px; border-radius:2p
 .tuning-side .calibration-card { flex:1; }
 .calibration-card .row { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr); gap:8px; }
 .calibration-card .row .btn { width:100%; min-width:0; padding:0 12px; }
+.calib-section { padding:12px 0; border-top:1px solid var(--outline-variant); }
+.calib-section h3 { margin:0 0 6px; font-size:14px; font-weight:600; }
+.calib-section p { margin:0 0 10px; }
+.calib-wide { width:100%; }
+.calib-reset { display:flex; align-items:center; justify-content:space-between; gap:12px; padding-top:12px; border-top:1px solid var(--outline-variant); }
+.calib-reset p { margin:0; }
+.calib-reset .btn { flex-shrink:0; }
 .tuning-side .card, .tuning-power-grid .card { margin-bottom:0; }
 .card-hint { margin:0 0 8px; text-wrap:balance; }
 .flag-groups { display:grid; grid-template-columns:1fr 1fr; gap:16px 28px; }

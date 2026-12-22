@@ -1047,6 +1047,18 @@ fn usb_forget() -> Result<(), String> {
 
 /// Run a blocking BLE operation on a worker thread; UI updates happen on the
 /// Slint event loop, so the Android UI never hits its ANR watchdog.
+fn calibration_step(payload: &[u8], done: &str) -> Result<BleOutcome, String> {
+    let r = if usb_is_open() {
+        usb_cmd(OP_CALIBRATE, payload)?
+    } else {
+        ble_open()?.cmd(OP_CALIBRATE, payload)?
+    };
+    if r.status != 0 {
+        return Err(tf("calibration status {}", &[&r.status]));
+    }
+    Ok(BleOutcome::Log(t(done)))
+}
+
 fn spawn_ble<F>(ui: &AppWindow, log: &Log, f: F)
 where
     F: FnOnce() -> Result<BleOutcome, String> + Send + 'static,
@@ -1544,20 +1556,35 @@ fn android_main(app: slint::android::AndroidApp) {
         let log = log.clone();
         move || {
             let Some(ui) = weak.upgrade() else { return };
-            let action = || {
-                let r = if usb_is_open() {
-                    usb_cmd(OP_CALIBRATE, &[])?
-                } else {
-                    ble_open()?.cmd(OP_CALIBRATE, &[])?
-                };
-                if r.status != 0 {
-                    return Err(tf("calibration status {}", &[&r.status]));
-                }
-                Ok(BleOutcome::Log(t(
-                    "stick calibration completed; keep sticks centered during the operation",
-                )))
-            };
-            spawn_ble(&ui, &log, action);
+            spawn_ble(&ui, &log, || calibration_step(&[], "stick calibration completed; keep sticks centered during the operation"));
+        }
+    });
+    ui.on_range_calibration_clicked({
+        let weak = ui.as_weak();
+        let log = log.clone();
+        move |step: i32| {
+            let Some(ui) = weak.upgrade() else { return };
+            if !(1..=3).contains(&step) {
+                return;
+            }
+            spawn_ble(&ui, &log, move || {
+                calibration_step(
+                    &[step as u8],
+                    match step {
+                        1 => "range calibration started; roll both sticks around their edges",
+                        2 => "range calibration completed; save to keep it",
+                        _ => "range calibration cancelled",
+                    },
+                )
+            });
+        }
+    });
+    ui.on_reset_calibration_clicked({
+        let weak = ui.as_weak();
+        let log = log.clone();
+        move || {
+            let Some(ui) = weak.upgrade() else { return };
+            spawn_ble(&ui, &log, || calibration_step(&[5], "calibration reset; save to keep it"));
         }
     });
     ui.on_rumble_clicked({

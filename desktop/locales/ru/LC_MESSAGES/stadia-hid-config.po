@@ -1684,3 +1684,30 @@ msgstr "Пакеты, которые контроллер отправил хо�
 
 msgid "Host packet log: {} entries written to the Log tab"
 msgstr "Журнал пакетов к хосту: записей {} записано на вкладку «Журнал»"
+
+msgid "1 · Center — fix drift"
+msgstr "1 · Центр — от дрифта"
+
+msgid "If a stick pulls on its own: let go of both sticks, press the button and do not touch them"
+msgstr "Если стик сам тянет в сторону: отпустите оба стика, нажмите кнопку и не трогайте их"
+
+msgid "Calibrate center"
+msgstr "Калибровать центр"
+
+msgid "2 · Range — reach the edges"
+msgstr "2 · Диапазон — до краёв"
+
+msgid "If a stick does not reach 100%: press Start, roll both sticks around their edges, then press Finish"
+msgstr "Если стик не достаёт до 100%: нажмите «Старт», покрутите оба стика по краям и нажмите «Готово»"
+
+msgid "Start"
+msgstr "Старт"
+
+msgid "Back to the factory center and range"
+msgstr "Вернуть заводские центр и диапазон"
+
+msgid "Reset calibration"
+msgstr "Сбросить калибровку"
+
+msgid "Calibration reset · Save to keep it"
+msgstr "Калибровка сброшена · Сохраните, чтобы результат остался"
