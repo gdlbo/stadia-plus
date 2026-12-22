@@ -14,6 +14,7 @@ static __attribute__((noinline)) void watchdog_model_poll(uint32_t now_us) {
 #include "assistant_ux.h"
 #include "report_pacer.h"
 #include "battery_alert.h"
+#include "rumble_adapt.h"
 static battery_alert_t g_battery_alert;
 /* Wireless report pacing (see report_pacer.h). */
 #define REPORT_CLASSIC_MIN_US 8000u
@@ -764,6 +765,11 @@ static void adc1_init_sticks(uint16_t idle_sticks[6]) {
  * GPIO2_16 / GPIO2_17 are active-LOW motor driver enables (0=ON, 1=OFF). */
 /* g_rumble_l/g_rumble_r are defined in host_log.h (see there). */
 static uint32_t g_rumble_wdog = 0u;
+/* Rumble adaptation state (rumble_adapt.h): classic host rumble and
+ * DualSense PCM haptics are separate sources folded together, then run
+ * through the per-motor ERM envelope (kick/stretch). */
+static rumble_env_t g_rumble_env[2];
+static uint8_t g_rumble_classic[2], g_rumble_haptic[2];
 
 static void haptics_gpio_safe_off(void) {
     /* Force active-LOW enables HIGH (disabled) BEFORE enabling output drivers */
@@ -916,6 +922,10 @@ static void haptics_stop_all(void) {
     g_rumble_l = 0u;
     g_rumble_r = 0u;
     g_rumble_wdog = 0u;
+    rumble_env_reset(&g_rumble_env[0]);
+    rumble_env_reset(&g_rumble_env[1]);
+    g_rumble_classic[0] = g_rumble_classic[1] = 0u;
+    g_rumble_haptic[0] = g_rumble_haptic[1] = 0u;
 }
 
 #if STADIA_NOR_SMOKE || STADIA_NOR_TRACE
@@ -987,36 +997,84 @@ static void diag_buzz(uint32_t pulses, uint32_t on_us, uint32_t off_us) {
 
 #endif
 
-void bt_set_rumble(uint8_t left_pct, uint8_t right_pct) {
-    if (g_assistant_ui.selecting)
-        left_pct = right_pct = 0u;
+/* Fold the two rumble sources, apply the profile curve and user
+ * strength, and drive the motors through the ERM envelope. Classic
+ * magnitudes are ERM voltages in Xbox/Stadia profiles (linear), but
+ * voice-coil amplitudes in the DualSense profile, where the sqrt curve
+ * restores the authored force (see rumble_adapt.h). Switch HD codes
+ * are already logarithmic/perceptual and arrive demixed, so they stay
+ * linear here. PCM haptics amplitude gets the same VCA curve. */
+static void rumble_apply(void) {
+    uint8_t out[2];
+    for (unsigned i = 0; i < 2; i++) {
+        uint8_t classic = g_rumble_classic[i];
+        if (g_controller_profile == PROFILE_DS)
+            classic = rumble_curve_vca(classic);
+        uint8_t target = rumble_soft_or(classic, rumble_curve_vca(g_rumble_haptic[i]));
+        if (g_assistant_ui.selecting)
+            target = 0u;
 #if STADIA_A20
-    left_pct = (uint8_t)((uint32_t)left_pct * g_a20_tuning[5] / 100u);
-    right_pct = (uint8_t)((uint32_t)right_pct * g_a20_tuning[5] / 100u);
+        target = (uint8_t)((uint32_t)target * g_a20_tuning[5] / 100u);
 #endif
-    int changed = (left_pct != g_rumble_l) || (right_pct != g_rumble_r);
-    g_rumble_l = left_pct;
-    g_rumble_r = right_pct;
-    haptics_set_motor(0, left_pct);
-    haptics_set_motor(1, right_pct);
+        out[i] = rumble_env_set(&g_rumble_env[i], target,
+                                g_ux_timer_ready ? ux_now_us() : 0u);
+    }
+    int changed = (out[0] != g_rumble_l) || (out[1] != g_rumble_r);
+    g_rumble_l = out[0];
+    g_rumble_r = out[1];
+    haptics_set_motor(0, out[0]);
+    haptics_set_motor(1, out[1]);
     /* ~10 s safety watchdog @ ~12k ticks/s. SDL and games commonly set a
      * rumble effect once and refresh it seconds later (or rely on the
      * effect duration), so the old ~1.5 s cut long effects short; 10 s
      * still bounds a host that dies mid-effect. The config-app motor test
      * keeps its own short override below. */
-    g_rumble_wdog = (left_pct || right_pct) ? 120000u : 0u;
+    g_rumble_wdog = (g_rumble_env[0].target || g_rumble_env[1].target) ? 120000u : 0u;
     if (changed && g_usb_cfg && g_usb_dtr) {
         uint16_t fsts = REG16(PWM4_BASE + 0x18Eu);
         uint16_t mctrl = REG16(PWM4_BASE + 0x188u);
         usb_cdc_puts("RUMBLE L=");
-        usb_cdc_put_u32(left_pct);
+        usb_cdc_put_u32(out[0]);
         usb_cdc_puts(" R=");
-        usb_cdc_put_u32(right_pct);
+        usb_cdc_put_u32(out[1]);
         usb_cdc_puts(" FSTS=");
         usb_cdc_put_hex8((uint8_t)(fsts & 0xFFu));
         usb_cdc_puts(" MC=");
         usb_cdc_put_hex8((uint8_t)(mctrl >> 8));
         usb_cdc_puts("\r\n");
+    }
+}
+
+void bt_set_rumble(uint8_t left_pct, uint8_t right_pct) {
+    g_rumble_classic[0] = left_pct > 100u ? 100u : left_pct;
+    g_rumble_classic[1] = right_pct > 100u ? 100u : right_pct;
+    rumble_apply();
+}
+
+/* DualSense audio-haptics envelope (USB channels 3-4), folded under
+ * classic rumble instead of fighting it packet by packet. */
+void bt_set_haptics(uint8_t left_pct, uint8_t right_pct) {
+    g_rumble_haptic[0] = left_pct > 100u ? 100u : left_pct;
+    g_rumble_haptic[1] = right_pct > 100u ? 100u : right_pct;
+    rumble_apply();
+}
+
+/* Settle kicks / stretched pulses when their deadline passes. Only
+ * drives a motor on an actual envelope transition, so the battery
+ * alert's direct motor use (watchdog idle) is never fought. */
+static void rumble_env_poll_all(void) {
+    if (!g_ux_timer_ready)
+        return;
+    uint32_t now = ux_now_us();
+    for (unsigned i = 0; i < 2; i++) {
+        uint8_t out = rumble_env_poll(&g_rumble_env[i], now);
+        if (out != 0xFFu) {
+            haptics_set_motor((int)i, out);
+            if (i == 0u)
+                g_rumble_l = out;
+            else
+                g_rumble_r = out;
+        }
     }
 }
 
@@ -6008,6 +6066,7 @@ static void __attribute__((used, noinline)) app_entry(void) {
         }
         DIAG_STATUS->ticks += 1u;
 
+        rumble_env_poll_all();
         /* Haptics safety watchdog: auto-stop motors if host stops updating (~10 s) */
         if (g_rumble_wdog > 0u) {
             g_rumble_wdog--;

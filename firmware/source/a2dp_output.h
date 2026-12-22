@@ -145,6 +145,10 @@ static void audio_hardware_stop(void) {
 
 #if STADIA_A16
 static uint8_t wired_owner, wired_haptic[2], wired_effect_active;
+/* PCM haptics envelope accumulators: peak + sum of squares per channel
+ * over the poll window, plus the decaying envelope state. */
+static uint32_t wired_haptic_sumsq[2], wired_haptic_count;
+static uint8_t wired_haptic_env[2];
 static uint32_t wired_effect_at, wired_jack_at, wired_media_at;
 static void wired_release(void) {
     if (wired_owner) {
@@ -152,10 +156,13 @@ static void wired_release(void) {
         wired_owner = 0;
     }
     if (wired_effect_active) {
-        bt_set_rumble(0, 0);
+        bt_set_haptics(0, 0);
         wired_effect_active = 0;
     }
     wired_haptic[0] = wired_haptic[1] = 0;
+    wired_haptic_env[0] = wired_haptic_env[1] = 0;
+    wired_haptic_sumsq[0] = wired_haptic_sumsq[1] = 0;
+    wired_haptic_count = 0;
 }
 #endif
 void a2dp_output_stop(void) {
@@ -376,6 +383,9 @@ static void wired_pcm(const uint8_t *p, unsigned n) {
                 unsigned a = (v < 0 ? -v : v) * 100u / 32768u;
                 if (a > wired_haptic[j - 2])
                     wired_haptic[j - 2] = a;
+                wired_haptic_sumsq[j - 2] += a * a;
+                if (j == 2)
+                    wired_haptic_count++;
             }
         }
     wired_media_at = ux_now_us();
@@ -389,11 +399,33 @@ static int wired_audio_poll(void) {
         return 0;
     }
     if (g_controller_profile == PROFILE_DS && now - wired_effect_at >= 8000) {
-        uint8_t l = wired_haptic[0], r = wired_haptic[1];
-        if (l || r || wired_effect_active)
-            bt_set_rumble(l, r);
-        wired_effect_active = !!(l || r);
+        /* Envelope, not raw peak: blend peak with RMS (a sine reads its
+         * authored amplitude, noise/spikes read less than their peak),
+         * gate idle dither, and decay the state between windows so
+         * 8 ms gaps in the PCM do not chop the motor. The result is a
+         * separate source folded under classic rumble in main.c. */
+        uint8_t out[2];
+        for (unsigned i = 0; i < 2; i++) {
+            uint32_t rms = wired_haptic_count
+                               ? rumble_isqrt32(wired_haptic_sumsq[i] / wired_haptic_count)
+                               : 0u;
+            uint32_t env = (wired_haptic[i] + rms * 141u / 100u) / 2u;
+            if (env < 3u)
+                env = 0u;
+            uint32_t decayed = (uint32_t)wired_haptic_env[i] * 60u / 100u;
+            if (decayed > env)
+                env = decayed;
+            if (env > 100u)
+                env = 100u;
+            wired_haptic_env[i] = (uint8_t)env;
+            out[i] = (uint8_t)env;
+        }
+        if (out[0] || out[1] || wired_effect_active)
+            bt_set_haptics(out[0], out[1]);
+        wired_effect_active = !!(out[0] || out[1]);
         wired_haptic[0] = wired_haptic[1] = 0;
+        wired_haptic_sumsq[0] = wired_haptic_sumsq[1] = 0;
+        wired_haptic_count = 0;
         wired_effect_at = now;
     }
     if (g_a2dp.state == A2DP_STREAMING)
