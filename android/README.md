@@ -19,6 +19,9 @@ The extended tuning set — per-stick settings, turbo, settings
 export/import, range calibration — is desktop-only for now; see the
 [desktop app](../desktop/README.md). Firmware installation is also
 desktop-only: [Installing firmware](../docs/install-firmware.md).
+Bootloader status can be checked here, but unlocking itself is
+desktop-only (Windows or Linux) — Android only checks and points to
+the desktop app.
 
 ## Layout
 

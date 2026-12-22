@@ -50,8 +50,8 @@ click, so the wizard has one button per stage:
    locked, anything else = undetermined); the result is shown in the
    controller card and in the flash panel. Locked/undetermined + custom
    image is refused before anything is written, with links to the
-   Stadia+ PC/Android app (where the bootloader unlock is done) and the
-   unlock guide. The same check is available standalone on the connect
+   Stadia+ desktop app (Windows/Linux, where the bootloader unlock
+   is done) and the unlock guide. The same check is available standalone on the connect
    step, without picking firmware files. Then the flashloader is uploaded.
 3. Pick the flashloader `15a2:0073`; erase/write/reset run automatically
    with progress, Wake Lock and a close-tab warning.
@@ -68,7 +68,8 @@ in the advanced section
 - HTTPS required (GitHub Pages or localhost).
 - Bootloader unlock is impossible in a browser; the site detects
   locked/unlocked in flashing mode and sends locked controllers to the
-  Stadia+ PC/Android app for the unlock. Locked controllers only take
+  Stadia+ desktop app (Windows/Linux) for the unlock — unlocking is
+  desktop-only, Android and web only check the status. Locked controllers only take
   the official Google-signed stock image here.
 - USB only: no Bluetooth settings, no Android-app features.
 - Linux needs the udev rule for hidraw (`70-stadia-controller.rules`
