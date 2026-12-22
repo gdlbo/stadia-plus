@@ -143,6 +143,7 @@ const STRINGS = {
     resetConfirmBody:'Profiles, tuning and calibration will return to defaults',
     cancel:'Cancel', resetConfirm:'Reset',
     testHint:'Press any button on the controller so the browser can see it',
+    testWebHid:'Switch Pro visible but no input? Connect via WebHID', testWebHidHint:'Chrome can list the Switch Pro profile yet deliver no input while its Nintendo init sequence is incomplete; WebHID reads the input report directly and takes priority',
     digitalButtons:'Digital buttons', leftStick:'Left stick', rightStick:'Right stick',
     testStateTitle:'State', testNoPresses:'No buttons pressed', testPressed:'Pressed',
     diagRumbleTitle:'Rumble test', diagRumbleHint:'Uses the Gamepad vibration actuator, or WebHID rumble when the controller is connected above',
@@ -258,6 +259,7 @@ const STRINGS = {
     resetConfirmBody:'Профили, тюнинг и калибровка вернутся к значениям по умолчанию',
     cancel:'Отмена', resetConfirm:'Сбросить',
     testHint:'Нажмите любую кнопку на контроллере, чтобы браузер его увидел',
+    testWebHid:'Switch Pro виден, но ввода нет? Подключить через WebHID', testWebHidHint:'Chrome может показывать профиль Switch Pro, но не отдавать ввод, пока не завершится Nintendo-инициализация; WebHID читает репорт напрямую и имеет приоритет',
     digitalButtons:'Цифровые кнопки', leftStick:'Левый стик', rightStick:'Правый стик',
     testStateTitle:'Состояние', testNoPresses:'Нажатий нет', testPressed:'Нажато',
     diagRumbleTitle:'Проверка вибрации', diagRumbleHint:'Через вибратор Gamepad API или WebHID, если контроллер подключён выше',
@@ -1223,11 +1225,62 @@ $('diag-download').onclick = () => {
   URL.revokeObjectURL(a.href);
 };
 renderDiagChecklist();
+
+let webHidPad = null;
+// Switch Pro (057e:2009) fallback: Chromium's Gamepad API runs the Nintendo
+// init sequence (MAC, baud rate, SPI calibration reads) and may never expose
+// the pad if the emulation does not answer every subcommand, while Steam/SDL
+// and the desktop tester just read the streamed 0x30 report. Parse it here
+// the same way desktop decode_switch does, by physical button position.
+function parseSwitchReport(data) {
+  const v = new Uint8Array(data.buffer, data.byteOffset, data.byteLength);
+  if (v.length < 11) return null;
+  const br = v[2], bs = v[3], bl = v[4];
+  const axis12 = raw => Math.max(-1, Math.min(1, (raw - 2048) / 2048));
+  const lx = v[5] | ((v[6] & 0x0F) << 8), ly = (v[6] >> 4) | (v[7] << 4);
+  const rx = v[8] | ((v[9] & 0x0F) << 8), ry = (v[9] >> 4) | (v[10] << 4);
+  const pressed = {
+    0: br & 0x02, 1: br & 0x04, 2: br & 0x01, 3: br & 0x08, // B A Y X by position
+    4: bl & 0x40, 5: br & 0x40, 6: bl & 0x80, 7: br & 0x80,
+    8: bs & 0x01, 9: bs & 0x02, 10: bs & 0x08, 11: bs & 0x04,
+    12: bl & 0x02, 13: bl & 0x01, 14: bl & 0x08, 15: bl & 0x04,
+    16: bs & 0x10, 17: bs & 0x20,
+  };
+  return {
+    id: 'Switch Pro (WebHID) · 057e:2009', timestamp: performance.now(), mapping: 'webhid',
+    axes: [axis12(lx), -axis12(ly), axis12(rx), -axis12(ry)],
+    buttons: Array.from({ length: 19 }, (_, i) => ({ pressed: !!pressed[i], value: pressed[i] ? 1 : 0 })),
+  };
+}
+async function connectSwitchWebHid() {
+  try {
+    const devices = await navigator.hid.requestDevice({ filters: [{ vendorId: 0x057E, productId: 0x2009 }] });
+    const device = devices[0];
+    if (!device) return;
+    if (!device.opened) await device.open();
+    const seenReports = new Set();
+    device.addEventListener('inputreport', e => {
+      if (!seenReports.has(e.reportId)) {
+        seenReports.add(e.reportId);
+        log(`test WebHID: input report 0x${e.reportId.toString(16)} (${e.data.byteLength} bytes)`);
+      }
+      if (e.reportId === 0x30) webHidPad = parseSwitchReport(e.data);
+    });
+    navigator.hid.addEventListener('disconnect', e => {
+      if (e.device === device) webHidPad = null;
+    });
+    log(`test WebHID: ${device.productName || 'Switch Pro'} opened`);
+  } catch (e) { log(`test WebHID: ${e.message}`); }
+}
 function startGamepadLoop() {
   stopGamepadLoop();
   const fmt = v => `${v >= 0 ? '+' : '−'}${Math.abs(v).toFixed(2)}`;
   const tick = () => {
-    const pad = [...navigator.getGamepads()].find(Boolean);
+    // A fresh WebHID report wins over the Gamepad API entry: Chrome may list
+    // the Switch Pro (so it looks connected/selectable) while delivering
+    // frozen zero axes/buttons because Nintendo init never completed.
+    const freshWebHid = webHidPad && performance.now() - webHidPad.timestamp < 1000 ? webHidPad : null;
+    const pad = freshWebHid || [...navigator.getGamepads()].find(Boolean);
     diag.pad = pad || null;
     if (pad) {
       let changed = false;
@@ -1308,6 +1361,7 @@ function startGamepadLoop() {
   };
   tick();
 }
+$('test-webhid').onclick = connectSwitchWebHid;
 function stopGamepadLoop() {
   if (gamepadRaf) cancelAnimationFrame(gamepadRaf);
   gamepadRaf = null;
