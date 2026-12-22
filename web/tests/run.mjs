@@ -6,7 +6,7 @@ import {
   parseRecord, recordWrite, exportRecord, importRecord, DEFAULT_RECORD,
   validateImage, IMAGE_SIZE,
 } from '../protocol.js';
-import { Flashloader, loadFlashloader, sdpUnlocked, sdpUnlockState } from '../flasher.js';
+import { Flashloader, loadFlashloader, sdpUnlocked, sdpUnlockState, WebHidTransport, outputReportSizes, pickHidDevice } from '../flasher.js';
 
 // frame/parse round-trip + checksum
 {
@@ -153,7 +153,7 @@ function sampleImage() {
 for (const flashId of [0x17EF, 0x17C8]) {
   const fake = new Fake(flashId);
   const steps = [];
-  const flasher = new Flashloader(fake, new Uint8Array([1, 2, 3]), new Uint8Array([4, 5, 6]));
+  const flasher = new Flashloader(fake, new Uint8Array(512).fill(1), new Uint8Array(512).fill(2));
   await flasher.flash(sampleImage(), p => steps.push(p));
   const written = fake.writes.find(([addr]) => addr === 0x60040000);
   assert.ok(written, 'application image written');
@@ -164,12 +164,50 @@ for (const flashId of [0x17EF, 0x17C8]) {
 }
 {
   const fake = new Fake(0x1234);
-  const flasher = new Flashloader(fake, new Uint8Array([1]), new Uint8Array([2]));
+  const flasher = new Flashloader(fake, new Uint8Array(512), new Uint8Array(512));
   await assert.rejects(() => flasher.flash(sampleImage(), () => {}), /unknown flash type/);
   const bad = sampleImage(); bad[0x400] ^= 1;
   await assert.rejects(
-    () => new Flashloader(new Fake(0x17C8), new Uint8Array([1]), new Uint8Array([2]))
+    () => new Flashloader(new Fake(0x17C8), new Uint8Array(512), new Uint8Array(512))
       .flash(bad, () => {}), /build info/);
+}
+
+
+// WebHidTransport: pad to declared report size, reject oversize, pick
+// the collection that actually declares the output reports
+{
+  const sent = [];
+  const device = new EventTarget();
+  device.collections = [{
+    usagePage: 0xFF00, usage: 1,
+    outputReports: [
+      { reportId: 1, items: [{ reportSize: 8, reportCount: 16 }] },
+      { reportId: 2, items: [{ reportSize: 8, reportCount: 1024 }] },
+    ],
+    children: [],
+  }];
+  device.sendReport = async (id, data) => { sent.push([id, new Uint8Array(data)]); };
+  assert.deepEqual([...outputReportSizes(device)], [[1, 16], [2, 1024]]);
+  const transport = new WebHidTransport(device);
+  await transport.write(new Uint8Array([1, 0x04, 0x04]));
+  assert.equal(sent[0][0], 1);
+  assert.equal(sent[0][1].length, 16, 'short command report padded to declared size');
+  assert.deepEqual([...sent[0][1].slice(0, 2)], [0x04, 0x04]);
+  await assert.rejects(
+    () => transport.write(new Uint8Array(18).fill(1)), /declares 16/);
+  transport.close();
+
+  const wrong = { collections: [{ usagePage: 1, usage: 6, outputReports: [], children: [] }] };
+  assert.equal(pickHidDevice([wrong, device], [1, 2]), device);
+  assert.equal(pickHidDevice([], [1]), null);
+}
+// reset: no response frame (device reset first) is not a failed flash
+{
+  const transport = { write: async () => {}, read: async () => null };
+  await new Flashloader(transport, new Uint8Array(512), new Uint8Array(512)).reset();
+  await assert.rejects(() => loadFlashloader(transport, new Uint8Array(0)), /empty/);
+  const badFcb = new Flashloader(new Fake(0x17C8), new Uint8Array(3), new Uint8Array(512));
+  await assert.rejects(() => badFcb.flash(sampleImage(), () => {}), /512/);
 }
 
 console.log('all tests passed');
