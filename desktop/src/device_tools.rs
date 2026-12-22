@@ -3,9 +3,10 @@ use std::sync::mpsc::{self, Receiver, RecvTimeoutError, Sender};
 use std::time::{Duration, Instant};
 
 use stadia_core::fuse_checks::{
-    classify_serial, post_check, preflight, CheckId, CheckStatus, ObservedDevice, PostCheck,
-    PreflightInput, PreflightReport, PreflightVerdict, SerialVerdict, UnlockState,
-    MIN_BATTERY_PERCENT, STOCK_ID,
+    classify_serial, flash_battery_check, post_check, preflight, CheckId, CheckStatus,
+    FlashBatteryVerdict, ObservedDevice, PostCheck, PreflightInput, PreflightReport,
+    PreflightVerdict, SerialVerdict, UnlockState, MIN_BATTERY_PERCENT,
+    MIN_FLASH_BATTERY_PERCENT, STOCK_ID,
 };
 
 use crate::host_log::{clear_host_log, read_host_log};
@@ -826,6 +827,35 @@ impl Worker {
                 return;
             }
         };
+        // Minimum charge gate, judged on a fresh telemetry read while the
+        // running firmware can still report it. Once in SDP/stock there is
+        // no reading: warn and allow, SDP flashing is the recovery path.
+        if let Some(session) = &mut self.session {
+            if session.transport.label() == "USB" {
+                let _ = session.poll();
+                let percent = session
+                    .telemetry
+                    .and_then(|telemetry| telemetry.percent)
+                    .or(session.battery_percent);
+                if let FlashBatteryVerdict::Low(percent) = flash_battery_check(percent) {
+                    self.flash_failed(
+                        tf(
+                            "Battery {}% is below {}%: charge the controller before flashing",
+                            &[&percent, &MIN_FLASH_BATTERY_PERCENT],
+                        ),
+                        format!(
+                            "battery {percent}% below minimum {MIN_FLASH_BATTERY_PERCENT}% for flashing"
+                        ),
+                    );
+                    return;
+                }
+                if percent.is_none() {
+                    self.log(
+                        "Battery level unknown: flashing anyway, keep the USB cable connected",
+                    );
+                }
+            }
+        }
         let session_is_usb = match self.session.as_ref() {
             Some(session) if session.transport.label() != "USB" => {
                 self.flash_failed(

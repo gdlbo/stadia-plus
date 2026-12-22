@@ -720,3 +720,9 @@ msgstr "Оценка задержки ~{} мс · интервал {} мс · в
 msgid "Latency estimate: measuring… move a stick"
 msgstr "Оценка задержки: замер… подвигайте стик"
 
+
+msgid "Battery {}% is below {}%: charge the controller before flashing"
+msgstr "Заряд {}% ниже {}%: зарядите контроллер перед прошивкой"
+
+msgid "Battery is below 10%: charge the controller before flashing"
+msgstr "Заряд ниже 10%: зарядите контроллер перед прошивкой"

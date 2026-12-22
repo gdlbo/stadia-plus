@@ -1719,3 +1719,5 @@ msgstr ""
 msgid "Latency estimate: ~{} ms average wait for the next report (half the median interval); the physical button press itself is not visible to the app, so this is not a button-to-photon measurement"
 msgstr ""
 
+msgid "Battery {}% is below {}%: charge the controller before flashing"
+msgstr ""

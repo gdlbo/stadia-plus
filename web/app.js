@@ -6,8 +6,9 @@ import {
   exportRecord, importRecord, parseOptions, statusName, validateImage,
   HOST_LOG_CLEAR, HOST_LOG_TRANSPORTS, HOST_LOG_PROFILES, HOST_LOG_RESULTS,
   parseHostLogPage, formatHostLog, formatHostLogBytes,
-} from './protocol.js?v=20261222g';
-import { WebHidTransport, loadFlashloader, Flashloader, sdpUnlockState, pickHidDevice, outputReportSizes } from './flasher.js?v=20261222g';
+  MIN_FLASH_BATTERY_PERCENT, flashBatteryCheck,
+} from './protocol.js?v=20261222q';
+import { WebHidTransport, loadFlashloader, Flashloader, sdpUnlockState, pickHidDevice, outputReportSizes } from './flasher.js?v=20261222q';
 
 const $ = id => document.getElementById(id);
 const sleep = ms => new Promise(r => setTimeout(r, ms));
@@ -93,7 +94,7 @@ const STRINGS = {
     unlockResultLocked:'Locked — unlock the controller first from the Stadia+ desktop app (Windows or Linux), then come back here',
     unlockResultUnknown:'Could not determine the bootloader status from the device name. Check it in the Stadia+ desktop app (Windows or Linux)',
     unlockApp:'Stadia+ app', unlockGuide:'Unlock guide', unlockDetected:'Detected in flashing mode as',
-    flashWarn:'Do not unplug the cable or close this tab until writing finishes. A locked controller only accepts the official Google firmware — for Stadia+, unlock it first from the desktop app (Windows or Linux)',
+    flashWarn:'Charge the controller to at least 10% before flashing. Do not unplug the cable or close this tab until writing finishes. A locked controller only accepts the official Google firmware — for Stadia+, unlock it first from the desktop app (Windows or Linux)',
     flashPrep:'1. Prepare files', flashProcess:'2. Flashing process',
     flashImage:'Firmware image (.bin)', dropImageTitle:'Drop a .bin file here',
     dropImageBody:'or click to choose — the image is validated before anything is written',
@@ -106,6 +107,7 @@ const STRINGS = {
     customImage:'Custom image, not in the catalog', slot:'Slot', imageFile:'File', imageSize:'Size', imageBuild:'Build', imageBuilt:'Built',
     flashRisk:'I understand this is experimental and I flash at my own risk',
     missingImage:'firmware image', missingFlashloader:'flashloader files', missingRisk:'risk confirmation',
+    missingBattery:'battery at least {min}% (now {now}%) — charge the controller first',
     flashMissingPrefix:'Still needed:', flashReady:'Everything is ready — start with step 1 or 2',
     stageUpdate:'Enter flashing mode', stageUpdateBody:'The controller reboots and reappears as a new USB device',
     stageUpdateBtn:'Reboot',
@@ -245,7 +247,7 @@ const STRINGS = {
     unlockResultLocked:'Заблокирован — сначала разблокируйте контроллер из десктопного приложения Stadia+ (Windows или Linux), затем возвращайтесь сюда',
     unlockResultUnknown:'Не удалось определить статус загрузчика по имени устройства. Проверьте его в десктопном приложении Stadia+ (Windows или Linux)',
     unlockApp:'Приложение Stadia+', unlockGuide:'Гайд по разблокировке', unlockDetected:'Определено в режиме прошивки как',
-    flashWarn:'Не отключайте кабель и не закрывайте вкладку до конца записи. Заблокированный контроллер примет только официальную прошивку Google — для Stadia+ сначала разблокируйте его из десктопного приложения (Windows или Linux)',
+    flashWarn:'Перед прошивкой зарядите контроллер минимум до 10%. Не отключайте кабель и не закрывайте вкладку до конца записи. Заблокированный контроллер примет только официальную прошивку Google — для Stadia+ сначала разблокируйте его из десктопного приложения (Windows или Linux)',
     flashPrep:'1. Подготовка файлов', flashProcess:'2. Процесс прошивки',
     flashImage:'Образ прошивки (.bin)', dropImageTitle:'Перетащите файл .bin сюда',
     dropImageBody:'или нажмите, чтобы выбрать — образ проверяется до записи',
@@ -258,6 +260,7 @@ const STRINGS = {
     customImage:'Свой образ, не из каталога', slot:'Слот', imageFile:'Файл', imageSize:'Размер', imageBuild:'Сборка', imageBuilt:'Дата сборки',
     flashRisk:'Понимаю, что это экспериментально, прошиваю на свой страх и риск',
     missingImage:'образ прошивки', missingFlashloader:'файлы flashloader', missingRisk:'подтверждение риска',
+    missingBattery:'заряд не ниже {min}% (сейчас {now}%) — сначала зарядите контроллер',
     flashMissingPrefix:'Ещё нужно:', flashReady:'Всё готово — начните с шага 1 или 2',
     stageUpdate:'Вход в режим прошивки', stageUpdateBody:'Контроллер перезагрузится и появится как новое USB-устройство',
     stageUpdateBtn:'Перезагрузить',
@@ -722,7 +725,9 @@ async function refreshCard() {
       if (tel) {
         state.telemetry = tel;
         if (tel.percent != null) {
+          const verdictBefore = flashBatteryCheck(state.battery);
           state.battery = tel.percent;
+          if (flashBatteryCheck(state.battery) !== verdictBefore) refreshFlash();
           $('cc-battery').textContent = `${tel.percent}%${tel.charging ? ` · ${t('charging')}` : ''}`;
         }
         const power = [tel.usbPower ? t('ccPowerUsb') : t('ccPowerBattery')];
@@ -2114,6 +2119,10 @@ function renderImageCard() {
 }
 function flashMissing() {
   const missing = [];
+  if (state.device && flashBatteryCheck(state.battery) === 'low') {
+    missing.push(t('missingBattery')
+      .replace('{min}', MIN_FLASH_BATTERY_PERCENT).replace('{now}', state.battery));
+  }
   if (!state.image) missing.push(t('missingImage'));
   if (!FLASHLOADER_FILES.every(([key]) => state.files[key])) missing.push(t('missingFlashloader'));
   if (!$('flash-risk').checked) missing.push(t('missingRisk'));

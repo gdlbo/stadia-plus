@@ -1721,3 +1721,6 @@ msgstr "Оценка задержки ~{} мс · {} отчётов/с · инт
 msgid "Latency estimate: ~{} ms average wait for the next report (half the median interval); the physical button press itself is not visible to the app, so this is not a button-to-photon measurement"
 msgstr "Оценка задержки: ~{} мс среднего ожидания следующего репорта (половина медианного интервала); само физическое нажатие приложению не видно, поэтому это не замер от кнопки до экрана"
 
+
+msgid "Battery {}% is below {}%: charge the controller before flashing"
+msgstr "Заряд {}% ниже {}%: зарядите контроллер перед прошивкой"

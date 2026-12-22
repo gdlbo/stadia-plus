@@ -1624,7 +1624,9 @@ export component AppWindow inherits LogHost {
         width: root.width;
         height: root.height;
         heading: @tr("Reboot to update mode?");
-        detail: @tr("The controller disconnects and enters Serial Download Protocol mode");
+        detail: root.battery-percent >= 0 && root.battery-percent < 10
+            ? @tr("Battery is below 10%: charge the controller before flashing")
+            : @tr("The controller disconnects and enters Serial Download Protocol mode");
         confirm-label: @tr("Reboot");
         icon: Icon.chip;
         ready: root.ready;

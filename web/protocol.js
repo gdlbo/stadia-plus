@@ -55,6 +55,15 @@ const KNOWN = [
 export const CONFIG_FILTERS = KNOWN.map(([vendorId, productId]) =>
   ({ vendorId, productId, usagePage: 0xFF00, usage: 0x01 }));
 
+// Mirror of stadia_core::fuse_checks flash battery gate: a known level
+// below the minimum blocks flashing, an unknown level (already in SDP,
+// stock firmware) only warns so recovery flashing stays possible.
+export const MIN_FLASH_BATTERY_PERCENT = 10;
+export function flashBatteryCheck(percent) {
+  if (percent == null) return 'unknown';
+  return percent >= MIN_FLASH_BATTERY_PERCENT ? 'ok' : 'low';
+}
+
 export const SDP_ID = { vendorId: 0x1FC9, productId: 0x0135 };
 export const FLASHLOADER_ID = { vendorId: 0x15A2, productId: 0x0073 };
 
