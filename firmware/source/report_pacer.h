@@ -61,3 +61,10 @@ static void wireless_input_signature(const pro_input_t *in, uint8_t out[WIRELESS
     out[11] = (uint8_t)(in->lt >> 2);
     out[12] = (uint8_t)(in->rt >> 2);
 }
+static int wireless_signature_changed(const uint8_t a[WIRELESS_SIGNATURE_SIZE],
+                                      const uint8_t b[WIRELESS_SIGNATURE_SIZE]) {
+    for (unsigned i = 0; i < WIRELESS_SIGNATURE_SIZE; ++i)
+        if (a[i] != b[i])
+            return 1;
+    return 0;
+}

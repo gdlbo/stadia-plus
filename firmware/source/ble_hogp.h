@@ -394,6 +394,11 @@ static const ble_attr_t k_ble_attrs[] = {
     {0x2a00, 2, 0},
     {0x2803, 2, 0},
     {0x2a01, 2, 0},
+    /* Peripheral Preferred Connection Parameters: without it centrals
+     * pick their own (often 30-50 ms) interval and only our L2CAP update
+     * request could fix it after input was already enabled. */
+    {0x2803, 2, 0},
+    {0x2a04, 2, 0},
     {0x2800, 0, 0},
     {0x2803, 0x20, 0},
     {0x2a05, 0x20, 0},
@@ -447,16 +452,16 @@ static uint16_t ble_attr_value(uint16_t h, uint8_t *out) {
     uint16_t uuid = k_ble_attrs[h].uuid;
     if (uuid == 0x2800) {
         uint16_t service = h == 1    ? 0x1800
-                           : h == 6  ? 0x1801
-                           : h == 10 ? 0x180a
-                           : h == 13 ? 0x180f
-                           : h == 33 ? 0xff10
+                           : h == 8  ? 0x1801
+                           : h == 12 ? 0x180a
+                           : h == 15 ? 0x180f
+                           : h == 35 ? 0xff10
                                      : 0x1812;
         ble_put16(out, service);
         return 2;
     }
     if (uuid == 0x2803) {
-        out[0] = (g_xbox_ble && h == 26) ? 0x0e : k_ble_attrs[h].properties;
+        out[0] = (g_xbox_ble && h == 28) ? 0x0e : k_ble_attrs[h].properties;
         ble_put16(out + 1, h + 1);
         ble_put16(out + 3, k_ble_attrs[h + 1].uuid);
         return 5;
@@ -474,28 +479,39 @@ static uint16_t ble_attr_value(uint16_t h, uint8_t *out) {
         ble_put16(out, 0x03c4);
         return 2;
     } /* Gamepad appearance */
-    if (h == 8) {
+    if (h == 7) {
+        /* PPCP: interval 6..9 (7.5..11.25 ms), slave latency 0,
+         * supervision timeout 200 (2 s). Latency 0: a gamepad must not
+         * skip connection events, the saved power is not worth a missed
+         * or late input report. */
+        ble_put16(out, 6);
+        ble_put16(out + 2, 9);
+        ble_put16(out + 4, 0);
+        ble_put16(out + 6, 200);
+        return 8;
+    }
+    if (h == 10) {
         ble_put16(out, 1);
         ble_put16(out + 2, BLE_LAST_HANDLE);
         return 4;
     }
-    if (h == 12) {
+    if (h == 14) {
         out[0] = 2;
         ble_put16(out + 1, g_xbox_ble ? 0x045e : 0x18d1);
         ble_put16(out + 3, g_xbox_ble ? 0x0b13 : 0x9400);
         ble_put16(out + 5, 0x100);
         return 7;
     }
-    if (h == 15) {
+    if (h == 17) {
         out[0] = ble_battery();
         return 1;
     }
-    if (h == 19) {
+    if (h == 21) {
         const uint8_t info[] = {0x11, 1, 0, 2};
         ble_copy(out, info, 4);
         return 4;
     }
-    if (h == 21) {
+    if (h == 23) {
 #if STADIA_XBOX_BLE
         if (g_xbox_ble) {
             ble_copy(out, k_xbox_hid_desc, sizeof(k_xbox_hid_desc));
@@ -505,39 +521,39 @@ static uint16_t ble_attr_value(uint16_t h, uint8_t *out) {
         ble_copy(out, BLE_REPORT_MAP, sizeof(BLE_REPORT_MAP));
         return sizeof(BLE_REPORT_MAP);
     }
-    if (h == 23) {
+    if (h == 25) {
         unsigned n = g_xbox_ble ? 16 : 10;
         ble_copy(out, g_ble.report, n);
         return n;
     }
-    if (h == 27) {
+    if (h == 29) {
         unsigned n = g_xbox_ble ? 8 : 4;
         ble_copy(out, g_ble.output, n);
         return n;
     }
-    if (h == 25 || h == 28) {
-        out[0] = h == 25 ? (g_xbox_ble ? 1 : 3) : (g_xbox_ble ? 3 : 5);
-        out[1] = h == 25 ? 1 : 2;
+    if (h == 27 || h == 30) {
+        out[0] = h == 27 ? (g_xbox_ble ? 1 : 3) : (g_xbox_ble ? 3 : 5);
+        out[1] = h == 27 ? 1 : 2;
         return 2;
     }
-    if (h == 30) {
+    if (h == 32) {
         out[0] = g_ble.protocol;
         return 1;
     }
-    if (h == 32) {
+    if (h == 34) {
         out[0] = g_ble.suspended;
         return 1;
     }
     if (uuid == 0x2902) {
-        ble_put16(out, h == 9    ? g_ble.cccd_changed
-                       : h == 16 ? g_ble.cccd_battery
-                       : h == 38 ? (uint16_t)g_ble_cfg_cccd
+        ble_put16(out, h == 11   ? g_ble.cccd_changed
+                       : h == 18 ? g_ble.cccd_battery
+                       : h == 40 ? (uint16_t)g_ble_cfg_cccd
                                  : g_ble.cccd_input);
         return 2;
     }
     return 0;
 }
-/* Notify the vendor config reply (handle 37, ATT opcode 0x1B). */
+/* Notify the vendor config reply (handle 39, ATT opcode 0x1B). */
 static void ble_cfg_notify(const uint8_t *data, unsigned len) {
     if (!g_ble.connected || !g_ble_cfg_cccd)
         return;
@@ -549,8 +565,8 @@ static void ble_cfg_notify(const uint8_t *data, unsigned len) {
         if (n > max)
             n = max;
         out[0] = 0x1b;
-        out[1] = (uint8_t)(37 & 0xff);
-        out[2] = (uint8_t)(37 >> 8);
+        out[1] = (uint8_t)(39 & 0xff);
+        out[2] = (uint8_t)(39 >> 8);
         ble_copy(out + 3, data + off, n);
         ble_send(4, out, (uint16_t)(n + 3));
         off += n;
@@ -681,7 +697,7 @@ static void ble_att(const uint8_t *p, uint16_t n) {
             ble_att_error(op, h, 0x0f);
             return;
         }
-        if (h == 32) {
+        if (h == 34) {
             ble_att_error(op, h, 2);
             return;
         }
@@ -704,13 +720,13 @@ static void ble_att(const uint8_t *p, uint16_t n) {
         if (!h || h > BLE_LAST_HANDLE)
             error = 1;
         /* Vendor settings service: usable without bonding (HID stays encrypted). */
-        else if (h == 38) {
+        else if (h == 40) {
             uint16_t c = n == 5 ? ble_u16(p + 3) : 0xffff;
             if (c != 0u && c != 1u)
                 error = 0x13;
             else
                 g_ble_cfg_cccd = (uint8_t)c;
-        } else if (h == 35) {
+        } else if (h == 37) {
             unsigned len = n >= 3 ? n - 3 : 0;
             for (unsigned i = 0; i < len && g_ble_cfg_rx_len < 64; ++i)
                 g_ble_cfg_rx[g_ble_cfg_rx_len++] = p[3 + i];
@@ -722,13 +738,13 @@ static void ble_att(const uint8_t *p, uint16_t n) {
             }
         } else if (!g_ble.encrypted)
             error = 0x0f;
-        else if (h == 9 || h == 16 || h == 24) {
+        else if (h == 11 || h == 18 || h == 26) {
             uint16_t c = n == 5 ? ble_u16(p + 3) : 0xffff;
-            if (c != 0u && c != (h == 9 ? 2u : 1u))
+            if (c != 0u && c != (h == 11 ? 2u : 1u))
                 error = 0x13;
-            else if (h == 9)
+            else if (h == 11)
                 g_ble.cccd_changed = c;
-            else if (h == 16) {
+            else if (h == 18) {
                 g_ble.cccd_battery = c;
                 if (c == 1u)
                     g_ble.battery_notified = 0xff; /* initial notify from ble_poll */
@@ -749,10 +765,10 @@ static void ble_att(const uint8_t *p, uint16_t n) {
                             break;
                         }
             }
-        } else if (h == 30 || h == 32) {
+        } else if (h == 32 || h == 34) {
             if (n != 4 || p[3] > 1)
                 error = 0x13;
-            else if (h == 30) {
+            else if (h == 32) {
                 if (p[3] != 1)
                     error = 0x13;
                 else
@@ -762,7 +778,7 @@ static void ble_att(const uint8_t *p, uint16_t n) {
                 if (g_ble.suspended)
                     bt_set_rumble(0, 0);
             }
-        } else if (h == 27) {
+        } else if (h == 29) {
             /* Output report value as received (no report ID on BLE);
              * log profiles are PROFILE_XBOX / PROFILE_STADIA_BLE. */
             unsigned value_len = n >= 3 ? n - 3 : 0;
@@ -836,7 +852,7 @@ static void ble_input(const pro_input_t *in) {
 #endif
     if (!g_ble.connected || !g_ble.encrypted || g_ble.cccd_input != 1 || g_ble.suspended)
         return;
-    uint8_t out[19] = {0x1b, 23, 0};
+    uint8_t out[19] = {0x1b, 25, 0};
     unsigned n = g_xbox_ble ? 16 : 10;
     ble_copy(out + 3, g_ble.report, n);
     ble_send(4, out, n + 3);
@@ -855,28 +871,43 @@ static void ble_poll(void) {
     if (g_ble.smp > BLE_SMP_IDLE && g_ble.smp < BLE_SMP_BONDED &&
         (uint32_t)(ble_clock() - g_ble.pairing_at) > 30000000u)
         ble_pair_fail(8);
-    /* Battery Level notifications (handle 15): the characteristic declared
+    /* Battery Level notifications (handle 17): the characteristic declared
      * notify and hosts subscribe, but nothing was ever sent, so SDL/host
      * battery stayed at whatever the first read returned for the whole
      * session. Send on subscribe and whenever the percent changes. */
     if (g_ble.connected && g_ble.encrypted && g_ble.cccd_battery == 1u) {
         uint8_t level = ble_battery();
         if (level != g_ble.battery_notified) {
-            uint8_t out[4] = {0x1b, 15, 0, level};
+            uint8_t out[4] = {0x1b, 17, 0, level};
             ble_send(4, out, sizeof(out));
             g_ble.battery_notified = level;
         }
     }
+    /* The GATT database gained the PPCP characteristic, shifting every
+     * handle after it: tell bonded centrals with a Service Changed
+     * indication (once per connection, after they enable it) so cached
+     * handle tables are rediscovered instead of silently wrong. */
+    static uint8_t changed_sent;
+    if (!g_ble.connected)
+        changed_sent = 0;
+    else if (!changed_sent && g_ble.encrypted && g_ble.cccd_changed == 2) {
+        uint8_t ind[7] = {0x1d, 10, 0, 1, 0, (uint8_t)BLE_LAST_HANDLE,
+                          (uint8_t)(BLE_LAST_HANDLE >> 8)};
+        ble_send(4, ind, sizeof(ind));
+        changed_sent = 1;
+    }
     /* Ask the central for a short connection interval once input reports are
      * enabled: hosts otherwise often keep 30-50 ms, which caps the input rate.
-     * 7.5-11.25 ms, slave latency 4 (idle events may be skipped to save
-     * battery), 2 s supervision timeout. A refusal is harmless. */
+     * 7.5-11.25 ms, slave latency 0 (never skip a connection event; the
+     * old latency 4 could delay input by up to 4 intervals), 2 s
+     * supervision timeout. Matches the PPCP characteristic. A refusal is
+     * harmless. */
     static uint8_t param_requested, param_id;
     if (!g_ble.connected)
         param_requested = 0;
     else if (!param_requested && g_ble.encrypted && g_ble.cccd_input == 1) {
         uint8_t s[12] = {
-            0x12, (uint8_t)(++param_id ? param_id : ++param_id), 8, 0, 6, 0, 9, 0, 4, 0, 200, 0};
+            0x12, (uint8_t)(++param_id ? param_id : ++param_id), 8, 0, 6, 0, 9, 0, 0, 0, 200, 0};
         ble_send(5, s, 12);
         param_requested = 1;
     }

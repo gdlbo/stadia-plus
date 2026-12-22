@@ -72,8 +72,11 @@ typedef struct __attribute__((packed, aligned(32))) {
 /* OCRAM DMA workspace @ 0x20200000 (2048-byte aligned for ENDPOINTLISTADDR) */
 typedef struct {
 #if STADIA_A16
-    usb_qhd_t qhd[10];
-    usb_dtd_t dtd[10];
+    /* 12 queue heads: EPn OUT = 2n, IN = 2n+1, so EP5 IN is index 11.
+     * The old 10-entry array ended at EP4 IN (9) and the EP5 setup wrote
+     * qhd[9], leaving the hardware reading a queue head past the array. */
+    usb_qhd_t qhd[12];
+    usb_dtd_t dtd[12];
     uint8_t ep0_buf[256], iso[384];
 #else
     usb_qhd_t
@@ -145,6 +148,38 @@ static const uint8_t k_str2[22] = {22u, 0x03u, 'S', 0,   't', 0,   'a', 0,   'd'
 static const uint8_t k_str3[10] = {10u, 0x03u, '0', 0, '0', 0, '0', 0, '1', 0};
 static const uint8_t k_str_xbox[24] = {24u, 3u, 'S', 0, 't', 0, 'a', 0, 'd', 0, 'i', 0,
                                        'a', 0,  ' ', 0, 'X', 0, 'b', 0, 'o', 0, 'x', 0};
+
+/* Factory Bluetooth address (HCI order, LSB first), filled from NVM or the
+ * first radio boot. Declared here so the USB serial can use it. */
+static uint8_t g_factory_bt_addr[6];
+static uint8_t g_factory_bt_addr_valid = 0u;
+
+/* Unique USB serial from the factory BT MAC: 12 hex digits in display
+ * order plus one suffix character keeping the per-profile/layout Windows
+ * instance separation the old "A16x" serials provided. Returns the string
+ * descriptor length, or 0 when the address is not known yet (caller falls
+ * back to the legacy serial for that enumeration). */
+static unsigned usb_serial_string(uint8_t *b, char suffix) {
+    static const char hx[] = "0123456789ABCDEF";
+    uint8_t any = 0u;
+    for (unsigned i = 0u; i < 6u; ++i)
+        any |= g_factory_bt_addr[i];
+    if (!g_factory_bt_addr_valid || !any)
+        return 0u;
+    unsigned n = 2u;
+    for (unsigned i = 0u; i < 6u; ++i) {
+        uint8_t v = g_factory_bt_addr[5u - i];
+        b[n++] = (uint8_t)hx[v >> 4];
+        b[n++] = 0u;
+        b[n++] = (uint8_t)hx[v & 15u];
+        b[n++] = 0u;
+    }
+    b[n++] = (uint8_t)suffix;
+    b[n++] = 0u;
+    b[0] = (uint8_t)n;
+    b[1] = 3u;
+    return n;
+}
 
 static void usb_start_dtd(uint32_t idx, const void *buf, uint32_t len) {
     usb_dtd_t *d = &USB_OCRAM->dtd[idx];
@@ -394,6 +429,15 @@ static void usb_handle_setup(void) {
                 s = "A16P"; /* new identity: interfaces moved after CDC removal */
             if (!usb_no_cdc() && STADIA_PRODUCTION_NO_CDC && (wVal & 255) == 3)
                 s = "A16G"; /* debug mode: own Windows instance */
+            if ((wVal & 255) == 3) {
+                /* Unique per-device serial; s[3] is the profile/layout
+                 * suffix letter of the legacy "A16x" serial. */
+                unsigned sn = usb_serial_string(b, s[3]);
+                if (sn) {
+                    usb_ep0_tx(b, sn, wLen);
+                    return;
+                }
+            }
             unsigned n = 2;
             while (*s && n < 250) {
                 b[n++] = *s++;
@@ -589,8 +633,13 @@ static void usb_handle_setup(void) {
                     usb_ep0_tx(k_str_xbox, sizeof(k_str_xbox), wLen);
                 else if (didx == 2u)
                     usb_ep0_tx(k_str2, sizeof(k_str2), wLen);
-                else
-                    usb_ep0_tx(k_str3, sizeof(k_str3), wLen);
+                else {
+                    unsigned sn = usb_serial_string(USB_OCRAM->ep0_buf, '1');
+                    if (sn)
+                        usb_ep0_tx(USB_OCRAM->ep0_buf, sn, wLen);
+                    else
+                        usb_ep0_tx(k_str3, sizeof(k_str3), wLen);
+                }
             } else {
                 USB_EPCTRL(0) |= (1u << 16) | (1u << 0); /* STALL */
             }
@@ -611,10 +660,18 @@ static void usb_handle_setup(void) {
                 USB_OCRAM->qhd[idx].cap = ((wired_xbox() ? 32u : 64u) << 16) | (1u << 29);
 #endif
             g_usb_dtr = 0u;
-            USB_EPFLUSH = (1u << 2) | (1u << 18) | (1u << 3) | (1u << 19);
+            USB_EPFLUSH = (1u << 2) | (1u << 18) | (1u << 3) | (1u << 19)
+#if STADIA_A16
+                          | (1u << 21) /* EP5 IN */
+#endif
+                ;
             for (uint32_t t = 0u; t < 200000u && USB_EPFLUSH; ++t) {
             }
+#if STADIA_A16
+            for (uint32_t idx = 4u; idx < 12u; ++idx) {
+#else
             for (uint32_t idx = 4u; idx < 8u; ++idx) {
+#endif
                 USB_OCRAM->dtd[idx].token = 0u;
                 USB_OCRAM->qhd[idx].token = 0u;
                 USB_OCRAM->qhd[idx].next_dtd = 1u;
@@ -647,9 +704,12 @@ static void usb_handle_setup(void) {
             } else
                 USB_EPCTRL(3) = 0u;
 #if STADIA_A16
-            /* EP5 IN: vendor HID configuration interrupt endpoint */
-            USB_OCRAM->qhd[9].cap = (8u << 16);
-            USB_OCRAM->qhd[9].next_dtd = 1u;
+            /* EP5 IN: vendor HID configuration interrupt endpoint.
+             * Queue head 11 (2*5+1), MPS 9 = report ID + 8-byte report. */
+            USB_OCRAM->qhd[11].cap = (9u << 16);
+            USB_OCRAM->qhd[11].token = 0u;
+            USB_OCRAM->qhd[11].next_dtd = 1u;
+            USB_OCRAM->dtd[11].token = 0u;
             USB_EPCTRL(5) = (3u << 18) | (1u << 23) | (1u << 22);
 #endif
             g_usb_xbox_frame = (uint16_t)((USB_FRINDEX - 32u) & 0x3fffu);
@@ -664,7 +724,11 @@ static void usb_handle_setup(void) {
             usb_ep0_tx(&alt, 1u, wLen);
         } else if (bReq == 0x01u && (bmReq & 31u) == 2u && wVal == 0u) {
             uint32_t ep = wIndex & 15u;
+#if STADIA_A16
+            if (ep <= 5u) {
+#else
             if (ep <= 3u) {
+#endif
                 uint32_t stall = (wIndex & 0x80u) ? (1u << 16) : 1u;
                 uint32_t reset = (wIndex & 0x80u) ? (1u << 22) : (1u << 6);
                 USB_EPCTRL(ep) = (USB_EPCTRL(ep) & ~stall) | reset;

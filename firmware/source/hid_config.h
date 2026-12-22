@@ -41,10 +41,11 @@ static const uint8_t k_cfg_hid_report[] = {
     0xC0                        /* End Collection */
 };
 
+/* bcdHID 1.11, little-endian: 0x11, 0x01 (was 0x11, 0x02 = "2.11"). */
 static const uint8_t k_cfg_hid_desc[9] = {9,
                                           0x21,
                                           0x11,
-                                          0x02,
+                                          0x01,
                                           0,
                                           1,
                                           0x22,
