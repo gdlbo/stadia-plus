@@ -6,7 +6,7 @@ entry point is `flash_win.py <image>`, which also handles SDP (pyusb/WinUSB or
 HID) and lock-state checks.  Run this file directly only when the controller
 already has the flashloader running at 15a2:0073:
 
-    python flash_windows.py <image.nor.bin>
+    python flash_windows.py <stadia-plus-firmware-<version>-<commit>.bin>
 
 Requires Windows Python 3 with `hidapi`.  The protocol is a direct port of
 flashloader.py and the flashFirmware function in stadiatool.py.

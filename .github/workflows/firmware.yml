@@ -61,16 +61,30 @@ jobs:
         with:
           release: "16.2.Rel1"
 
-      - name: Build and validate production NOR image
+      # One name for the artifact and the files inside it:
+      # stadia-plus-firmware-<version>-<short commit>.bin (+ .bin.sha256, .json)
+      # On a v* tag the version comes from the tag, otherwise firmware/VERSION.
+      - name: Name the firmware build
+        id: naming
+        shell: bash
+        run: |
+          if [ "$GITHUB_REF_TYPE" = "tag" ]; then
+            version="${GITHUB_REF_NAME#v}"
+          else
+            version="$(tr -d '[:space:]' < firmware/VERSION)"
+          fi
+          echo "name=stadia-plus-firmware-${version}-${GITHUB_SHA::7}" >> "$GITHUB_OUTPUT"
+
+      - name: Build and validate firmware image
         shell: pwsh
-        run: ./firmware/tools/build.ps1
+        run: ./firmware/tools/build.ps1 -Out "${{ steps.naming.outputs.name }}"
 
       - name: Upload firmware image
         uses: actions/upload-artifact@v7.0.2
         with:
-          name: stadia-firmware-nor
+          name: ${{ steps.naming.outputs.name }}
           path: |
-            firmware/out/*.nor.bin
-            firmware/out/*.sha256
-            firmware/out/*.build.json
+            firmware/out/*.bin
+            firmware/out/*.bin.sha256
+            firmware/out/*.json
           if-no-files-found: error
