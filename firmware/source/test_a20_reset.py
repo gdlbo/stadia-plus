@@ -1,14 +1,24 @@
 """Exercise the production factory-reset case and main-loop center update."""
 from pathlib import Path
+import re
 import subprocess
 import tempfile
 
 here = Path(__file__).resolve().parent
 source = (here / "main.c").read_text(encoding="utf-8")
-start = source.index("    case 0x06u: { /* RESET_DEFAULTS */")
-case = source[start:source.index("    case 0x0Au:", start)]
-start = source.index("        if(g_a20_reset_centers) {")
-hook = source[start:source.index("\n#endif\n        hall_probe_poll();", start)]
+
+
+def find(pattern, start=0):
+    """Whitespace-insensitive anchor lookup (survives clang-format)."""
+    match = re.search(pattern, source[start:])
+    assert match, pattern
+    return start + match.start()
+
+
+start = find(r"case\s+0x06u\s*:\s*\{\s*/\*\s*RESET_DEFAULTS\s*\*/")
+case = source[start:find(r"case\s+0x0Au\s*:", start)]
+start = find(r"if\s*\(\s*g_a20_reset_centers\s*\)\s*\{")
+hook = source[start:find(r"#endif\s*\n\s*hall_probe_poll\s*\(\s*\)\s*;", start)]
 test = r'''
 #include <stdint.h>
 #include <assert.h>
