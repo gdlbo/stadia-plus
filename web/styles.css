@@ -76,7 +76,9 @@ button { font:inherit; color:inherit; background:none; border:0; cursor:pointer;
 .log-badge.has-error { background:var(--error-container); color:var(--on-error-container); }
 .icon-btn { width:36px; height:36px; border-radius:50%; display:grid; place-items:center; color:var(--on-surface-variant); flex:none; }
 .icon-btn:hover { background:var(--surface-container); color:var(--on-surface); }
-.icon-btn svg, [data-icon] svg { width:22px; height:22px; fill:none; stroke:currentColor; stroke-width:1.75; stroke-linecap:round; stroke-linejoin:round; }
+.icon-btn svg, [data-icon] svg { display:block; width:22px; height:22px; fill:none; stroke:currentColor; stroke-width:1.75; stroke-linecap:round; stroke-linejoin:round; }
+.icon-btn [data-icon] { display:grid; place-items:center; line-height:0; }
+.lang-toggle { line-height:1; }
 
 /* buttons */
 .btn { display:inline-flex; align-items:center; justify-content:center; gap:8px; height:40px; padding:0 20px; border-radius:999px; font-size:14.5px; font-weight:600; text-decoration:none; white-space:nowrap; transition:background .15s,border-radius .15s; }
@@ -399,7 +401,7 @@ input[type="range"]::-moz-range-thumb { width:4px; height:24px; border-radius:2p
 .toast { background:var(--on-surface); color:var(--surface); padding:12px 20px; border-radius:12px; font-size:14px; font-weight:550; box-shadow:var(--shadow); animation:toast-in .18s ease; }
 @keyframes toast-in { from { opacity:0; transform:translateY(8px); } }
 .site-footer { margin-top:auto; border-top:1px solid var(--outline-variant); }
-.footer-inner { max-width:1120px; margin:0 auto; padding:16px 24px; display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:8px 16px; font-size:13.5px; color:var(--on-surface-variant); }
+.footer-inner { max-width:1120px; margin:0 auto; padding:16px 24px; display:flex; align-items:center; justify-content:center; text-align:center; flex-wrap:wrap; gap:8px 16px; font-size:13.5px; color:var(--on-surface-variant); }
 .footer-inner p { margin:0; }
 .footer-inner a { color:var(--on-surface-variant); font-weight:600; text-decoration:none; }
 .footer-inner a:hover { color:var(--on-surface); }
