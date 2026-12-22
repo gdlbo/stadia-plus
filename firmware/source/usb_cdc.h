@@ -1002,10 +1002,21 @@ static void usb_xbox_update(const pro_input_t *in) {
 #if STADIA_A16
     wired_state = *in;
 #endif
-    if (usb_has_xusb(g_controller_profile)) {
-        profile_xusb_input(in, g_usb_xbox_latest);
-        g_usb_xbox_valid = 1u;
-    }
+    if (!usb_has_xusb(g_controller_profile))
+        return;
+    /* Pack only on change: this runs every main-loop pass, the host
+     * polls the packed report at its own interval. */
+    static pro_input_t packed;
+    static uint8_t packed_profile = 0xFFu;
+    if (g_usb_xbox_valid && packed_profile == g_controller_profile &&
+        packed.btn_right == in->btn_right && packed.btn_shared == in->btn_shared &&
+        packed.btn_left == in->btn_left && packed.lx == in->lx && packed.ly == in->ly &&
+        packed.rx == in->rx && packed.ry == in->ry && packed.lt == in->lt && packed.rt == in->rt)
+        return;
+    packed = *in;
+    packed_profile = g_controller_profile;
+    profile_xusb_input(in, g_usb_xbox_latest);
+    g_usb_xbox_valid = 1u;
 }
 
 static __attribute__((unused)) int usb_cdc_getc(uint8_t *out) {

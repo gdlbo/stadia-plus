@@ -295,6 +295,7 @@ static unsigned wired_input(uint8_t *p) {
         p[8] = s[6];
         p[9] = s[7];
         p[10] = s[8];
+        p[27] = 0x20; /* accel Z 1g, as in ds_input_full */
         p[33] = p[37] = 0x80;
         /* Charging while on USB (complete at 100%), connect byte says USB.
          * This used to hardcode "complete" at any level with connect 0. */

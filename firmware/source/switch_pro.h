@@ -139,12 +139,17 @@ static inline uint16_t switch_regulated_voltage(uint8_t battery_byte) {
  * erased flash (0xFF), which is also what the user-calibration banks
  * (0x8010+) must return so hosts fall back to the factory data below.
  * Layout follows dekuNukem's spi_flash_notes. */
-static inline uint8_t switch_spi_byte(uint32_t addr) {
-    /* Factory serial number (0x6000..0x600F): valid ASCII so hosts stop
-     * retrying. Deliberately not derived from the MAC: changing the
-     * serial changes the identity hosts have already paired with. */
-    static const uint8_t k_serial[16] = {'X', 'A', 'W', '1', '0', '0',   '0',   '0',
-                                         '0', '0', '0', '0', '0', '1', 0x00u, 0x00u};
+static inline uint8_t switch_spi_byte(uint32_t addr, const uint8_t bd_addr[6]) {
+    /* Factory serial number (0x6000..0x600F): "XAW1" plus ten hex
+     * digits from the low five MAC bytes, so each pad reports its own
+     * serial instead of every unit sharing one. */
+    static const char k_hex[] = "0123456789ABCDEF";
+    uint8_t k_serial[16] = {'X', 'A', 'W', '1', 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0x00u, 0x00u};
+    for (unsigned i = 0; i < 5u; ++i) {
+        uint8_t v = bd_addr[4u - i];
+        k_serial[4u + 2u * i] = (uint8_t)k_hex[v >> 4];
+        k_serial[5u + 2u * i] = (uint8_t)k_hex[v & 15u];
+    }
     /* Factory 6-axis calibration (0x6020..0x6037): accelerometer and
      * gyroscope origins at zero, sensitivity coefficients at the
      * documented defaults (accel 16384 = 0x4000, gyro 13371 = 0x343B),

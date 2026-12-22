@@ -14,6 +14,7 @@
 #include "host_log.h"
 #include "switch_pro.h"
 #include "ds_feedback.h"
+#include "led_control.h"
 
 /* ds_feedback drives the motors through this; capture instead. */
 static uint8_t stub_rumble_l, stub_rumble_r;
@@ -225,14 +226,21 @@ static void switch_descriptor(void) {
         }
 }
 
+static const uint8_t k_test_mac[6] = {0x66, 0x55, 0x44, 0x33, 0x22, 0x11};
+
 static unsigned spi_u16le(uint32_t addr) {
-    return switch_spi_byte(addr) | ((unsigned)switch_spi_byte(addr + 1u) << 8);
+    return switch_spi_byte(addr, k_test_mac) | ((unsigned)switch_spi_byte(addr + 1u, k_test_mac) << 8);
 }
 
 /* Decode the emulated SPI image the way SDL/dekuNukem hosts do. */
 static void switch_spi(void) {
-    assert(switch_spi_byte(0x6012u) == 0x03u); /* Pro Controller */
-    assert(switch_spi_byte(0x601Bu) == 0x01u); /* colors present */
+    /* Serial is XAW1 plus the low five MAC bytes as hex. */
+    const char *want_serial = "XAW12233445566";
+    for (unsigned i = 0; i < 14; i++)
+        assert(switch_spi_byte(0x6000u + i, k_test_mac) == (uint8_t)want_serial[i]);
+    assert(switch_spi_byte(0x600Eu, k_test_mac) == 0u && switch_spi_byte(0x600Fu, k_test_mac) == 0u);
+    assert(switch_spi_byte(0x6012u, k_test_mac) == 0x03u); /* Pro Controller */
+    assert(switch_spi_byte(0x601Bu, k_test_mac) == 0x01u); /* colors present */
     /* IMU factory cal: zero origins, accel coeff 16384, gyro 13371. */
     for (unsigned axis = 0; axis < 3; axis++) {
         assert(spi_u16le(0x6020u + 2u * axis) == 0u);
@@ -246,18 +254,18 @@ static void switch_spi(void) {
     for (unsigned stick = 0; stick < 2; stick++)
         for (unsigned group = 0; group < 3; group++) {
             uint32_t a = 0x603Du + 9u * stick + 3u * group;
-            unsigned x = switch_spi_byte(a) | ((switch_spi_byte(a + 1u) & 0x0Fu) << 8);
-            unsigned y = (switch_spi_byte(a + 1u) >> 4) | (switch_spi_byte(a + 2u) << 4);
+            unsigned x = switch_spi_byte(a, k_test_mac) | ((switch_spi_byte(a + 1u, k_test_mac) & 0x0Fu) << 8);
+            unsigned y = (switch_spi_byte(a + 1u, k_test_mac) >> 4) | (switch_spi_byte(a + 2u, k_test_mac) << 4);
             assert(x == want[stick][group] && y == want[stick][group]);
         }
     /* Stick parameters: 12-bit deadzone field is the Pro 0x096. */
     for (unsigned stick = 0; stick < 2; stick++) {
         uint32_t a = stick ? 0x6098u : 0x6086u;
-        unsigned dz = switch_spi_byte(a + 3u) | ((switch_spi_byte(a + 4u) & 0x0Fu) << 8);
+        unsigned dz = switch_spi_byte(a + 3u, k_test_mac) | ((switch_spi_byte(a + 4u, k_test_mac) & 0x0Fu) << 8);
         assert(dz == 0x096u);
     }
     /* User calibration banks stay erased so hosts use factory data. */
-    assert(switch_spi_byte(0x8010u) == 0xFFu && switch_spi_byte(0x8026u) == 0xFFu);
+    assert(switch_spi_byte(0x8010u, k_test_mac) == 0xFFu && switch_spi_byte(0x8026u, k_test_mac) == 0xFFu);
     /* Shared byte masks the Assistant bit; USB battery keeps the level
      * and charging bit and sets the connection-info nibble. */
     assert(switch_shared_byte(0xFFu) == 0xBFu && switch_shared_byte(0x40u) == 0u);
@@ -412,6 +420,10 @@ static void dualsense(void) {
     uint8_t report[78];
     ds_input_full(&in, report, ds_battery_status(55, 1), 0x08, 1000);
     assert(report[0] == 0x31 && report[2 + 52] == 0x16 && report[2 + 53] == 0x08);
+    /* Accel Z rests at 1g (8192), X/Y and gyro at zero. */
+    assert(report[2 + 25] == 0x00 && report[2 + 26] == 0x20);
+    for (unsigned i = 15; i < 25; i++)
+        assert(report[2 + i] == 0);
 }
 
 static void signature(void) {
@@ -467,6 +479,21 @@ static void rumble_adapt(void) {
     assert(e.target == 0 && e.output == 0 && rumble_env_poll(&e, 500000) == 0xFF);
 }
 
+static void led_and_buttons(void) {
+    led_phase_t ph = {0};
+    assert(led_phase(&ph, 0, 150000) == 0);
+    assert(led_phase(&ph, 100000, 150000) == 0);
+    assert(led_phase(&ph, 150000, 150000) == 1);
+    assert(led_phase(&ph, 299999, 150000) == 1);
+    assert(led_phase(&ph, 300000, 150000) == 0);
+    assert(led_phase(&ph, 10000000, 150000) == 0); /* resync after a gap */
+    button_debounce_t db = {0};
+    const uint32_t raw[] = {0, 1, 0, 1, 1, 1, 0, 0};
+    const uint32_t want[] = {0, 0, 0, 0, 1, 1, 1, 0};
+    for (unsigned i = 0; i < sizeof(raw) / sizeof(raw[0]); i++)
+        assert(button_debounce(&db, raw[i]) == want[i]);
+}
+
 int main(void) {
     pacer();
     battery();
@@ -479,5 +506,6 @@ int main(void) {
     dualsense();
     signature();
     rumble_adapt();
+    led_and_buttons();
     return 0;
 }
