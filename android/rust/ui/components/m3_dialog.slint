@@ -11,6 +11,9 @@ export component M3Dialog inherits Rectangle {
     in property <bool> destructive: false;
     in property <bool> ready: true;
     in property <bool> dismiss-on-scrim: true;
+    // Predictive-back gesture state, driven by the platform bridge.
+    in property <float> back-progress: 0;
+    in property <bool> back-active: false;
     private property <bool> entered;
 
     callback cancelled();
@@ -60,12 +63,17 @@ export component M3Dialog inherits Rectangle {
             width: min(312px, parent.width - 48px);
             height: dialog-content.preferred-height;
             x: (parent.width - self.width) / 2;
-            y: (parent.height - self.height) / 2;
+            y: (parent.height - self.height) / 2
+                + (root.back-active ? root.back-progress * 32px : 0px);
             border-radius: M3Shape.radius-xl;
             background: M3Theme.surface-container-high;
-            opacity: root.entered ? 1 : 0;
+            opacity: root.entered ? 1 - (root.back-active ? root.back-progress * 0.4 : 0) : 0;
             animate opacity {
-                duration: M3Motion.effects;
+                duration: root.back-active ? 0ms : M3Motion.effects;
+                easing: M3Motion.standard-ease;
+            }
+            animate y {
+                duration: root.back-active ? 0ms : M3Motion.effects;
                 easing: M3Motion.standard-ease;
             }
 

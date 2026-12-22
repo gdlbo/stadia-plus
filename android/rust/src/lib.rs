@@ -1,6 +1,6 @@
 //! Android app (Slint) — BLE transport for the settings protocol.
 
-use std::sync::atomic::{AtomicBool, AtomicU32, AtomicU64, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicI32, AtomicU32, AtomicU64, Ordering};
 use std::sync::mpsc::{channel, Receiver};
 use std::sync::{Mutex, OnceLock};
 use std::time::Duration;
@@ -78,6 +78,11 @@ struct Ble {
 }
 
 static NATIVE_BRIDGE_CLASS: OnceLock<GlobalRef> = OnceLock::new();
+/// Weak handle to the live Slint window, for predictive-back events that
+/// arrive on the Android main thread and must be applied in the event loop.
+static UI_WEAK: Mutex<Option<slint::Weak<AppWindow>>> = Mutex::new(None);
+/// Last can-go-back state pushed to Kotlin (-1 = not pushed yet).
+static BACK_ENABLED_PUSHED: AtomicI32 = AtomicI32::new(-1);
 static USB_HID_CLASS: OnceLock<GlobalRef> = OnceLock::new();
 static BLE_BRIDGE_READY: OnceLock<bool> = OnceLock::new();
 
@@ -371,6 +376,60 @@ pub extern "system" fn Java_dev_stadia_hidconfig_platform_NativeBridge_updateGam
     PAD_CONNECTED.store(connected != 0, Ordering::Relaxed);
     for (slot, value) in PAD_LATENCY.iter().zip([interval_ms, age_ms, estimate_ms]) {
         slot.store(value.to_bits(), Ordering::Relaxed);
+    }
+}
+
+/// Predictive-back gesture event from Kotlin (OnBackAnimationCallback).
+/// kind: 0 = started, 1 = progressed, 2 = cancelled, 3 = invoked (commit);
+/// progress is 0..1, edge is 0 = left, 1 = right, 2 = button. The UI
+/// slides/fades the topmost layer with progress, rolls it back on cancel,
+/// and closes it on commit.
+#[no_mangle]
+pub extern "system" fn Java_dev_stadia_hidconfig_platform_NativeBridge_backGesture(
+    _env: jni::JNIEnv,
+    _class: jni::objects::JClass,
+    kind: jni::sys::jint,
+    progress: f32,
+    edge: jni::sys::jint,
+) {
+    let weak = UI_WEAK.lock().unwrap().clone();
+    let Some(weak) = weak else { return };
+    let _ = weak.upgrade_in_event_loop(move |ui| match kind {
+        0 | 1 => {
+            ui.set_back_edge(edge);
+            ui.set_back_progress(progress.clamp(0.0, 1.0));
+            ui.set_back_active(true);
+        }
+        2 => {
+            ui.set_back_active(false);
+            ui.set_back_progress(0.0);
+        }
+        3 => {
+            // Close first, while the layer is still offset by the gesture,
+            // so its exit animation continues from the dragged position.
+            ui.invoke_handle_back();
+            ui.set_back_active(false);
+            ui.set_back_progress(0.0);
+        }
+        _ => {}
+    });
+}
+
+/// Tell Kotlin whether Back currently has an in-app destination, so it
+/// registers the predictive-back callback only then. At the root the
+/// system keeps its own back-to-home animation.
+fn push_back_enabled(ui: &AppWindow) {
+    let enabled = i32::from(ui.get_can_go_back());
+    if BACK_ENABLED_PUSHED.swap(enabled, Ordering::Relaxed) == enabled {
+        return;
+    }
+    if let Err(error) = with_java_class(&NATIVE_BRIDGE_CLASS, |env, class| {
+        env.call_static_method(class, "setBackEnabled", "(I)V", &[JValue::Int(enabled)])?;
+        Ok(())
+    }) {
+        // Bridge not ready yet; retry on the next timer tick.
+        BACK_ENABLED_PUSHED.store(-1, Ordering::Relaxed);
+        eprintln!("Android predictive back toggle: {error}");
     }
 }
 
@@ -1252,6 +1311,7 @@ fn android_main(app: slint::android::AndroidApp) {
     }
 
     let ui = AppWindow::new().expect("ui");
+    *UI_WEAK.lock().unwrap() = Some(ui.as_weak());
     // Slint requires a component to exist before a bundled language is selected.
     let _ = slint::select_bundled_translation(i18n::language());
     ui.set_language_index(i18n::language_index());
@@ -1318,6 +1378,7 @@ fn android_main(app: slint::android::AndroidApp) {
         Duration::from_millis(33),
         move || {
             let Some(ui) = input_ui.upgrade() else { return };
+            push_back_enabled(&ui);
             // Keep the latest measurement for a new Slint window after Activity recreation.
             let system_insets = *SYSTEM_INSETS.lock().unwrap();
             if let Some([left, top, right, bottom]) =

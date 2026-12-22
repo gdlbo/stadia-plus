@@ -11,6 +11,7 @@ import dev.stadia.hidconfig.bluetooth.BluetoothController
 import dev.stadia.hidconfig.input.GamepadInput
 import dev.stadia.hidconfig.platform.NativeBridge
 import dev.stadia.hidconfig.platform.PlatformActions
+import dev.stadia.hidconfig.platform.PredictiveBack
 import dev.stadia.hidconfig.settings.UiPreferences
 
 /** Adapts Android lifecycle and input events to the native Slint application. */
@@ -19,6 +20,7 @@ class MainActivity : NativeActivity() {
     private lateinit var bluetooth: BluetoothController
     private lateinit var gamepad: GamepadInput
     private lateinit var actions: PlatformActions
+    private lateinit var predictiveBack: PredictiveBack
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -29,7 +31,9 @@ class MainActivity : NativeActivity() {
         gamepad = GamepadInput(this, NativeBridge::gamepad)
         actions = PlatformActions(this, preferences, appearance, bluetooth)
         UsbHid.init(applicationContext)
+        predictiveBack = PredictiveBack(this)
         NativeBridge.attach(actions, UsbHid::class.java)
+        NativeBridge.attachPredictiveBack(predictiveBack)
         NativeBridge.preferences(saved)
         NativeBridge.setSystemLanguage(resources.configuration.locales[0]?.language ?: "en")
         appearance.attach(saved.theme)
@@ -48,6 +52,8 @@ class MainActivity : NativeActivity() {
     }
 
     override fun onDestroy() {
+        predictiveBack.detach()
+        NativeBridge.detachPredictiveBack(predictiveBack)
         NativeBridge.detach(actions)
         bluetooth.cancel()
         UsbHid.cancelAccess()

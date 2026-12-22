@@ -18,6 +18,9 @@ internal object NativeBridge {
     @Volatile
     private var activityActions = WeakReference<PlatformActions>(null)
 
+    @Volatile
+    private var predictiveBack = WeakReference<PredictiveBack>(null)
+
     private val actions: PlatformActions?
         get() = activityActions.get()
 
@@ -33,6 +36,20 @@ internal object NativeBridge {
 
     fun detach(actions: PlatformActions) {
         if (this.actions === actions) activityActions.clear()
+    }
+
+    fun attachPredictiveBack(back: PredictiveBack) {
+        predictiveBack = WeakReference(back)
+    }
+
+    fun detachPredictiveBack(back: PredictiveBack) {
+        if (predictiveBack.get() === back) predictiveBack.clear()
+    }
+
+    /** Called from Rust when Back gains/loses an in-app destination. */
+    @JvmStatic
+    fun setBackEnabled(enabled: Int) {
+        predictiveBack.get()?.setEnabled(enabled != 0)
     }
 
     fun preferences(value: SavedUiPreferences) = setSavedPrefs(value.theme, value.accent, value.language)
@@ -90,6 +107,14 @@ internal object NativeBridge {
 
     @JvmStatic
     fun timestamp(): String = LocalTime.now().format(timestampFormat)
+
+    /**
+     * Predictive-back gesture event for Rust: kind 0 = started,
+     * 1 = progressed, 2 = cancelled, 3 = invoked (commit);
+     * progress 0..1; edge 0 = left, 1 = right, 2 = button.
+     */
+    @JvmStatic
+    external fun backGesture(kind: Int, progress: Float, edge: Int)
 
     @JvmStatic
     external fun setBleAddress(address: String)

@@ -106,11 +106,27 @@ component LogHost inherits Window {
     in property <int> entry-count;
     in-out property <string> query;
     in-out property <LogFilter> filter;
+    // Predictive-back gesture state, pushed from the platform bridge
+    // (Android OnBackAnimationCallback). Progress is 0..1 across the
+    // gesture; edge is 0 = left, 1 = right, 2 = button.
+    in property <float> host-back-progress: 0;
+    in property <bool> host-back-active: false;
+    in property <int> host-back-edge: 0;
+    // True while Back has somewhere to go inside the app (an overlay is
+    // open or a non-root tab is showing). The platform bridge registers
+    // its back callback only then, so at the root the system keeps its
+    // own back-to-home predictive animation.
+    in property <bool> host-can-go-back: false;
+    callback back-requested() -> bool;
 
     callback clear();
     callback copy-results();
     callback copy-entry(LogEntry);
     callback share-results();
+
+    public function log-go-back() {
+        log-screen.go-back();
+    }
 
     public function show-log-feedback(message: string, is-error: bool) {
         log-screen.show-feedback(message, is-error);
@@ -121,12 +137,16 @@ component LogHost inherits Window {
         height: parent.height;
         focus-on-click: false;
         focus-on-tab-navigation: false;
+        // Legacy Back (button, or gesture on Android < 14 where there is
+        // no predictive callback): close the topmost layer. On Android
+        // 14+ the platform bridge intercepts the gesture earlier and
+        // drives back-progress instead; this stays as the fallback.
         capture-key-pressed(event) => {
-            return root.log-open && event.text == Key.Back ? accept : reject;
+            return root.host-can-go-back && event.text == Key.Back ? accept : reject;
         }
         capture-key-released(event) => {
-            if (root.log-open && event.text == Key.Back) {
-                log-screen.go-back();
+            if (root.host-can-go-back && event.text == Key.Back) {
+                root.back-requested();
                 return accept;
             }
             return reject;
@@ -143,6 +163,9 @@ component LogHost inherits Window {
             width: parent.width;
             height: parent.height;
             open: root.log-open;
+            back-progress: root.host-back-progress;
+            back-active: root.host-back-active;
+            back-edge: root.host-back-edge;
             insets: root.log-insets;
             keyboard-top: root.virtual-keyboard-size.height > 0px ? root.virtual-keyboard-position.y : 0px;
             total: root.entry-count;
@@ -188,6 +211,36 @@ export component AppWindow inherits LogHost {
 
     public function log-feedback(message: string, is-error: bool) {
         root.show-log-feedback(message, is-error);
+    }
+
+    // Own copies of the gesture state: inherited properties are not
+    // exposed to Rust, so AppWindow owns these and feeds LogHost.
+    in-out property <float> back-progress: 0;
+    in-out property <bool> back-active: false;
+    in-out property <int> back-edge: 0;
+    in-out property <bool> can-go-back: root.overlay-open || root.page != 0;
+    host-back-progress: root.back-progress;
+    host-back-active: root.back-active;
+    host-back-edge: root.back-edge;
+    host-can-go-back: root.can-go-back;
+
+    private property <bool> overlay-open: root.settings-open || root.connect-open
+        || root.calibrate-open || root.reset-armed || root.reset-defaults-armed
+        || root.sdp-armed || root.log-open;
+    back-requested => { return root.handle-back(); }
+
+    // Close the topmost layer, or return to the root tab. Returns false at
+    // the root, where Back belongs to the system (exit / back-to-home).
+    public function handle-back() -> bool {
+        if (root.reset-armed) { root.reset-armed = false; return true; }
+        if (root.reset-defaults-armed) { root.reset-defaults-armed = false; return true; }
+        if (root.sdp-armed) { root.sdp-armed = false; return true; }
+        if (root.settings-open) { root.settings-open = false; return true; }
+        if (root.connect-open) { root.connect-open = false; return true; }
+        if (root.calibrate-open) { root.calibrate-open = false; return true; }
+        if (root.log-open) { root.log-go-back(); return true; }
+        if (root.page != 0) { root.page = 0; return true; }
+        return false;
     }
 
     in-out property <string> status-text: @tr("Not connected");
@@ -402,11 +455,24 @@ export component AppWindow inherits LogHost {
 
     // ───────────────────────── Pages ─────────────────────────
     pages := Rectangle {
-        x: root.content-x;
+        // Predictive back from a non-root tab: the page slides toward the
+        // gesture edge and fades, previewing the return to Controller.
+        private property <bool> back-preview: root.back-active && !root.overlay-open && root.page != 0;
+        x: root.content-x + (self.back-preview
+            ? (root.back-edge == 1 ? -1 : 1) * root.back-progress * root.content-width * 0.12 : 0px);
         y: header.preferred-height + 4px;
         width: root.content-width;
         height: root.height - header.preferred-height - 4px - (root.wide ? 0px : 64px) - root.inset-bottom;
         clip: true;
+        opacity: self.back-preview ? 1 - root.back-progress * 0.25 : 1;
+        animate x {
+            duration: root.back-active ? 0ms : 300ms;
+            easing: M3Motion.emphasized;
+        }
+        animate opacity {
+            duration: root.back-active ? 0ms : 200ms;
+            easing: M3Motion.standard-ease;
+        }
 
         // ── Controller ──
         Page {
@@ -1393,6 +1459,8 @@ export component AppWindow inherits LogHost {
         insets: root.system-insets;
         label: @tr("Settings");
         open: root.settings-open;
+        back-progress: root.back-progress;
+        back-active: root.back-active;
         closed => { root.settings-open = false; }
 
         Text {
@@ -1463,6 +1531,8 @@ export component AppWindow inherits LogHost {
         height: root.height;
         insets: root.system-insets;
         label: @tr("Connection");
+        back-progress: root.back-progress;
+        back-active: root.back-active;
         open: root.connect-open;
         closed => { root.connect-open = false; }
 
@@ -1512,6 +1582,8 @@ export component AppWindow inherits LogHost {
         insets: root.system-insets;
         label: @tr("Calibrate sticks");
         open: root.calibrate-open;
+        back-progress: root.back-progress;
+        back-active: root.back-active;
         closed => { root.calibrate-open = false; }
 
         Text {
@@ -1606,6 +1678,8 @@ export component AppWindow inherits LogHost {
         icon: Icon.restore;
         destructive: true;
         ready: root.ready;
+        back-progress: root.back-progress;
+        back-active: root.back-active;
         cancelled => { root.reset-armed = false; }
         confirmed => { root.reset-armed = false; root.reset-clicked(); }
     }
@@ -1617,6 +1691,8 @@ export component AppWindow inherits LogHost {
         confirm-label: @tr("Reset");
         icon: Icon.restore;
         ready: root.ready;
+        back-progress: root.back-progress;
+        back-active: root.back-active;
         cancelled => { root.reset-defaults-armed = false; }
         confirmed => { root.reset-defaults-armed = false; root.unsaved = true; root.tuning-reset(); }
     }
@@ -1630,6 +1706,8 @@ export component AppWindow inherits LogHost {
         confirm-label: @tr("Reboot");
         icon: Icon.chip;
         ready: root.ready;
+        back-progress: root.back-progress;
+        back-active: root.back-active;
         cancelled => { root.sdp-armed = false; }
         confirmed => { root.sdp-armed = false; root.sdp-clicked(); }
     }
