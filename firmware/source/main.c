@@ -1677,7 +1677,7 @@ static void hall_probe_poll(void) {
             }
             usb_cdc_puts("MODE=");usb_cdc_puts(mode);usb_cdc_puts("\r\n");
 #if STADIA_A16
-            usb_cdc_puts("USB in=");usb_cdc_put_u32(wired_in_count);usb_cdc_puts(" out=");usb_cdc_put_u32(wired_out_count);usb_cdc_puts(" invalid=");usb_cdc_put_u32(wired_bad);usb_cdc_puts(" audio_alt=");usb_cdc_put_u32(wired_alt);usb_cdc_puts(" pcm_packets=");usb_cdc_put_u32(wired_packets);usb_cdc_puts(" drops=");usb_cdc_put_u32(wired_drops);usb_cdc_puts("\r\n");
+            usb_cdc_puts("USB in=");usb_cdc_put_u32(wired_in_count);usb_cdc_puts(" out=");usb_cdc_put_u32(wired_out_count);usb_cdc_puts(" invalid=");usb_cdc_put_u32(wired_bad);usb_cdc_puts(" last=");usb_cdc_put_hex8(wired_last_id);usb_cdc_puts("/");usb_cdc_put_u32(wired_last_len);usb_cdc_puts(" audio_alt=");usb_cdc_put_u32(wired_alt);usb_cdc_puts(" pcm_packets=");usb_cdc_put_u32(wired_packets);usb_cdc_puts(" drops=");usb_cdc_put_u32(wired_drops);usb_cdc_puts("\r\n");
 #endif
 #if STADIA_A15
             if(g_controller_profile==PROFILE_DS){usb_cdc_puts("DS out_ok=");usb_cdc_put_u32(ds_fb.ok);usb_cdc_puts(" invalid=");usb_cdc_put_u32(ds_fb.bad);usb_cdc_puts(" motor_cmds=");usb_cdc_put_u32(ds_fb.motors);usb_cdc_puts(" light_cmds=");usb_cdc_put_u32(ds_fb.lights);usb_cdc_puts("\r\n");}

@@ -29,3 +29,16 @@ static int switch_rumble_decode(const uint8_t rumble[8], uint8_t *left, uint8_t 
     *right = switch_rumble_decode_side(rumble + 4);
     return (*left != 0u) || (*right != 0u);
 }
+
+/* Host spelling variants seen around Steam/SDL: some stacks prepend a
+ * zero report-ID placeholder byte, and the MCU data report 0x11 carries
+ * the same rumble bytes as the rumble-only report 0x10. Accept both so
+ * the effect is not silently dropped before decoding. */
+static unsigned switch_output_skip(const uint8_t *p, unsigned n) {
+    return (n >= 2u && p[0] == 0u &&
+            (p[1] == 0x01u || p[1] == 0x10u || p[1] == 0x11u || p[1] == 0x80u))
+               ? 1u : 0u;
+}
+static int switch_output_is_rumble_only(uint8_t id) {
+    return id == 0x10u || id == 0x11u;
+}

@@ -804,7 +804,7 @@ static void hid_handle_output(const uint8_t *data, uint16_t len, const pro_input
     }
     /* Output report: [0xA2 or 0x52, report_id, timer, rumble[8], (subcmd, args...)] */
     uint8_t rpt_id = data[1];
-    if (rpt_id == 0x10u) {
+    if (switch_output_is_rumble_only(rpt_id)) {
         uint8_t l, r;
         switch_rumble_decode(&data[3], &l, &r);
         bt_set_rumble(g_bt.rumble_enabled ? l : 0u, g_bt.rumble_enabled ? r : 0u);

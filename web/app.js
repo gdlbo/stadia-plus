@@ -159,8 +159,7 @@ const STRINGS = {
     diagResetShort:'Reset',
     diagInfoTitle:'Diagnostics', diagCopy:'Copy report', diagDownload:'Download JSON', diagCopied:'Report copied',
     diagBattery:'Battery', diagProfile:'Profile', diagFirmware:'Firmware', diagMapping:'Mapping', diagAxesButtons:'Inputs',
-    diagActuator:'Rumble', diagUpdateRate:'Polling rate', diagMaxTravel:'Max travel', diagGyro:'Gyro',
-    diagGyroNone:'Not available in browser', diagUnavailable:'—', diagHz:'Hz', diagAxesWord:'axes', diagButtonsWord:'buttons',
+    diagActuator:'Rumble', diagUpdateRate:'Polling rate', diagMaxTravel:'Max travel', diagUnavailable:'—', diagHz:'Hz', diagAxesWord:'axes', diagButtonsWord:'buttons',
     diagMappingStandard:'Standard', diagMotors:'2 motors (dual-rumble)', diagNoMotors:'None',
     diagUsbNote:'Battery, profile and firmware are available after connecting over USB',
     footerDisclaimer:'Open experimental project, not affiliated with Google, Nintendo, Microsoft or Sony',
@@ -281,8 +280,7 @@ const STRINGS = {
     diagResetShort:'Сбросить',
     diagInfoTitle:'Диагностика', diagCopy:'Копировать отчёт', diagDownload:'Скачать JSON', diagCopied:'Отчёт скопирован',
     diagBattery:'Батарея', diagProfile:'Профиль', diagFirmware:'Прошивка', diagMapping:'Раскладка', diagAxesButtons:'Входы',
-    diagActuator:'Вибрация', diagUpdateRate:'Частота опроса', diagMaxTravel:'Макс. ход', diagGyro:'Гироскоп',
-    diagGyroNone:'Недоступен в браузере', diagUnavailable:'—', diagHz:'Гц', diagAxesWord:'оси', diagButtonsWord:'кнопок',
+    diagActuator:'Вибрация', diagUpdateRate:'Частота опроса', diagMaxTravel:'Макс. ход', diagUnavailable:'—', diagHz:'Гц', diagAxesWord:'оси', diagButtonsWord:'кнопок',
     diagMappingStandard:'Стандартная', diagMotors:'2 мотора (dual-rumble)', diagNoMotors:'Нет',
     diagUsbNote:'Батарея, профиль и прошивка доступны после подключения по USB',
     footerDisclaimer:'Открытый экспериментальный проект, не аффилирован с Google, Nintendo, Microsoft и Sony',
@@ -513,7 +511,16 @@ $('status-pill').onclick = () => {
 };
 
 // ------------------------------------------------------------------ protocol
-async function command(op, payload = new Uint8Array(0), { taggedSave = false } = {}) {
+let commandQueue = Promise.resolve();
+function command(op, payload = new Uint8Array(0), opts = {}) {
+  // Serialize: concurrent commands (telemetry poll vs rumble test) race for
+  // the single feature-report reply slot and the loser logs "no reply".
+  const run = () => commandOnce(op, payload, opts);
+  const result = commandQueue.then(run, run);
+  commandQueue = result.catch(() => {});
+  return result;
+}
+async function commandOnce(op, payload = new Uint8Array(0), { taggedSave = false } = {}) {
   const device = state.device;
   if (!device) throw new Error('not connected');
   const { request, tag } = requestFrame(op, payload, taggedSave);
@@ -1175,8 +1182,7 @@ let gamepadRaf = null;
 
 // Diagnostics on the Test tab: rumble, drift, checklist, update rate, export.
 // Everything here is measured from what the browser actually exposes —
-// Gamepad API has no gyro/battery, so those come from WebHID telemetry
-// when connected and are reported as unavailable otherwise.
+// Battery/profile/firmware come from WebHID telemetry when connected.
 const DIAG_BUTTONS = [
   ['A',0],['B',1],['X',2],['Y',3],['LB',4],['RB',5],['LT',6],['RT',7],
   ['Back',8],['Start',9],['L3',10],['R3',11],['↑',12],['↓',13],['←',14],['→',15],
@@ -1244,8 +1250,7 @@ function renderDiagInfo() {
     [t('diagActuator'), pad?.vibrationActuator?.type === 'dual-rumble' ? t('diagMotors')
       : pad?.vibrationActuator?.type || (state.device ? 'WebHID' : t('diagNoMotors'))],
     [t('diagUpdateRate'), pad ? `~${Math.round(diag.rate)} ${t('diagHz')}` : t('diagUnavailable')],
-    [t('diagMaxTravel'), `LT ${Math.round(diag.maxTravel.lt * 100)}% · RT ${Math.round(diag.maxTravel.rt * 100)}% · L ${diag.maxTravel.l.toFixed(2)} · R ${diag.maxTravel.r.toFixed(2)}`],
-    [t('diagGyro'), t('diagGyroNone')]);
+    [t('diagMaxTravel'), `LT ${Math.round(diag.maxTravel.lt * 100)}% · RT ${Math.round(diag.maxTravel.rt * 100)}% · L ${diag.maxTravel.l.toFixed(2)} · R ${diag.maxTravel.r.toFixed(2)}`]);
   host.innerHTML = rows.map(([k, v]) => `<div><dt>${escapeHtml(k)}</dt><dd>${escapeHtml(String(v))}</dd></div>`).join('');
 }
 let rumbleTimer = null;
