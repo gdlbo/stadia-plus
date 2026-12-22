@@ -137,8 +137,8 @@ const STRINGS = {
     calibRangeTitle:'2 · Range — reach the edges', calibRangeHint:'If a stick does not reach 100%: press Start, roll both sticks around their edges, then press Done',
     rangeHint:'Roll both sticks around their edges a few times, then press Done',
     calibResetHint:'Back to the factory center and range', calibReset:'Reset calibration',
-    calibSaveHint:'Save to flash to keep the result', calibResetDone:'Calibration reset — save to flash to keep it',
-    calibCenterDone:'Center calibrated — save to flash to keep it', calibRangeDone:'Range calibrated — save to flash to keep it',
+    calibAutoHint:'Calibration saves itself — no extra save needed', calibManualHint:'Older firmware: press Save to flash below to keep the result', calibResetDone:'Calibration reset and saved', calibResetManual:'Calibration reset — press Save to flash below', calibResetRangeOnly:'Firmware is older: range reset only, update firmware for a full reset',
+    calibCenterRunning:'Calibrating center — do not touch the sticks', calibCenterDone:'Center calibrated and saved', calibCenterManual:'Center calibrated — press Save to flash below', calibRangeDone:'Range calibrated and saved', calibRangeManual:'Range calibrated — press Save to flash below', calibSaved:'Saved — calibration will survive a restart',
     calibFailed:'Calibration failed — see the log', saveFailed:'Save failed — see the log',
     ledOff:'Off', rumbleCheck:'Check',
     optBatteryHint:'Signal when the battery runs low', optDebugHint:'Detailed technical messages in the log',
@@ -289,8 +289,8 @@ const STRINGS = {
     calibRangeTitle:'2 · Диапазон — до краёв', calibRangeHint:'Если стик не достаёт до 100%: нажмите «Старт», покрутите оба стика по краям и нажмите «Готово»',
     rangeHint:'Покрутите оба стика по краям несколько раз, затем нажмите «Готово»',
     calibResetHint:'Вернуть заводские центр и диапазон', calibReset:'Сбросить калибровку',
-    calibSaveHint:'Сохраните во флеш, чтобы результат остался', calibResetDone:'Калибровка сброшена — сохраните во флеш',
-    calibCenterDone:'Центр откалиброван — сохраните во флеш', calibRangeDone:'Диапазон откалиброван — сохраните во флеш',
+    calibAutoHint:'Калибровка сохраняется сама — отдельно сохранять не нужно', calibManualHint:'Старая прошивка: нажмите «Сохранить во флеш» внизу, чтобы результат остался', calibResetDone:'Калибровка сброшена и сохранена', calibResetManual:'Калибровка сброшена — нажмите «Сохранить во флеш» внизу', calibResetRangeOnly:'Прошивка старая: сброшен только диапазон, обновите прошивку для полного сброса',
+    calibCenterRunning:'Калибруем центр — не трогайте стики', calibCenterDone:'Центр откалиброван и сохранён', calibCenterManual:'Центр откалиброван — нажмите «Сохранить во флеш» внизу', calibRangeDone:'Диапазон откалиброван и сохранён', calibRangeManual:'Диапазон откалиброван — нажмите «Сохранить во флеш» внизу', calibSaved:'Сохранено — калибровка переживёт перезапуск',
     calibFailed:'Калибровка не удалась — посмотрите журнал', saveFailed:'Не удалось сохранить — посмотрите журнал',
     ledOff:'Выкл', rumbleCheck:'Проверить',
     optBatteryHint:'Сигнал при низком заряде батареи', optDebugHint:'Подробные технические сообщения в журнале',
@@ -396,7 +396,7 @@ const state = {
   image: null, imageBytes: null,
   files: { flashloader: null, fcbVendor: null, fcbW25q: null },
   flashing: false, flashBusy: false, wakeLock: null, flashStage: 'sdp', flashError: false,
-  record: new Uint8Array(DEFAULT_RECORD), savedRecord: new Uint8Array(DEFAULT_RECORD), calibrationDirty: false,
+  record: new Uint8Array(DEFAULT_RECORD), savedRecord: new Uint8Array(DEFAULT_RECORD), calibrationDirty: false, calibStatus: null,
   tuningProfile: 2, unlockStatus: 'unknown', unlockProduct: '', awaitingUnlockCheck: false,
   tab: null, logCount: 0, logErrors: 0, flashloaderExpanded: false,
 };
@@ -493,7 +493,7 @@ function applyLang() {
   renderProfiles(); buildTuningControls(); syncTuningControls();
   profileDropdown?.setOptions(PROFILES, state.tuningProfile);
   renderChecklist(); renderImageCard(); refreshFlash();
-  renderButtonsGrid();
+  renderButtonsGrid(); renderCalibStatus();
 }
 $('lang-toggle').onclick = () => {
   lang = lang === 'ru' ? 'en' : 'ru';
@@ -1222,10 +1222,24 @@ function updateSaveBar() {
   $('tuning-revert').hidden = !recordDirty();
   $('tuning-apply').hidden = !recordDirty();
 }
-function markCalibrationDirty(message) {
-  state.calibrationDirty = true;
+const calibAutosaves = () => supports(CAP.CALIBRATION_AUTOSAVE);
+function renderCalibStatus() {
+  const el = $('calib-status');
+  if (el) el.textContent = state.calibStatus ? t(state.calibStatus)
+    : t(calibAutosaves() ? 'calibAutoHint' : 'calibManualHint');
+}
+function setCalibStatus(key) { state.calibStatus = key; renderCalibStatus(); }
+// New firmware persists calibration itself; only older firmware needs the
+// manual Save to flash bar, so the toast/status say which one happened.
+function calibrationDone(autoKey, manualKey) {
+  if (calibAutosaves()) {
+    state.calibrationDirty = false;
+    setCalibStatus(autoKey); toast(t(autoKey));
+  } else {
+    state.calibrationDirty = true;
+    setCalibStatus(manualKey); toast(t(manualKey));
+  }
   updateSaveBar();
-  toast(message);
 }
 
 // preview: stick circles, response curve, trigger range
@@ -1330,6 +1344,7 @@ $('tuning-save').onclick = async () => {
     if (recordDirty() && !await $('tuning-apply').onclick()) throw new Error('apply failed');
     const r = await command(OP.SAVE, new Uint8Array(0), { taggedSave: true });
     if (r.status !== 0) throw new Error(statusName(r.status));
+    if (state.calibrationDirty) setCalibStatus('calibSaved');
     state.calibrationDirty = false;
     updateSaveBar();
     log(`save status ${statusName(r.status)}`, 'ok');
@@ -1352,16 +1367,52 @@ $('tuning-import').onclick = () => {
 const calibrate = step => async () => {
   try {
     // Firmware protocol: center calibration is OP.CALIBRATE with an empty
-    // payload; steps 1-5 (range/reset) carry one byte. Sending [0] was
-    // rejected as invalid, so the center button silently did nothing.
+    // payload; steps 1-5 (range/reset) carry one byte.
     const payload = await checked(OP.CALIBRATE,
       step === 0 ? new Uint8Array(0) : new Uint8Array([step]));
     log(`calibrate step ${step} -> ${payload[0] ?? 0}`, 'ok');
     return true;
-  } catch (e) { log(`calibrate: ${e.message}`); toast(t('calibFailed')); return false; }
+  } catch (e) {
+    // Graceful fallbacks for firmware/web version skew: center also as
+    // [0], and a reset the firmware does not know (step 5) degrades to
+    // forgetting the range (step 4), which older firmware supports.
+    try {
+      if (step === 0 && e.message === 'BAD_ARG') {
+        await checked(OP.CALIBRATE, new Uint8Array([0]));
+        log('calibrate step 0 -> ok (fallback [0])', 'ok');
+        return true;
+      }
+      if (step === 5 && e.message === 'BAD_ARG') {
+        await checked(OP.CALIBRATE, new Uint8Array([4]));
+        log('calibrate step 5 -> BAD_ARG, fell back to step 4 (range only)', 'warn');
+        toast(t('calibResetRangeOnly'));
+        return 'fallback';
+      }
+    } catch { /* fall through to the original error */ }
+    log(`calibrate step ${step}: ${e.message}`); toast(t('calibFailed')); return false;
+  }
 };
 $('calibrate-btn').onclick = async () => {
-  if (await calibrate(0)()) markCalibrationDirty(t('calibCenterDone'));
+  if (!await calibrate(0)()) return;
+  // Sampling runs on the controller; wait for telemetry to confirm the
+  // center landed (and, on new firmware, was saved) before claiming done.
+  setCalibStatus('calibCenterRunning');
+  $('calibrate-btn').disabled = true;
+  try {
+    let sawSampling = false;
+    for (let i = 0; i < 40; i++) {
+      await new Promise(r => setTimeout(r, 250));
+      const payload = await checked(OP.TELEMETRY).catch(() => null);
+      const tel = payload && parseTelemetry(payload);
+      if (tel?.calibration === 1) sawSampling = true;
+      // calibration 2 alone may be the previous center; trust it only
+      // after sampling was seen, or once sampling surely had time to run.
+      if (tel?.calibration === 2 && (sawSampling || i >= 6)) break;
+      if (i === 39) throw new Error('center calibration timed out');
+    }
+    calibrationDone('calibCenterDone', 'calibCenterManual');
+  } catch (e) { log(`calibrate center: ${e.message}`); setCalibStatus('calibFailed'); toast(t('calibFailed')); }
+  $('calibrate-btn').disabled = !state.device;
 };
 const setRangeActive = active => {
   $('calibration-idle').hidden = active;
@@ -1371,11 +1422,11 @@ const setRangeActive = active => {
 };
 $('range-start').onclick = async () => { if (await calibrate(1)()) setRangeActive(true); };
 $('range-finish').onclick = async () => {
-  if (await calibrate(2)()) { setRangeActive(false); markCalibrationDirty(t('calibRangeDone')); }
+  if (await calibrate(2)()) { setRangeActive(false); calibrationDone('calibRangeDone', 'calibRangeManual'); }
 };
 $('range-cancel').onclick = async () => { await calibrate(3)(); setRangeActive(false); };
 $('calibration-reset').onclick = async () => {
-  if (await calibrate(5)()) markCalibrationDirty(t('calibResetDone'));
+  const r = await calibrate(5)(); if (r === true) calibrationDone('calibResetDone', 'calibResetManual'); else if (r) calibrationDone('calibResetDone', 'calibResetManual');
 };
 for (const [id, bit] of [['opt-battery', 1], ['opt-debug', 2]]) {
   $(id).onchange = async e => {

@@ -17,7 +17,7 @@ export const OP = {
 export const CAP = {
   TUNING: 1, TELEMETRY: 2, CALIBRATION: 4, RUMBLE: 8,
   PROFILE_TUNING: 16, RECORD: 32, RANGE_CALIBRATION: 64, OPTIONS: 128,
-  HOST_LOG: 1 << 8,
+  HOST_LOG: 1 << 8, CALIBRATION_AUTOSAVE: 1 << 9,
 };
 
 export const TUNING_LEN = 25;
