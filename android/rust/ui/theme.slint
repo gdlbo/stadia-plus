@@ -8,28 +8,52 @@ export global M3Theme {
     // Pushed from Android (`Configuration.uiMode`) because Slint cannot read it
     // back once the palette is overridden.
     in-out property <bool> system-dark: true;
-    // Material You accents (Android 12+), pushed from Java as 12 colours:
-    // light/dark pairs of primary, on-primary, primary-container,
-    // on-primary-container, secondary-container, on-secondary-container.
+    // Material You palette (Android 12+), pushed from Kotlin as 40 colours
+    // (see WindowAppearance.kt): light/dark accent pairs (0..13), then the
+    // neutral1 (14..26) and neutral2 (27..39) ramps, tone 100 down to 0.
     in property <[color]> system-accents: [];
     in-out property <bool> use-system-colors: false;
-    out property <bool> dynamic-available: self.system-accents.length == 12;
+    out property <bool> dynamic-available: self.system-accents.length == 40;
     out property <bool> dynamic: self.use-system-colors && self.dynamic-available;
     out property <bool> is-dark: self.mode == 2 || (self.mode == 0 && self.system-dark);
     changed is-dark => { Palette.color-scheme = self.is-dark ? ColorScheme.dark : ColorScheme.light; }
 
-    // Neutral scheme shared with the desktop app; the orange primary is the only accent.
-    out property <color> surface: is-dark ? #111318 : #F5F6FA;
-    out property <color> surface-container-lowest: is-dark ? #0C0E12 : #FFFFFF;
-    out property <color> surface-container-low: is-dark ? #181B22 : #FFFFFF;
-    out property <color> surface-container: is-dark ? #1F232C : #ECEFF5;
-    out property <color> surface-container-high: is-dark ? #272C37 : #E2E6EF;
-    out property <color> surface-container-highest: is-dark ? #313745 : #D8DDE8;
-    out property <color> on-surface: is-dark ? #E6E8EE : #161920;
-    out property <color> on-surface-variant: is-dark ? #929AA8 : #5B6372;
-    out property <color> outline: is-dark ? #5C6575 : #7A8292;
-    out property <color> outline-variant: is-dark ? #323846 : #CDD3DF;
-    out property <color> focus-indicator: is-dark ? #A7B2C4 : #5A6270;
+    // Android exposes only coarse HCT tones (100/99/95/90/80/.../0); the
+    // in-between tones below are sRGB mixes weighted for the target L*.
+    private property <color> n1-100: system-accents[14];
+    private property <color> n1-99: system-accents[15];
+    private property <color> n1-95: system-accents[16];
+    private property <color> n1-90: system-accents[17];
+    private property <color> n1-30: system-accents[23];
+    private property <color> n1-20: system-accents[24];
+    private property <color> n1-10: system-accents[25];
+    private property <color> n1-0: system-accents[26];
+    private property <color> nv-80: system-accents[31];
+    private property <color> nv-70: system-accents[32];
+    private property <color> nv-60: system-accents[33];
+    private property <color> nv-50: system-accents[34];
+    private property <color> nv-40: system-accents[35];
+    private property <color> nv-30: system-accents[36];
+
+    // Dynamic surface roles use Compose's tonal mapping (surface 98/6,
+    // containers 100/96/94/92/90 light, 4/10/12/17/22 dark).
+    out property <color> surface: dynamic ? (is-dark ? n1-10.mix(n1-0, 0.70) : n1-99.mix(n1-95, 0.75)) :
+        is-dark ? #111318 : #F5F6FA;
+    out property <color> surface-container-lowest: dynamic ? (is-dark ? n1-10.mix(n1-0, 0.51) : n1-100) :
+        is-dark ? #0C0E12 : #FFFFFF;
+    out property <color> surface-container-low: dynamic ? (is-dark ? n1-10 : n1-95.mix(n1-99, 0.75)) :
+        is-dark ? #181B22 : #FFFFFF;
+    out property <color> surface-container: dynamic ? (is-dark ? n1-10.mix(n1-20, 0.81) : n1-95.mix(n1-90, 0.80)) :
+        is-dark ? #1F232C : #ECEFF5;
+    out property <color> surface-container-high: dynamic ? (is-dark ? n1-10.mix(n1-20, 0.31) : n1-95.mix(n1-90, 0.40)) :
+        is-dark ? #272C37 : #E2E6EF;
+    out property <color> surface-container-highest: dynamic ? (is-dark ? n1-20.mix(n1-30, 0.80) : n1-90) :
+        is-dark ? #313745 : #D8DDE8;
+    out property <color> on-surface: dynamic ? (is-dark ? n1-90 : n1-10) : is-dark ? #E6E8EE : #161920;
+    out property <color> on-surface-variant: dynamic ? (is-dark ? nv-80 : nv-30) : is-dark ? #929AA8 : #5B6372;
+    out property <color> outline: dynamic ? (is-dark ? nv-60 : nv-50) : is-dark ? #5C6575 : #7A8292;
+    out property <color> outline-variant: dynamic ? (is-dark ? nv-30 : nv-80) : is-dark ? #323846 : #CDD3DF;
+    out property <color> focus-indicator: dynamic ? (is-dark ? nv-70 : nv-40) : is-dark ? #A7B2C4 : #5A6270;
 
     out property <color> primary: dynamic ? system-accents[is-dark ? 1 : 0] : is-dark ? #F05A38 : #D94426;
     out property <color> on-primary: dynamic ? system-accents[is-dark ? 3 : 2] : #FFFFFF;
@@ -37,12 +61,13 @@ export global M3Theme {
     out property <color> on-primary-container: dynamic ? system-accents[is-dark ? 7 : 6] : is-dark ? #FFC7B9 : #3A0A00;
     out property <color> brand: primary;
 
-    out property <color> secondary: is-dark ? #B9C3D6 : #4A5568;
+    out property <color> secondary: dynamic ? system-accents[is-dark ? 13 : 12] : is-dark ? #B9C3D6 : #4A5568;
     out property <color> secondary-container: dynamic ? system-accents[is-dark ? 9 : 8] : is-dark ? #2B3240 : #DDE3F0;
     out property <color> on-secondary-container: dynamic ? system-accents[is-dark ? 11 : 10] : is-dark ? #DCE2F0 : #1B2230;
 
-    out property <color> disabled-container: is-dark ? #1E222A : #E6E9F0;
-    out property <color> disabled-content: is-dark ? #596170 : #949BA8;
+    // Dynamic disabled follows M3: on-surface at 12% / 38% over the surface.
+    out property <color> disabled-container: dynamic ? surface.mix(on-surface, 0.88) : is-dark ? #1E222A : #E6E9F0;
+    out property <color> disabled-content: dynamic ? surface.mix(on-surface, 0.62) : is-dark ? #596170 : #949BA8;
     // Lift disabled label contrast while retaining the specified neutral base.
     out property <color> disabled-label: disabled-content.mix(on-surface, is-dark ? 0.61 : 0.55);
     out property <color> error-container: is-dark ? #2D1E20 : #FCE8E6;
@@ -50,14 +75,16 @@ export global M3Theme {
     out property <color> error: is-dark ? #F28B82 : #B3261E;
     out property <color> on-error: is-dark ? #3B0B0A : #FFFFFF;
     out property <color> success: is-dark ? #4ADE80 : #1E9E52;
-    out property <color> inverse-surface: is-dark ? #E6E8EE : #2D313A;
-    out property <color> inverse-on-surface: is-dark ? #1F232C : #F0F1F6;
-    out property <color> inverse-primary: is-dark ? #D94426 : #FFB4A1;
-    out property <color> scrim: #000000A6;
+    out property <color> inverse-surface: dynamic ? (is-dark ? n1-90 : n1-20) : is-dark ? #E6E8EE : #2D313A;
+    out property <color> inverse-on-surface: dynamic ? (is-dark ? n1-20 : n1-95) : is-dark ? #1F232C : #F0F1F6;
+    out property <color> inverse-primary: dynamic ? system-accents[is-dark ? 0 : 1] : is-dark ? #D94426 : #FFB4A1;
+    // M3 scrim: 32% black.
+    out property <color> scrim: #00000052;
 }
 
 // Haptic feedback bridge: Rust installs the handler (see lib.rs) and forwards
-// it to the Android view. Kinds: 0 tick, 1 confirm, 2 segment switch.
+// it to the Android view. Kinds: 0 tick, 1 confirm, 2 segment switch,
+// 3 toggle on, 4 toggle off, 5 reject, 6 gesture threshold.
 export global M3Haptics {
     callback perform(int);
 }
@@ -76,27 +103,30 @@ export global M3Shape {
 }
 
 export global M3Type {
-    out property <length> display-small: 34px;
+    // System font scale pushed from Android (Configuration.fontScale),
+    // clamped so fixed-height rows survive; 1.0 is the design size.
+    in-out property <float> font-scale: 1;
+    out property <length> display-small: 34px * self.font-scale;
     out property <int> display-small-weight: 800;
-    out property <length> headline-small: 24px;
+    out property <length> headline-small: 24px * self.font-scale;
     out property <int> headline-small-weight: 700;
-    out property <length> title-large: 20px;
+    out property <length> title-large: 20px * self.font-scale;
     out property <int> title-large-weight: 700;
-    out property <length> title-medium: 16px;
+    out property <length> title-medium: 16px * self.font-scale;
     out property <int> title-medium-weight: 600;
-    out property <length> title-small: 14px;
+    out property <length> title-small: 14px * self.font-scale;
     out property <int> title-small-weight: 600;
-    out property <length> label-large: 14px;
+    out property <length> label-large: 14px * self.font-scale;
     out property <int> label-large-weight: 700;
-    out property <length> label-medium: 12px;
+    out property <length> label-medium: 12px * self.font-scale;
     out property <int> label-medium-weight: 700;
-    out property <length> label-small: 11px;
+    out property <length> label-small: 11px * self.font-scale;
     out property <int> label-small-weight: 600;
-    out property <length> body-large: 16px;
-    out property <length> body-medium: 14px;
+    out property <length> body-large: 16px * self.font-scale;
+    out property <length> body-medium: 14px * self.font-scale;
     out property <int> body-medium-weight: 400;
-    out property <length> body-small: 12px;
-    out property <length> code-small: 12px;
+    out property <length> body-small: 12px * self.font-scale;
+    out property <length> code-small: 12px * self.font-scale;
     out property <string> code-family: "monospace";
 }
 

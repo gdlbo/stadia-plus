@@ -2,4 +2,11 @@
 <resources>
     <string name="app_name">Stadia Plus</string>
     <string name="share_log">Поделиться журналом</string>
+    <string name="shortcut_log_short">Журнал</string>
+    <string name="shortcut_log_long">Открыть журнал активности</string>
+    <string name="shortcut_settings_short">Настройки</string>
+    <string name="shortcut_settings_long">Открыть настройки</string>
+    <string name="shortcut_test_short">Тест ввода</string>
+    <string name="shortcut_test_long">Открыть страницу теста контроллера</string>
+    <string name="shortcut_disabled">Этот ярлык недоступен</string>
 </resources>

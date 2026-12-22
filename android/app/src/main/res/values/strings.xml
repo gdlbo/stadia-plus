@@ -2,4 +2,11 @@
 <resources>
     <string name="app_name">Stadia Plus</string>
     <string name="share_log">Share activity log</string>
+    <string name="shortcut_log_short">Log</string>
+    <string name="shortcut_log_long">Open the activity log</string>
+    <string name="shortcut_settings_short">Settings</string>
+    <string name="shortcut_settings_long">Open settings</string>
+    <string name="shortcut_test_short">Test input</string>
+    <string name="shortcut_test_long">Open the controller test page</string>
+    <string name="shortcut_disabled">This shortcut is unavailable</string>
 </resources>

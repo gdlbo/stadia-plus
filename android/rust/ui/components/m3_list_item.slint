@@ -10,6 +10,10 @@ export component M3ListItem inherits M3Control {
     in property <Icon> icon: Icon.none;
     in property <bool> destructive;
     in property <bool> chevron: true;
+    // Chevron is an icon, not ▲/▼ text: Roboto's geometric-shape coverage
+    // is unreliable through the Skia fallback.
+    in property <bool> expandable;
+    in property <bool> expanded;
     in property <bool> first;
     in property <bool> last;
 
@@ -68,6 +72,21 @@ export component M3ListItem inherits M3Control {
                 height: 24px;
                 icon: Icon.chevron_right;
                 ink: M3Theme.on-surface-variant;
+            }
+        }
+        if root.expandable : Rectangle {
+            width: 24px;
+            M3Icon {
+                y: (parent.height - self.height) / 2;
+                width: 24px;
+                height: 24px;
+                icon: Icon.chevron_down;
+                ink: M3Theme.on-surface-variant;
+                transform-rotation: root.expanded ? 180deg : 0deg;
+                animate transform-rotation {
+                    duration: M3Motion.spatial-fast;
+                    easing: M3Motion.standard-ease;
+                }
             }
         }
     }

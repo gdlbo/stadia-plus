@@ -1,0 +1,92 @@
+import { M3Theme, M3Motion } from "../theme.slint";
+import { M3Control } from "m3_control.slint";
+import { Icon, M3Icon } from "../../../../shared/ui/m3_icon.slint";
+
+// Material 3 switch with an icon in the thumb (24px, 28px pressed). The
+// 52x32 track is centred in a 48px touch target.
+export component M3Switch inherits M3Control {
+    in property <bool> checked;
+    in property <string> label;
+
+    width: 52px;
+    height: 48px;
+    border-top-left-radius: 24px;
+    border-top-right-radius: 24px;
+    border-bottom-left-radius: 24px;
+    border-bottom-right-radius: 24px;
+    ink: !root.enabled ? M3Theme.disabled-label :
+        root.checked ? M3Theme.primary : M3Theme.on-surface-variant;
+    accessible-role: switch;
+    accessible-label: root.label;
+    accessible-checkable: true;
+    accessible-checked: root.checked;
+
+    track := Rectangle {
+        y: (parent.height - self.height) / 2;
+        width: 52px;
+        height: 32px;
+        border-radius: 16px;
+        background: !root.enabled ? M3Theme.disabled-container :
+            root.checked ? M3Theme.primary : M3Theme.surface-container-highest;
+        border-width: root.checked ? 0px : 2px;
+        border-color: !root.enabled ? M3Theme.disabled-content : M3Theme.outline;
+        animate background, border-color {
+            duration: M3Motion.effects;
+            easing: M3Motion.standard-ease;
+        }
+
+        thumb := Rectangle {
+            private property <length> size: root.is-pressed ? 28px : 24px;
+            // Thumb centres sit 14px from each track edge.
+            x: (root.checked ? 38px : 14px) - self.size / 2;
+            y: (parent.height - self.size) / 2;
+            width: self.size;
+            height: self.size;
+            border-radius: self.size / 2;
+            background: !root.enabled ? M3Theme.disabled-content :
+                root.checked ? M3Theme.on-primary : M3Theme.outline;
+            animate x, y, width, height {
+                duration: M3Motion.spatial-fast;
+                easing: M3Motion.spring;
+            }
+            animate background {
+                duration: M3Motion.effects;
+                easing: M3Motion.standard-ease;
+            }
+
+            M3Icon {
+                x: (parent.width - self.width) / 2;
+                y: (parent.height - self.height) / 2;
+                width: 16px;
+                height: 16px;
+                icon: Icon.check;
+                ink: !root.enabled ? M3Theme.disabled-container : M3Theme.on-primary-container;
+                opacity: root.checked ? 1 : 0;
+                animate opacity {
+                    duration: M3Motion.effects;
+                    easing: M3Motion.standard-ease;
+                }
+            }
+
+            // No close glyph in the icon set; draw the cross.
+            Path {
+                x: (parent.width - self.width) / 2;
+                y: (parent.height - self.height) / 2;
+                width: 12px;
+                height: 12px;
+                viewbox-x: 0;
+                viewbox-y: 0;
+                viewbox-width: 12;
+                viewbox-height: 12;
+                commands: "M 2.5 2.5 L 9.5 9.5 M 9.5 2.5 L 2.5 9.5";
+                stroke: !root.enabled ? M3Theme.disabled-container : M3Theme.surface-container-highest;
+                stroke-width: 2px;
+                opacity: root.checked ? 0 : 1;
+                animate opacity {
+                    duration: M3Motion.effects;
+                    easing: M3Motion.standard-ease;
+                }
+            }
+        }
+    }
+}

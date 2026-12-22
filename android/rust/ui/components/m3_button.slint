@@ -21,7 +21,9 @@ export component M3Button inherits M3Control {
     private property <length> icon-slot: root.icon != Icon.none ? 28px : 0px;
 
     accessible-label: root.label;
-    min-height: root.control-height;
+    // Grow past control-height when the label wraps to two lines in a
+    // narrow row, instead of eliding it.
+    min-height: max(root.control-height, content.preferred-height);
     min-width: root.fill ? 40px : caption.preferred-width + root.icon-slot + 32px;
     // Buttons sharing a row (horizontal-stretch > 0) get identical widths.
     preferred-width: root.fill ? 0px : self.min-width;
@@ -34,7 +36,11 @@ export component M3Button inherits M3Control {
         easing: M3Motion.spring;
     }
 
-    background: !root.enabled ? M3Theme.disabled-container :
+    // Disabled text/outlined buttons keep a transparent container in M3;
+    // only filled/tonal/danger show the disabled container colour.
+    background: !root.enabled ?
+        (root.variant == ButtonVariant.text || root.variant == ButtonVariant.outlined ?
+            transparent : M3Theme.disabled-container) :
         root.variant == ButtonVariant.filled ? M3Theme.primary :
         root.variant == ButtonVariant.tonal ? M3Theme.secondary-container :
         root.variant == ButtonVariant.danger ? M3Theme.error-container : transparent;
@@ -45,11 +51,15 @@ export component M3Button inherits M3Control {
         root.variant == ButtonVariant.outlined ? M3Theme.on-surface : M3Theme.primary;
     outlined: root.variant == ButtonVariant.outlined;
 
-    HorizontalLayout {
+    content := HorizontalLayout {
+        width: parent.width;
+        height: parent.height;
         alignment: center;
         spacing: 8px;
         padding-left: 16px;
         padding-right: 16px;
+        padding-top: 6px;
+        padding-bottom: 6px;
         if root.icon != Icon.none : M3Icon {
             width: 20px;
             height: 20px;
@@ -58,13 +68,17 @@ export component M3Button inherits M3Control {
             ink: root.ink;
         }
         caption := Text {
+            horizontal-stretch: 1;
             text: root.label;
             color: root.ink;
             font-size: M3Type.label-large;
             font-weight: M3Type.label-large-weight;
             horizontal-alignment: center;
             vertical-alignment: center;
-            overflow: elide;
+            // Wrap at spaces, never elide. The caption spans the
+            // content width, so a single word is not broken inside
+            // itself when the button is wide enough for it.
+            wrap: word-wrap;
         }
     }
 }

@@ -396,8 +396,8 @@ msgstr "{} entries"
 msgid "{} tuning · deadzone {}% · curve {}"
 msgstr "{} tuning · deadzone {}% · curve {}"
 
-msgid "{} · button {} → target {} · use Save to persist"
-msgstr "{} · button {} → target {} · use Save to persist"
+msgid "{} · button {} -> target {} · use Save to persist"
+msgstr "{} · button {} -> target {} · use Save to persist"
 
 msgid "{} · deadzone {}% · curve {} · trigger range {}–{}"
 msgstr "{} · deadzone {}% · curve {} · trigger range {}–{}"

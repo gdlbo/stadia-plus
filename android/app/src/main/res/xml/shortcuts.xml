@@ -1,0 +1,53 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Launcher shortcuts; the destination extra is read by
+     MainActivity and forwarded to Rust (log/settings/test). -->
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <shortcut
+        android:shortcutId="activity_log"
+        android:enabled="true"
+        android:icon="@mipmap/ic_launcher"
+        android:shortcutShortLabel="@string/shortcut_log_short"
+        android:shortcutLongLabel="@string/shortcut_log_long"
+        android:shortcutDisabledMessage="@string/shortcut_disabled">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:targetPackage="dev.stadia.hidconfig"
+            android:targetClass="dev.stadia.hidconfig.MainActivity">
+            <extra
+                android:name="dev.stadia.hidconfig.extra.DESTINATION"
+                android:value="log" />
+        </intent>
+    </shortcut>
+    <shortcut
+        android:shortcutId="settings"
+        android:enabled="true"
+        android:icon="@mipmap/ic_launcher"
+        android:shortcutShortLabel="@string/shortcut_settings_short"
+        android:shortcutLongLabel="@string/shortcut_settings_long"
+        android:shortcutDisabledMessage="@string/shortcut_disabled">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:targetPackage="dev.stadia.hidconfig"
+            android:targetClass="dev.stadia.hidconfig.MainActivity">
+            <extra
+                android:name="dev.stadia.hidconfig.extra.DESTINATION"
+                android:value="settings" />
+        </intent>
+    </shortcut>
+    <shortcut
+        android:shortcutId="test_input"
+        android:enabled="true"
+        android:icon="@mipmap/ic_launcher"
+        android:shortcutShortLabel="@string/shortcut_test_short"
+        android:shortcutLongLabel="@string/shortcut_test_long"
+        android:shortcutDisabledMessage="@string/shortcut_disabled">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:targetPackage="dev.stadia.hidconfig"
+            android:targetClass="dev.stadia.hidconfig.MainActivity">
+            <extra
+                android:name="dev.stadia.hidconfig.extra.DESTINATION"
+                android:value="test" />
+        </intent>
+    </shortcut>
+</shortcuts>

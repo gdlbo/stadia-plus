@@ -83,7 +83,7 @@ msgid "Connect your controller to change settings"
 msgstr "Подключите контроллер, чтобы менять настройки"
 
 msgid "Connected idle (minutes)"
-msgstr "Автовыключение при подключении (мин)"
+msgstr "Автовыключение со связью (мин)"
 
 msgid "Connecting…"
 msgstr "Подключение…"
@@ -110,7 +110,7 @@ msgid "Diagnostics unavailable: {}"
 msgstr "Диагностика недоступна: {}"
 
 msgid "Disconnected idle (minutes)"
-msgstr "Автовыключение без подключения (мин)"
+msgstr "Автовыключение без связи (мин)"
 
 msgid "Emulation mode"
 msgstr "Режим эмуляции"
@@ -353,7 +353,7 @@ msgid "left rumble test sent"
 msgstr "проверка левой вибрации отправлена"
 
 msgid "mode -> {}"
-msgstr "режим → {}"
+msgstr "режим -> {}"
 
 msgid "notification timeout"
 msgstr "тайм-аут уведомления"
@@ -397,8 +397,8 @@ msgstr "Записей: {}"
 msgid "{} tuning · deadzone {}% · curve {}"
 msgstr "Настройки {} · мёртвая зона {}% · кривая {}"
 
-msgid "{} · button {} → target {} · use Save to persist"
-msgstr "{} · кнопка {} → значение {} · нажмите «Сохранить», чтобы закрепить"
+msgid "{} · button {} -> target {} · use Save to persist"
+msgstr "{} · кнопка {} -> значение {} · нажмите «Сохранить», чтобы закрепить"
 
 msgid "{} · deadzone {}% · curve {} · trigger range {}–{}"
 msgstr "{} · мёртвая зона {}% · кривая {} · диапазон триггеров {}–{}"

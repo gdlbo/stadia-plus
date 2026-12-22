@@ -11,6 +11,8 @@ import dev.stadia.hidconfig.bluetooth.BluetoothController
 import dev.stadia.hidconfig.input.GamepadInput
 import dev.stadia.hidconfig.platform.NativeBridge
 import dev.stadia.hidconfig.platform.PlatformActions
+import dev.stadia.hidconfig.platform.BackHandler
+import dev.stadia.hidconfig.settings.AppLanguage
 import dev.stadia.hidconfig.settings.UiPreferences
 
 /** Adapts Android lifecycle and input events to the native Slint application. */
@@ -19,27 +21,71 @@ class MainActivity : NativeActivity() {
     private lateinit var bluetooth: BluetoothController
     private lateinit var gamepad: GamepadInput
     private lateinit var actions: PlatformActions
+    private lateinit var backHandler: BackHandler
 
     override fun onCreate(savedInstanceState: Bundle?) {
-        super.onCreate(savedInstanceState)
+        // Push preferences/language before super.onCreate starts the
+        // native thread: android_main reads them at startup, and the
+        // bridge setters only store values until attach() below.
         val preferences = UiPreferences(this)
-        val saved = preferences.read()
-        appearance = WindowAppearance(this, NativeBridge::safeArea, NativeBridge::setSystemDark, NativeBridge::setSystemAccents)
+        val language = AppLanguage.resolve(this, preferences)
+        val saved = preferences.read().copy(language = language)
+        NativeBridge.preferences(saved)
+        // Attach before the native thread starts, so Rust's first
+        // can-go-back push cannot land with nothing attached.
+        backHandler = BackHandler(this)
+        NativeBridge.attachBackHandler(backHandler)
+        // Shortcut destination, fresh create only: recreation
+        // redelivers the intent, and restored UI state must win.
+        if (savedInstanceState == null) {
+            shortcutDestination(intent)?.let(NativeBridge::openDestination)
+        }
+        super.onCreate(savedInstanceState)
+        appearance =
+            WindowAppearance(
+                this,
+                NativeBridge::safeArea,
+                NativeBridge::setSystemDark,
+                NativeBridge::setSystemAccents,
+                NativeBridge::setFontScale,
+            )
         bluetooth = BluetoothController(this, NativeBridge::setBleAddress)
         gamepad = GamepadInput(this, NativeBridge::gamepad)
         actions = PlatformActions(this, preferences, appearance, bluetooth)
         UsbHid.init(applicationContext)
         NativeBridge.attach(actions, UsbHid::class.java)
-        NativeBridge.preferences(saved)
-        NativeBridge.setSystemLanguage(resources.configuration.locales[0]?.language ?: "en")
         appearance.attach(saved.theme)
+    }
+
+    // singleTop: a shortcut tap while running lands here.
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        shortcutDestination(intent)?.let(NativeBridge::openDestination)
     }
 
     override fun onResume() {
         super.onResume()
-        appearance.refresh()
+        if (::appearance.isInitialized) appearance.refresh()
+        // System settings may have changed while backgrounded:
+        // onConfigurationChanged is not guaranteed before onResume,
+        // and a wallpaper-only Monet change is not one at all.
+        syncLanguage()
         bluetooth.refreshBondedAddress()
         gamepad.resume()
+        // Reclaim the top back-callback slot after backgrounding.
+        backHandler.refresh()
+    }
+
+    override fun onWindowFocusChanged(hasFocus: Boolean) {
+        super.onWindowFocusChanged(hasFocus)
+        // Focus can return without onResume (multi-window); pick up
+        // the same background changes as in onResume.
+        if (hasFocus && ::appearance.isInitialized) {
+            appearance.refresh()
+            syncLanguage()
+            backHandler.refresh()
+        }
     }
 
     override fun onPause() {
@@ -48,16 +94,31 @@ class MainActivity : NativeActivity() {
     }
 
     override fun onDestroy() {
-        NativeBridge.detach(actions)
-        bluetooth.cancel()
+        if (::backHandler.isInitialized) {
+            backHandler.detach()
+            NativeBridge.detachBackHandler(backHandler)
+        }
+        if (::actions.isInitialized) NativeBridge.detach(actions)
+        if (::bluetooth.isInitialized) bluetooth.cancel()
         UsbHid.cancelAccess()
-        appearance.detach()
+        if (::appearance.isInitialized) appearance.detach()
         super.onDestroy()
     }
 
     override fun onConfigurationChanged(newConfig: Configuration) {
         super.onConfigurationChanged(newConfig)
-        appearance.refresh()
+        if (::appearance.isInitialized) appearance.refresh()
+        syncLanguage()
+    }
+
+    // Pushes external language changes (system picker) into the
+    // running UI. Our own LocaleManager write resolves to the same
+    // choice, so the diff makes its echo a no-op.
+    private fun syncLanguage() {
+        val choice = AppLanguage.resolve(this, UiPreferences(this))
+        if (choice != NativeBridge.languageChoice) {
+            NativeBridge.pushLanguageChoice(choice)
+        }
     }
 
     override fun dispatchGenericMotionEvent(event: MotionEvent): Boolean =
@@ -84,5 +145,17 @@ class MainActivity : NativeActivity() {
     ) {
         super.onActivityResult(requestCode, resultCode, data)
         bluetooth.activityResult(requestCode)
+    }
+
+    private fun shortcutDestination(intent: Intent?): Int? =
+        when (intent?.getStringExtra(EXTRA_DESTINATION)) {
+            "log" -> 0
+            "settings" -> 1
+            "test" -> 2
+            else -> null
+        }
+
+    private companion object {
+        const val EXTRA_DESTINATION = "dev.stadia.hidconfig.extra.DESTINATION"
     }
 }

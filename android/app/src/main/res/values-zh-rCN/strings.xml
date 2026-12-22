@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Stadia Plus</string>
+    <string name="share_log">分享活动日志</string>
+    <string name="shortcut_log_short">日志</string>
+    <string name="shortcut_log_long">打开活动日志</string>
+    <string name="shortcut_settings_short">设置</string>
+    <string name="shortcut_settings_long">打开设置</string>
+    <string name="shortcut_test_short">测试输入</string>
+    <string name="shortcut_test_long">打开手柄测试页面</string>
+    <string name="shortcut_disabled">此快捷方式不可用</string>
+</resources>

@@ -1,4 +1,4 @@
-import { M3Theme, M3Haptics, M3Shape, M3Type, M3Motion } from "../theme.slint";
+import { M3Theme, M3Haptics, M3Type, M3Motion } from "../theme.slint";
 import { M3Control } from "m3_control.slint";
 import { Icon, M3Icon } from "../../../../shared/ui/m3_icon.slint";
 
@@ -8,7 +8,8 @@ export component M3NavItem inherits M3Control {
     in property <bool> selected;
 
     background: transparent;
-    hover-layer: transparent;
+    // No state layer/ripple: only the selected indicator shows.
+    state-layer-enabled: false;
     border-width: 0px;
     ink: root.selected ? M3Theme.on-surface : M3Theme.on-surface-variant;
     accessible-role: tab;
@@ -16,18 +17,15 @@ export component M3NavItem inherits M3Control {
     accessible-item-selectable: true;
     accessible-item-selected: root.selected;
 
-    // Active indicator: grows from the centre of the icon when selected.
     indicator := Rectangle {
         x: (parent.width - self.width) / 2;
         y: 6px;
-        width: root.selected || root.keyboard-focus ? 64px : 32px;
+        width: root.selected || root.keyboard-focus ? 56px : 32px;
         height: 32px;
         border-radius: 16px;
         border-width: root.keyboard-focus ? 2px : 0px;
         border-color: M3Theme.focus-indicator;
-        background: root.selected ? M3Theme.secondary-container :
-            root.is-pressed ? M3Theme.on-surface.with-alpha(0.12) :
-            root.is-hovered ? M3Theme.on-surface.with-alpha(0.08) : transparent;
+        background: root.selected ? M3Theme.secondary-container : transparent;
         animate width { duration: M3Motion.spatial-fast; easing: M3Motion.spring; }
         animate background { duration: M3Motion.effects; easing: M3Motion.standard-ease; }
         M3Icon {
@@ -84,13 +82,14 @@ export component M3NavigationBar inherits Rectangle {
     }
 }
 
-// Navigation rail for wide screens (tablets, landscape): the same destinations, stacked.
+// Navigation rail for medium/wide screens (landscape, tablets): the same
+// destinations, stacked. 96px is the M3E collapsed rail width.
 export component M3NavigationRail inherits Rectangle {
     in-out property <int> selected: 0;
     in property <length> top-inset: 0px;
     callback chosen(int);
 
-    width: 80px;
+    width: 96px;
     background: M3Theme.surface-container;
     accessible-role: tab-list;
     accessible-label: @tr("Sections");

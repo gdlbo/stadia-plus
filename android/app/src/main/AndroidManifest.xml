@@ -20,19 +20,30 @@
         android:roundIcon="@mipmap/ic_launcher_round"
         android:label="@string/app_name"
         android:localeConfig="@xml/locales_config"
-        android:hasCode="true">
+        android:hasCode="true"
+        android:enableOnBackInvokedCallback="true">
 
         <receiver android:name=".UsbPermissionReceiver" android:exported="false" />
 
+        <!-- configChanges: language/theme/font/density changes are
+             applied to the running UI live; recreating the
+             NativeActivity would re-enter android_main/Slint init
+             in-process, which broke language switching. -->
         <activity
             android:name=".MainActivity"
             android:exported="true"
+            android:launchMode="singleTop"
             android:screenOrientation="sensor"
-            android:configChanges="orientation|keyboardHidden|screenSize|screenLayout|uiMode"
-            android:theme="@android:style/Theme.Material.NoActionBar">
+            android:resizeableActivity="true"
+            android:enableOnBackInvokedCallback="true"
+            android:configChanges="orientation|keyboardHidden|screenSize|screenLayout|smallestScreenSize|uiMode|locale|layoutDirection|fontScale|density|colorMode"
+            android:theme="@style/Theme.StadiaPlus">
             <meta-data
                 android:name="android.app.lib_name"
                 android:value="stadia_hid_config_android" />
+            <meta-data
+                android:name="android.app.shortcuts"
+                android:resource="@xml/shortcuts" />
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />

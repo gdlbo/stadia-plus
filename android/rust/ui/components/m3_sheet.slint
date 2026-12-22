@@ -1,22 +1,83 @@
-import { M3Theme, M3Shape, M3Motion } from "../theme.slint";
+import { M3Theme, M3Shape, M3Motion, M3Haptics } from "../theme.slint";
 import { M3ScrollView } from "m3_scroll_view.slint";
 
-// Modal bottom sheet: scrim, drag-handle surface, slides up with an emphasized ease.
+// Modal bottom sheet: drag down by the header strip, or by the body
+// via the inner M3ScrollView's pull-down; release settles or closes
+// by distance and velocity. The panel never moves above its rest
+// position.
 export component M3Sheet inherits Rectangle {
     in property <bool> open;
     in property <Edges> insets;
     in property <string> label;
     callback closed();
 
+    private property <length> drag-offset: 0px;
+    private property <bool> dragging: false;
+    private property <length> drag-start-y: 0px;
+    private property <length> drag-last-y: 0px;
+    private property <duration> drag-last-tick: 0ms;
+    // Header-strip finger velocity, px/s, smoothed over move events.
+    private property <float> drag-velocity: 0;
+    // pull-base: panel offset when the pull-down excess started (non-zero
+    // mid spring-back), so the panel does not jump.
+    private property <bool> body-dragging: false;
+    private property <length> pull-base: 0px;
+    private property <length> panel-height: panel.height;
+    private property <length> dismiss-offset: max(root.drag-offset, 0px);
+    private property <float> dismiss-fraction: root.panel-height > 0px
+        ? clamp(root.dismiss-offset / root.panel-height, 0, 1) : 0;
+    // Crossing the dismiss distance ticks once.
+    private property <bool> past-threshold: root.dragging
+        && root.drag-offset > root.panel-height * 0.35;
+    changed past-threshold => {
+        if (root.dragging) { M3Haptics.perform(6); }
+    }
+
     visible: root.open || scrim.opacity > 0.01;
     clip: true;
     accessible-role: region;
     accessible-label: root.label;
 
+    changed open => {
+        if (root.open) {
+            // Move keyboard focus into the sheet; with the background
+            // disabled by the host, Tab then cycles inside the sheet.
+            sheet-focus.focus();
+        } else {
+            root.dragging = false;
+            root.body-dragging = false;
+            root.drag-offset = 0px;
+            root.drag-velocity = 0;
+        }
+    }
+
+    // Release decision (header and body): fling past 500px/s with minimum
+    // travel, or drag past 35% of the panel, closes; else spring back.
+    function finish-drag(velocity: float) {
+        let fling = velocity > 500 && root.drag-offset > 24px;
+        let far-enough = root.drag-offset > root.panel-height * 0.35;
+        root.dragging = false;
+        root.body-dragging = false;
+        // Reset first either way: the slide-down continues from the
+        // dragged position, and without closing this is the spring-back.
+        root.drag-offset = 0px;
+        if (fling || far-enough) { root.closed(); }
+        root.drag-velocity = 0;
+    }
+
+    // No easing lag while the finger drives the offset.
+    animate drag-offset {
+        duration: root.dragging ? 0ms : 280ms;
+        easing: M3Motion.emphasized;
+    }
+
     scrim := Rectangle {
         background: M3Theme.scrim;
-        opacity: root.open ? 1 : 0;
-        animate opacity { duration: M3Motion.effects; easing: M3Motion.standard-ease; }
+        opacity: root.open ? 1 - 0.85 * root.dismiss-fraction : 0;
+        animate opacity {
+            duration: root.dragging ? 0ms : M3Motion.effects;
+            easing: M3Motion.standard-ease;
+        }
         TouchArea {
             enabled: root.open;
             clicked => { root.closed(); }
@@ -27,39 +88,130 @@ export component M3Sheet inherits Rectangle {
         width: min(root.width - root.insets.left - root.insets.right, 640px);
         x: (root.width + root.insets.left - root.insets.right - self.width) / 2;
         height: min(panel-content.preferred-height + root.insets.bottom, root.height - root.insets.top - 12px);
-        y: root.open ? root.height - self.height : root.height;
+        y: root.open ? root.height - self.height + root.dismiss-offset : root.height;
         background: M3Theme.surface-container;
         border-top-left-radius: M3Shape.radius-xl;
         border-top-right-radius: M3Shape.radius-xl;
-        animate y { duration: root.open ? 380ms : 220ms; easing: root.open ? M3Motion.emphasized : M3Motion.standard-ease; }
+        animate y {
+            duration: root.dragging ? 0ms : root.open ? 380ms : 220ms;
+            easing: root.open ? M3Motion.emphasized : M3Motion.standard-ease;
+        }
 
-        // Swallow taps on the sheet body.
-        TouchArea { }
+        // Focus trap: host disables the background while open, so Tab
+        // cannot leave; a closed sheet is out of the Tab order.
+        sheet-focus := FocusScope {
+            width: parent.width;
+            height: parent.height;
+            enabled: root.open;
+            focus-on-click: false;
+            focus-on-tab-navigation: false;
 
-        panel-scroll := M3ScrollView {
-            height: panel.height - root.insets.bottom;
-            content-height: panel-content.preferred-height;
+            key-pressed(event) => {
+                if (event.text == Key.Escape) {
+                    root.closed();
+                    return accept;
+                }
+                return reject;
+            }
 
-            panel-content := VerticalLayout {
-                width: panel-scroll.visible-width;
-                height: self.preferred-height;
-                padding: 16px;
-                padding-top: 12px;
-                spacing: 16px;
+            // Swallow taps on the sheet body.
+            TouchArea { }
 
-                Rectangle {
-                    height: 4px;
-
-                    Rectangle {
-                        x: (parent.width - self.width) / 2;
-                        width: 32px;
-                        height: 4px;
-                        border-radius: 2px;
-                        background: M3Theme.outline;
+            panel-scroll := M3ScrollView {
+                height: panel.height - root.insets.bottom;
+                content-height: panel-content.preferred-height;
+                pull-down-enabled: root.open;
+                pull-down-moved(offset) => {
+                    if (offset <= 0px) {
+                        // Back at the top: spring back; the rest of the
+                        // gesture scrolls content, re-pulling re-engages.
+                        if (root.body-dragging) {
+                            root.body-dragging = false;
+                            root.dragging = false;
+                            root.drag-offset = 0px;
+                        }
+                    } else {
+                        if (!root.body-dragging) {
+                            root.body-dragging = true;
+                            root.dragging = true;
+                            root.pull-base = root.drag-offset;
+                        }
+                        root.drag-offset = max(root.pull-base + offset, 0px);
+                    }
+                }
+                pull-down-released(velocity) => {
+                    if (root.body-dragging) { root.finish-drag(velocity); }
+                }
+                pull-down-cancelled => {
+                    if (root.body-dragging) {
+                        root.body-dragging = false;
+                        root.dragging = false;
+                        root.drag-offset = 0px;
                     }
                 }
 
-                @children
+                panel-content := VerticalLayout {
+                    width: panel-scroll.visible-width;
+                    height: self.preferred-height;
+                    padding: 16px;
+                    padding-top: 12px;
+                    spacing: 16px;
+
+                    Rectangle {
+                        height: 4px;
+
+                        Rectangle {
+                            x: (parent.width - self.width) / 2;
+                            width: 32px;
+                            height: 4px;
+                            border-radius: 2px;
+                            background: root.dragging ? M3Theme.on-surface-variant : M3Theme.outline;
+                        }
+                    }
+
+                    @children
+                }
+            }
+
+            // Header drag strip above the scroll view: grabs immediately
+            // even when content is scrolled. Absolute coordinates because
+            // the panel moves with the finger.
+            drag-strip := TouchArea {
+                width: panel.width;
+                height: 72px;
+                enabled: root.open;
+                mouse-cursor: root.dragging ? grabbing : grab;
+
+                pointer-event(event) => {
+                    if (event.kind == PointerEventKind.down) {
+                        root.dragging = true;
+                        root.drag-start-y = self.absolute-position.y + self.mouse-y - root.drag-offset;
+                        root.drag-last-y = self.absolute-position.y + self.mouse-y;
+                        root.drag-last-tick = animation-tick();
+                        root.drag-velocity = 0;
+                    } else if (event.kind == PointerEventKind.up) {
+                        root.finish-drag(root.drag-velocity);
+                    } else if (event.kind == PointerEventKind.cancel) {
+                        root.dragging = false;
+                        root.drag-offset = 0px;
+                        root.drag-velocity = 0;
+                    }
+                }
+                moved => {
+                    if (root.dragging) {
+                        let now-y = self.absolute-position.y + self.mouse-y;
+                        let now = animation-tick();
+                        let dt = (now - root.drag-last-tick) / 1ms;
+                        if (dt > 0) {
+                            let instant = (now-y - root.drag-last-y) / 1px / dt * 1000;
+                            root.drag-velocity = root.drag-velocity * 0.6 + instant * 0.4;
+                        }
+                        root.drag-last-y = now-y;
+                        root.drag-last-tick = now;
+                        // Follow the finger down; never above rest.
+                        root.drag-offset = max(now-y - root.drag-start-y, 0px);
+                    }
+                }
             }
         }
     }

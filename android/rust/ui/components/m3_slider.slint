@@ -1,7 +1,7 @@
-import { M3Theme, M3Haptics, M3Shape, M3Type, M3Motion, M3Label, M3Code } from "../theme.slint";
+import { M3Theme, M3Haptics, M3Shape, M3Type, M3Motion, M3Label } from "../theme.slint";
 
-// Expressive slider with a thick track and a bar handle. Emits `released`
-// once when the finger lifts, so each gesture sends a single controller write.
+// Expressive slider. Emits `released` once when the finger lifts and once
+// per keyboard step, so each change is a single controller write.
 export component M3Slider inherits Rectangle {
     in property <string> label;
     in property <string> unit: "";
@@ -13,13 +13,18 @@ export component M3Slider inherits Rectangle {
 
     private property <bool> dragging;
     private property <bool> holding;
+    private property <bool> pointer-focus;
+    private property <bool> keyboard-focus: focus-target.has-focus && !root.pointer-focus;
     private property <float> drag-ratio;
     private property <float> span: max(1, root.maximum - root.minimum);
     private property <float> ratio: root.dragging || root.holding ? root.drag-ratio :
         clamp((root.value - root.minimum) / root.span, 0, 1);
     private property <int> shown: root.minimum + round(root.ratio * root.span);
-    private property <length> track-height: touch.pressed ? 20px : 16px;
     private property <length> usable: track.width - 6px;
+    private property <length> handle-center: 3px + root.ratio * root.usable;
+    // Half the handle plus the 6px handle-to-track gap.
+    private property <length> gap: 8px;
+    private property <int> page-step: max(1, round(root.span / 10));
     // Discrete sliders show a stop indicator per value and tick while dragging.
     private property <int> stops: root.maximum - root.minimum <= 10 ? root.maximum - root.minimum + 1 : 0;
     private property <bool> ticks: root.maximum - root.minimum <= 60;
@@ -35,7 +40,20 @@ export component M3Slider inherits Rectangle {
         return clamp((x - 3px) / max(1px, root.usable), 0, 1);
     }
 
-    height: 62px;
+    // One keyboard step: emit a single `released`; steps clamped to the
+    // current value emit nothing, so a held arrow cannot spam writes.
+    function step-by(delta: int) {
+        let target = clamp(root.shown + delta, root.minimum, root.maximum);
+        if (target != root.shown) {
+            root.drag-ratio = (target - root.minimum) / root.span;
+            root.holding = true;
+            if (root.ticks) { M3Haptics.perform(0); }
+            root.released(target);
+        }
+    }
+
+    height: 68px;
+    forward-focus: focus-target;
     accessible-role: slider;
     accessible-label: root.label;
     accessible-value: root.shown;
@@ -50,7 +68,7 @@ export component M3Slider inherits Rectangle {
     }
 
     VerticalLayout {
-        spacing: 10px;
+        spacing: 4px;
         HorizontalLayout {
             height: 20px;
             M3Label {
@@ -71,51 +89,82 @@ export component M3Slider inherits Rectangle {
             }
         }
         track := Rectangle {
-            height: 28px;
+            height: 44px;
             Rectangle {
-                y: (parent.height - root.track-height) / 2;
-                height: root.track-height;
-                border-radius: self.height / 2;
-                background: root.enabled ? M3Theme.surface-container-high : M3Theme.disabled-container;
-                animate height { duration: M3Motion.spatial-fast; easing: M3Motion.spring; }
-                clip: true;
-                Rectangle {
-                    x: 0px;
-                    width: 3px + root.ratio * root.usable;
-                    background: root.enabled ? M3Theme.primary : M3Theme.disabled-content;
-                    animate width { duration: root.dragging ? 0ms : M3Motion.spatial-fast; easing: M3Motion.spring-soft; }
-                }
-                for stop[i] in root.stops : Rectangle {
-                    width: 4px;
-                    height: 4px;
-                    border-radius: 2px;
-                    x: 3px + i / max(1, root.stops - 1) * root.usable - self.width / 2;
-                    y: (parent.height - self.height) / 2;
-                    background: !root.enabled ? M3Theme.disabled-content :
-                        i <= root.shown - root.minimum ? M3Theme.on-primary.with-alpha(0.7) : M3Theme.on-surface-variant.with-alpha(0.6);
-                }
+                x: 0px;
+                y: (parent.height - self.height) / 2;
+                width: max(0px, root.handle-center - root.gap);
+                height: 16px;
+                visible: self.width > 2px;
+                border-top-left-radius: 8px;
+                border-bottom-left-radius: 8px;
+                border-top-right-radius: 2px;
+                border-bottom-right-radius: 2px;
+                background: root.enabled ? M3Theme.primary : M3Theme.disabled-content;
+                animate width { duration: root.dragging ? 0ms : M3Motion.spatial-fast; easing: M3Motion.spring-soft; }
             }
             Rectangle {
-                x: 3px + root.ratio * root.usable - self.width / 2;
+                x: root.handle-center + root.gap;
                 y: (parent.height - self.height) / 2;
-                width: touch.pressed ? 3px : 5px;
-                height: touch.pressed ? 28px : 26px;
+                width: max(0px, parent.width - self.x);
+                height: 16px;
+                visible: self.width > 2px;
+                border-top-left-radius: 2px;
+                border-bottom-left-radius: 2px;
+                border-top-right-radius: 8px;
+                border-bottom-right-radius: 8px;
+                background: root.enabled ? M3Theme.secondary-container : M3Theme.disabled-container;
+                animate x { duration: root.dragging ? 0ms : M3Motion.spatial-fast; easing: M3Motion.spring-soft; }
+            }
+            // Stop indicators for discrete values; hidden under the handle gap.
+            for stop[i] in root.stops : Rectangle {
+                width: 4px;
+                height: 4px;
+                border-radius: 2px;
+                x: 3px + i / max(1, root.stops - 1) * root.usable - self.width / 2;
+                y: (parent.height - self.height) / 2;
+                visible: abs(self.x + 2px - root.handle-center) > root.gap;
+                background: !root.enabled ? M3Theme.disabled-content :
+                    i <= root.shown - root.minimum ? M3Theme.on-primary.with-alpha(0.7) : M3Theme.on-surface-variant.with-alpha(0.6);
+            }
+            // End-stop, inset by the track corner, in the active colour.
+            Rectangle {
+                width: 4px;
+                height: 4px;
+                border-radius: 2px;
+                x: parent.width - 8px - self.width / 2;
+                y: (parent.height - self.height) / 2;
+                visible: root.stops == 0 && root.handle-center + root.gap < parent.width - 12px;
+                background: root.enabled ? M3Theme.primary : M3Theme.disabled-content;
+            }
+            Rectangle {
+                x: root.handle-center - self.width / 2;
+                y: (parent.height - self.height) / 2;
+                width: 12px;
+                height: 44px;
+                border-radius: 6px;
+                border-width: root.keyboard-focus ? 2px : 0px;
+                border-color: M3Theme.focus-indicator;
+                animate x { duration: root.dragging ? 0ms : M3Motion.spatial-fast; easing: M3Motion.spring-soft; }
+            }
+            Rectangle {
+                x: root.handle-center - self.width / 2;
+                y: (parent.height - self.height) / 2;
+                width: touch.pressed || focus-target.has-focus ? 2px : 4px;
+                height: 44px;
                 border-radius: M3Shape.radius-full;
                 background: root.enabled ? M3Theme.primary : M3Theme.disabled-content;
-                border-width: 2px;
-                border-color: M3Theme.surface-container-low;
                 animate x { duration: root.dragging ? 0ms : M3Motion.spatial-fast; easing: M3Motion.spring-soft; }
-                animate width, height { duration: M3Motion.spatial-fast; easing: M3Motion.spring; }
+                animate width { duration: M3Motion.spatial-fast; easing: M3Motion.spring; }
             }
-            // Value indicator while the thumb is held.
             Rectangle {
                 width: max(44px, bubble-text.preferred-width + 20px);
                 height: 32px;
-                x: clamp(3px + root.ratio * root.usable - self.width / 2, 0px, parent.width - self.width);
-                y: -40px;
+                x: clamp(root.handle-center - self.width / 2, 0px, parent.width - self.width);
+                y: -36px;
                 border-radius: 16px;
                 background: M3Theme.inverse-surface;
-                opacity: root.dragging ? 1 : 0;
+                opacity: root.dragging || root.keyboard-focus ? 1 : 0;
                 animate opacity { duration: M3Motion.effects; easing: M3Motion.standard-ease; }
                 bubble-text := Text {
                     text: root.shown + root.unit;
@@ -128,9 +177,15 @@ export component M3Slider inherits Rectangle {
                 }
             }
             touch := TouchArea {
+                // 48px hit height around the 44px handle; only x is read,
+                // so the extra vertical area cannot change the value.
+                y: -2px;
+                height: 48px;
                 enabled: root.enabled;
                 pointer-event(event) => {
                     if (event.kind == PointerEventKind.down) {
+                        root.pointer-focus = true;
+                        focus-target.focus();
                         root.dragging = true;
                         root.drag-ratio = root.ratio-at(self.mouse-x);
                     } else if (event.kind == PointerEventKind.up || event.kind == PointerEventKind.cancel) {
@@ -147,6 +202,37 @@ export component M3Slider inherits Rectangle {
                     if (root.dragging) { root.drag-ratio = root.ratio-at(self.mouse-x); }
                 }
             }
+        }
+    }
+
+    focus-target := FocusScope {
+        width: 0px;
+        height: 0px;
+        enabled: root.enabled;
+        focus-on-click: false;
+        focus-lost(reason) => {
+            if (reason != FocusReason.window-activation) {
+                root.pointer-focus = false;
+            }
+        }
+        key-pressed(event) => {
+            root.pointer-focus = false;
+            if (event.text == Key.RightArrow || event.text == Key.UpArrow) {
+                root.step-by(1);
+            } else if (event.text == Key.LeftArrow || event.text == Key.DownArrow) {
+                root.step-by(-1);
+            } else if (event.text == Key.PageUp) {
+                root.step-by(root.page-step);
+            } else if (event.text == Key.PageDown) {
+                root.step-by(-root.page-step);
+            } else if (event.text == Key.Home) {
+                root.step-by(root.minimum - root.shown);
+            } else if (event.text == Key.End) {
+                root.step-by(root.maximum - root.shown);
+            } else {
+                return reject;
+            }
+            return accept;
         }
     }
 }
