@@ -4,7 +4,7 @@
 /* BT 0x31, see Linux hid-playstation and SDL_hidapi_ps5. */
 static struct {
     uint32_t ok, bad, motors, lights;
-    uint8_t light, r, g, b, extended, seq;
+    uint8_t light, r, g, b, extended, seq, player;
 } ds_fb;
 static uint32_t ds_crc(uint8_t seed, const uint8_t *p, unsigned n) {
     uint32_t c = ~0u;
@@ -28,6 +28,33 @@ static uint8_t ds_battery_status(uint8_t percent, int charging) {
         level = 10u;
     unsigned state = !charging ? 0u : percent >= 100u ? 2u : 1u;
     return (uint8_t)((state << 4) | level);
+}
+/* Lightbar + player-indicator half of a DualSense output common block,
+ * shared by the Bluetooth (0x31) and USB (0x02) paths. valid_flag1
+ * (c[1]): bit2 lightbar RGB at c[44..46], bit3 release LEDs, bit4
+ * player indicator at c[43]. The player byte was previously ignored
+ * entirely, so a host-assigned slot (SDL/Steam set it on open) never
+ * showed anywhere and the pad looked like whatever slot the host's
+ * enumeration order happened to give it. */
+static void ds_apply_lights(const uint8_t *c) {
+    if (c[1] & 8) {
+        ds_fb.light = 0;
+        ds_fb.player = 0;
+        profile_player_set(0);
+    }
+    if (c[1] & 4) {
+        ds_fb.light = 1;
+        ds_fb.r = c[44];
+        ds_fb.g = c[45];
+        ds_fb.b = c[46];
+        ds_fb.lights++;
+    }
+    if (c[1] & 16) {
+        uint8_t player = profile_player_from_ds_pad_lights(c[43]);
+        if (player != 0xFFu)
+            ds_fb.player = player;
+        profile_player_set(player);
+    }
 }
 /* Returns a HOST_LOG_* result. */
 static int ds_output(const uint8_t *r, unsigned n) {
@@ -59,15 +86,7 @@ static int ds_output(const uint8_t *r, unsigned n) {
         ds_fb.motors++;
         motor_applied = 1;
     }
-    if (c[1] & 8)
-        ds_fb.light = 0;
-    if (c[1] & 4) {
-        ds_fb.light = 1;
-        ds_fb.r = c[44];
-        ds_fb.g = c[45];
-        ds_fb.b = c[46];
-        ds_fb.lights++;
-    }
+    ds_apply_lights(c);
     return motor_applied ? host_log_result_motor() : HOST_LOG_ACCEPTED;
 }
 /* battery is a ds_battery_status() byte; connect is the connect-state byte

@@ -1994,6 +1994,8 @@ static void hall_probe_poll(void) {
                 usb_cdc_put_u32(ds_fb.motors);
                 usb_cdc_puts(" light_cmds=");
                 usb_cdc_put_u32(ds_fb.lights);
+                usb_cdc_puts(" player=");
+                usb_cdc_put_u32(g_player_index);
                 usb_cdc_puts("\r\n");
             }
 #endif
@@ -4892,6 +4894,29 @@ static void lp5562_render(uint32_t base, uint8_t addr) {
     }
     uint8_t desired[4], orange = 0u, white = 0u;
     int overlay = 0;
+    /* Host-assigned player slot: blink white that many times whenever
+     * it changes (DualSense pad lights, Switch player LEDs and the
+     * Xbox guide-LED mode all land in g_player_index). The slot is the
+     * host's enumeration choice, not something the pad can pick; this
+     * at least makes "player 2" visible on the pad instead of only in
+     * a tester. Below calibration/battery overlays in priority. */
+    static uint8_t player_shown;
+    static uint32_t player_blink_start;
+    int player_blink = 0;
+    if (g_ux_timer_ready) {
+        if (g_player_index != player_shown) {
+            player_shown = g_player_index;
+            player_blink_start = ux_now_us();
+        }
+        if (player_shown >= 1u && player_shown <= 4u) {
+            uint32_t elapsed = ux_now_us() - player_blink_start;
+            if (elapsed < (uint32_t)player_shown * 300000u) {
+                white = ((elapsed / 150000u) & 1u) ? 0u : 255u;
+                orange = 0u;
+                player_blink = 1;
+            }
+        }
+    }
 #if STADIA_A20
     /* Centre calibration blinks amber; range capture alternates amber and
      * white so the two procedures can be told apart. */
@@ -4909,6 +4934,8 @@ static void lp5562_render(uint32_t base, uint8_t addr) {
         if ((g_options & STADIA_OPT_BATTERY_ALERT) && g_ux_timer_ready &&
             battery_alert_led(&g_battery_alert, ux_now_us(), &orange)) {
         white = 0u;
+        overlay = 1;
+    } else if (player_blink) {
         overlay = 1;
     } else
         overlay = assistant_ui_led(&g_assistant_ui, ux_now_us(), &orange, &white);

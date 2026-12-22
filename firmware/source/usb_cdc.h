@@ -238,6 +238,7 @@ static void usb_cdc_init(void) {
     g_usb_layout_no_cdc = (uint8_t)(STADIA_PRODUCTION_NO_CDC && !(g_options & STADIA_OPT_DEBUG));
 #if STADIA_A16
     wired_alt = wired_set_len = wired_sw_mode = wired_sw_led = wired_seq = 0;
+    g_player_index = 0;
     wired_reply_clear();
     wired_sw_enabled = 1; /* USB hosts may send 0x10 without a prior 0x48. */
 #endif
@@ -833,6 +834,7 @@ static void usb_cdc_clear_host_state(void) {
     wired_reply_clear();
     wired_sw_enabled = 1;
     wired_sw_mode = wired_sw_led = 0;
+    g_player_index = 0;
 #endif
     g_usb_cfg = 0u;
     g_usb_dtr = 0u;

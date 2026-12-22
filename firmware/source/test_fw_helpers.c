@@ -304,6 +304,31 @@ static void xbox_rumble(void) {
     assert(profile_xusb_control(bad_tail, 4) == 0);
     const uint8_t bad_disable[3] = {2, 3, 1};
     assert(profile_xusb_control(bad_disable, 3) == 0);
+    /* Player-slot encodings per profile; animation/custom patterns
+     * carry no slot and must not overwrite the assigned one. */
+    assert(profile_player_from_ds_pad_lights(0x04) == 1);
+    assert(profile_player_from_ds_pad_lights(0x0A) == 2);
+    assert(profile_player_from_ds_pad_lights(0x15) == 3);
+    assert(profile_player_from_ds_pad_lights(0x1B) == 4);
+    assert(profile_player_from_ds_pad_lights(0x24) == 1); /* instant bit */
+    assert(profile_player_from_ds_pad_lights(0x00) == 0);
+    assert(profile_player_from_ds_pad_lights(0x1F) == 0xFF);
+    assert(profile_player_from_xusb_led(0x06) == 1);
+    assert(profile_player_from_xusb_led(0x07) == 2);
+    assert(profile_player_from_xusb_led(0x09) == 4);
+    assert(profile_player_from_xusb_led(0x00) == 0);
+    assert(profile_player_from_xusb_led(0x0A) == 0xFF); /* rotate */
+    assert(profile_player_from_switch_mask(0x01) == 1);
+    assert(profile_player_from_switch_mask(0x03) == 2);
+    assert(profile_player_from_switch_mask(0x07) == 3);
+    assert(profile_player_from_switch_mask(0x0F) == 4);
+    assert(profile_player_from_switch_mask(0xF1) == 1); /* flashing bits */
+    assert(profile_player_from_switch_mask(0x05) == 0xFF);
+    g_player_index = 2;
+    profile_player_set(0xFF);
+    assert(g_player_index == 2);
+    profile_player_set(0);
+    assert(g_player_index == 0);
     /* Unknown SOC is full, never 0%. */
     assert(profile_battery_percent(0xFFFF) == 100);
     assert(profile_battery_percent(0) == 0 && profile_battery_percent(57) == 57);
@@ -344,6 +369,22 @@ static void dualsense(void) {
     assert(ds_output(pkt, sizeof(pkt)) == HOST_LOG_REJECTED);
     pkt[1] = 0x02;
     assert(ds_output(pkt, sizeof(pkt)) == HOST_LOG_REJECTED); /* stale CRC */
+    /* Player indicator: valid_flag1 bit4 + ucPadLights at common[43]
+     * (pkt[45] in SDL framing). SDL assigns the slot on open and sends
+     * exactly this; it used to be dropped on the floor. */
+    memset(pkt, 0, sizeof(pkt));
+    pkt[0] = 0x31;
+    pkt[1] = 0x02;
+    pkt[3] = 0x10; /* common[1]: player indicator valid */
+    pkt[45] = 0x0A;
+    ds_sign(0xa2, pkt, sizeof(pkt));
+    assert(ds_output(pkt, sizeof(pkt)) == HOST_LOG_ACCEPTED);
+    assert(ds_fb.player == 2 && g_player_index == 2);
+    /* Release LEDs clears lightbar and player together. */
+    pkt[3] = 0x08;
+    ds_sign(0xa2, pkt, sizeof(pkt));
+    assert(ds_output(pkt, sizeof(pkt)) == HOST_LOG_ACCEPTED);
+    assert(ds_fb.player == 0 && g_player_index == 0 && !ds_fb.light);
     /* Feature reads enable enhanced BT for 0x05, 0x09 and 0x20 alike. */
     const uint8_t addr[6] = {1, 2, 3, 4, 5, 6};
     uint8_t feat[64];

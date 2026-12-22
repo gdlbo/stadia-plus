@@ -57,6 +57,12 @@
 #define STADIA_OPTIONS_MASK 3u
 static uint8_t g_options = STADIA_OPT_BATTERY_ALERT;
 static uint8_t g_usb_layout_no_cdc;
+/* Player slot the host assigned (1..4), 0 = not assigned yet. The index
+ * itself is always the host's choice (SDL/Steam/browser slot order); the
+ * firmware only receives it back as a player-LED command, in a different
+ * encoding per profile, and shows it by blinking the status LED that
+ * many times. Reset on every new host session. */
+static uint8_t g_player_index;
 static int usb_no_cdc(void) {
     return g_usb_layout_no_cdc;
 }
@@ -439,6 +445,58 @@ static int profile_xusb_control(const uint8_t *data, uint32_t len) {
         if (data[i] != 0u)
             return 0;
     return data[0] == 1u ? 1 : 2;
+}
+
+/* Player-LED encodings -> slot 1..4, 0 = LEDs off / unassigned,
+ * 0xFF = a pattern that carries no slot (blink/rotate/custom mask);
+ * callers keep the previous slot for 0xFF. */
+static uint8_t profile_player_from_ds_pad_lights(uint8_t v) {
+    /* DualSense ucPadLights: five indicator LEDs, bit5 = change now.
+     * SDL writes 0x04/0x0A/0x15/0x1B for players 1..4. */
+    switch (v & 0x1Fu) {
+    case 0x00u:
+        return 0u;
+    case 0x04u:
+        return 1u;
+    case 0x0Au:
+        return 2u;
+    case 0x15u:
+        return 3u;
+    case 0x1Bu:
+        return 4u;
+    default:
+        return 0xFFu;
+    }
+}
+static uint8_t profile_player_from_xusb_led(uint8_t mode) {
+    /* Xbox 360 guide LED: 0x06..0x09 = player 1..4 steady, 0 = off,
+     * the rest are blink/rotate animations with no slot. */
+    if (mode >= 0x06u && mode <= 0x09u)
+        return (uint8_t)(mode - 0x05u);
+    return mode == 0u ? 0u : 0xFFu;
+}
+static uint8_t profile_player_from_switch_mask(uint8_t mask) {
+    /* Switch subcommand 0x30: low nibble = the four player LEDs
+     * (high nibble = flashing). SDL/console patterns fill from LED 1:
+     * 0x01/0x03/0x07/0x0F for players 1..4. */
+    switch (mask & 0x0Fu) {
+    case 0x00u:
+        return 0u;
+    case 0x01u:
+        return 1u;
+    case 0x03u:
+        return 2u;
+    case 0x07u:
+        return 3u;
+    case 0x0Fu:
+        return 4u;
+    default:
+        return 0xFFu;
+    }
+}
+static void profile_player_set(uint8_t player) {
+    if (player != 0xFFu)
+        g_player_index = player;
 }
 
 /* Xbox PID rumble state, one magnitude per actuator in wire order:
