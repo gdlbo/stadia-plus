@@ -66,7 +66,7 @@ typedef struct {
 static bt_pending_acl_t g_acl_pending[8] AUDIO_RAM;
 static uint8_t g_acl_pending_read, g_acl_pending_write, g_acl_limit = 8u;
 static uint32_t g_audio_rx_acl, g_audio_rx_l2, g_audio_rx_media, g_audio_rx_unrouted;
-static uint32_t g_audio_rx_rejected, g_audio_rx_oversize;
+static uint32_t g_audio_rx_rejected;
 static uint16_t g_audio_rx_last_cid, g_audio_rx_last_length;
 static void bt_acl_flush(void);
 #endif
@@ -84,7 +84,7 @@ static void bt_hid_init_state(const uint8_t bd_addr[6]) {
     a2dp_reset();
     g_acl_pending_read = g_acl_pending_write = 0u;
     g_audio_rx_acl = g_audio_rx_l2 = g_audio_rx_media = g_audio_rx_unrouted = 0u;
-    g_audio_rx_rejected = g_audio_rx_oversize = 0u;
+    g_audio_rx_rejected = 0u;
     g_audio_rx_last_cid = g_audio_rx_last_length = 0u;
 #endif
     uint8_t keep_bat = g_bt.battery_byte ? g_bt.battery_byte : 0x90u;
