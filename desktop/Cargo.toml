@@ -45,6 +45,4 @@ opt-level = "z"
 lto = "thin"
 codegen-units = 1
 strip = "symbols"
-# Keep unwinding so a failed operation can be reported instead of
-# aborting the process.
 panic = "unwind"
