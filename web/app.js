@@ -115,20 +115,37 @@ const STRINGS = {
     phaseErasing:'Erasing', phaseWriting:'Writing', phaseDetecting:'Detecting hardware',
     phaseBootloader:'Writing bootloader region', phaseRestarting:'Restarting',
     flashDone:'Done. The controller restarted — reconnect it from the overview',
-    tuningProfile:'Profile', tuningLoad:'Load from controller', tuningDefaults:'Defaults',
-    cardSticks:'Sticks', cardTriggers:'Triggers (LT / RT)', cardResponse:'Response and power', cardTurboRemap:'Turbo and remap',
+    tuningProfile:'Profile', tuningLoad:'Load settings from the controller', tuningLoadShort:'Load', tuningDefaults:'Defaults',
+    tuningCode:'Profile code', tuningDirty:'Edited',
+    tuningCodeHint:'The code carries every setting of this profile — paste it here or in the app to copy the setup',
+    tuningCodeExport:'Code for the current settings', tuningCodeImport:'Apply a code from elsewhere',
+    tuningCopy:'Copy', close:'Close',
+    subSticks:'Sticks', subTriggers:'Triggers', subButtons:'Buttons and turbo', subPower:'Power and system',
+    cardSticks:'Dead zones and curves', cardStickOptions:'Stick options', cardTriggers:'Travel and actuation (LT / RT)',
+    cardResponse:'Rumble and LED', cardPowerOptions:'Power and options', cardTurbo:'Turbo', cardRemap:'Button remap',
+    remapChanged:'Changed', remapReset:'Reset remap',
+    groupFace:'Face buttons', groupDpad:'D-pad', groupBumpers:'Bumpers and sticks', groupSystem:'System',
+    turboHint:'Hold a turbo button and it presses itself over and over — handy for games that ask for rapid tapping. Pick the buttons below and how many presses per second',
+    turboButtonsHint:'Buttons that repeat while held',
+    trigRangeHint:'The active part of the trigger travel: below the start nothing happens, past the end the trigger is fully pressed',
+    trigDigitalHint:'Threshold for modes with digital triggers, such as Switch Pro',
+    triggerLiveNote:'Press LT or RT to see the live travel marker',
+    calibrationTitle:'Stick calibration', calibrationHint:'Center first, then the full range if the sticks do not reach the edges',
+    rangeHint:'Slowly rotate both sticks in a full circle, then press Done',
+    ledOff:'Off', rumbleCheck:'Check',
+    optBatteryHint:'Signal when the battery runs low', optDebugHint:'Detailed technical messages in the log',
     dzLeft:'Left deadzone', dzRight:'Right deadzone', dzOuter:'Outer deadzone', dzAnti:'Anti-deadzone',
     dzShape:'Deadzone shape', shapeRadial:'Radial', shapeAxial:'Axial',
     curveLeft:'Left curve', curveRight:'Right curve',
     curveLinear:'Linear', curveSoft:'Soft', curveAggressive:'Aggressive',
-    trigLow:'Trigger low', trigHigh:'Trigger high', trigDigital:'Digital trigger point',
-    led:'LED brightness', rumble:'Rumble strength', rumbleTest:'Test',
-    idle:'Idle timeout (min)', idleLinked:'Idle while connected (min)',
-    turboRate:'Turbo rate', turboButtons:'Turbo buttons', remap:'Button remap', stickFlags:'Stick options',
-    invertLX:'Invert LX', invertLY:'Invert LY', invertRX:'Invert RX', invertRY:'Invert RY', swapSticks:'Swap sticks',
-    previewTitle:'Settings preview', previewCurve:'Response curve', previewTrigger:'Trigger range',
-    tuningShareTitle:'Share, calibrate, options', tuningExport:'Export', tuningImport:'Import',
-    calibrate:'Calibrate center', rangeStart:'Range: start', rangeFinish:'Range: finish', rangeCancel:'Range: cancel',
+    trigLow:'Travel start (low)', trigHigh:'Travel end (high)', trigDigital:'Digital actuation point',
+    led:'LED brightness', rumble:'Rumble strength', rumbleTest:'Check',
+    idle:'Sleep when not connected', idleLinked:'Sleep while connected', idleUnit:'min',
+    turboRate:'Turbo speed', turboButtons:'Buttons with turbo', remap:'Button remap', stickFlags:'Stick options',
+    invertLX:'Invert X', invertLY:'Invert Y', invertRX:'Invert X', invertRY:'Invert Y', swapSticks:'Swap sticks', leftStickShort:'Left stick', rightStickShort:'Right stick',
+    previewTitle:'Settings preview', previewSticks:'Stick preview', previewCurve:'Response curve', previewTrigger:'Trigger preview',
+    tuningShareTitle:'Profile code', tuningExport:'Copy', tuningImport:'Apply code',
+    calibrate:'Calibrate center', rangeStart:'Calibrate range', rangeFinish:'Done', rangeCancel:'Cancel',
     optBattery:'Low-battery alert', optDebug:'Debug console',
     unsavedChanges:'Unsaved changes', revert:'Revert', tuningApply:'Apply', tuningSave:'Save to flash',
     savedToast:'Saved to flash', appliedToast:'Tuning applied', connectedToast:'Controller connected',
@@ -164,7 +181,7 @@ const STRINGS = {
     diagUsbNote:'Battery, profile and firmware are available after connecting over USB',
     footerDisclaimer:'Open experimental project, not affiliated with Google, Nintendo, Microsoft or Sony',
     themeLight:'Light theme', themeDark:'Dark theme',
-    btnNames:['A','B','X','Y','LB','RB','L3','R3','Menu','Options','Stadia','D-Up','D-Down','D-Left','D-Right','Capture'],
+    btnNames:['A','B','X','Y','LB','RB','L3','R3','Menu','Options','Stadia','↑','↓','←','→','Capture'],
   },
   ru: {
     tabOverview:'Обзор', tabFlash:'Прошивка', tabTuning:'Тюнинг', tabProfiles:'Профили', tabTest:'Тест',
@@ -236,20 +253,37 @@ const STRINGS = {
     phaseErasing:'Стирание', phaseWriting:'Запись', phaseDetecting:'Определение железа',
     phaseBootloader:'Запись области загрузчика', phaseRestarting:'Перезапуск',
     flashDone:'Готово. Контроллер перезапустился — подключите его заново в обзоре',
-    tuningProfile:'Профиль', tuningLoad:'Загрузить с контроллера', tuningDefaults:'По умолчанию',
-    cardSticks:'Стики', cardTriggers:'Триггеры (LT / RT)', cardResponse:'Отклик и питание', cardTurboRemap:'Турбо и ремап',
+    tuningProfile:'Профиль', tuningLoad:'Загрузить настройки с контроллера', tuningLoadShort:'Загрузить', tuningDefaults:'По умолчанию',
+    tuningCode:'Код профиля', tuningDirty:'Изменено',
+    tuningCodeHint:'Код содержит все настройки этого профиля — вставьте его здесь или в приложении, чтобы перенести настройку',
+    tuningCodeExport:'Код текущих настроек', tuningCodeImport:'Применить код из другого места',
+    tuningCopy:'Копировать', close:'Закрыть',
+    subSticks:'Стики', subTriggers:'Триггеры', subButtons:'Кнопки и турбо', subPower:'Питание и система',
+    cardSticks:'Мёртвые зоны и кривые', cardStickOptions:'Опции стиков', cardTriggers:'Ход и срабатывание (LT / RT)',
+    cardResponse:'Вибрация и подсветка', cardPowerOptions:'Питание и опции', cardTurbo:'Турбо', cardRemap:'Переназначение кнопок',
+    remapChanged:'Изменено', remapReset:'Сбросить ремап',
+    groupFace:'Лицевые', groupDpad:'Крестовина', groupBumpers:'Бамперы и стики', groupSystem:'Системные',
+    turboHint:'Удерживайте кнопку с турбо — она будет нажиматься сама снова и снова, удобно в играх с быстрыми нажатиями. Выберите кнопки ниже и число нажатий в секунду',
+    turboButtonsHint:'Кнопки, которые повторяются при удержании',
+    trigRangeHint:'Активная часть хода триггера: ниже начала ничего не происходит, после конца триггер нажат полностью',
+    trigDigitalHint:'Порог для режимов с цифровыми триггерами, например Switch Pro',
+    triggerLiveNote:'Нажмите LT или RT, чтобы увидеть живой маркер хода',
+    calibrationTitle:'Калибровка стиков', calibrationHint:'Сначала центр, затем полный диапазон, если стики не достают до краёв',
+    rangeHint:'Медленно покрутите оба стика по полному кругу, затем нажмите «Готово»',
+    ledOff:'Выкл', rumbleCheck:'Проверить',
+    optBatteryHint:'Сигнал при низком заряде батареи', optDebugHint:'Подробные технические сообщения в журнале',
     dzLeft:'Мёртвая зона слева', dzRight:'Мёртвая зона справа', dzOuter:'Внешняя мёртвая зона', dzAnti:'Анти-мёртвая зона',
     dzShape:'Форма мёртвой зоны', shapeRadial:'Радиальная', shapeAxial:'Осевая',
     curveLeft:'Кривая слева', curveRight:'Кривая справа',
     curveLinear:'Линейная', curveSoft:'Мягкая', curveAggressive:'Агрессивная',
-    trigLow:'Триггер низ', trigHigh:'Триггер верх', trigDigital:'Цифровая точка триггера',
-    led:'Яркость LED', rumble:'Сила вибрации', rumbleTest:'Тест',
-    idle:'Таймаут простоя (мин)', idleLinked:'Простой подключённого (мин)',
-    turboRate:'Скорость турбо', turboButtons:'Кнопки турбо', remap:'Переназначение кнопок', stickFlags:'Опции стиков',
-    invertLX:'Инверсия LX', invertLY:'Инверсия LY', invertRX:'Инверсия RX', invertRY:'Инверсия RY', swapSticks:'Поменять стики',
-    previewTitle:'Предпросмотр настроек', previewCurve:'Кривая отклика', previewTrigger:'Диапазон триггера',
-    tuningShareTitle:'Код настроек, калибровка, опции', tuningExport:'Экспорт', tuningImport:'Импорт',
-    calibrate:'Калибровка центра', rangeStart:'Диапазон: старт', rangeFinish:'Диапазон: готово', rangeCancel:'Диапазон: отмена',
+    trigLow:'Начало хода (низ)', trigHigh:'Конец хода (верх)', trigDigital:'Цифровая точка срабатывания',
+    led:'Яркость подсветки (LED)', rumble:'Сила вибрации', rumbleTest:'Проверить',
+    idle:'Сон без подключения', idleLinked:'Сон при подключении', idleUnit:'мин',
+    turboRate:'Скорость турбо', turboButtons:'Кнопки с турбо', remap:'Переназначение кнопок', stickFlags:'Опции стиков',
+    invertLX:'Инверсия X', invertLY:'Инверсия Y', invertRX:'Инверсия X', invertRY:'Инверсия Y', swapSticks:'Поменять стики местами', leftStickShort:'Левый стик', rightStickShort:'Правый стик',
+    previewTitle:'Предпросмотр настроек', previewSticks:'Предпросмотр стиков', previewCurve:'Кривая отклика', previewTrigger:'Предпросмотр триггера',
+    tuningShareTitle:'Код профиля', tuningExport:'Копировать', tuningImport:'Применить код',
+    calibrate:'Калибровка центра', rangeStart:'Калибровка диапазона', rangeFinish:'Готово', rangeCancel:'Отмена',
     optBattery:'Оповещение о разряде', optDebug:'Отладочная консоль',
     unsavedChanges:'Есть несохранённые изменения', revert:'Отменить', tuningApply:'Применить', tuningSave:'Сохранить во флеш',
     savedToast:'Сохранено во флеш', appliedToast:'Тюнинг применён', connectedToast:'Контроллер подключён',
@@ -285,7 +319,7 @@ const STRINGS = {
     diagUsbNote:'Батарея, профиль и прошивка доступны после подключения по USB',
     footerDisclaimer:'Открытый экспериментальный проект, не аффилирован с Google, Nintendo, Microsoft и Sony',
     themeLight:'Светлая тема', themeDark:'Тёмная тема',
-    btnNames:['A','B','X','Y','LB','RB','L3','R3','Menu','Options','Stadia','Вверх','Вниз','Влево','Вправо','Capture'],
+    btnNames:['A','B','X','Y','LB','RB','L3','R3','Menu','Options','Stadia','↑','↓','←','→','Capture'],
   },
 };
 
@@ -420,6 +454,7 @@ $('theme-toggle').onclick = () => {
 function applyLang() {
   document.documentElement.lang = lang;
   document.querySelectorAll('[data-i18n]').forEach(el => { el.textContent = t(el.dataset.i18n); });
+  document.querySelectorAll('[data-i18n-title]').forEach(el => { el.title = t(el.dataset.i18nTitle); });
   $('lang-toggle').textContent = lang.toUpperCase();
   $('log-open').title = t('logLabel');
   $('log-open').setAttribute('aria-label', t('logLabel'));
@@ -855,10 +890,11 @@ const SLIDER_DEFS = {
   trigHigh:{ key: KEY.TRIGGER_HIGH, label: 'trigHigh', max: 100, unit: '%' },
   trigDig: { key: KEY.TRIGGER_DIGITAL, label: 'trigDigital', max: 100, unit: '%' },
   rumble:  { key: KEY.RUMBLE, label: 'rumble', max: 100, unit: '%' },
-  idle:    { key: KEY.IDLE, label: 'idle', max: 60, unit: '' },
-  idleLinked:{ key: KEY.IDLE_LINKED, label: 'idleLinked', max: 60, unit: '' },
-  turboRate:{ key: KEY.TURBO_RATE, label: 'turboRate', max: 30, unit: '' },
+  idle:    { key: KEY.IDLE, label: 'idle', max: 60, unit: ' min' },
+  idleLinked:{ key: KEY.IDLE_LINKED, label: 'idleLinked', max: 60, unit: ' min' },
+  turboRate:{ key: KEY.TURBO_RATE, label: 'turboRate', max: 30, unit: ' Hz' },
 };
+const unitText = u => u === ' Hz' ? (lang === 'ru' ? ' Гц' : ' Hz') : u === ' min' ? ' ' + t('idleUnit') : u;
 function sliderRow(def) {
   const row = document.createElement('div');
   row.className = 'slider-row';
@@ -871,7 +907,7 @@ function sliderRow(def) {
   input.oninput = () => {
     input.style.setProperty('--fill', `${input.value / def.max * 100}%`);
     state.record[def.key] = +input.value;
-    row.querySelector('output').textContent = input.value + def.unit;
+    row.querySelector('output').textContent = input.value + unitText(def.unit);
     onRecordEdited();
   };
   row.append(input);
@@ -922,13 +958,31 @@ function curvePair() {
     connectedGroup('curveRight', KEY.RIGHT_CURVE, ['curveLinear', 'curveSoft', 'curveAggressive']));
   return el;
 }
+const REMAP_GROUPS = [
+  ['groupFace', [0, 1, 2, 3]],
+  ['groupDpad', [11, 12, 13, 14]],
+  ['groupBumpers', [4, 5, 6, 7]],
+  ['groupSystem', [8, 9, 10, 15]],
+];
+const TURBO_ORDER = [0, 1, 2, 3, 4, 5, 6, 7, 11, 12, 13, 14, 8, 9, 10, 15];
+function hintEl(key) {
+  const el = document.createElement('p');
+  el.className = 'muted small card-hint';
+  el.textContent = t(key);
+  return el;
+}
 function buildTuningControls() {
-  const host = $('tuning-cards');
-  host.innerHTML = '';
+  const names = t('btnNames');
 
-  const flags = document.createElement('div');
-  flags.className = 'check-grid';
-  [['invertLX',1],['invertLY',2],['invertRX',4],['invertRY',8],['swapSticks',16]].forEach(([label, bit]) => {
+  // --- sticks
+  const sticksHost = $('tuning-sticks');
+  sticksHost.innerHTML = '';
+  sticksHost.append(card('cardSticks', [
+    pair('dzL', 'dzR'), pair('dzOuter', 'dzAnti'),
+    connectedGroup('dzShape', KEY.DEADZONE_SHAPE, ['shapeRadial', 'shapeAxial'], 'shape-block'),
+    curvePair(),
+  ]));
+  const flagChip = (label, bit) => {
     const wrap = document.createElement('label');
     wrap.className = 'check-chip';
     const input = document.createElement('input');
@@ -939,40 +993,96 @@ function buildTuningControls() {
       onRecordEdited();
     };
     wrap.append(input, document.createTextNode(t(label)));
-    flags.append(wrap);
-  });
-  const flagsBlock = document.createElement('div');
-  flagsBlock.className = 'select-block';
-  flagsBlock.innerHTML = `<span>${t('stickFlags')}</span>`;
-  flagsBlock.append(flags);
-
-  host.append(card('cardSticks', [
-    pair('dzL', 'dzR'), pair('dzOuter', 'dzAnti'),
-    connectedGroup('dzShape', KEY.DEADZONE_SHAPE, ['shapeRadial', 'shapeAxial'], 'shape-block'),
-    curvePair(),
-    flagsBlock,
-  ]));
-  host.append(card('cardTriggers', [
-    pair('trigLow', 'trigHigh'), sliderRow(SLIDER_DEFS.trigDig),
-  ]));
-  const rumbleTestBtn = document.createElement('button');
-  rumbleTestBtn.type = 'button'; rumbleTestBtn.className = 'btn tonal';
-  rumbleTestBtn.textContent = t('rumbleTest');
-  rumbleTestBtn.onclick = async () => {
-    try {
-      await testRumbleWebHid([0, 1], 500);
-      log('rumble test sent');
-    } catch (e) { log(`rumble: ${e.message}`); }
+    return wrap;
   };
-  host.append(card('cardResponse', [
-    sliderRow(SLIDER_DEFS.led), sliderRow(SLIDER_DEFS.rumble), pair('idle', 'idleLinked'),
-  ], rumbleTestBtn));
+  const flagGroup = (titleKey, chips) => {
+    const el = document.createElement('div');
+    el.className = 'flag-group';
+    el.innerHTML = `<span>${t(titleKey)}</span>`;
+    const row = document.createElement('div');
+    row.className = 'check-grid';
+    chips.forEach(c => row.append(c));
+    el.append(row);
+    return el;
+  };
+  const swapRow = document.createElement('label');
+  swapRow.className = 'option-row swap-row';
+  swapRow.innerHTML = `<span>${t('swapSticks')}</span>`;
+  const swapInput = document.createElement('input');
+  swapInput.type = 'checkbox'; swapInput.className = 'switch'; swapInput.dataset.flag = 16;
+  swapInput.onchange = () => {
+    state.record[KEY.STICK_FLAGS] = swapInput.checked
+      ? state.record[KEY.STICK_FLAGS] | 16 : state.record[KEY.STICK_FLAGS] & ~16;
+    onRecordEdited();
+  };
+  swapRow.append(swapInput);
+  const flagGroups = document.createElement('div');
+  flagGroups.className = 'flag-groups';
+  flagGroups.append(
+    flagGroup('leftStickShort', [flagChip('invertLX', 1), flagChip('invertLY', 2)]),
+    flagGroup('rightStickShort', [flagChip('invertRX', 4), flagChip('invertRY', 8)]));
+  sticksHost.append(card('cardStickOptions', [flagGroups, swapRow]));
 
-  const turbo = document.createElement('div');
-  turbo.className = 'check-grid';
-  for (let i = 0; i < BUTTON_COUNT; i++) {
+  // --- triggers
+  const trigHost = $('tuning-triggers');
+  trigHost.innerHTML = '';
+  const divider = document.createElement('div');
+  divider.className = 'option-divider';
+  trigHost.append(card('cardTriggers', [
+    hintEl('trigRangeHint'),
+    pair('trigLow', 'trigHigh'),
+    divider,
+    sliderRow(SLIDER_DEFS.trigDig),
+    hintEl('trigDigitalHint'),
+  ]));
+
+  // --- buttons: remap + turbo
+  const btnHost = $('tuning-buttons');
+  btnHost.innerHTML = '';
+  const remapHead = document.createElement('div');
+  remapHead.className = 'row remap-head-actions';
+  remapHead.innerHTML = `<span class="remap-count" id="remap-count"></span>`;
+  const remapReset = document.createElement('button');
+  remapReset.type = 'button'; remapReset.className = 'btn text'; remapReset.id = 'remap-reset';
+  remapReset.textContent = t('remapReset');
+  remapReset.onclick = () => {
+    for (let i = 0; i < BUTTON_COUNT; i++) state.record[KEY.REMAP + i] = i;
+    syncTuningControls(); onRecordEdited();
+  };
+  remapHead.append(remapReset);
+  const remapGroups = document.createElement('div');
+  remapGroups.className = 'remap-groups';
+  for (const [titleKey, indexes] of REMAP_GROUPS) {
+    const group = document.createElement('div');
+    group.className = 'remap-group';
+    group.innerHTML = `<h3>${t(titleKey)}</h3>`;
+    for (const i of indexes) {
+      const item = document.createElement('div');
+      item.className = 'remap-row';
+      item.innerHTML = `<span class="remap-src">${escapeHtml(names[i])}</span>
+        <span class="remap-arrow">→</span>
+        <div class="dropdown"><button class="dropdown-btn" type="button" aria-haspopup="listbox" aria-expanded="false">
+        <span class="dropdown-value"></span><span class="dropdown-chevron">${icon('chevron-down')}</span></button>
+        <ul class="dropdown-menu" role="listbox" hidden></ul></div>
+        <button class="remap-clear" type="button" aria-label="×" hidden>×</button>`;
+      const dd = createDropdown(item.querySelector('.dropdown'), names,
+        state.record[KEY.REMAP + i], v => { state.record[KEY.REMAP + i] = v; syncTuningControls(); onRecordEdited(); });
+      item.dataset.remapIndex = i;
+      item._dropdown = dd;
+      item.querySelector('.remap-clear').onclick = () => {
+        state.record[KEY.REMAP + i] = i; syncTuningControls(); onRecordEdited();
+      };
+      group.append(item);
+    }
+    remapGroups.append(group);
+  }
+  btnHost.append(card('cardRemap', [remapGroups], remapHead));
+
+  const turboGrid = document.createElement('div');
+  turboGrid.className = 'turbo-grid';
+  for (const i of TURBO_ORDER) {
     const wrap = document.createElement('label');
-    wrap.className = 'check-chip';
+    wrap.className = 'turbo-chip';
     const input = document.createElement('input');
     input.type = 'checkbox'; input.dataset.turbo = i;
     input.onchange = () => {
@@ -980,41 +1090,55 @@ function buildTuningControls() {
       state.record[byte] = input.checked ? state.record[byte] | bit : state.record[byte] & ~bit;
       onRecordEdited();
     };
-    wrap.append(input, document.createTextNode(t('btnNames')[i]));
-    turbo.append(wrap);
+    wrap.append(input, document.createTextNode(names[i]));
+    turboGrid.append(wrap);
   }
-  const turboBlock = document.createElement('div');
-  turboBlock.className = 'select-block';
-  turboBlock.innerHTML = `<span>${t('turboButtons')}</span>`;
-  turboBlock.append(turbo);
+  const turboRateRow = sliderRow(SLIDER_DEFS.turboRate);
+  turboRateRow.classList.add('turbo-rate');
+  const turboLabel = document.createElement('div');
+  turboLabel.className = 'select-block';
+  turboLabel.innerHTML = `<span>${t('turboButtons')}</span><small class="muted">${t('turboButtonsHint')}</small>`;
+  btnHost.append(card('cardTurbo', [hintEl('turboHint'), turboRateRow, turboLabel, turboGrid]));
 
-  const remap = document.createElement('div');
-  remap.className = 'remap-grid';
-  for (let i = 0; i < BUTTON_COUNT; i++) {
-    const item = document.createElement('div');
-    item.className = 'remap-item';
-    item.innerHTML = `<span>${escapeHtml(t('btnNames')[i])}</span>
-      <div class="dropdown"><button class="dropdown-btn" type="button" aria-haspopup="listbox" aria-expanded="false">
-      <span class="dropdown-value"></span><span class="dropdown-chevron">${icon('chevron-down')}</span></button>
-      <ul class="dropdown-menu" role="listbox" hidden></ul></div>`;
-    const dd = createDropdown(item.querySelector('.dropdown'), t('btnNames'),
-      state.record[KEY.REMAP + i], v => { state.record[KEY.REMAP + i] = v; onRecordEdited(); });
-    item.dataset.remapIndex = i;
-    item._dropdown = dd;
-    remap.append(item);
-  }
-  const remapBlock = document.createElement('div');
-  remapBlock.className = 'select-block';
-  remapBlock.innerHTML = `<span>${t('remap')}</span>`;
-  remapBlock.append(remap);
+  // --- power: rumble + LED, sleep sliders go to the options card in HTML
+  const powerHost = $('tuning-power');
+  powerHost.innerHTML = '';
+  const rumbleRow = sliderRow(SLIDER_DEFS.rumble);
+  const rumbleCheck = document.createElement('button');
+  rumbleCheck.type = 'button'; rumbleCheck.className = 'btn tonal small-btn';
+  rumbleCheck.textContent = t('rumbleCheck');
+  rumbleCheck.onclick = async () => {
+    try {
+      await testRumbleWebHid([0, 1], 500);
+      log('rumble test sent');
+    } catch (e) { log(`rumble: ${e.message}`); }
+  };
+  rumbleRow.querySelector('output').after(rumbleCheck);
+  rumbleRow.classList.add('rumble-row');
+  const ledGroup = document.createElement('div');
+  ledGroup.className = 'select-block shape-block';
+  ledGroup.innerHTML = `<span>${t('led')}</span>`;
+  const ledSeg = document.createElement('div');
+  ledSeg.className = 'connected-group small led-group';
+  ledSeg.dataset.groupKey = KEY.LED;
+  [t('ledOff'), '1', '2', '3', '4'].forEach((label, i) => {
+    const btn = document.createElement('button');
+    btn.type = 'button'; btn.className = 'btn'; btn.textContent = label;
+    btn.onclick = () => { state.record[KEY.LED] = i; syncTuningControls(); onRecordEdited(); };
+    ledSeg.append(btn);
+  });
+  ledGroup.append(ledSeg);
+  powerHost.append(card('cardResponse', [rumbleRow, ledGroup]));
 
-  host.append(card('cardTurboRemap', [sliderRow(SLIDER_DEFS.turboRate), turboBlock, remapBlock]));
+  const sleepHost = $('tuning-power-sliders');
+  sleepHost.innerHTML = '';
+  sleepHost.append(sliderRow(SLIDER_DEFS.idle), sliderRow(SLIDER_DEFS.idleLinked));
 }
 function syncTuningControls() {
-  document.querySelectorAll('#tuning-cards input[type=range]').forEach(input => {
+  document.querySelectorAll('#tab-tuning input[type=range]').forEach(input => {
     input.value = state.record[+input.dataset.key];
     input.style.setProperty('--fill', `${input.value / input.max * 100}%`);
-    input.closest('.slider-row').querySelector('output').textContent = input.value + input.dataset.unit;
+    input.closest('.slider-row').querySelector('output').textContent = input.value + unitText(input.dataset.unit);
   });
   document.querySelectorAll('[data-group-key]').forEach(group => {
     const key = +group.dataset.groupKey;
@@ -1028,9 +1152,19 @@ function syncTuningControls() {
     const i = +input.dataset.turbo;
     input.checked = (state.record[KEY.TURBO + (i >> 3)] & (1 << (i & 7))) !== 0;
   });
+  let remapChanged = 0;
   document.querySelectorAll('[data-remap-index]').forEach(item => {
-    item._dropdown.setValue(state.record[KEY.REMAP + +item.dataset.remapIndex]);
+    const i = +item.dataset.remapIndex;
+    const changed = state.record[KEY.REMAP + i] !== i;
+    if (changed) remapChanged++;
+    item.classList.toggle('changed', changed);
+    item.querySelector('.remap-clear').hidden = !changed;
+    item._dropdown.setValue(state.record[KEY.REMAP + i]);
   });
+  const count = $('remap-count');
+  if (count) count.textContent = `${t('remapChanged')}: ${remapChanged}`;
+  const reset = $('remap-reset');
+  if (reset) reset.disabled = remapChanged === 0;
   drawPreview();
   updateSaveBar();
 }
@@ -1038,6 +1172,7 @@ function onRecordEdited() { drawPreview(); updateSaveBar(); }
 function updateSaveBar() {
   const dirty = state.record.some((v, i) => v !== state.savedRecord[i]);
   $('save-bar').hidden = !dirty || state.tab !== 'tuning';
+  $('tuning-dirty').hidden = !dirty;
 }
 
 // preview: stick circles, response curve, trigger range
@@ -1099,6 +1234,21 @@ async function loadRecord() {
   syncTuningControls();
   log(`tuning loaded for ${PROFILES[profile]}`, 'ok');
 }
+document.querySelectorAll('[data-subtab]').forEach(btn => {
+  btn.onclick = () => {
+    document.querySelectorAll('[data-subtab]').forEach(b =>
+      b.setAttribute('aria-selected', String(b === btn)));
+    document.querySelectorAll('[data-subpanel]').forEach(panel => {
+      panel.hidden = panel.dataset.subpanel !== btn.dataset.subtab;
+    });
+  };
+});
+$('tuning-code-open').onclick = () => {
+  $('tuning-share-out').value = exportRecord(state.record);
+  $('code-dialog').hidden = false;
+};
+$('code-dialog-close').onclick = () => { $('code-dialog').hidden = true; };
+$('code-dialog').onclick = e => { if (e.target === e.currentTarget) $('code-dialog').hidden = true; };
 $('tuning-load').onclick = () => loadRecord().catch(e => log(`tuning load: ${e.message}`));
 $('tuning-defaults').onclick = () => {
   state.record = new Uint8Array(DEFAULT_RECORD);
@@ -1129,13 +1279,18 @@ $('tuning-save').onclick = async () => {
     toast(t('savedToast'));
   } catch (e) { log(`save: ${e.message}`); }
 };
-$('tuning-export').onclick = () => { $('tuning-share').value = exportRecord(state.record); };
+$('tuning-export').onclick = async () => {
+  $('tuning-share-out').value = exportRecord(state.record);
+  try { await navigator.clipboard.writeText($('tuning-share-out').value); toast(t('logCopied')); }
+  catch { $('tuning-share-out').select(); }
+};
 $('tuning-import').onclick = () => {
   const record = importRecord($('tuning-share').value);
   if (!record) { log('import: invalid share code'); return; }
   state.record = record;
   syncTuningControls(); onRecordEdited();
   log('tuning imported (not applied yet)', 'warn');
+  $('code-dialog').hidden = true;
 };
 const calibrate = step => async () => {
   try {
@@ -1144,9 +1299,13 @@ const calibrate = step => async () => {
   } catch (e) { log(`calibrate: ${e.message}`); }
 };
 $('calibrate-btn').onclick = calibrate(0);
-$('range-start').onclick = calibrate(1);
-$('range-finish').onclick = calibrate(2);
-$('range-cancel').onclick = calibrate(3);
+const setRangeActive = active => {
+  $('calibration-idle').hidden = active;
+  $('calibration-active').hidden = !active;
+};
+$('range-start').onclick = async () => { await calibrate(1)(); setRangeActive(true); };
+$('range-finish').onclick = async () => { await calibrate(2)(); setRangeActive(false); };
+$('range-cancel').onclick = async () => { await calibrate(3)(); setRangeActive(false); };
 for (const [id, bit] of [['opt-battery', 1], ['opt-debug', 2]]) {
   $(id).onchange = async e => {
     try {
@@ -1467,6 +1626,9 @@ function startGamepadLoop() {
     const lt = pad?.buttons[6]?.value || 0, rt = pad?.buttons[7]?.value || 0;
     $('bar-lt').style.width = `${lt * 100}%`;
     $('bar-rt').style.width = `${rt * 100}%`;
+    const liveL = $('trigger-live-l'), liveR = $('trigger-live-r');
+    if (liveL) { liveL.hidden = !pad; liveL.style.left = `${lt * 100}%`; }
+    if (liveR) { liveR.hidden = !pad; liveR.style.left = `${rt * 100}%`; }
     $('pct-lt').textContent = `${Math.round(lt * 100)}%`;
     $('pct-rt').textContent = `${Math.round(rt * 100)}%`;
     document.querySelectorAll('#buttons-grid .pad-btn[data-pad-index]').forEach(el => {
