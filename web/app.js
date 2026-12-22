@@ -138,6 +138,8 @@ const STRINGS = {
     rangeHint:'Roll both sticks around their edges a few times, then press Done',
     calibResetHint:'Back to the factory center and range', calibReset:'Reset calibration',
     calibSaveHint:'Save to flash to keep the result', calibResetDone:'Calibration reset — save to flash to keep it',
+    calibCenterDone:'Center calibrated — save to flash to keep it', calibRangeDone:'Range calibrated — save to flash to keep it',
+    calibFailed:'Calibration failed — see the log', saveFailed:'Save failed — see the log',
     ledOff:'Off', rumbleCheck:'Check',
     optBatteryHint:'Signal when the battery runs low', optDebugHint:'Detailed technical messages in the log',
     dzLeft:'Left deadzone', dzRight:'Right deadzone', dzOuter:'Outer deadzone', dzAnti:'Anti-deadzone',
@@ -288,6 +290,8 @@ const STRINGS = {
     rangeHint:'Покрутите оба стика по краям несколько раз, затем нажмите «Готово»',
     calibResetHint:'Вернуть заводские центр и диапазон', calibReset:'Сбросить калибровку',
     calibSaveHint:'Сохраните во флеш, чтобы результат остался', calibResetDone:'Калибровка сброшена — сохраните во флеш',
+    calibCenterDone:'Центр откалиброван — сохраните во флеш', calibRangeDone:'Диапазон откалиброван — сохраните во флеш',
+    calibFailed:'Калибровка не удалась — посмотрите журнал', saveFailed:'Не удалось сохранить — посмотрите журнал',
     ledOff:'Выкл', rumbleCheck:'Проверить',
     optBatteryHint:'Сигнал при низком заряде батареи', optDebugHint:'Подробные технические сообщения в журнале',
     dzLeft:'Мёртвая зона слева', dzRight:'Мёртвая зона справа', dzOuter:'Внешняя мёртвая зона', dzAnti:'Анти-мёртвая зона',
@@ -392,7 +396,7 @@ const state = {
   image: null, imageBytes: null,
   files: { flashloader: null, fcbVendor: null, fcbW25q: null },
   flashing: false, flashBusy: false, wakeLock: null, flashStage: 'sdp', flashError: false,
-  record: new Uint8Array(DEFAULT_RECORD), savedRecord: new Uint8Array(DEFAULT_RECORD),
+  record: new Uint8Array(DEFAULT_RECORD), savedRecord: new Uint8Array(DEFAULT_RECORD), calibrationDirty: false,
   tuningProfile: 2, unlockStatus: 'unknown', unlockProduct: '', awaitingUnlockCheck: false,
   tab: null, logCount: 0, logErrors: 0, flashloaderExpanded: false,
 };
@@ -1208,10 +1212,20 @@ function syncTuningControls() {
   updateSaveBar();
 }
 function onRecordEdited() { drawPreview(); updateSaveBar(); }
+function recordDirty() { return state.record.some((v, i) => v !== state.savedRecord[i]); }
 function updateSaveBar() {
-  const dirty = state.record.some((v, i) => v !== state.savedRecord[i]);
+  const dirty = recordDirty() || state.calibrationDirty;
   $('save-bar').hidden = !dirty || state.tab !== 'tuning';
   $('tuning-dirty').hidden = !dirty;
+  // Calibration has nothing to revert/apply in the tuning record: only
+  // the flash save matters, so hide those two buttons in that case.
+  $('tuning-revert').hidden = !recordDirty();
+  $('tuning-apply').hidden = !recordDirty();
+}
+function markCalibrationDirty(message) {
+  state.calibrationDirty = true;
+  updateSaveBar();
+  toast(message);
 }
 
 // preview: stick circles, response curve, trigger range
@@ -1308,15 +1322,19 @@ $('tuning-apply').onclick = async () => {
     syncTuningControls();
     log(`tuning applied to ${PROFILES[state.tuningProfile]}`, 'ok');
     toast(t('appliedToast'));
-  } catch (e) { log(`tuning apply: ${e.message}`); }
+    return true;
+  } catch (e) { log(`tuning apply: ${e.message}`); return false; }
 };
 $('tuning-save').onclick = async () => {
   try {
-    await $('tuning-apply').onclick();
+    if (recordDirty() && !await $('tuning-apply').onclick()) throw new Error('apply failed');
     const r = await command(OP.SAVE, new Uint8Array(0), { taggedSave: true });
+    if (r.status !== 0) throw new Error(statusName(r.status));
+    state.calibrationDirty = false;
+    updateSaveBar();
     log(`save status ${statusName(r.status)}`, 'ok');
     toast(t('savedToast'));
-  } catch (e) { log(`save: ${e.message}`); }
+  } catch (e) { log(`save: ${e.message}`); toast(t('saveFailed')); }
 };
 $('tuning-export').onclick = async () => {
   $('tuning-share-out').value = exportRecord(state.record);
@@ -1333,13 +1351,17 @@ $('tuning-import').onclick = () => {
 };
 const calibrate = step => async () => {
   try {
-    const payload = await checked(OP.CALIBRATE, new Uint8Array([step]));
-    log(`calibrate step ${step} -> ${payload[0] ?? 0}`);
+    // Firmware protocol: center calibration is OP.CALIBRATE with an empty
+    // payload; steps 1-5 (range/reset) carry one byte. Sending [0] was
+    // rejected as invalid, so the center button silently did nothing.
+    const payload = await checked(OP.CALIBRATE,
+      step === 0 ? new Uint8Array(0) : new Uint8Array([step]));
+    log(`calibrate step ${step} -> ${payload[0] ?? 0}`, 'ok');
     return true;
-  } catch (e) { log(`calibrate: ${e.message}`); return false; }
+  } catch (e) { log(`calibrate: ${e.message}`); toast(t('calibFailed')); return false; }
 };
 $('calibrate-btn').onclick = async () => {
-  if (await calibrate(0)()) toast(t('calibSaveHint'));
+  if (await calibrate(0)()) markCalibrationDirty(t('calibCenterDone'));
 };
 const setRangeActive = active => {
   $('calibration-idle').hidden = active;
@@ -1349,11 +1371,11 @@ const setRangeActive = active => {
 };
 $('range-start').onclick = async () => { if (await calibrate(1)()) setRangeActive(true); };
 $('range-finish').onclick = async () => {
-  if (await calibrate(2)()) { setRangeActive(false); toast(t('calibSaveHint')); }
+  if (await calibrate(2)()) { setRangeActive(false); markCalibrationDirty(t('calibRangeDone')); }
 };
 $('range-cancel').onclick = async () => { await calibrate(3)(); setRangeActive(false); };
 $('calibration-reset').onclick = async () => {
-  if (await calibrate(5)()) toast(t('calibResetDone'));
+  if (await calibrate(5)()) markCalibrationDirty(t('calibResetDone'));
 };
 for (const [id, bit] of [['opt-battery', 1], ['opt-debug', 2]]) {
   $(id).onchange = async e => {
