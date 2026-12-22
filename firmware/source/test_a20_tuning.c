@@ -122,8 +122,16 @@ static void extended_tests(void) {
         a20_range_capture_sample(&cap, a, 1100);
     }
     assert(a20_range_capture_finish(&cap, &range) && range.valid && range.pos[0] == 1100);
-    assert(a20_range_scale(&range, 0, 1100, span) == (int32_t)span);
-    assert(a20_range_scale(&range, 0, -500, span) == -(int32_t)(500 * span / 1000));
+    /* Calibrated extents shrink by 3%, so the captured extreme overshoots
+     * full scale and saturates downstream instead of landing exactly on it. */
+    assert(a20_range_scale(&range, 0, 1100, span) > (int32_t)span);
+    assert(a20_range_scale(&range, 0, -500, span) == -(int32_t)(500 * span / 970));
+    /* Without calibration the assumed travel scales the short side of a
+     * real stick (~1130 counts) past full scale in both directions. */
+    a20_range_t uncalibrated = {0};
+    assert(a20_range_scale(&uncalibrated, 2, 1130, span) >= (int32_t)span);
+    assert(a20_range_scale(&uncalibrated, 2, -1290, span) <= -(int32_t)span);
+    assert(a20_range_scale(&uncalibrated, 2, 0, span) == 0);
     a20_range_capture_start(&cap);
     a20_range_capture_sample(&cap, 0, -1000);
     assert(!a20_range_capture_finish(&cap, &range)); /* other axes never moved */
@@ -133,6 +141,17 @@ static void extended_tests(void) {
     a20_range_t back = {0};
     assert(a20_range_load(&back, &rec, 77) && a20_range_equal(&back, &range));
     assert(!a20_range_load(&back, &rec, 78));
+    /* Recentering shifts extents: centre moves -79, so a 1290/1132 range
+     * becomes symmetric 1211/1211 instead of leaving the left side short. */
+    {
+        a20_range_t shifted = {.neg = {1290, 1000, 1000, 1000},
+                               .pos = {1132, 1000, 1000, 1000},
+                               .valid = 1};
+        const uint16_t old_c[4] = {2048, 2048, 2048, 2048};
+        const uint16_t new_c[4] = {1969, 2048, 2048, 2048};
+        a20_range_recenter(&shifted, old_c, new_c);
+        assert(shifted.valid && shifted.neg[0] == 1211 && shifted.pos[0] == 1211);
+    }
     a20_reset();
 }
 

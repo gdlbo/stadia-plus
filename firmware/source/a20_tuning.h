@@ -128,6 +128,14 @@ typedef struct {
 } a20_range_record_t;
 #define A20_RANGE_MIN 300u
 #define A20_RANGE_MAX 2047u
+/* Assumed one-way travel (raw counts) until the player runs range
+ * calibration. The normalized full scale is 1344 counts, but a Stadia
+ * stick only travels about 1210 counts each way from its mechanical
+ * centre, and the rest position can sit ~80 counts off that centre, so
+ * the short side may only reach ~1130 counts from the recorded centre.
+ * Scaling the raw delta by span/1120 lets both cardinals saturate
+ * without calibration; a calibrated range replaces this per direction. */
+#define A20_RANGE_DEFAULT_EXTENT 1120u
 static a20_range_t g_stick_range, g_stick_range_committed;
 
 static int a20_range_extent_ok(uint16_t v) {
@@ -158,11 +166,19 @@ static int a20_range_load(a20_range_t *dst, const a20_range_record_t *r, uint32_
     return 1;
 }
 
-/* Scale a centred delta so the calibrated extreme lands on span. */
+/* Scale a centred delta so the extreme lands on span. A calibrated
+ * extent is shrunk by 3% so full deflection saturates without having to
+ * reproduce the exact hardest push from calibration; without a
+ * calibration the assumed travel above is used for every direction. */
 static int32_t a20_range_scale(const a20_range_t *r, unsigned axis, int32_t d, uint32_t span) {
-    if (!r->valid || axis >= 4u)
+    if (axis >= 4u)
         return d;
-    uint32_t extent = d < 0 ? r->neg[axis] : r->pos[axis];
+    uint32_t extent = A20_RANGE_DEFAULT_EXTENT;
+    if (r->valid) {
+        extent = (d < 0 ? r->neg[axis] : r->pos[axis]) * 97u / 100u;
+        if (extent < A20_RANGE_MIN)
+            extent = A20_RANGE_MIN;
+    }
     return (int32_t)((int64_t)d * (int32_t)span / (int32_t)extent);
 }
 
@@ -203,6 +219,29 @@ static int a20_range_capture_finish(a20_range_capture_t *c, a20_range_t *out) {
     }
     out->valid = 1u;
     return 1;
+}
+
+/* Extents are deltas from the centre they were captured against. When the
+ * centre moves by delta, the negative extent grows by delta and the
+ * positive one shrinks by it; without this, recalibrating the centre
+ * after the range leaves one side unable to reach full deflection.
+ * Extents that fall outside the plausible window invalidate the range. */
+static void a20_range_recenter(a20_range_t *r, const uint16_t old_centers[4],
+                               const uint16_t new_centers[4]) {
+    if (!r->valid)
+        return;
+    for (unsigned i = 0; i < 4; ++i) {
+        int32_t delta = (int32_t)new_centers[i] - (int32_t)old_centers[i];
+        int32_t neg = (int32_t)r->neg[i] + delta;
+        int32_t pos = (int32_t)r->pos[i] - delta;
+        if (neg < (int32_t)A20_RANGE_MIN || neg > (int32_t)A20_RANGE_MAX ||
+            pos < (int32_t)A20_RANGE_MIN || pos > (int32_t)A20_RANGE_MAX) {
+            r->valid = 0u;
+            return;
+        }
+        r->neg[i] = (uint16_t)neg;
+        r->pos[i] = (uint16_t)pos;
+    }
 }
 
 static int a20_range_equal(const a20_range_t *a, const a20_range_t *b) {
