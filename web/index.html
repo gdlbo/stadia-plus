@@ -185,9 +185,13 @@
               <span class="badge ok" id="cc-badge"></span>
             </div>
             <dl class="meta-table">
-              <div><dt data-i18n="ccProfile"></dt><dd id="cc-profile">—</dd></div>
+              <div><dt data-i18n="ccProfile"></dt><dd><span id="cc-profile">—</span><small class="meta-sub" id="cc-profile-sub"></small></dd></div>
               <div><dt data-i18n="ccFirmware"></dt><dd><span id="cc-firmware">—</span><small class="meta-sub mono" id="cc-firmware-sub"></small></dd></div>
               <div><dt data-i18n="ccBattery"></dt><dd id="cc-battery">—</dd></div>
+              <div><dt data-i18n="ccConnection"></dt><dd class="mono" id="cc-connection">—</dd></div>
+              <div><dt data-i18n="ccPower"></dt><dd id="cc-power">—</dd></div>
+              <div><dt data-i18n="ccSettings"></dt><dd id="cc-settings">—</dd></div>
+              <div><dt data-i18n="ccCalibration"></dt><dd id="cc-calibration">—</dd></div>
             </dl>
           </div>
           <div class="row overview-actions">
@@ -395,8 +399,10 @@
     <!-- Input test -->
     <section id="tab-test" class="tab-panel" hidden>
       <p class="test-head" id="gamepad-name"></p>
-      <p class="muted small"><button class="btn tonal" type="button" id="test-webhid" data-i18n="testWebHid"></button>
-      <span data-i18n="testWebHidHint"></span></p>
+      <div class="switch-banner">
+        <p data-i18n="testWebHidBanner"></p>
+        <button class="btn tonal" type="button" id="test-webhid" data-i18n="testWebHidBtn"></button>
+      </div>
       <div class="test-grid">
         <div class="card test-pad-card">
           <div class="test-pad" id="test-pad"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 480 336" class="pad-svg" role="img" aria-label="Stadia Controller" fill="none">
@@ -538,7 +544,11 @@
   </g>
 </svg>
 </div>
-          <h3 data-i18n="digitalButtons"></h3>
+          <div class="digital-head">
+            <h3 data-i18n="digitalButtons"></h3>
+            <span class="check-progress"><span id="diag-checklist-count">0 / 19</span><span class="mini-progress"><i id="diag-checklist-bar"></i></span></span>
+            <button class="btn text small-btn" type="button" id="diag-reset" data-i18n="diagResetShort"></button>
+          </div>
           <div class="buttons-grid" id="buttons-grid"></div>
         </div>
         <div class="card test-side-card">
@@ -553,9 +563,9 @@
             </figure>
           </div>
           <div class="trigger-bars">
-            <div class="trigger-bar-row"><span>LT</span>
+            <div class="trigger-bar-row"><span class="trigger-label">LT<i class="checked-dot" id="lt-checked" hidden></i></span>
               <span class="bar"><i id="bar-lt"></i></span><output id="pct-lt">0%</output></div>
-            <div class="trigger-bar-row"><span>RT</span>
+            <div class="trigger-bar-row"><span class="trigger-label">RT<i class="checked-dot" id="rt-checked" hidden></i></span>
               <span class="bar"><i id="bar-rt"></i></span><output id="pct-rt">0%</output></div>
           </div>
           <div class="test-state">
@@ -566,36 +576,32 @@
         </div>
       </div>
       <div class="diag-grid">
-        <div class="card diag-card">
-          <h2 data-i18n="diagRumbleTitle"></h2>
-          <p class="muted small" data-i18n="diagRumbleHint"></p>
-          <div class="row wrap">
-            <button class="btn tonal" type="button" id="diag-rumble-weak" data-i18n="diagWeak"></button>
-            <button class="btn filled" type="button" id="diag-rumble-strong" data-i18n="diagStrong"></button>
-            <button class="btn outlined" type="button" id="diag-rumble-stop" data-i18n="diagStop"></button>
+        <div class="diag-stack">
+          <div class="card diag-card">
+            <h2 data-i18n="diagRumbleTitle"></h2>
+            <p class="muted small" data-i18n="diagRumbleHint"></p>
+            <div class="connected-group rumble-group" role="group">
+              <button class="btn tonal" type="button" id="diag-rumble-weak" data-i18n="diagWeak"></button>
+              <button class="btn tonal" type="button" id="diag-rumble-strong" data-i18n="diagStrong"></button>
+              <button class="btn tonal" type="button" id="diag-rumble-stop" data-i18n="diagStop" disabled></button>
+            </div>
+            <p class="mono diag-result" id="diag-rumble-status"></p>
           </div>
-          <p class="mono diag-result" id="diag-rumble-status"></p>
-        </div>
-        <div class="card diag-card">
-          <h2 data-i18n="diagDriftTitle"></h2>
-          <p class="muted small" data-i18n="diagDriftHint"></p>
-          <div class="row wrap">
-            <button class="btn tonal" type="button" id="diag-drift-start" data-i18n="diagDriftStart"></button>
-          </div>
-          <p class="mono diag-result" id="diag-drift-result"></p>
-        </div>
-        <div class="card diag-card">
-          <h2 data-i18n="diagChecklistTitle"></h2>
-          <p class="muted small"><span id="diag-checklist-count"></span> · <span data-i18n="diagChecklistHint"></span></p>
-          <div class="checklist" id="diag-checklist"></div>
-          <div class="row wrap">
-            <button class="btn text" type="button" id="diag-reset" data-i18n="diagReset"></button>
+          <div class="card diag-card">
+            <h2 data-i18n="diagDriftTitle"></h2>
+            <p class="muted small" data-i18n="diagDriftHint"></p>
+            <div class="drift-progress" id="diag-drift-progress" hidden><i></i></div>
+            <div class="row wrap drift-row">
+              <p class="mono diag-result drift-result" id="diag-drift-result"></p>
+              <button class="btn tonal" type="button" id="diag-drift-start" data-i18n="diagDriftStart"></button>
+            </div>
           </div>
         </div>
-        <div class="card diag-card">
+        <div class="card diag-card diag-info-card">
           <h2 data-i18n="diagInfoTitle"></h2>
+          <p class="muted small diag-usb-note" id="diag-usb-note" data-i18n="diagUsbNote" hidden></p>
           <dl class="diag-info mono" id="diag-info"></dl>
-          <div class="row wrap">
+          <div class="row wrap diag-actions">
             <button class="btn tonal" type="button" id="diag-copy" data-i18n="diagCopy"></button>
             <button class="btn outlined" type="button" id="diag-download" data-i18n="diagDownload"></button>
           </div>

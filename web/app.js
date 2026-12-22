@@ -53,7 +53,7 @@ const STRINGS = {
     mobileBodyIos:'The web version works only in browsers on a PC. The Stadia+ app is available for Android, Windows and Linux',
     mobileCta:'Download the app',
     logBtn:'Log', logTitle:'Event log', logCopy:'Copy', logClear:'Clear', logCopied:'Log copied',
-    notConnected:'Not connected', sdpMode:'Flashing mode (SDP)', connectedUsb:'Connected · USB HID',
+    notConnected:'Not connected', inputOnly:'Input only', sdpMode:'Flashing mode (SDP)', connectedUsb:'Connected · USB HID',
     unsupportedTitle:'Open this page in Chrome, Edge, Opera or Brave',
     unsupportedBody:'This browser cannot talk to the controller over USB. Open the page in a desktop Chromium browser — Chrome, Edge, Opera or Brave — and connect the controller with a cable',
     openInputTest:'Open input test',
@@ -74,6 +74,10 @@ const STRINGS = {
     appReason4Title:'One controller for every device', appReason4Body:'Set it up for your PC, Steam Deck, Nintendo Switch and phone',
     downloadGithub:'Download on GitHub',
     ccProfile:'Profile', ccFirmware:'Firmware', ccBattery:'Battery',
+    ccConnection:'Connection', ccPower:'Power', ccSettings:'Settings', ccCalibration:'Calibration',
+    ccSettingsSaved:'Saved on controller', ccSettingsDefault:'Defaults',
+    ccCalibDone:'Calibrated', ccCalibRange:'Range calibrated', ccCalibNone:'Not calibrated',
+    ccPowerUsb:'USB power', ccPowerBattery:'On battery', ccCharging:'charging',
     reconnect:'Reconnect', disconnect:'Disconnect',
     charging:'charging',
     unlockCheckTitle:'Bootloader status',
@@ -143,20 +147,22 @@ const STRINGS = {
     resetConfirmBody:'Profiles, tuning and calibration will return to defaults',
     cancel:'Cancel', resetConfirm:'Reset',
     testHint:'Press any button on the controller so the browser can see it',
-    testWebHid:'Switch Pro visible but no input? Connect via WebHID', testWebHidHint:'Chrome can list the Switch Pro profile yet deliver no input while its Nintendo init sequence is incomplete; WebHID reads the input report directly and takes priority',
+    testWebHidBanner:'Switch Pro may not appear via Gamepad API — connect with WebHID for direct input', testWebHidBtn:'Connect via WebHID',
     digitalButtons:'Digital buttons', leftStick:'Left stick', rightStick:'Right stick',
     testStateTitle:'State', testNoPresses:'No buttons pressed', testPressed:'Pressed',
-    diagRumbleTitle:'Rumble test', diagRumbleHint:'Uses the Gamepad vibration actuator, or WebHID rumble when the controller is connected above',
+    diagRumbleTitle:'Rumble test', diagRumbleHint:'Rumble motors via the browser or WebHID',
     diagWeak:'Weak', diagStrong:'Strong', diagStop:'Stop', diagRumbleUnavailable:'Rumble is not exposed by this browser or profile',
     diagRumbleViaGamepad:'Sent through the Gamepad API', diagRumbleViaWebHid:'Sent through WebHID', diagRumbleStopped:'Stopped',
-    diagDriftTitle:'Stick drift', diagDriftHint:'Leave both sticks untouched, then measure for 3 seconds',
+    diagDriftTitle:'Stick drift', diagDriftHint:'Do not touch the sticks for 3 seconds', diagDriftRepeat:'Measure again',
     diagDriftStart:'Measure drift', diagDriftMeasuring:'Measuring… do not touch the sticks', diagDriftNeedPad:'Connect a controller first',
     diagDriftOk:'OK', diagDriftWarn:'noticeable offset', diagDriftBad:'likely drift',
-    diagChecklistTitle:'Button checklist', diagChecklistHint:'Press every button once', diagReset:'Reset checks',
+    diagResetShort:'Reset',
     diagInfoTitle:'Diagnostics', diagCopy:'Copy report', diagDownload:'Download JSON', diagCopied:'Report copied',
-    diagBattery:'Battery', diagProfile:'Profile', diagFirmware:'Firmware', diagMapping:'Mapping', diagAxesButtons:'Axes / buttons',
-    diagActuator:'Vibration actuator', diagUpdateRate:'Data updates', diagMaxTravel:'Max travel', diagGyro:'Gyro',
-    diagGyroNone:'not exposed by the Gamepad API', diagUnavailable:'—', diagPerSec:'/s',
+    diagBattery:'Battery', diagProfile:'Profile', diagFirmware:'Firmware', diagMapping:'Mapping', diagAxesButtons:'Inputs',
+    diagActuator:'Rumble', diagUpdateRate:'Polling rate', diagMaxTravel:'Max travel', diagGyro:'Gyro',
+    diagGyroNone:'Not available in browser', diagUnavailable:'—', diagHz:'Hz', diagAxesWord:'axes', diagButtonsWord:'buttons',
+    diagMappingStandard:'Standard', diagMotors:'2 motors (dual-rumble)', diagNoMotors:'None',
+    diagUsbNote:'Battery, profile and firmware are available after connecting over USB',
     footerDisclaimer:'Open experimental project, not affiliated with Google, Nintendo, Microsoft or Sony',
     themeLight:'Light theme', themeDark:'Dark theme',
     btnNames:['A','B','X','Y','LB','RB','LT','RT','Options','Menu','Assistant','Capture','L3','R3','D-Up','D-Down','D-Left'],
@@ -169,7 +175,7 @@ const STRINGS = {
     mobileBodyIos:'Веб-версия работает только в браузерах на ПК. Приложение Stadia+ доступно для Android, Windows и Linux',
     mobileCta:'Установить приложение',
     logBtn:'Лог', logTitle:'Журнал событий', logCopy:'Копировать', logClear:'Очистить', logCopied:'Лог скопирован',
-    notConnected:'Не подключён', sdpMode:'Режим прошивки (SDP)', connectedUsb:'Подключён · USB HID',
+    notConnected:'Не подключён', inputOnly:'Только ввод', sdpMode:'Режим прошивки (SDP)', connectedUsb:'Подключён · USB HID',
     unsupportedTitle:'Откройте страницу в Chrome, Edge, Opera или Brave',
     unsupportedBody:'Этот браузер не умеет общаться с контроллером по USB. Откройте страницу в десктопном Chromium-браузере — Chrome, Edge, Opera или Brave — и подключите контроллер кабелем',
     openInputTest:'Открыть тест ввода',
@@ -190,6 +196,10 @@ const STRINGS = {
     appReason4Title:'Один контроллер для всех устройств', appReason4Body:'Удобно настраивать под ПК, Steam Deck, Nintendo Switch и телефон',
     downloadGithub:'Скачать на GitHub',
     ccProfile:'Профиль', ccFirmware:'Прошивка', ccBattery:'Батарея',
+    ccConnection:'Подключение', ccPower:'Питание', ccSettings:'Настройки', ccCalibration:'Калибровка',
+    ccSettingsSaved:'Сохранены на контроллере', ccSettingsDefault:'По умолчанию',
+    ccCalibDone:'Откалиброван', ccCalibRange:'Диапазон откалиброван', ccCalibNone:'Не откалиброван',
+    ccPowerUsb:'Питание по USB', ccPowerBattery:'От батареи', ccCharging:'заряжается',
     reconnect:'Переподключить', disconnect:'Отключить',
     charging:'заряжается',
     unlockCheckTitle:'Статус загрузчика',
@@ -259,20 +269,22 @@ const STRINGS = {
     resetConfirmBody:'Профили, тюнинг и калибровка вернутся к значениям по умолчанию',
     cancel:'Отмена', resetConfirm:'Сбросить',
     testHint:'Нажмите любую кнопку на контроллере, чтобы браузер его увидел',
-    testWebHid:'Switch Pro виден, но ввода нет? Подключить через WebHID', testWebHidHint:'Chrome может показывать профиль Switch Pro, но не отдавать ввод, пока не завершится Nintendo-инициализация; WebHID читает репорт напрямую и имеет приоритет',
+    testWebHidBanner:'Профиль Switch Pro иногда не виден браузеру — WebHID читает данные напрямую', testWebHidBtn:'Подключить по WebHID',
     digitalButtons:'Цифровые кнопки', leftStick:'Левый стик', rightStick:'Правый стик',
     testStateTitle:'Состояние', testNoPresses:'Нажатий нет', testPressed:'Нажато',
-    diagRumbleTitle:'Проверка вибрации', diagRumbleHint:'Через вибратор Gamepad API или WebHID, если контроллер подключён выше',
+    diagRumbleTitle:'Проверка вибрации', diagRumbleHint:'Проверка вибромоторов через браузер или WebHID',
     diagWeak:'Слабая', diagStrong:'Сильная', diagStop:'Стоп', diagRumbleUnavailable:'Вибрация не отдаётся этим браузером или профилем',
     diagRumbleViaGamepad:'Отправлено через Gamepad API', diagRumbleViaWebHid:'Отправлено через WebHID', diagRumbleStopped:'Остановлено',
-    diagDriftTitle:'Дрифт стиков', diagDriftHint:'Не трогайте стики и замерьте 3 секунды',
+    diagDriftTitle:'Дрифт стиков', diagDriftHint:'Не трогайте стики в течение 3 секунд', diagDriftRepeat:'Повторить',
     diagDriftStart:'Замерить дрифт', diagDriftMeasuring:'Замер… не трогайте стики', diagDriftNeedPad:'Сначала подключите контроллер',
     diagDriftOk:'норма', diagDriftWarn:'заметное смещение', diagDriftBad:'похоже на дрифт',
-    diagChecklistTitle:'Чеклист кнопок', diagChecklistHint:'Нажмите каждую кнопку один раз', diagReset:'Сбросить проверки',
+    diagResetShort:'Сбросить',
     diagInfoTitle:'Диагностика', diagCopy:'Копировать отчёт', diagDownload:'Скачать JSON', diagCopied:'Отчёт скопирован',
-    diagBattery:'Батарея', diagProfile:'Профиль', diagFirmware:'Прошивка', diagMapping:'Маппинг', diagAxesButtons:'Оси / кнопки',
-    diagActuator:'Вибратор', diagUpdateRate:'Обновления данных', diagMaxTravel:'Макс. ход', diagGyro:'Гироскоп',
-    diagGyroNone:'Gamepad API не отдаёт', diagUnavailable:'—', diagPerSec:'/с',
+    diagBattery:'Батарея', diagProfile:'Профиль', diagFirmware:'Прошивка', diagMapping:'Раскладка', diagAxesButtons:'Входы',
+    diagActuator:'Вибрация', diagUpdateRate:'Частота опроса', diagMaxTravel:'Макс. ход', diagGyro:'Гироскоп',
+    diagGyroNone:'Недоступен в браузере', diagUnavailable:'—', diagHz:'Гц', diagAxesWord:'оси', diagButtonsWord:'кнопок',
+    diagMappingStandard:'Стандартная', diagMotors:'2 мотора (dual-rumble)', diagNoMotors:'Нет',
+    diagUsbNote:'Батарея, профиль и прошивка доступны после подключения по USB',
     footerDisclaimer:'Открытый экспериментальный проект, не аффилирован с Google, Nintendo, Microsoft и Sony',
     themeLight:'Светлая тема', themeDark:'Тёмная тема',
     btnNames:['A','B','X','Y','LB','RB','LT','RT','Options','Menu','Assistant','Capture','L3','R3','Вверх','Вниз','Влево'],
@@ -487,6 +499,9 @@ function renderStatus() {
   } else if (state.awaitingUnlockCheck || state.flashStage !== 'update' && state.tab === 'flash' && state.unlockProduct) {
     dot.className = 'status-dot warn';
     text.textContent = t('sdpMode');
+  } else if (window.__padVisible) {
+    dot.className = 'status-dot ok';
+    text.textContent = t('inputOnly');
   } else {
     dot.className = 'status-dot';
     text.textContent = t('notConnected');
@@ -568,6 +583,11 @@ async function refreshCard() {
   $('cc-firmware-sub').textContent = stamp ? `${stamp.commit} · ${stamp.built}` : '';
   $('cc-firmware').title = stamp ? `${stamp.version} · ${stamp.commit} · ${stamp.built}` : '';
   $('cc-badge').textContent = t('connectedUsb');
+  $('cc-profile-sub').textContent = t('profileDetails')[info.profile] || '';
+  const vid = state.device.vendorId.toString(16).padStart(4, '0');
+  const pid = state.device.productId.toString(16).padStart(4, '0');
+  $('cc-connection').textContent = `USB · ${vid}:${pid}`;
+  $('cc-settings').textContent = info.nvmLoaded ? t('ccSettingsSaved') : t('ccSettingsDefault');
   state.tuningProfile = info.profile;
   profileDropdown?.setValue(info.profile);
   $('options-row').hidden = !supports(CAP.OPTIONS);
@@ -586,9 +606,18 @@ async function refreshCard() {
     if (!state.device || state.flashing) return;
     try {
       const tel = parseTelemetry(await checked(OP.TELEMETRY));
-      if (tel?.percent != null) {
-        state.battery = tel.percent;
-        $('cc-battery').textContent = `${tel.percent}%${tel.charging ? ` · ${t('charging')}` : ''}`;
+      if (tel) {
+        state.telemetry = tel;
+        if (tel.percent != null) {
+          state.battery = tel.percent;
+          $('cc-battery').textContent = `${tel.percent}%${tel.charging ? ` · ${t('charging')}` : ''}`;
+        }
+        const power = [tel.usbPower ? t('ccPowerUsb') : t('ccPowerBattery')];
+        if (tel.millivolts) power.push(`${(tel.millivolts / 1000).toFixed(2)} V`);
+        if (tel.milliamps != null) power.push(`${tel.milliamps} mA`);
+        $('cc-power').textContent = power.join(' · ');
+        $('cc-calibration').textContent = tel.range ? t('ccCalibRange')
+          : tel.calibration ? t('ccCalibDone') : t('ccCalibNone');
         renderStatus();
       }
     } catch { /* best effort */ }
@@ -1118,11 +1147,12 @@ const diag = {
   maxTravel: { lt: 0, rt: 0, l: 0, r: 0 }, stamps: [], lastStamp: null, rate: 0,
 };
 function renderDiagChecklist() {
-  const host = $('diag-checklist');
-  if (!host) return;
-  host.innerHTML = DIAG_BUTTONS.map(([name, i]) =>
-    `<span class="check-chip${diag.seen.has(i) ? ' done' : ''}">${diag.seen.has(i) ? '✓ ' : ''}${escapeHtml(name)}</span>`).join('');
-  $('diag-checklist-count').textContent = `${diag.seen.size}/${DIAG_BUTTONS.length}`;
+  $('diag-checklist-count').textContent = `${diag.seen.size} / ${DIAG_BUTTONS.length}`;
+  $('diag-checklist-bar').style.width = `${diag.seen.size / DIAG_BUTTONS.length * 100}%`;
+  document.querySelectorAll('#buttons-grid .pad-btn[data-pad-index]').forEach(el =>
+    el.classList.toggle('checked', diag.seen.has(+el.dataset.padIndex)));
+  $('lt-checked').hidden = !diag.seen.has(6);
+  $('rt-checked').hidden = !diag.seen.has(7);
 }
 function diagReport() {
   const pad = diag.pad;
@@ -1147,39 +1177,57 @@ function renderDiagInfo() {
   const host = $('diag-info');
   if (!host) return;
   const pad = diag.pad;
-  const rows = [
-    [t('diagBattery'), state.battery != null ? `${state.battery}%` : t('diagUnavailable')],
-    [t('diagProfile'), state.info ? (PROFILES[state.info.profile] || `#${state.info.profile}`) : t('diagUnavailable')],
-    [t('diagFirmware'), state.build?.id || t('diagUnavailable')],
-    [t('diagMapping'), pad?.mapping || t('diagUnavailable')],
-    [t('diagAxesButtons'), pad ? `${pad.axes.length} / ${pad.buttons.length}` : t('diagUnavailable')],
-    [t('diagActuator'), pad?.vibrationActuator?.type || (state.device ? 'WebHID' : t('diagUnavailable'))],
-    [t('diagUpdateRate'), pad ? `~${Math.round(diag.rate)}${t('diagPerSec')}` : t('diagUnavailable')],
+  $('diag-usb-note').hidden = !!state.device;
+  const rows = [];
+  if (state.device) {
+    rows.push(
+      [t('diagBattery'), state.battery != null ? `${state.battery}%` : t('diagUnavailable')],
+      [t('diagProfile'), state.info ? (PROFILES[state.info.profile] || `#${state.info.profile}`) : t('diagUnavailable')],
+      [t('diagFirmware'), state.build?.id || t('diagUnavailable')]);
+  }
+  rows.push(
+    [t('diagMapping'), !pad ? t('diagUnavailable')
+      : pad.mapping === 'standard' ? t('diagMappingStandard')
+      : pad.mapping === 'webhid' ? 'WebHID' : pad.mapping || t('diagUnavailable')],
+    [t('diagAxesButtons'), pad ? `${pad.axes.length} ${t('diagAxesWord')} · ${pad.buttons.length} ${t('diagButtonsWord')}` : t('diagUnavailable')],
+    [t('diagActuator'), pad?.vibrationActuator?.type === 'dual-rumble' ? t('diagMotors')
+      : pad?.vibrationActuator?.type || (state.device ? 'WebHID' : t('diagNoMotors'))],
+    [t('diagUpdateRate'), pad ? `~${Math.round(diag.rate)} ${t('diagHz')}` : t('diagUnavailable')],
     [t('diagMaxTravel'), `LT ${Math.round(diag.maxTravel.lt * 100)}% · RT ${Math.round(diag.maxTravel.rt * 100)}% · L ${diag.maxTravel.l.toFixed(2)} · R ${diag.maxTravel.r.toFixed(2)}`],
-    [t('diagGyro'), t('diagGyroNone')],
-  ];
+    [t('diagGyro'), t('diagGyroNone')]);
   host.innerHTML = rows.map(([k, v]) => `<div><dt>${escapeHtml(k)}</dt><dd>${escapeHtml(String(v))}</dd></div>`).join('');
 }
-async function diagRumble(strong, weak) {
+let rumbleTimer = null;
+function setRumbleActive(btn) {
+  for (const id of ['diag-rumble-weak', 'diag-rumble-strong'])
+    $(id).classList.toggle('rumble-active', $(id) === btn);
+  $('diag-rumble-stop').disabled = !btn;
+  clearTimeout(rumbleTimer);
+  if (btn) rumbleTimer = setTimeout(() => setRumbleActive(null), 700);
+}
+async function diagRumble(strong, weak, btn) {
   const status = $('diag-rumble-status');
   const actuator = diag.pad?.vibrationActuator;
   try {
     if (actuator?.playEffect) {
+      setRumbleActive(btn);
       await actuator.playEffect('dual-rumble', { duration: 700, strongMagnitude: strong, weakMagnitude: weak });
       status.textContent = t('diagRumbleViaGamepad');
     } else if (state.device && supports(CAP.RUMBLE)) {
+      setRumbleActive(btn);
       const level = Math.round(Math.max(strong, weak) * 255);
       await command(OP.TEST_RUMBLE, new Uint8Array([level]));
       status.textContent = t('diagRumbleViaWebHid');
     } else {
       status.textContent = t('diagRumbleUnavailable');
     }
-  } catch (e) { status.textContent = e.message; }
+  } catch (e) { setRumbleActive(null); status.textContent = e.message; }
 }
-$('diag-rumble-weak').onclick = () => diagRumble(0.15, 0.6);
-$('diag-rumble-strong').onclick = () => diagRumble(1, 0.7);
+$('diag-rumble-weak').onclick = e => diagRumble(0.15, 0.6, e.currentTarget);
+$('diag-rumble-strong').onclick = e => diagRumble(1, 0.7, e.currentTarget);
 $('diag-rumble-stop').onclick = async () => {
   try { await diag.pad?.vibrationActuator?.reset?.(); } catch { /* ignore */ }
+  setRumbleActive(null);
   $('diag-rumble-status').textContent = t('diagRumbleStopped');
 };
 $('diag-drift-start').onclick = () => {
@@ -1187,10 +1235,16 @@ $('diag-drift-start').onclick = () => {
   diag.driftSamples = [];
   $('diag-drift-start').disabled = true;
   $('diag-drift-result').textContent = t('diagDriftMeasuring');
+  const bar = $('diag-drift-progress');
+  bar.hidden = false;
+  const fill = bar.querySelector('i');
+  fill.style.transition = 'none'; fill.style.width = '0%';
+  requestAnimationFrame(() => { fill.style.transition = 'width 3s linear'; fill.style.width = '100%'; });
   setTimeout(() => {
     const samples = diag.driftSamples || [];
     diag.driftSamples = null;
     $('diag-drift-start').disabled = false;
+    $('diag-drift-progress').hidden = true;
     if (!samples.length) { $('diag-drift-result').textContent = t('diagDriftNeedPad'); return; }
     const stat = idx => {
       const xs = samples.map(a => a[idx]), ys = samples.map(a => a[idx + 1]);
@@ -1202,14 +1256,18 @@ $('diag-drift-start').onclick = () => {
       return { meanX: +mx.toFixed(3), meanY: +my.toFixed(3), offset: +offset.toFixed(3), peak: +peak.toFixed(3), verdict };
     };
     diag.drift = { left: stat(0), right: stat(2), samples: samples.length };
-    const f = d => `${d.offset.toFixed(3)} (${d.verdict}, peak ${d.peak.toFixed(3)})`;
-    $('diag-drift-result').textContent = `L ${f(diag.drift.left)} · R ${f(diag.drift.right)}`;
+    $('diag-drift-result').textContent =
+      `L: ${diag.drift.left.offset.toFixed(2)} · R: ${diag.drift.right.offset.toFixed(2)}`;
+    $('diag-drift-result').title =
+      `L ${diag.drift.left.verdict}, peak ${diag.drift.left.peak.toFixed(3)} · R ${diag.drift.right.verdict}, peak ${diag.drift.right.peak.toFixed(3)}`;
+    $('diag-drift-start').textContent = t('diagDriftRepeat');
   }, 3000);
 };
 $('diag-reset').onclick = () => {
   diag.seen.clear(); diag.drift = null;
   diag.maxTravel = { lt: 0, rt: 0, l: 0, r: 0 };
   $('diag-drift-result').textContent = '';
+  $('diag-drift-start').textContent = t('diagDriftStart');
   renderDiagChecklist(); renderDiagInfo();
 };
 $('diag-copy').onclick = async () => {
@@ -1282,10 +1340,12 @@ function startGamepadLoop() {
     const freshWebHid = webHidPad && performance.now() - webHidPad.timestamp < 1000 ? webHidPad : null;
     const pad = freshWebHid || [...navigator.getGamepads()].find(Boolean);
     diag.pad = pad || null;
+    if (!!pad !== !!window.__padVisible) { window.__padVisible = !!pad; renderStatus(); }
     if (pad) {
       let changed = false;
       pad.buttons.forEach((b, i) => {
-        if ((b.pressed || b.value > 0.5) && !diag.seen.has(i)) { diag.seen.add(i); changed = true; }
+        const hit = (i === 6 || i === 7) ? b.value > 0.1 : (b.pressed || b.value > 0.5);
+        if (hit && !diag.seen.has(i)) { diag.seen.add(i); changed = true; }
       });
       if (changed) renderDiagChecklist();
       diag.maxTravel.lt = Math.max(diag.maxTravel.lt, pad.buttons[6]?.value || 0);
