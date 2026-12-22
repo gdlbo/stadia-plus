@@ -4,6 +4,7 @@ import android.annotation.TargetApi
 import android.app.Activity
 import android.os.Build
 import android.os.Handler
+import android.util.Log
 import android.os.Looper
 import android.window.OnBackInvokedCallback
 import android.window.OnBackInvokedDispatcher
@@ -40,17 +41,18 @@ internal class PredictiveBack(activity: Activity) {
     fun setEnabled(enabled: Boolean) {
         if (detached) return
         wanted = enabled
-        mainHandler.post { apply() }
+        runOnMain { apply() }
     }
 
-    // Re-registers on resume in case the window/helper stack was
-    // rebuilt while backgrounded.
+    // Re-registers on resume/focus in case the window/helper stack
+    // was rebuilt while backgrounded. Unregister first: registering
+    // the same instance again is defined to replace the old entry,
+    // but doing it explicitly keeps `registered` truthful.
     fun refresh() {
         if (detached) return
-        mainHandler.post {
+        runOnMain {
             if (wanted && registered) {
-                // Re-registering puts it back on top of its priority.
-                registered = false
+                unregister()
             }
             apply()
         }
@@ -59,7 +61,25 @@ internal class PredictiveBack(activity: Activity) {
     fun detach() {
         detached = true
         wanted = false
-        mainHandler.post { apply() }
+        runOnMain { apply() }
+    }
+
+    // Registration must land before the next gesture starts; a
+    // posted apply can sit behind lifecycle work on the main queue.
+    private fun runOnMain(block: () -> Unit) {
+        if (Looper.myLooper() == Looper.getMainLooper()) {
+            block()
+        } else {
+            mainHandler.post(block)
+        }
+    }
+
+    private fun unregister() {
+        val activity = activityRef.get() ?: return
+        if (Build.VERSION.SDK_INT < 33) return
+        callback?.let { activity.onBackInvokedDispatcher.unregisterOnBackInvokedCallback(it) }
+        registered = false
+        Log.i(TAG, "predictive back callback unregistered")
     }
 
     private fun apply() {
@@ -75,9 +95,9 @@ internal class PredictiveBack(activity: Activity) {
                 cb,
             )
             registered = true
+            Log.i(TAG, "predictive back callback registered")
         } else {
-            callback?.let { dispatcher.unregisterOnBackInvokedCallback(it) }
-            registered = false
+            unregister()
         }
     }
 
@@ -94,6 +114,7 @@ internal class PredictiveBack(activity: Activity) {
         }
 
     internal companion object {
+        const val TAG = "StadiaBack"
         const val KIND_STARTED = 0
         const val KIND_PROGRESSED = 1
         const val KIND_CANCELLED = 2

@@ -28,12 +28,7 @@ internal object NativeBridge {
      * our own LocaleManager write after an in-app pick.
      */
     @Volatile
-    var languageChoice: Int = AppLanguage.AUTO
-        private set
-
-    /** Device language last pushed to Rust; resolves the Auto choice. */
-    @Volatile
-    var systemLanguagePushed: String = ""
+    var languageChoice: Int = AppLanguage.ENGLISH
         private set
 
     private val actions: PlatformActions?
@@ -70,11 +65,6 @@ internal object NativeBridge {
     fun preferences(value: SavedUiPreferences) {
         languageChoice = value.language
         setSavedPrefs(value.theme, value.accent, value.language)
-    }
-
-    fun pushSystemLanguage(language: String) {
-        systemLanguagePushed = language
-        setSystemLanguage(language)
     }
 
     // Live switch for external changes: locale is in configChanges,
@@ -114,7 +104,7 @@ internal object NativeBridge {
     ) {
         // The picker already applied this in the UI; remember it so
         // the LocaleManager echo is not read as an external change.
-        if (key == "lang" && value in AppLanguage.AUTO..AppLanguage.CHINESE) {
+        if (key == "lang" && value in AppLanguage.ENGLISH..AppLanguage.CHINESE) {
             languageChoice = value
         }
         actions?.savePreference(key, value)
@@ -159,11 +149,7 @@ internal object NativeBridge {
     @JvmStatic
     external fun setBleAddress(address: String)
 
-    @JvmStatic
-    external fun setSystemLanguage(language: String)
-
-    // Live language switch (AppLanguage encoding); Auto resolves
-    // through the last [setSystemLanguage] value ("zh" = zh-CN).
+    // Live language switch (AppLanguage encoding).
     @JvmStatic
     external fun applyLanguageChoice(choice: Int)
 

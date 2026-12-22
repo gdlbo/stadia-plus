@@ -6,78 +6,106 @@ import android.content.Context
 import android.content.res.Resources
 import android.os.Build
 import android.os.LocaleList
+import android.os.SystemClock
 import android.util.Log
 
 /**
- * Keeps the in-app language choice in sync with the system per-app
- * language picker (Android 13+, [LocaleManager]).
+ * In-app language choice, synced with the system per-app language
+ * picker (Android 13+, [LocaleManager]).
  *
- * Encoding everywhere: -1 Auto, 0 English, 1 Russian, 2 Chinese
- * (zh-CN). On Android 13+ the system setting is the source of truth
- * (empty list = Auto); the `lang` preference is a mirror for the
- * native UI and the one-time migration source for older installs.
- * Below Android 13 the preference alone decides.
+ * Encoding everywhere: 0 English, 1 Russian, 2 Chinese (zh-CN);
+ * -1 in the `lang` preference means no choice stored yet (first
+ * start, or the removed Auto option). The first resolve stores the
+ * device language as a regular choice; after that the choice only
+ * changes when the user picks another language, in-app or in the
+ * system picker. Below Android 13 the preference alone decides.
  *
  * `locale|layoutDirection` are in configChanges: writing the system
  * setting must not recreate the NativeActivity (see manifest); the
  * running UI applies the translation itself.
  */
 internal object AppLanguage {
-    const val AUTO = -1
+    const val UNSET = -1
     const val ENGLISH = 0
     const val RUSSIAN = 1
     const val CHINESE = 2
 
-    // Effective choice for the native UI; migrates a pre-sync in-app
-    // choice into the system setting, mirrors system changes back.
-    fun resolveAtStartup(
+    // A LocaleManager write is not visible to applicationLocales
+    // right away, and the configuration change it triggers can be
+    // handled while the old value (or an empty list) still reads
+    // back. Until the write lands or this window expires, resolve
+    // trusts the pick instead of mirroring the stale system value
+    // over it, which used to snap the UI back to the old language.
+    @Volatile
+    private var pendingChoice = UNSET
+
+    @Volatile
+    private var pendingUntilMs = 0L
+
+    fun noteInAppChoice(choice: Int) {
+        if (choice !in ENGLISH..CHINESE) return
+        pendingChoice = choice
+        pendingUntilMs = SystemClock.uptimeMillis() + PENDING_WINDOW_MS
+    }
+
+    // Effective choice for the native UI. An explicit system-picker
+    // language wins; an empty or unsupported system list never
+    // overrides the stored choice, it is rewritten from it.
+    fun resolve(
         context: Context,
         preferences: UiPreferences,
     ): Int {
         val saved = preferences.read().language
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return saved
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) {
+            if (saved in ENGLISH..CHINESE) return saved
+            val derived = systemChoice(context)
+            preferences.saveLanguage(derived, systemSynced = null)
+            return derived
+        }
         return try {
             val systemTag = LocaleManagerBridge.applicationLanguageTag(context)
-            when {
-                systemTag != null -> {
-                    // System choice wins; an unsupported tag (only via
-                    // adb/restore) shows as Auto until overwritten.
-                    val choice = choiceForTag(systemTag)
-                    if (saved != choice || !preferences.languageSystemSynced()) {
-                        preferences.saveLanguage(choice, systemSynced = true)
-                    }
-                    choice
+            val pending = pendingChoice
+            if (pending in ENGLISH..CHINESE) {
+                when {
+                    systemTag == tagForChoice(pending) -> pendingChoice = UNSET
+                    SystemClock.uptimeMillis() < pendingUntilMs -> return pending
+                    else -> pendingChoice = UNSET
                 }
-                !preferences.languageSystemSynced() -> {
-                    // First synced run: migrate the old choice. Marker
-                    // and mirror commit before the system write, so
-                    // its configuration change cannot loop.
-                    preferences.saveLanguage(saved, systemSynced = true)
-                    if (saved != AUTO) {
-                        LocaleManagerBridge.setApplicationLanguage(context, tagForChoice(saved))
-                    }
-                    saved
+            }
+            val systemChoice = systemTag?.let(::choiceForTag)
+            if (systemChoice != null) {
+                if (saved != systemChoice || !preferences.languageSystemSynced()) {
+                    preferences.saveLanguage(systemChoice, systemSynced = true)
                 }
-                else -> {
-                    // Synced before, empty list: Auto picked in system settings.
-                    if (saved != AUTO) preferences.saveLanguage(AUTO, systemSynced = true)
-                    AUTO
-                }
+                systemChoice
+            } else {
+                // First start, legacy Auto, system default picked in
+                // the picker, or an unsupported tag (adb/restore):
+                // the stored choice, or the device language on first
+                // start, becomes the explicit system setting. The
+                // mirror commits before the write, and the pending
+                // guard covers its propagation.
+                val choice = if (saved in ENGLISH..CHINESE) saved else systemChoice(context)
+                preferences.saveLanguage(choice, systemSynced = true)
+                noteInAppChoice(choice)
+                LocaleManagerBridge.setApplicationLanguage(context, tagForChoice(choice))
+                choice
             }
         } catch (error: RuntimeException) {
             Log.w("StadiaLanguage", "Cannot read system app language", error)
-            saved
+            if (saved in ENGLISH..CHINESE) saved else systemChoice(context)
         }
     }
 
     // Writes an in-app choice to the system setting (Android 13+).
     // No-op if already set, so re-tapping does not churn a
-    // configuration change; MainActivity ignores our write's echo.
+    // configuration change.
     fun applyChoice(
         context: Context,
         choice: Int,
     ) {
-        if (choice !in AUTO..CHINESE) return
+        if (choice !in ENGLISH..CHINESE) return
+        noteInAppChoice(choice)
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return
         try {
             if (LocaleManagerBridge.applicationLanguageTag(context) != tagForChoice(choice)) {
@@ -88,36 +116,45 @@ internal object AppLanguage {
         }
     }
 
-    // Device language subtag, ignoring the per-app override (activity
-    // resources already reflect it, so they cannot resolve Auto).
-    // Native side treats "zh" as the bundled zh-CN translation.
-    fun systemLanguage(context: Context): String {
+    // Device language as a choice, ignoring the per-app override
+    // (activity resources already reflect it). Unsupported device
+    // languages fall back to English; "zh" is the bundled zh-CN.
+    private fun systemChoice(context: Context): Int {
+        var language: String? = null
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
             try {
-                LocaleManagerBridge.systemLanguage(context)?.let { return it }
+                language = LocaleManagerBridge.systemLanguage(context)
             } catch (error: RuntimeException) {
                 Log.w("StadiaLanguage", "Cannot read system language", error)
             }
         }
-        return Resources.getSystem().configuration.locales.get(0)?.language ?: "en"
+        if (language == null) {
+            language = Resources.getSystem().configuration.locales.get(0)?.language
+        }
+        return when (language?.lowercase()) {
+            "ru" -> RUSSIAN
+            "zh" -> CHINESE
+            else -> ENGLISH
+        }
     }
 
-    private fun choiceForTag(tag: String): Int =
+    private fun choiceForTag(tag: String): Int? =
         when (tag.substringBefore('-').lowercase()) {
             "en" -> ENGLISH
             "ru" -> RUSSIAN
             // Only Simplified Chinese is bundled.
             "zh" -> CHINESE
-            else -> AUTO
-        }
-
-    private fun tagForChoice(choice: Int): String? =
-        when (choice) {
-            ENGLISH -> "en"
-            RUSSIAN -> "ru"
-            CHINESE -> "zh-CN"
             else -> null
         }
+
+    private fun tagForChoice(choice: Int): String =
+        when (choice) {
+            RUSSIAN -> "ru"
+            CHINESE -> "zh-CN"
+            else -> "en"
+        }
+
+    private const val PENDING_WINDOW_MS = 5_000L
 }
 
 /** LocaleManager exists only on Android 13+; callers guard on SDK level. */
@@ -126,9 +163,10 @@ private object LocaleManagerBridge {
     private fun manager(context: Context): LocaleManager? =
         context.applicationContext.getSystemService(LocaleManager::class.java)
 
-    // Full BCP 47 tag of the first application locale, or null for
-    // Auto. Full tag, not subtag: "zh" would never equal "zh-CN"
-    // and every re-tap would rewrite the system setting.
+    // Full BCP 47 tag of the first application locale, or null when
+    // the system default is selected. Full tag, not subtag: "zh"
+    // would never equal "zh-CN" and every resolve would rewrite
+    // the system setting.
     fun applicationLanguageTag(context: Context): String? {
         val locales = manager(context)?.applicationLocales ?: return null
         if (locales.isEmpty) return null
@@ -137,10 +175,9 @@ private object LocaleManagerBridge {
 
     fun setApplicationLanguage(
         context: Context,
-        tag: String?,
+        tag: String,
     ) {
-        val locales = tag?.let(LocaleList::forLanguageTags) ?: LocaleList.getEmptyLocaleList()
-        manager(context)?.setApplicationLocales(locales)
+        manager(context)?.setApplicationLocales(LocaleList.forLanguageTags(tag))
     }
 
     fun systemLanguage(context: Context): String? {

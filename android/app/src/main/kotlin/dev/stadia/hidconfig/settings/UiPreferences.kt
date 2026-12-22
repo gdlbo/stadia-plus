@@ -20,7 +20,7 @@ internal class UiPreferences(
         SavedUiPreferences(
             theme = read("theme", 0..2, 0),
             accent = resolveAccent(),
-            language = read("lang", AppLanguage.AUTO..AppLanguage.CHINESE, AppLanguage.AUTO),
+            language = read("lang", AppLanguage.UNSET..AppLanguage.CHINESE, AppLanguage.UNSET),
         )
 
     fun save(
@@ -31,7 +31,7 @@ internal class UiPreferences(
             when (key) {
                 "theme" -> 0..2
                 "accent" -> 0..1
-                "lang" -> AppLanguage.AUTO..AppLanguage.CHINESE
+                "lang" -> AppLanguage.ENGLISH..AppLanguage.CHINESE
                 else -> return
             }
         if (value !in range) return
@@ -80,8 +80,8 @@ internal class UiPreferences(
         const val ACCENT_MONET_DEFAULT_MIGRATED = "accent_monet_default_migrated"
     }
 
-    // Distinguishes "empty system list = Auto picked" from "empty =
-    // install predates the sync and still needs migration".
+    // Whether the stored choice has been written to the system
+    // per-app language setting (Android 13+).
     fun languageSystemSynced(): Boolean = readBoolean("lang_system_synced")
 
     // Committed synchronously: the system write that follows (or a
@@ -91,7 +91,7 @@ internal class UiPreferences(
         value: Int,
         systemSynced: Boolean?,
     ) {
-        if (value !in AppLanguage.AUTO..AppLanguage.CHINESE) return
+        if (value !in AppLanguage.ENGLISH..AppLanguage.CHINESE) return
         val editor = preferences.edit().putInt("lang", value)
         if (systemSynced != null) editor.putBoolean("lang_system_synced", systemSynced)
         editor.commit()

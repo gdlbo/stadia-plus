@@ -276,9 +276,6 @@ fn ble_open() -> Result<Ble, String> {
     Err(last_err)
 }
 
-/// Device language (ignoring the per-app locale override), pushed by
-/// the Android bridge before the UI starts. Resolves the Auto choice.
-static SYSTEM_LANGUAGE: Mutex<String> = Mutex::new(String::new());
 static SYSTEM_INSETS: Mutex<Option<[f32; 4]>> = Mutex::new(None);
 static SESSION_LOG: OnceLock<Log> = OnceLock::new();
 
@@ -292,19 +289,6 @@ pub extern "system" fn Java_dev_stadia_hidconfig_platform_NativeBridge_setSystem
     bottom: f32,
 ) {
     *SYSTEM_INSETS.lock().unwrap() = Some([left, top, right, bottom]);
-}
-
-/// Device language code from the Android bridge (`en`, `ru`, ...),
-/// ignoring the per-app locale override.
-#[no_mangle]
-pub extern "system" fn Java_dev_stadia_hidconfig_platform_NativeBridge_setSystemLanguage(
-    env: jni::JNIEnv,
-    _class: jni::objects::JClass,
-    lang: jni::objects::JString,
-) {
-    if let Ok(js) = env.get_string(lang) {
-        *SYSTEM_LANGUAGE.lock().unwrap() = js.into();
-    }
 }
 
 /// Called from the Android bridge whenever the system night mode changes.
@@ -415,7 +399,11 @@ pub extern "system" fn Java_dev_stadia_hidconfig_platform_NativeBridge_backGestu
     let _ = weak.upgrade_in_event_loop(move |ui| match kind {
         0 | 1 => {
             ui.set_back_edge(edge);
-            ui.set_back_progress(progress.clamp(0.0, 1.0));
+            // Decelerate mapping: raw gesture progress stays small
+            // for most of the swipe, so the preview would barely
+            // move until the commit threshold.
+            let progress = progress.clamp(0.0, 1.0);
+            ui.set_back_progress(1.0 - (1.0 - progress) * (1.0 - progress));
             ui.set_back_active(true);
         }
         2 => {
@@ -433,32 +421,29 @@ pub extern "system" fn Java_dev_stadia_hidconfig_platform_NativeBridge_backGestu
     });
 }
 
-/// Applies a language choice: -1 = Auto (device language), 0 = English,
-/// 1 = Russian, 2 = Simplified Chinese.
+/// Applies a language choice: 0 = English, 1 = Russian,
+/// 2 = Simplified Chinese. Kotlin resolves the first-start device
+/// language before pushing, so there is no Auto choice here.
 fn set_language_choice(choice: i32) {
     match choice {
-        0 => i18n::set_language("en"),
         1 => i18n::set_language("ru"),
         2 => i18n::set_language("zh"),
-        _ => {
-            let system = SYSTEM_LANGUAGE.lock().unwrap().clone();
-            i18n::set_language(&system);
-        }
+        _ => i18n::set_language("en"),
     }
 }
 
-/// Live language switch from Kotlin (system per-app language, or device
-/// language under Auto). Locale is in configChanges, so the activity is
-/// not recreated and the startup statics are not re-read. Does not
-/// save_pref: Kotlin already mirrored the choice, writing it back would
-/// echo into LocaleManager.
+/// Live language switch from Kotlin (system per-app language picker).
+/// Locale is in configChanges, so the activity is not recreated and
+/// the startup statics are not re-read. Does not save_pref: Kotlin
+/// already mirrored the choice, writing it back would echo into
+/// LocaleManager.
 #[no_mangle]
 pub extern "system" fn Java_dev_stadia_hidconfig_platform_NativeBridge_applyLanguageChoice(
     _env: jni::JNIEnv,
     _class: jni::objects::JClass,
     choice: jni::sys::jint,
 ) {
-    if !(-1..=2).contains(&choice) {
+    if !(0..=2).contains(&choice) {
         return;
     }
     SAVED_LANG.store(choice, Ordering::Relaxed);
@@ -703,12 +688,12 @@ static SYSTEM_DARK: AtomicBool = AtomicBool::new(true);
 static FONT_SCALE: std::sync::atomic::AtomicU32 =
     std::sync::atomic::AtomicU32::new(1.0f32.to_bits());
 /// Saved UI preferences pushed by Kotlin before the UI starts. Language
-/// choice: -1 = Auto, 0 = English, 1 = Russian, 2 = Simplified Chinese;
-/// on Android 13+ Kotlin resolves it from the per-app language setting.
+/// choice: 0 = English, 1 = Russian, 2 = Simplified Chinese; Kotlin
+/// resolves it (first start: device language) before pushing.
 static SAVED_THEME: std::sync::atomic::AtomicI32 = std::sync::atomic::AtomicI32::new(0);
 static SAVED_ACCENT: std::sync::atomic::AtomicI32 = std::sync::atomic::AtomicI32::new(0);
 static LAST_THEME: std::sync::atomic::AtomicI32 = std::sync::atomic::AtomicI32::new(0);
-static SAVED_LANG: std::sync::atomic::AtomicI32 = std::sync::atomic::AtomicI32::new(-1);
+static SAVED_LANG: std::sync::atomic::AtomicI32 = std::sync::atomic::AtomicI32::new(0);
 /// Tuning of the current profile as last read from, or saved to, the controller.
 static SAVED_TUNING: Mutex<Option<[u8; 25]>> = Mutex::new(None);
 
@@ -1632,17 +1617,14 @@ pub extern "system" fn Java_dev_stadia_hidconfig_platform_NativeBridge_initJavaB
 fn android_main(app: slint::android::AndroidApp) {
     slint::android::init(app).expect("slint android init");
 
-    // On Android 13+ Kotlin already resolved the choice from the system
-    // per-app language setting before this thread started.
-    let language_choice = SAVED_LANG.load(Ordering::Relaxed).clamp(-1, 2);
+    // Kotlin resolved the choice before this thread started.
+    let language_choice = SAVED_LANG.load(Ordering::Relaxed).clamp(0, 2);
     set_language_choice(language_choice);
 
     let ui = AppWindow::new().expect("ui");
     *UI_WEAK.lock().unwrap() = Some(ui.as_weak());
     // Slint requires a component to exist before a bundled language is selected.
     let _ = slint::select_bundled_translation(i18n::language());
-    // language-index carries the choice (-1/0/1/2), not the effective
-    // language, so the settings segmented control can show Auto.
     ui.set_language_index(language_choice);
     ui.set_app_version(env!("CARGO_PKG_VERSION").into());
     ui.global::<M3Theme>()
@@ -1677,15 +1659,14 @@ fn android_main(app: slint::android::AndroidApp) {
     ui.on_language_chosen({
         let weak = ui.as_weak();
         move |index: i32| {
-            if !(-1..=2).contains(&index) {
+            if !(0..=2).contains(&index) {
                 return;
             }
             SAVED_LANG.store(index, Ordering::Relaxed);
             set_language_choice(index);
-            // On Android 13+ save_pref also writes the system per-app
-            // language, recreating the activity; applying the translation
-            // first gives instant feedback, and the recreated UI resolves
-            // the same choice without writing back (no recreation loop).
+            // Apply first for instant feedback; save_pref persists the
+            // choice and syncs the system per-app language, whose echo
+            // Kotlin recognises and does not push back.
             save_pref("lang", index);
             let _ = slint::select_bundled_translation(i18n::language());
             let Some(ui) = weak.upgrade() else { return };

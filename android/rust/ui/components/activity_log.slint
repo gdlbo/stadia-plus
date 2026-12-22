@@ -410,6 +410,7 @@ export component ActivityLog inherits FocusScope {
         destructive: true;
         back-progress: root.back-progress;
         back-active: root.back-active;
+        back-edge: root.back-edge;
         cancelled => { root.go-back(); }
         confirmed => {
             root.confirming-clear = false;

@@ -11,6 +11,7 @@ export component M3Sheet inherits Rectangle {
     // Predictive-back gesture state, driven by the platform bridge.
     in property <float> back-progress: 0;
     in property <bool> back-active: false;
+    in property <int> back-edge: 0;
     callback closed();
 
     private property <length> drag-offset: 0px;
@@ -89,7 +90,17 @@ export component M3Sheet inherits Rectangle {
 
     panel := Rectangle {
         width: min(root.width - root.insets.left - root.insets.right, 640px);
-        x: (root.width + root.insets.left - root.insets.right - self.width) / 2;
+        // Predictive back also pulls the panel toward the gesture
+        // edge and scales it down slightly, on top of the downward
+        // dismiss offset, so the sheet visibly follows the finger.
+        x: (root.width + root.insets.left - root.insets.right - self.width) / 2
+            + (root.back-active
+                ? (root.back-edge == 1 ? -1 : 1) * root.back-progress * 20px : 0px);
+        transform-scale: root.back-active ? 1 - root.back-progress * 0.05 : 1;
+        animate transform-scale {
+            duration: root.back-active ? 0ms : 280ms;
+            easing: M3Motion.emphasized;
+        }
         height: min(panel-content.preferred-height + root.insets.bottom, root.height - root.insets.top - 12px);
         y: root.open ? root.height - self.height + root.dismiss-offset : root.height;
         background: M3Theme.surface-container;

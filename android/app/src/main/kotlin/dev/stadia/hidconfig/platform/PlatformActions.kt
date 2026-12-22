@@ -27,13 +27,15 @@ internal class PlatformActions(
         value: Int,
     ) {
         if (key == "lang") {
-            if (value !in AppLanguage.AUTO..AppLanguage.CHINESE) return
-            // Mirror (committed) before writing the system per-app
-            // language; MainActivity recognises that write's echo and
-            // does not push it back. Below Android 13 the sync marker
-            // stays untouched, so an OS upgrade still migrates it.
+            if (value !in AppLanguage.ENGLISH..AppLanguage.CHINESE) return
+            // Mirror (committed) and mark the pick pending before
+            // writing the system per-app language, so its echo
+            // cannot revert the choice while it propagates. Below
+            // Android 13 the sync marker stays untouched, so an OS
+            // upgrade still migrates the choice.
             val synced = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) true else null
             preferences.saveLanguage(value, synced)
+            AppLanguage.noteInAppChoice(value)
             onMainThread("apply app language") { AppLanguage.applyChoice(activity, value) }
             return
         }

@@ -81,6 +81,14 @@ component Page inherits Rectangle {
         duration: root.back-active ? 0ms : 300ms;
         easing: M3Motion.emphasized;
     }
+    // Full-screen surface preview: exiting page scales to 90%,
+    // entering page settles from 110% (predictive-back guidelines).
+    transform-scale: root.back-exit ? 1 - root.back-progress * 0.1
+        : root.back-enter ? 1.1 - root.back-progress * 0.1 : 1;
+    animate transform-scale {
+        duration: root.back-active ? 0ms : 300ms;
+        easing: M3Motion.emphasized;
+    }
 
     M3ScrollView {
         VerticalLayout {
@@ -1663,6 +1671,7 @@ export component AppWindow inherits LogHost {
         open: root.settings-open;
         back-progress: root.back-progress;
         back-active: root.back-active && !root.dialog-open;
+        back-edge: root.back-edge;
         closed => { root.settings-open = false; }
 
         Text {
@@ -1687,9 +1696,9 @@ export component AppWindow inherits LogHost {
         }
 
         M3Segmented {
-            options: [@tr("Auto"), "English", "Русский", "简体中文"];
-            selected: root.language-index + 1;
-            chosen(i) => { root.language-chosen(i - 1); }
+            options: ["English", "Русский", "简体中文"];
+            selected: root.language-index;
+            chosen(i) => { root.language-chosen(i); }
         }
 
         VerticalLayout {
@@ -1727,6 +1736,7 @@ export component AppWindow inherits LogHost {
         label: @tr("Connection");
         back-progress: root.back-progress;
         back-active: root.back-active && !root.dialog-open;
+        back-edge: root.back-edge;
         open: root.connect-open;
         closed => { root.connect-open = false; }
 
@@ -1775,6 +1785,7 @@ export component AppWindow inherits LogHost {
         open: root.calibrate-open;
         back-progress: root.back-progress;
         back-active: root.back-active && !root.dialog-open;
+        back-edge: root.back-edge;
         closed => { root.calibrate-open = false; }
 
         Text {
@@ -1876,6 +1887,7 @@ export component AppWindow inherits LogHost {
         ready: root.ready;
         back-progress: root.back-progress;
         back-active: root.back-active;
+        back-edge: root.back-edge;
         cancelled => { root.reset-armed = false; }
         confirmed => { root.reset-armed = false; root.reset-clicked(); }
     }
@@ -1891,6 +1903,7 @@ export component AppWindow inherits LogHost {
         ready: root.ready;
         back-progress: root.back-progress;
         back-active: root.back-active;
+        back-edge: root.back-edge;
         cancelled => { root.reset-defaults-armed = false; }
         confirmed => { root.reset-defaults-armed = false; root.unsaved = true; root.tuning-reset(); }
     }
@@ -1908,6 +1921,7 @@ export component AppWindow inherits LogHost {
         ready: root.ready;
         back-progress: root.back-progress;
         back-active: root.back-active;
+        back-edge: root.back-edge;
         cancelled => { root.sdp-armed = false; }
         confirmed => { root.sdp-armed = false; root.sdp-clicked(); }
     }

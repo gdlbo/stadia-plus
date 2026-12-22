@@ -28,10 +28,9 @@ class MainActivity : NativeActivity() {
         // native thread: android_main reads them at startup, and the
         // bridge setters only store values until attach() below.
         val preferences = UiPreferences(this)
-        val language = AppLanguage.resolveAtStartup(this, preferences)
+        val language = AppLanguage.resolve(this, preferences)
         val saved = preferences.read().copy(language = language)
         NativeBridge.preferences(saved)
-        NativeBridge.pushSystemLanguage(AppLanguage.systemLanguage(this))
         // Attach before the native thread starts, so Rust's first
         // can-go-back push cannot land with nothing attached.
         predictiveBack = PredictiveBack(this)
@@ -85,6 +84,7 @@ class MainActivity : NativeActivity() {
         if (hasFocus && ::appearance.isInitialized) {
             appearance.refresh()
             syncLanguage()
+            predictiveBack.refresh()
         }
     }
 
@@ -111,21 +111,12 @@ class MainActivity : NativeActivity() {
         syncLanguage()
     }
 
-    /**
-     * Pushes external language changes (system picker, or device
-     * language under Auto) into the running UI. Our own LocaleManager
-     * write echoes [NativeBridge.languageChoice] and is ignored;
-     * pushes are diffed, so repeat calls are no-ops.
-     */
+    // Pushes external language changes (system picker) into the
+    // running UI. Our own LocaleManager write resolves to the same
+    // choice, so the diff makes its echo a no-op.
     private fun syncLanguage() {
-        val preferences = UiPreferences(this)
-        val choice = AppLanguage.resolveAtStartup(this, preferences)
-        val systemLanguage = AppLanguage.systemLanguage(this)
-        val systemChanged = systemLanguage != NativeBridge.systemLanguagePushed
-        if (systemChanged) NativeBridge.pushSystemLanguage(systemLanguage)
-        if (choice != NativeBridge.languageChoice ||
-            (systemChanged && choice == AppLanguage.AUTO)
-        ) {
+        val choice = AppLanguage.resolve(this, UiPreferences(this))
+        if (choice != NativeBridge.languageChoice) {
             NativeBridge.pushLanguageChoice(choice)
         }
     }
