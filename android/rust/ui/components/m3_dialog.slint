@@ -14,10 +14,6 @@ export component M3Dialog inherits Rectangle {
     in property <Icon> icon: Icon.warning;
     in property <bool> destructive: false;
     in property <bool> ready: true;
-    // Predictive-back gesture state, driven by the platform bridge.
-    in property <float> back-progress: 0;
-    in property <bool> back-active: false;
-    in property <int> back-edge: 0;
 
     callback cancelled();
     callback confirmed();
@@ -61,9 +57,6 @@ export component M3Dialog inherits Rectangle {
             open: root.open;
             insets: root.insets;
             label: root.heading;
-            back-progress: root.back-progress;
-            back-active: root.back-active;
-            back-edge: root.back-edge;
             closed => { root.cancelled(); }
 
             HorizontalLayout {

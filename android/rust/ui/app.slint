@@ -53,40 +53,17 @@ component Page inherits Rectangle {
     in property <int> index;
     in property <int> current;
     in property <length> bottom-space: 0px;
-    // Predictive-back gesture state (host gates it to no-overlay).
-    // Back from a non-root tab previews the Controller page underneath:
-    // the exiting page slides toward the edge and fades, the entering
-    // page fades in from a counter-offset. Cancel springs both back via
-    // the animate blocks; commit switches `current` mid-drag.
-    in property <float> back-progress: 0;
-    in property <bool> back-active: false;
-    in property <int> back-edge: 0;
     private property <bool> active: root.index == root.current;
-    private property <bool> back-exit: root.back-active && root.active && root.index != 0;
-    private property <bool> back-enter: root.back-active && root.index == 0 && root.current != 0;
-
     visible: root.opacity > 0.01;
-    opacity: root.back-exit ? 1 - root.back-progress * 0.25
-        : root.back-enter ? root.back-progress
-        : root.active ? 1 : 0;
-    x: root.back-exit ? (root.back-edge == 1 ? -1 : 1) * root.back-progress * root.width * 0.12
-        : root.back-enter ? (root.back-edge == 1 ? 1 : -1) * (1 - root.back-progress) * 28px
-        : root.active ? 0px : (root.index < root.current ? -28px : 28px);
+    opacity: root.active ? 1 : 0;
+    x: root.active ? 0px : (root.index < root.current ? -28px : 28px);
     animate opacity {
-        duration: root.back-active ? 0ms : root.active ? 210ms : 90ms;
-        delay: root.back-active ? 0ms : root.active ? 90ms : 0ms;
+        duration: root.active ? 210ms : 90ms;
+        delay: root.active ? 90ms : 0ms;
         easing: M3Motion.standard-ease;
     }
     animate x {
-        duration: root.back-active ? 0ms : 300ms;
-        easing: M3Motion.emphasized;
-    }
-    // Full-screen surface preview: exiting page scales to 90%,
-    // entering page settles from 110% (predictive-back guidelines).
-    transform-scale: root.back-exit ? 1 - root.back-progress * 0.1
-        : root.back-enter ? 1.1 - root.back-progress * 0.1 : 1;
-    animate transform-scale {
-        duration: root.back-active ? 0ms : 300ms;
+        duration: 300ms;
         easing: M3Motion.emphasized;
     }
 
@@ -163,12 +140,9 @@ component LogHost inherits Window {
     in-out property <LogFilter> filter;
     // Predictive-back gesture state from the platform bridge
     // (OnBackAnimationCallback): progress 0..1, edge 0/1/2 = left/right/button.
-    in property <float> host-back-progress: 0;
-    in property <bool> host-back-active: false;
-    in property <int> host-back-edge: 0;
     // True while Back has an in-app destination (overlay open or
     // non-root tab). The bridge registers its callback only then, so at
-    // the root the system keeps its back-to-home animation.
+    // the root Back exits the app.
     in property <bool> host-can-go-back: false;
     callback back-requested() -> bool;
 
@@ -190,9 +164,8 @@ component LogHost inherits Window {
         height: parent.height;
         focus-on-click: false;
         focus-on-tab-navigation: false;
-        // Legacy Back fallback (button, or Android < 14 without the
-        // predictive callback): close the topmost layer. On Android 14+
-        // the bridge intercepts the gesture and drives back-progress.
+        // Back below Android 13 arrives as Key.Back; on 13+ the bridge
+        // callback handles it. Either way the topmost layer closes.
         capture-key-pressed(event) => {
             return root.host-can-go-back && event.text == Key.Back ? accept : reject;
         }
@@ -215,9 +188,6 @@ component LogHost inherits Window {
             width: parent.width;
             height: parent.height;
             open: root.log-open;
-            back-progress: root.host-back-progress;
-            back-active: root.host-back-active;
-            back-edge: root.host-back-edge;
             insets: root.log-insets;
             keyboard-top: root.virtual-keyboard-size.height > 0px ? root.virtual-keyboard-position.y : 0px;
             total: root.entry-count;
@@ -266,20 +236,11 @@ export component AppWindow inherits LogHost {
         root.show-log-feedback(message, is-error);
     }
 
-    // Own copies of the gesture state: inherited properties are not
-    // exposed to Rust, so AppWindow owns these and feeds LogHost.
-    in-out property <float> back-progress: 0;
-    in-out property <bool> back-active: false;
-    in-out property <int> back-edge: 0;
     in-out property <bool> can-go-back: root.overlay-open || root.page != 0;
-    host-back-progress: root.back-progress;
-    host-back-active: root.back-active && !root.dialog-open && !root.sheet-open;
-    host-back-edge: root.back-edge;
     host-can-go-back: root.can-go-back;
 
     // Nested back layers, in handle-back order: dialog over sheet over
-    // log over tab. Only the topmost open layer gets the gesture
-    // preview; lower layers stay put as the preview destination.
+    // log over tab.
     private property <bool> dialog-open: root.reset-armed || root.reset-defaults-armed
         || root.sdp-armed;
     private property <bool> sheet-open: root.settings-open || root.connect-open
@@ -289,8 +250,13 @@ export component AppWindow inherits LogHost {
     back-requested => { return root.handle-back(); }
 
     // Close the topmost layer, or return to the root tab. Returns false at
-    // the root, where Back belongs to the system (exit / back-to-home).
+    // the root, where Back belongs to the system (exit).
+    private property <duration> last-back: -1s;
     public function handle-back() -> bool {
+        // One gesture can arrive twice (bridge callback and the
+        // Key.Back shim); close one layer per gesture.
+        if (animation-tick() - root.last-back < 300ms) { return true; }
+        root.last-back = animation-tick();
         if (root.reset-armed) { root.reset-armed = false; return true; }
         if (root.reset-defaults-armed) { root.reset-defaults-armed = false; return true; }
         if (root.sdp-armed) { root.sdp-armed = false; return true; }
@@ -544,9 +510,6 @@ export component AppWindow inherits LogHost {
             Page {
                 index: 0;
                 current: root.page;
-                back-progress: root.back-progress;
-                back-active: root.back-active && !root.overlay-open;
-                back-edge: root.back-edge;
                 bottom-space: 80px;
 
                 if !root.connected: M3Card {
@@ -1009,9 +972,6 @@ export component AppWindow inherits LogHost {
             Page {
                 index: 1;
                 current: root.page;
-                back-progress: root.back-progress;
-                back-active: root.back-active && !root.overlay-open;
-                back-edge: root.back-edge;
                 bottom-space: root.unsaved && root.connected ? 136px : 80px;
 
                 if !root.connected: Rectangle {
@@ -1395,9 +1355,6 @@ export component AppWindow inherits LogHost {
             Page {
                 index: 2;
                 current: root.page;
-                back-progress: root.back-progress;
-                back-active: root.back-active && !root.overlay-open;
-                back-edge: root.back-edge;
                 bottom-space: 80px;
 
                 M3Segmented {
@@ -1629,14 +1586,14 @@ export component AppWindow inherits LogHost {
             y: 0px;
             height: root.height - root.inset-bottom;
             top-inset: root.inset-top;
-            selected: root.page;
+            selected <=> root.page;
             chosen(i) => { root.page = i; }
         }
         dock := M3NavigationBar {
             visible: !root.wide;
             y: root.height - self.height;
             insets: root.system-insets;
-            selected: root.page;
+            selected <=> root.page;
             chosen(i) => { root.page = i; }
         }
 
@@ -1669,9 +1626,6 @@ export component AppWindow inherits LogHost {
         insets: root.system-insets;
         label: @tr("Settings");
         open: root.settings-open;
-        back-progress: root.back-progress;
-        back-active: root.back-active && !root.dialog-open;
-        back-edge: root.back-edge;
         closed => { root.settings-open = false; }
 
         Text {
@@ -1734,9 +1688,6 @@ export component AppWindow inherits LogHost {
         height: root.height;
         insets: root.system-insets;
         label: @tr("Connection");
-        back-progress: root.back-progress;
-        back-active: root.back-active && !root.dialog-open;
-        back-edge: root.back-edge;
         open: root.connect-open;
         closed => { root.connect-open = false; }
 
@@ -1783,9 +1734,6 @@ export component AppWindow inherits LogHost {
         insets: root.system-insets;
         label: @tr("Calibrate sticks");
         open: root.calibrate-open;
-        back-progress: root.back-progress;
-        back-active: root.back-active && !root.dialog-open;
-        back-edge: root.back-edge;
         closed => { root.calibrate-open = false; }
 
         Text {
@@ -1885,9 +1833,6 @@ export component AppWindow inherits LogHost {
         icon: Icon.restore;
         destructive: true;
         ready: root.ready;
-        back-progress: root.back-progress;
-        back-active: root.back-active;
-        back-edge: root.back-edge;
         cancelled => { root.reset-armed = false; }
         confirmed => { root.reset-armed = false; root.reset-clicked(); }
     }
@@ -1901,9 +1846,6 @@ export component AppWindow inherits LogHost {
         confirm-label: @tr("Reset");
         icon: Icon.restore;
         ready: root.ready;
-        back-progress: root.back-progress;
-        back-active: root.back-active;
-        back-edge: root.back-edge;
         cancelled => { root.reset-defaults-armed = false; }
         confirmed => { root.reset-defaults-armed = false; root.unsaved = true; root.tuning-reset(); }
     }
@@ -1919,9 +1861,6 @@ export component AppWindow inherits LogHost {
         confirm-label: @tr("Reboot");
         icon: Icon.chip;
         ready: root.ready;
-        back-progress: root.back-progress;
-        back-active: root.back-active;
-        back-edge: root.back-edge;
         cancelled => { root.sdp-armed = false; }
         confirmed => { root.sdp-armed = false; root.sdp-clicked(); }
     }

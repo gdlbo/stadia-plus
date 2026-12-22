@@ -20,7 +20,7 @@ internal object NativeBridge {
     private var activityActions = WeakReference<PlatformActions>(null)
 
     @Volatile
-    private var predictiveBack = WeakReference<PredictiveBack>(null)
+    private var backHandler = WeakReference<BackHandler>(null)
 
     /**
      * Language choice the native UI was last told about. Lets
@@ -48,18 +48,18 @@ internal object NativeBridge {
         if (this.actions === actions) activityActions.clear()
     }
 
-    fun attachPredictiveBack(back: PredictiveBack) {
-        predictiveBack = WeakReference(back)
+    fun attachBackHandler(handler: BackHandler) {
+        backHandler = WeakReference(handler)
     }
 
-    fun detachPredictiveBack(back: PredictiveBack) {
-        if (predictiveBack.get() === back) predictiveBack.clear()
+    fun detachBackHandler(handler: BackHandler) {
+        if (backHandler.get() === handler) backHandler.clear()
     }
 
     /** Called from Rust when Back gains/loses an in-app destination. */
     @JvmStatic
     fun setBackEnabled(enabled: Int) {
-        predictiveBack.get()?.setEnabled(enabled != 0)
+        backHandler.get()?.setEnabled(enabled != 0)
     }
 
     fun preferences(value: SavedUiPreferences) {
@@ -133,13 +133,10 @@ internal object NativeBridge {
     @JvmStatic
     fun timestamp(): String = LocalTime.now().format(timestampFormat)
 
-    /**
-     * Predictive-back gesture event for Rust: kind 0 = started,
-     * 1 = progressed, 2 = cancelled, 3 = invoked (commit);
-     * progress 0..1; edge 0 = left, 1 = right, 2 = button.
-     */
+    // Back pressed with an in-app destination; Rust closes the
+    // topmost layer.
     @JvmStatic
-    external fun backGesture(kind: Int, progress: Float, edge: Int)
+    external fun backPressed()
 
     // Shortcut destination: 0 = log, 1 = settings, 2 = test. Rust
     // queues it, so it works before android_main starts too.

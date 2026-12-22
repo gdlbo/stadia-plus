@@ -11,7 +11,7 @@ import dev.stadia.hidconfig.bluetooth.BluetoothController
 import dev.stadia.hidconfig.input.GamepadInput
 import dev.stadia.hidconfig.platform.NativeBridge
 import dev.stadia.hidconfig.platform.PlatformActions
-import dev.stadia.hidconfig.platform.PredictiveBack
+import dev.stadia.hidconfig.platform.BackHandler
 import dev.stadia.hidconfig.settings.AppLanguage
 import dev.stadia.hidconfig.settings.UiPreferences
 
@@ -21,7 +21,7 @@ class MainActivity : NativeActivity() {
     private lateinit var bluetooth: BluetoothController
     private lateinit var gamepad: GamepadInput
     private lateinit var actions: PlatformActions
-    private lateinit var predictiveBack: PredictiveBack
+    private lateinit var backHandler: BackHandler
 
     override fun onCreate(savedInstanceState: Bundle?) {
         // Push preferences/language before super.onCreate starts the
@@ -33,8 +33,8 @@ class MainActivity : NativeActivity() {
         NativeBridge.preferences(saved)
         // Attach before the native thread starts, so Rust's first
         // can-go-back push cannot land with nothing attached.
-        predictiveBack = PredictiveBack(this)
-        NativeBridge.attachPredictiveBack(predictiveBack)
+        backHandler = BackHandler(this)
+        NativeBridge.attachBackHandler(backHandler)
         // Shortcut destination, fresh create only: recreation
         // redelivers the intent, and restored UI state must win.
         if (savedInstanceState == null) {
@@ -74,7 +74,7 @@ class MainActivity : NativeActivity() {
         bluetooth.refreshBondedAddress()
         gamepad.resume()
         // Reclaim the top back-callback slot after backgrounding.
-        predictiveBack.refresh()
+        backHandler.refresh()
     }
 
     override fun onWindowFocusChanged(hasFocus: Boolean) {
@@ -84,7 +84,7 @@ class MainActivity : NativeActivity() {
         if (hasFocus && ::appearance.isInitialized) {
             appearance.refresh()
             syncLanguage()
-            predictiveBack.refresh()
+            backHandler.refresh()
         }
     }
 
@@ -94,9 +94,9 @@ class MainActivity : NativeActivity() {
     }
 
     override fun onDestroy() {
-        if (::predictiveBack.isInitialized) {
-            predictiveBack.detach()
-            NativeBridge.detachPredictiveBack(predictiveBack)
+        if (::backHandler.isInitialized) {
+            backHandler.detach()
+            NativeBridge.detachBackHandler(backHandler)
         }
         if (::actions.isInitialized) NativeBridge.detach(actions)
         if (::bluetooth.isInitialized) bluetooth.cancel()

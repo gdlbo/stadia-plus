@@ -1,17 +1,14 @@
 import { M3Theme, M3Shape, M3Motion, M3Haptics } from "../theme.slint";
 import { M3ScrollView } from "m3_scroll_view.slint";
 
-// Modal bottom sheet: drag down (header strip, or body via the inner
-// M3ScrollView's pull-down) or predictive-back (back-progress 0..1)
-// dismisses; release settles or closes by distance and velocity.
+// Modal bottom sheet: drag down by the header strip, or by the body
+// via the inner M3ScrollView's pull-down; release settles or closes
+// by distance and velocity. The panel never moves above its rest
+// position.
 export component M3Sheet inherits Rectangle {
     in property <bool> open;
     in property <Edges> insets;
     in property <string> label;
-    // Predictive-back gesture state, driven by the platform bridge.
-    in property <float> back-progress: 0;
-    in property <bool> back-active: false;
-    in property <int> back-edge: 0;
     callback closed();
 
     private property <length> drag-offset: 0px;
@@ -26,8 +23,7 @@ export component M3Sheet inherits Rectangle {
     private property <bool> body-dragging: false;
     private property <length> pull-base: 0px;
     private property <length> panel-height: panel.height;
-    private property <length> dismiss-offset: root.drag-offset
-        + (root.back-active ? root.back-progress * root.panel-height : 0px);
+    private property <length> dismiss-offset: max(root.drag-offset, 0px);
     private property <float> dismiss-fraction: root.panel-height > 0px
         ? clamp(root.dismiss-offset / root.panel-height, 0, 1) : 0;
     // Crossing the dismiss distance ticks once.
@@ -69,7 +65,7 @@ export component M3Sheet inherits Rectangle {
         root.drag-velocity = 0;
     }
 
-    // No easing lag while the finger (or back gesture) drives the offset.
+    // No easing lag while the finger drives the offset.
     animate drag-offset {
         duration: root.dragging ? 0ms : 280ms;
         easing: M3Motion.emphasized;
@@ -79,7 +75,7 @@ export component M3Sheet inherits Rectangle {
         background: M3Theme.scrim;
         opacity: root.open ? 1 - 0.85 * root.dismiss-fraction : 0;
         animate opacity {
-            duration: root.dragging || root.back-active ? 0ms : M3Motion.effects;
+            duration: root.dragging ? 0ms : M3Motion.effects;
             easing: M3Motion.standard-ease;
         }
         TouchArea {
@@ -90,24 +86,14 @@ export component M3Sheet inherits Rectangle {
 
     panel := Rectangle {
         width: min(root.width - root.insets.left - root.insets.right, 640px);
-        // Predictive back also pulls the panel toward the gesture
-        // edge and scales it down slightly, on top of the downward
-        // dismiss offset, so the sheet visibly follows the finger.
-        x: (root.width + root.insets.left - root.insets.right - self.width) / 2
-            + (root.back-active
-                ? (root.back-edge == 1 ? -1 : 1) * root.back-progress * 20px : 0px);
-        transform-scale: root.back-active ? 1 - root.back-progress * 0.05 : 1;
-        animate transform-scale {
-            duration: root.back-active ? 0ms : 280ms;
-            easing: M3Motion.emphasized;
-        }
+        x: (root.width + root.insets.left - root.insets.right - self.width) / 2;
         height: min(panel-content.preferred-height + root.insets.bottom, root.height - root.insets.top - 12px);
         y: root.open ? root.height - self.height + root.dismiss-offset : root.height;
         background: M3Theme.surface-container;
         border-top-left-radius: M3Shape.radius-xl;
         border-top-right-radius: M3Shape.radius-xl;
         animate y {
-            duration: root.dragging || root.back-active ? 0ms : root.open ? 380ms : 220ms;
+            duration: root.dragging ? 0ms : root.open ? 380ms : 220ms;
             easing: root.open ? M3Motion.emphasized : M3Motion.standard-ease;
         }
 
@@ -150,7 +136,7 @@ export component M3Sheet inherits Rectangle {
                             root.dragging = true;
                             root.pull-base = root.drag-offset;
                         }
-                        root.drag-offset = root.pull-base + offset;
+                        root.drag-offset = max(root.pull-base + offset, 0px);
                     }
                 }
                 pull-down-released(velocity) => {
@@ -222,9 +208,8 @@ export component M3Sheet inherits Rectangle {
                         }
                         root.drag-last-y = now-y;
                         root.drag-last-tick = now;
-                        // Follow the finger down; resist pulling above rest.
-                        let raw = now-y - root.drag-start-y;
-                        root.drag-offset = raw >= 0px ? raw : raw * 0.25;
+                        // Follow the finger down; never above rest.
+                        root.drag-offset = max(now-y - root.drag-start-y, 0px);
                     }
                 }
             }

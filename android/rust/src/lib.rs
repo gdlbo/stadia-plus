@@ -79,8 +79,8 @@ struct Ble {
 }
 
 static NATIVE_BRIDGE_CLASS: OnceLock<GlobalRef> = OnceLock::new();
-/// Weak handle to the live Slint window: predictive-back and language
-/// events arrive on the Android main thread, UI work runs in the event loop.
+/// Weak handle to the live Slint window: back and language events
+/// arrive on the Android main thread, UI work runs in the event loop.
 static UI_WEAK: Mutex<Option<slint::Weak<AppWindow>>> = Mutex::new(None);
 /// Last can-go-back state pushed to Kotlin (-1 = not pushed yet).
 static BACK_ENABLED_PUSHED: AtomicI32 = AtomicI32::new(-1);
@@ -383,42 +383,19 @@ pub extern "system" fn Java_dev_stadia_hidconfig_platform_NativeBridge_updateGam
     }
 }
 
-/// Predictive-back gesture event from Kotlin (OnBackAnimationCallback).
-/// kind: 0 = started, 1 = progressed, 2 = cancelled, 3 = invoked (commit);
-/// progress is 0..1, edge is 0 = left, 1 = right, 2 = button.
+/// Back pressed with an in-app destination (Android 13+ callback);
+/// closes the topmost layer. Below 13 the UI gets Key.Back instead.
 #[no_mangle]
-pub extern "system" fn Java_dev_stadia_hidconfig_platform_NativeBridge_backGesture(
+pub extern "system" fn Java_dev_stadia_hidconfig_platform_NativeBridge_backPressed(
     _env: jni::JNIEnv,
     _class: jni::objects::JClass,
-    kind: jni::sys::jint,
-    progress: f32,
-    edge: jni::sys::jint,
 ) {
     let weak = UI_WEAK.lock().unwrap().clone();
-    let Some(weak) = weak else { return };
-    let _ = weak.upgrade_in_event_loop(move |ui| match kind {
-        0 | 1 => {
-            ui.set_back_edge(edge);
-            // Decelerate mapping: raw gesture progress stays small
-            // for most of the swipe, so the preview would barely
-            // move until the commit threshold.
-            let progress = progress.clamp(0.0, 1.0);
-            ui.set_back_progress(1.0 - (1.0 - progress) * (1.0 - progress));
-            ui.set_back_active(true);
-        }
-        2 => {
-            ui.set_back_active(false);
-            ui.set_back_progress(0.0);
-        }
-        3 => {
-            // Close first, while the layer is still offset by the gesture,
-            // so its exit animation continues from the dragged position.
+    if let Some(weak) = weak {
+        let _ = weak.upgrade_in_event_loop(|ui| {
             ui.invoke_handle_back();
-            ui.set_back_active(false);
-            ui.set_back_progress(0.0);
-        }
-        _ => {}
-    });
+        });
+    }
 }
 
 /// Applies a language choice: 0 = English, 1 = Russian,
@@ -502,20 +479,11 @@ fn apply_pending_destination(ui: &AppWindow) {
 }
 
 /// Tells Kotlin whether Back has an in-app destination; it registers
-/// the predictive-back callback only then, so at the root the system
-/// keeps its back-to-home animation.
+/// its callback only then, so at the root Back exits the app.
 fn push_back_enabled(ui: &AppWindow) {
-    // A gesture whose layer vanished without commit/cancel (callback
-    // unregistered mid-gesture, shortcut closed the overlays) must not
-    // leave the preview offset stuck. Commit clears back-active in the
-    // same turn as handle-back, so this only fires for stale state.
-    if !ui.get_can_go_back() && ui.get_back_active() {
-        ui.set_back_active(false);
-        ui.set_back_progress(0.0);
-    }
     let enabled = i32::from(ui.get_can_go_back());
     // Re-push about once a second even when unchanged: a push can be
-    // lost while Kotlin has no PredictiveBack attached yet (cold start,
+    // lost while Kotlin has no BackHandler attached yet (cold start,
     // activity recreation — these statics survive it, Kotlin does not),
     // and change-only pushes would leave the callback unregistered.
     let force = BACK_PUSH_TICKS.fetch_add(1, Ordering::Relaxed) % 30 == 29;
@@ -531,7 +499,7 @@ fn push_back_enabled(ui: &AppWindow) {
         Err(error) => {
             // Bridge not ready yet; log once, the re-push retries.
             if !BACK_PUSH_ERROR_LOGGED.swap(true, Ordering::Relaxed) {
-                eprintln!("Android predictive back toggle: {error}");
+                eprintln!("Android back toggle: {error}");
             }
         }
     }

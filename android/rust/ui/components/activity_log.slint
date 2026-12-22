@@ -76,10 +76,6 @@ component EntryRow inherits VerticalLayout {
 
 export component ActivityLog inherits FocusScope {
     in property <bool> open;
-    // Predictive-back gesture state, driven by the platform bridge.
-    in property <float> back-progress: 0;
-    in property <bool> back-active: false;
-    in property <int> back-edge: 0;
     in property <Edges> insets;
     in property <length> keyboard-top;
     in property <int> total;
@@ -122,21 +118,13 @@ export component ActivityLog inherits FocusScope {
         }
     }
 
-    // Predictive-back preview: slide toward the gesture edge and fade.
-    // Suppressed while the clear sheet is open — Back dismisses it instead.
-    x: root.back-active && !root.confirming-clear
-        ? (root.back-edge == 1 ? -1 : 1) * root.back-progress * root.width * 0.18 : 0px;
     y: root.open ? 0px : 24px;
     visible: root.open || self.opacity > 0.01;
-    opacity: root.open ? 1 - (root.back-active && !root.confirming-clear ? root.back-progress * 0.35 : 0) : 0;
+    opacity: root.open ? 1 : 0;
     focus-on-click: false;
     animate opacity {
-        duration: root.back-active ? 0ms : 200ms;
+        duration: 200ms;
         easing: M3Motion.standard-ease;
-    }
-    animate x {
-        duration: root.back-active ? 0ms : 300ms;
-        easing: M3Motion.emphasized;
     }
     animate y {
         duration: 300ms;
@@ -408,9 +396,6 @@ export component ActivityLog inherits FocusScope {
         confirm-label: @tr("Clear");
         icon: Icon.trash;
         destructive: true;
-        back-progress: root.back-progress;
-        back-active: root.back-active;
-        back-edge: root.back-edge;
         cancelled => { root.go-back(); }
         confirmed => {
             root.confirming-clear = false;

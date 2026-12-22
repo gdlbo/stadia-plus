@@ -67,7 +67,9 @@ internal object AppLanguage {
             val pending = pendingChoice
             if (pending in ENGLISH..CHINESE) {
                 when {
-                    systemTag == tagForChoice(pending) -> pendingChoice = UNSET
+                    // The write landed (tag may carry a region the
+                    // stored tag does not, e.g. ru-RU for ru).
+                    choiceForTag(systemTag ?: "") == pending -> pendingChoice = UNSET
                     SystemClock.uptimeMillis() < pendingUntilMs -> return pending
                     else -> pendingChoice = UNSET
                 }
@@ -154,7 +156,7 @@ internal object AppLanguage {
             else -> "en"
         }
 
-    private const val PENDING_WINDOW_MS = 5_000L
+    private const val PENDING_WINDOW_MS = 30_000L
 }
 
 /** LocaleManager exists only on Android 13+; callers guard on SDK level. */
