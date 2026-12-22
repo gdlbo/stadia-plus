@@ -184,10 +184,8 @@ static int wired_flush_audio(void){USB_EPFLUSH=1u<<4;
 static void usb_cdc_init(void) {
     g_usb_layout_no_cdc = (uint8_t)(STADIA_PRODUCTION_NO_CDC && !(g_options & STADIA_OPT_DEBUG));
 #if STADIA_A16
-    wired_alt=wired_set_len=wired_reply_len=wired_sw_mode=wired_sw_enabled=wired_sw_led=wired_seq=0;
-#if STADIA_A17
-    wired_sw_enabled=1; /* USB hosts may send 0x10 without a prior 0x48. */
-#endif
+    wired_alt=wired_set_len=wired_sw_mode=wired_sw_led=wired_seq=0;wired_reply_clear();
+wired_sw_enabled=1; /* USB hosts may send 0x10 without a prior 0x48. */
 #endif
     g_usb_cfg = 0u;
     g_usb_dtr = 0u;
@@ -302,7 +300,7 @@ static void usb_handle_setup(void) {
         if(bmReq==0x81&&bReq==6&&wVal==0x2200){unsigned n;const uint8_t *m=wired_map(&n);usb_ep0_tx(m,n,wLen);return;}
         if(bmReq==0x81&&bReq==6&&wVal==0x2100){wired_hid_desc(b);usb_ep0_tx(b,9,wLen);return;}
         if(bmReq==0xa1&&bReq==1){unsigned n=0;if((wVal>>8)==1){n=wired_input(b);if(b[0]!=(wVal&255))n=0;}else if((wVal>>8)==3&&g_controller_profile==PROFILE_DS){uint8_t ext=ds_fb.extended;n=ds_feature(wVal,g_bt.bd_addr,b);ds_fb.extended=ext;if(n)for(unsigned i=n-4;i<n;i++)b[i]=0;}if(n)usb_ep0_tx(b,n,wLen);else USB_EPCTRL(0)|=0x10001;return;}
-        if(bmReq==0x21&&bReq==9&&(wVal>>8)==2&&wLen&&wLen<=64){wired_set_len=wLen;wired_set_id=wVal;usb_start_dtd(0,USB_OCRAM->ctrl_rx,wLen);return;}
+        if(bmReq==0x21&&bReq==9&&(wVal>>8)==2&&wLen&&wLen<=64){wired_set_len=wLen;wired_set_id=(uint8_t)wVal; /* wValue high byte is report type, low byte is ID */usb_start_dtd(0,USB_OCRAM->ctrl_rx,wLen);return;}
         if(bmReq==0x21&&bReq==10){wired_idle=wVal>>8;usb_ep0_ack();return;}if(bmReq==0xa1&&bReq==2){usb_ep0_tx(&wired_idle,1,wLen);return;}}
     if(wIndex==wired_audio_as_ifnum()&&wired_channels()&&g_usb_cfg){if(bmReq==0x81&&bReq==10){usb_ep0_tx(&wired_alt,1,wLen);return;}
         if(bmReq==1&&bReq==11){if(wVal>1){USB_EPCTRL(0)|=0x10001;return;}if(!wired_flush_audio())return;USB_EPCOMPLETE=1<<4;wired_alt=wVal;USB_EPCTRL(4)=wVal?(1u<<7)|(1u<<2):0;
@@ -370,7 +368,7 @@ static void usb_handle_setup(void) {
             if (wVal > 1u) { USB_EPCTRL(0) |= (1u << 16) | 1u; return; }
             g_usb_cfg = (uint8_t)(wVal & 0xFFu);
 #if STADIA_A16
-            wired_alt=wired_reply_len=0;USB_EPCTRL(4)=0;if(!wired_flush_audio())return;
+            wired_alt=0;wired_reply_clear();USB_EPCTRL(4)=0;if(!wired_flush_audio())return;
             for(unsigned idx=6;idx<8;idx++)USB_OCRAM->qhd[idx].cap=((wired_xbox()?32u:64u)<<16)|(1u<<29);
 #endif
             g_usb_dtr = 0u;
@@ -504,7 +502,7 @@ static void usb_cdc_tx_kick(void) {
 static void usb_cdc_clear_host_state(void) {
     USB_DEVICEADDR = 0u;
 #if STADIA_A16
-    wired_alt=wired_reply_len=wired_set_len=0;
+    wired_alt=wired_set_len=0;wired_reply_clear();wired_sw_enabled=1;wired_sw_mode=wired_sw_led=0;
 #endif
     g_usb_cfg = 0u;
     g_usb_dtr = 0u;
@@ -589,7 +587,7 @@ static void usb_cdc_poll(void) {
         if (((frame - g_usb_xbox_frame) & 0x3fffu) >= usb_in_period() &&
             !(USB_EPSTAT & (1u << 19)) && !(USB_OCRAM->dtd[7].token & (1u << 7))) {
 #if STADIA_A16
-            unsigned n=wired_reply_len;if(n){for(unsigned i=0;i<n;i++)USB_OCRAM->xbox_tx[i]=wired_reply[i];wired_reply_len=0;}else n=wired_input(USB_OCRAM->xbox_tx);usb_start_dtd(7,USB_OCRAM->xbox_tx,n);wired_in_count++;
+            unsigned n=wired_reply_pop(USB_OCRAM->xbox_tx);if(!n)n=wired_input(USB_OCRAM->xbox_tx);usb_start_dtd(7,USB_OCRAM->xbox_tx,n);wired_in_count++;
 #else
             for (uint32_t i = 0u; i < 20u; ++i) USB_OCRAM->xbox_tx[i] = g_usb_xbox_latest[i];
             usb_start_dtd(7u, USB_OCRAM->xbox_tx, 20u);

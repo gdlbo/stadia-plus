@@ -7,6 +7,7 @@
 #include "usb_profile_desc.h"
 #include "report_pacer.h"
 #include "battery_alert.h"
+#include "switch_rumble.h"
 
 static void pacer(void) {
     report_pacer_t p = {0};
@@ -55,9 +56,27 @@ static void descriptors(void) {
     assert(usb_in_interval(1) == 6 && usb_in_interval(0) == 4 && usb_in_period() == 32);
 }
 
+static void switch_rumble(void) {
+    uint8_t l, r;
+    /* Neutral blocks are "no vibration", in both host spellings. */
+    const uint8_t neutral[8] = {0x00,0x01,0x40,0x40, 0x00,0x01,0x40,0x40};
+    assert(!switch_rumble_decode(neutral, &l, &r) && l == 0 && r == 0);
+    const uint8_t zero[8] = {0};
+    assert(!switch_rumble_decode(zero, &l, &r) && l == 0 && r == 0);
+    /* SDL strong effect bytes decode to full strength on both sides. */
+    const uint8_t strong[8] = {0x74,0xC8,0x3D,0x72, 0x74,0xC8,0x3D,0x72};
+    assert(switch_rumble_decode(strong, &l, &r) && l == 100 && r == 100);
+    /* One-sided and quiet effects stay nonzero so ERM motors can start. */
+    const uint8_t left_only[8] = {0x74,0xC8,0x3D,0x72, 0x00,0x01,0x40,0x40};
+    assert(switch_rumble_decode(left_only, &l, &r) && l == 100 && r == 0);
+    const uint8_t quiet[8] = {0x00,0x02,0x40,0x40, 0x00,0x01,0x40,0x40};
+    assert(switch_rumble_decode(quiet, &l, &r) && l > 0 && r == 0);
+}
+
 int main(void) {
     pacer();
     battery();
     descriptors();
+    switch_rumble();
     return 0;
 }

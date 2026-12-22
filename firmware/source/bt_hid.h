@@ -3,6 +3,7 @@
 #include "controller_profile.h"
 #include "xbox_hid_descriptor.h"
 #include "stadia_hid_descriptor.h"
+#include "switch_rumble.h"
 #if STADIA_BLE_PROFILE
 #include "ble_hogp.h"
 #endif
@@ -778,23 +779,6 @@ static void hid_send_subcmd_reply(uint8_t subcmd, uint8_t ack,
     hci_send_acl(g_bt.l2cap_host_cid[2], pkt, 50u);
 }
 
-static uint8_t hid_decode_rumble_side(const uint8_t r[4]) {
-    /* Switch Pro HD rumble 4-byte block:
-     * Neutral is 00 01 40 40 (or 00 00 00 00).
-     * HF amplitude lives in (r[1] & 0xFE), range 0x00..0xC8.
-     * LF amplitude lives in ((r[3] & 0x7F) << 1) | ((r[2] >> 7) & 1), neutral 0x80..max ~0xE5. */
-    uint32_t hf_raw = (uint32_t)(r[1] & 0xFEu);
-    uint32_t lf_code = (((uint32_t)(r[3] & 0x7Fu)) << 1) | (((uint32_t)r[2] >> 7) & 1u);
-    uint32_t lf_raw = (lf_code > 0x80u) ? (lf_code - 0x80u) : 0u;
-    uint32_t hf_pct = (hf_raw * 100u) / 200u;
-    uint32_t lf_pct = lf_raw;
-    uint32_t pct = (hf_pct > lf_pct) ? hf_pct : lf_pct;
-    if (pct > 100u) {
-        pct = 100u;
-    }
-    return (uint8_t)pct;
-}
-
 static void hid_handle_output(const uint8_t *data, uint16_t len, const pro_input_t *in) {
     if(STADIA_DS_PC && g_controller_profile==PROFILE_DS){
 #if STADIA_A15
@@ -821,32 +805,31 @@ static void hid_handle_output(const uint8_t *data, uint16_t len, const pro_input
     /* Output report: [0xA2 or 0x52, report_id, timer, rumble[8], (subcmd, args...)] */
     uint8_t rpt_id = data[1];
     if (rpt_id == 0x10u) {
-        uint8_t l = hid_decode_rumble_side(&data[3]);
-        uint8_t r = hid_decode_rumble_side(&data[7]);
+        uint8_t l, r;
+        switch_rumble_decode(&data[3], &l, &r);
         bt_set_rumble(g_bt.rumble_enabled ? l : 0u, g_bt.rumble_enabled ? r : 0u);
         return;
     }
-    if (rpt_id != 0x01u) {
-        return;
-    }
-    /* In 0x01 subcmd packets, Switch sends 8 zero bytes when not updating rumble;
-     * only apply rumble if at least one of the 8 rumble bytes is non-zero so
-     * interleaved subcmds (e.g. player LED 0x30) do not clip an active 0x10 buzz. */
-    uint8_t rumble_or = 0u;
-    for (uint32_t i = 3u; i < 11u; ++i) {
-        rumble_or |= data[i];
-    }
-    if (rumble_or != 0u) {
-        uint8_t l = hid_decode_rumble_side(&data[3]);
-        uint8_t r = hid_decode_rumble_side(&data[7]);
-        bt_set_rumble(g_bt.rumble_enabled ? l : 0u, g_bt.rumble_enabled ? r : 0u);
-    }
-    if (len < 12u) {
+    if (rpt_id != 0x01u || len < 12u) {
         return;
     }
     uint8_t subcmd = data[11];
     const uint8_t *args = &data[12];
     uint16_t alen = (uint16_t)(len - 12u);
+    /* Apply 0x48 before this packet's rumble bytes: a host may enable
+     * vibration and request an effect in the same packet. */
+    if (subcmd == 0x48u && alen >= 1u) {
+        g_bt.rumble_enabled = (args[0] != 0u) ? 1u : 0u;
+    }
+    /* Neutral rumble bytes in a subcommand packet are "no update", not a
+     * stop: SDL/Chromium fill them with neutral data, and applying them
+     * clipped any active 0x10 effect whenever a subcommand interleaved. */
+    uint8_t l, r;
+    if (switch_rumble_decode(&data[3], &l, &r)) {
+        bt_set_rumble(g_bt.rumble_enabled ? l : 0u, g_bt.rumble_enabled ? r : 0u);
+    } else if (subcmd == 0x48u && !g_bt.rumble_enabled) {
+        bt_set_rumble(0u, 0u);
+    }
 
     if (subcmd == 0x01u) {
         /* Bluetooth manual pairing */
@@ -923,11 +906,7 @@ static void hid_handle_output(const uint8_t *data, uint16_t len, const pro_input
         g_bt.player_leds = args[0];
         hid_send_subcmd_reply(subcmd, 0x80u, 0, 0u, in);
     } else if (subcmd == 0x48u && alen >= 1u) {
-        /* Enable/disable vibration */
-        g_bt.rumble_enabled = (args[0] != 0u) ? 1u : 0u;
-        if (!g_bt.rumble_enabled) {
-            bt_set_rumble(0u, 0u);
-        }
+        /* Enable/disable vibration; applied above, before rumble bytes. */
         hid_send_subcmd_reply(subcmd, 0x80u, 0, 0u, in);
     } else {
         /* Generic ACK for 0x08, 0x21, 0x38, 0x40, etc. */

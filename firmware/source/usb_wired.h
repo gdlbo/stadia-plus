@@ -62,7 +62,26 @@ static unsigned wired_config(uint8_t *out,unsigned cap,int hs,int other){
     out[2]=len;out[3]=len>>8;out[4]=(ch?5u:3u)+1u;return len;
 }
 static pro_input_t wired_state;
-static uint8_t wired_seq,wired_reply[64],wired_reply_len,wired_sw_mode,wired_sw_led;
+static uint8_t wired_seq,wired_sw_mode,wired_sw_led;
+/* Subcommand/proprietary replies queue: hosts may send several output
+ * reports back to back (e.g. report mode + vibration enable) before the
+ * next interrupt IN slot; a single slot silently dropped all but the last
+ * reply, which can stall host init (SDL/Chromium) before rumble starts. */
+static uint8_t wired_reply_queue[4][64],wired_reply_head,wired_reply_count;
+static void wired_reply_clear(void){wired_reply_head=wired_reply_count=0;}
+static void wired_reply_push(const uint8_t *p,unsigned n){
+    if(wired_reply_count>=4)return;
+    uint8_t *dst=wired_reply_queue[(wired_reply_head+wired_reply_count)&3u];
+    for(unsigned i=0;i<64;i++)dst[i]=i<n?p[i]:0;
+    wired_reply_count++;
+}
+static unsigned wired_reply_pop(uint8_t *out){
+    if(!wired_reply_count)return 0;
+    for(unsigned i=0;i<64;i++)out[i]=wired_reply_queue[wired_reply_head][i];
+    wired_reply_head=(uint8_t)((wired_reply_head+1u)&3u);
+    wired_reply_count--;
+    return 64;
+}
 /* Vibration defaults to enabled, matching the Bluetooth path
  * (g_bt.rumble_enabled = 1 on link reset) and a real Pro Controller.
  * Starting at 0 made wired Switch rumble dead for hosts that never send
@@ -97,7 +116,7 @@ static int wired_output(const uint8_t *p,unsigned n){uint8_t l,r;if(!n||n>64)ret
         if(c[1]&4){ds_fb.light=1;ds_fb.r=c[44];ds_fb.g=c[45];ds_fb.b=c[46];ds_fb.lights++;}
         if(!(c[0]&1)&&!(c[38]&4)&&(c[0]||c[1]||c[38]))return 1;
         l=c[3]*100u/255;r=c[2]*100u/255;ds_fb.motors++;}
-    else if(g_controller_profile==PROFILE_SWITCH){if(p[0]==0x80&&n>=2){for(unsigned i=0;i<64;i++)wired_reply[i]=0;wired_reply[0]=0x81;wired_reply[1]=p[1];if(p[1]==1){wired_reply[3]=3;for(unsigned i=0;i<6;i++)wired_reply[4+i]=g_bt.bd_addr[i];}wired_reply_len=64;return 1;}
+    else if(g_controller_profile==PROFILE_SWITCH){if(p[0]==0x80&&n>=2){uint8_t reply[64]={0};reply[0]=0x81;reply[1]=p[1];if(p[1]==1){reply[3]=3;for(unsigned i=0;i<6;i++)reply[4+i]=g_bt.bd_addr[i];}wired_reply_push(reply,64);return 1;}
         if(n<10||(p[0]!=1&&p[0]!=0x10))return 0;
         uint8_t frame[65]={0xa2};for(unsigned i=0;i<n;i++)frame[1+i]=p[i];
         uint8_t e=g_bt.rumble_enabled,m=g_bt.report_mode,a=g_bt.player_leds,t=g_bt.timer;
@@ -106,4 +125,4 @@ static int wired_output(const uint8_t *p,unsigned n){uint8_t l,r;if(!n||n>64)ret
     else if(!profile_stadia_rumble(p,n,&l,&r))return 0;
     bt_set_rumble(l,r);return 1;
 }
-static void wired_switch_reply(const uint8_t *p){for(unsigned i=0;i<64;i++)wired_reply[i]=i<49?p[i]:0;wired_reply_len=64;}
+static void wired_switch_reply(const uint8_t *p){wired_reply_push(p,49);}
