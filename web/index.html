@@ -20,7 +20,7 @@
 <meta name="twitter:description" content="Switch emulation modes, tune sticks and triggers, and update Stadia+ firmware in the browser over USB">
 <meta name="twitter:image" content="https://gdlbo.github.io/stadia-plus/assets/og.png">
 <link rel="icon" href="assets/logo.svg" type="image/svg+xml">
-<link rel="stylesheet" href="styles.css?v=20261222l">
+<link rel="stylesheet" href="styles.css?v=20261222m">
 <script>
   try {
     var t = localStorage.getItem('stadia-theme');
@@ -656,6 +656,7 @@
           <h2 data-i18n="diagInfoTitle"></h2>
           <p class="muted small diag-usb-note" id="diag-usb-note" data-i18n="diagUsbNote" hidden></p>
           <dl class="diag-info mono" id="diag-info"></dl>
+          <p class="muted small" data-i18n="diagLatencyHint"></p>
           <div class="row wrap diag-actions">
             <button class="btn tonal" type="button" id="diag-copy" data-i18n="diagCopy"></button>
             <button class="btn outlined" type="button" id="diag-download" data-i18n="diagDownload"></button>
@@ -719,6 +720,6 @@
 
 <div class="toasts" id="toasts" aria-live="polite"></div>
 
-<script type="module" src="app.js?v=20261222l"></script>
+<script type="module" src="app.js?v=20261222m"></script>
 </body>
 </html>

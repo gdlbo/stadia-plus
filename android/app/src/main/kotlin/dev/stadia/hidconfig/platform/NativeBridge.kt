@@ -49,6 +49,9 @@ internal object NativeBridge {
             value.rightTrigger,
             value.buttons,
             value.connected,
+            value.intervalMs,
+            value.ageMs,
+            value.estimateMs,
         )
 
     @JvmStatic
@@ -128,5 +131,8 @@ internal object NativeBridge {
         rightTrigger: Float,
         buttons: Long,
         connected: Boolean,
+        intervalMs: Float,
+        ageMs: Float,
+        estimateMs: Float,
     )
 }

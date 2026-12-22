@@ -4,6 +4,7 @@ import android.content.Context
 import android.hardware.input.InputManager
 import android.os.Handler
 import android.os.Looper
+import android.os.SystemClock
 import android.view.InputDevice
 import android.view.KeyEvent
 import android.view.MotionEvent
@@ -17,6 +18,11 @@ internal data class GamepadState(
     val rightTrigger: Float = 0f,
     val buttons: Long = 0,
     val connected: Boolean = false,
+    // Median report interval / data age / latency estimate in ms,
+    // -1 while there are not enough samples yet.
+    val intervalMs: Float = -1f,
+    val ageMs: Float = -1f,
+    val estimateMs: Float = -1f,
 )
 
 internal class GamepadInput(
@@ -28,6 +34,9 @@ internal class GamepadInput(
     private var axes = GamepadState()
     private var keyButtons = 0L
     private var hatButtons = 0L
+    private var lastEventTime: Long? = null
+    private val intervals = ArrayDeque<Long>()
+    private val ages = ArrayDeque<Long>()
 
     fun resume() {
         manager?.registerInputDeviceListener(this, Handler(Looper.getMainLooper()))
@@ -46,6 +55,12 @@ internal class GamepadInput(
             return false
         }
         select(device.id)
+        // Historical samples carry their own event times, so intervals
+        // stay honest even when Android batches delivery to vsync.
+        for (i in 0 until event.historySize) {
+            observe(event.getHistoricalEventTime(i), countAge = false)
+        }
+        observe(event.eventTime, countAge = true)
         val hatX = event.getAxisValue(MotionEvent.AXIS_HAT_X)
         val hatY = event.getAxisValue(MotionEvent.AXIS_HAT_Y)
         hatButtons = 0
@@ -72,6 +87,7 @@ internal class GamepadInput(
         val index = GAMEPAD_KEYS.indexOf(event.keyCode)
         if (index < 0 || (event.action != KeyEvent.ACTION_DOWN && event.action != KeyEvent.ACTION_UP)) return false
         select(device.id)
+        observe(event.eventTime, countAge = true)
         val bit = 1L shl index
         keyButtons = if (event.action == KeyEvent.ACTION_DOWN) keyButtons or bit else keyButtons and bit.inv()
         publishState()
@@ -95,16 +111,56 @@ internal class GamepadInput(
         }
     }
 
+    private fun observe(eventTime: Long, countAge: Boolean) {
+        lastEventTime?.let { previous ->
+            val interval = eventTime - previous
+            if (interval in 1..999) {
+                intervals.addLast(interval)
+                while (intervals.size > 120) intervals.removeFirst()
+            }
+        }
+        if (eventTime > (lastEventTime ?: Long.MIN_VALUE)) lastEventTime = eventTime
+        if (countAge) {
+            val age = SystemClock.uptimeMillis() - eventTime
+            if (age in 0..999) {
+                ages.addLast(age)
+                while (ages.size > 120) ages.removeFirst()
+            }
+        }
+    }
+
+    private fun median(values: ArrayDeque<Long>): Float =
+        if (values.size < 10) -1f else values.sorted()[values.size / 2].toFloat()
+
     private fun reset() {
         val wasConnected = selectedDevice != null
         selectedDevice = null
         keyButtons = 0
         hatButtons = 0
+        lastEventTime = null
+        intervals.clear()
+        ages.clear()
         axes = GamepadState()
         if (wasConnected) publish(axes)
     }
 
-    private fun publishState() = publish(axes.copy(buttons = keyButtons or hatButtons, connected = true))
+    private fun publishState() {
+        val interval = median(intervals)
+        val age = median(ages)
+        // An input lands uniformly between reports, so it waits half an
+        // interval on average; the data is then age-old on delivery.
+        // The physical press moment is not visible to Android apps.
+        val estimate = if (interval >= 0f && age >= 0f) age + interval / 2f else -1f
+        publish(
+            axes.copy(
+                buttons = keyButtons or hatButtons,
+                connected = true,
+                intervalMs = interval,
+                ageMs = age,
+                estimateMs = estimate,
+            ),
+        )
+    }
 
     private fun InputDevice.isGamepad(): Boolean =
         hasSource(sources, InputDevice.SOURCE_GAMEPAD) || hasSource(sources, InputDevice.SOURCE_JOYSTICK)
