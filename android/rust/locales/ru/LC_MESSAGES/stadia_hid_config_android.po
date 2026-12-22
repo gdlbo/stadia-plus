@@ -671,3 +671,45 @@ msgstr "Журнал пакетов к хосту скопирован"
 
 msgid "host packet log status {}"
 msgstr "статус журнала пакетов к хосту: {}"
+
+msgid "1 · Center — fix drift"
+msgstr "1 · Центр — от дрифта"
+
+msgid "Calibrate center"
+msgstr "Калибровать центр"
+
+msgid "2 · Range — reach the edges"
+msgstr "2 · Диапазон — до краёв"
+
+msgid "Back to the factory center and range"
+msgstr "Вернуть заводские центр и диапазон"
+
+msgid "Reset calibration"
+msgstr "Сбросить калибровку"
+
+msgid "If a stick pulls on its own: let go of both sticks, tap the button and do not touch them"
+msgstr "Если стик сам тянет в сторону: отпустите оба стика, нажмите кнопку и не трогайте их"
+
+msgid "If a stick does not reach 100%: tap Start, roll both sticks around their edges, then tap Done"
+msgstr "Если стик не достаёт до 100%: нажмите «Старт», покрутите оба стика по краям и нажмите «Готово»"
+
+msgid "Roll both sticks around their edges a few times, then tap Done"
+msgstr "Покрутите оба стика по краям несколько раз, затем нажмите «Готово»"
+
+msgid "Done"
+msgstr "Готово"
+
+msgid "Close"
+msgstr "Закрыть"
+
+msgid "range calibration started; roll both sticks around their edges"
+msgstr "калибровка диапазона началась; покрутите оба стика по краям"
+
+msgid "range calibration completed; save to keep it"
+msgstr "калибровка диапазона завершена; сохраните, чтобы результат остался"
+
+msgid "range calibration cancelled"
+msgstr "калибровка диапазона отменена"
+
+msgid "calibration reset; save to keep it"
+msgstr "калибровка сброшена; сохраните, чтобы результат остался"

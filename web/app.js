@@ -132,8 +132,12 @@ const STRINGS = {
     trigRangeHint:'The active part of the trigger travel: below the start nothing happens, past the end the trigger is fully pressed',
     trigDigitalHint:'Threshold for modes with digital triggers, such as Switch Pro',
     triggerLiveNote:'Press LT or RT to see the live travel marker',
-    calibrationTitle:'Stick calibration', calibrationHint:'Center first, then the full range if the sticks do not reach the edges',
-    rangeHint:'Slowly rotate both sticks in a full circle, then press Done',
+    calibrationTitle:'Stick calibration',
+    calibCenterTitle:'1 · Center — fix drift', calibCenterHint:'If a stick pulls on its own: let go of both sticks, press the button and do not touch them',
+    calibRangeTitle:'2 · Range — reach the edges', calibRangeHint:'If a stick does not reach 100%: press Start, roll both sticks around their edges, then press Done',
+    rangeHint:'Roll both sticks around their edges a few times, then press Done',
+    calibResetHint:'Back to the factory center and range', calibReset:'Reset calibration',
+    calibSaveHint:'Save to flash to keep the result', calibResetDone:'Calibration reset — save to flash to keep it',
     ledOff:'Off', rumbleCheck:'Check',
     optBatteryHint:'Signal when the battery runs low', optDebugHint:'Detailed technical messages in the log',
     dzLeft:'Left deadzone', dzRight:'Right deadzone', dzOuter:'Outer deadzone', dzAnti:'Anti-deadzone',
@@ -147,7 +151,7 @@ const STRINGS = {
     invertLX:'Invert X', invertLY:'Invert Y', invertRX:'Invert X', invertRY:'Invert Y', swapSticks:'Swap sticks', leftStickShort:'Left stick', rightStickShort:'Right stick',
     previewTitle:'Settings preview', previewSticks:'Stick preview', previewCurve:'Response curve', previewTrigger:'Trigger preview', trigLegendRange:'Active travel', trigLegendDigital:'Digital point',
     tuningShareTitle:'Profile code', tuningExport:'Copy', tuningImport:'Apply code',
-    calibrate:'Center', rangeStart:'Range', rangeFinish:'Done', rangeCancel:'Cancel',
+    calibrate:'Calibrate center', rangeStart:'Start', rangeFinish:'Done', rangeCancel:'Cancel',
     optBattery:'Low-battery alert', optDebug:'Debug console',
     unsavedChanges:'Unsaved changes', revert:'Revert', tuningApply:'Apply', tuningSave:'Save to flash',
     savedToast:'Saved to flash', appliedToast:'Tuning applied', connectedToast:'Controller connected',
@@ -275,8 +279,12 @@ const STRINGS = {
     trigRangeHint:'Активная часть хода триггера: ниже начала ничего не происходит, после конца триггер нажат полностью',
     trigDigitalHint:'Порог для режимов с цифровыми триггерами, например Switch Pro',
     triggerLiveNote:'Нажмите LT или RT, чтобы увидеть живой маркер хода',
-    calibrationTitle:'Калибровка стиков', calibrationHint:'Сначала центр, затем полный диапазон, если стики не достают до краёв',
-    rangeHint:'Медленно покрутите оба стика по полному кругу, затем нажмите «Готово»',
+    calibrationTitle:'Калибровка стиков',
+    calibCenterTitle:'1 · Центр — от дрифта', calibCenterHint:'Если стик сам тянет в сторону: отпустите оба стика, нажмите кнопку и не трогайте их',
+    calibRangeTitle:'2 · Диапазон — до краёв', calibRangeHint:'Если стик не достаёт до 100%: нажмите «Старт», покрутите оба стика по краям и нажмите «Готово»',
+    rangeHint:'Покрутите оба стика по краям несколько раз, затем нажмите «Готово»',
+    calibResetHint:'Вернуть заводские центр и диапазон', calibReset:'Сбросить калибровку',
+    calibSaveHint:'Сохраните во флеш, чтобы результат остался', calibResetDone:'Калибровка сброшена — сохраните во флеш',
     ledOff:'Выкл', rumbleCheck:'Проверить',
     optBatteryHint:'Сигнал при низком заряде батареи', optDebugHint:'Подробные технические сообщения в журнале',
     dzLeft:'Мёртвая зона слева', dzRight:'Мёртвая зона справа', dzOuter:'Внешняя мёртвая зона', dzAnti:'Анти-мёртвая зона',
@@ -290,7 +298,7 @@ const STRINGS = {
     invertLX:'Инверсия X', invertLY:'Инверсия Y', invertRX:'Инверсия X', invertRY:'Инверсия Y', swapSticks:'Поменять стики местами', leftStickShort:'Левый стик', rightStickShort:'Правый стик',
     previewTitle:'Предпросмотр настроек', previewSticks:'Предпросмотр стиков', previewCurve:'Кривая отклика', previewTrigger:'Предпросмотр триггера', trigLegendRange:'Активный ход', trigLegendDigital:'Цифровая точка',
     tuningShareTitle:'Код профиля', tuningExport:'Копировать', tuningImport:'Применить код',
-    calibrate:'Центр', rangeStart:'Диапазон', rangeFinish:'Готово', rangeCancel:'Отмена',
+    calibrate:'Калибровать центр', rangeStart:'Старт', rangeFinish:'Готово', rangeCancel:'Отмена',
     optBattery:'Оповещение о разряде', optDebug:'Отладочная консоль',
     unsavedChanges:'Есть несохранённые изменения', revert:'Отменить', tuningApply:'Применить', tuningSave:'Сохранить во флеш',
     savedToast:'Сохранено во флеш', appliedToast:'Тюнинг применён', connectedToast:'Контроллер подключён',
@@ -537,7 +545,7 @@ $('unsupported-test').onclick = () => {
 
 function syncTuningAvailability() {
   const off = !state.device;
-  for (const id of ['tuning-load', 'calibrate-btn', 'range-start']) {
+  for (const id of ['tuning-load', 'calibrate-btn', 'range-start', 'calibration-reset']) {
     const el = document.getElementById(id);
     if (el) el.disabled = off;
   }
@@ -1321,16 +1329,26 @@ const calibrate = step => async () => {
   try {
     const payload = await checked(OP.CALIBRATE, new Uint8Array([step]));
     log(`calibrate step ${step} -> ${payload[0] ?? 0}`);
-  } catch (e) { log(`calibrate: ${e.message}`); }
+    return true;
+  } catch (e) { log(`calibrate: ${e.message}`); return false; }
 };
-$('calibrate-btn').onclick = calibrate(0);
+$('calibrate-btn').onclick = async () => {
+  if (await calibrate(0)()) toast(t('calibSaveHint'));
+};
 const setRangeActive = active => {
   $('calibration-idle').hidden = active;
   $('calibration-active').hidden = !active;
+  $('calibrate-btn').disabled = active || !state.device;
+  $('calibration-reset').disabled = active || !state.device;
 };
-$('range-start').onclick = async () => { await calibrate(1)(); setRangeActive(true); };
-$('range-finish').onclick = async () => { await calibrate(2)(); setRangeActive(false); };
+$('range-start').onclick = async () => { if (await calibrate(1)()) setRangeActive(true); };
+$('range-finish').onclick = async () => {
+  if (await calibrate(2)()) { setRangeActive(false); toast(t('calibSaveHint')); }
+};
 $('range-cancel').onclick = async () => { await calibrate(3)(); setRangeActive(false); };
+$('calibration-reset').onclick = async () => {
+  if (await calibrate(5)()) toast(t('calibResetDone'));
+};
 for (const [id, bit] of [['opt-battery', 1], ['opt-debug', 2]]) {
   $(id).onchange = async e => {
     try {

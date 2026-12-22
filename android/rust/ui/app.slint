@@ -239,6 +239,7 @@ export component AppWindow inherits LogHost {
     in-out property <bool> settings-open: false;
     in-out property <bool> connect-open: false;
     in-out property <bool> calibrate-open: false;
+    in-out property <bool> range-active: false;
     in-out property <bool> info-open: false;
     in-out property <bool> report-open: false;
     in-out property <bool> unsaved: false;
@@ -259,6 +260,8 @@ export component AppWindow inherits LogHost {
     callback clear-host-log-clicked();
     callback copy-host-log();
     callback calibrate-clicked();
+    callback range-calibration-clicked(int);
+    callback reset-calibration-clicked();
     callback rumble-clicked(int);
     callback tuning-changed(int, int);
     callback tuning-reset();
@@ -1510,32 +1513,77 @@ export component AppWindow inherits LogHost {
             font-weight: 600;
         }
 
+        Text {
+            text: @tr("1 · Center — fix drift");
+            color: M3Theme.on-surface;
+            font-weight: 600;
+        }
         M3Body {
-            text: @tr("1. Release both sticks so they rest in the centre");
+            text: @tr("If a stick pulls on its own: let go of both sticks, tap the button and do not touch them");
             wrap: word-wrap;
         }
+        M3Button {
+            label: @tr("Calibrate center");
+            icon: Icon.sticks;
+            enabled: root.ready && !root.range-active;
+            clicked => { root.unsaved = true; root.calibrate-clicked(); }
+        }
 
-        M3Body {
-            text: @tr("2. Tap Start and keep them still until calibration completes");
+        Text {
+            text: @tr("2 · Range — reach the edges");
+            color: M3Theme.on-surface;
+            font-weight: 600;
+        }
+        if !root.range-active: M3Body {
+            text: @tr("If a stick does not reach 100%: tap Start, roll both sticks around their edges, then tap Done");
             wrap: word-wrap;
+        }
+        if root.range-active: M3Body {
+            text: @tr("Roll both sticks around their edges a few times, then tap Done");
+            wrap: word-wrap;
+        }
+        HorizontalLayout {
+            spacing: 8px;
+            if !root.range-active: M3Button {
+                label: @tr("Start");
+                variant: ButtonVariant.tonal;
+                enabled: root.ready;
+                clicked => { root.range-active = true; root.range-calibration-clicked(1); }
+            }
+            if root.range-active: M3Button {
+                label: @tr("Done");
+                enabled: root.ready;
+                clicked => { root.range-active = false; root.unsaved = true; root.range-calibration-clicked(2); }
+            }
+            if root.range-active: M3Button {
+                label: @tr("Cancel");
+                variant: ButtonVariant.text;
+                clicked => { root.range-active = false; root.range-calibration-clicked(3); }
+            }
         }
 
         HorizontalLayout {
             spacing: 8px;
-            alignment: end;
-
+            M3Body {
+                text: @tr("Back to the factory center and range");
+                wrap: word-wrap;
+                vertical-alignment: center;
+            }
             M3Button {
-                label: @tr("Cancel");
+                label: @tr("Reset calibration");
+                variant: ButtonVariant.text;
+                enabled: root.ready && !root.range-active;
+                clicked => { root.unsaved = true; root.reset-calibration-clicked(); }
+            }
+        }
+
+        HorizontalLayout {
+            alignment: end;
+            M3Button {
+                label: @tr("Close");
                 variant: ButtonVariant.text;
                 ink: M3Theme.on-surface-variant;
                 clicked => { root.calibrate-open = false; }
-            }
-
-            M3Button {
-                label: @tr("Start");
-                icon: Icon.sticks;
-                enabled: root.ready;
-                clicked => { root.calibrate-open = false; root.unsaved = true; root.calibrate-clicked(); }
             }
         }
     }
