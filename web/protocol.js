@@ -49,7 +49,7 @@ export const PROFILE_DETAILS = [
 // Known profile VID/PIDs from desktop/src/hid.rs
 // is_configuration_interface(), narrowed to the vendor collection.
 const KNOWN = [
-  [0x18D1, 0x9400], [0x057E, 0x2009], [0x054C, 0x0CE6], [0x054C, 0x05C4],
+  [0x18D1, 0x9400], [0x057E, 0x2009], [0x054C, 0x0CE6],
   [0x045E, 0x028E], [0x045E, 0x5D10], [0x045E, 0x0B13], [0x045E, 0x0B20],
 ];
 export const CONFIG_FILTERS = KNOWN.map(([vendorId, productId]) =>

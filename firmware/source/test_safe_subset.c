@@ -40,6 +40,7 @@ void bt_log_acl_tx(uint16_t cid, const uint8_t *payload, uint16_t plen) {
     (void)payload;
     (void)plen;
 }
+void bt_acl_completed(void) {}
 void bt_set_rumble(uint8_t left_pct, uint8_t right_pct) {
     (void)left_pct;
     (void)right_pct;
@@ -148,8 +149,24 @@ static void ble_ppcp(void) {
             assert(v[5] == 0x00 && v[6] == 0x01);
     }
     g_xbox_ble = 0;
-    assert(BLE_LAST_HANDLE == 40);
-    assert(ble_service_end(1) == 7 && ble_service_end(35) == BLE_LAST_HANDLE);
+    /* Appended DIS instance (41..49): existing handles unchanged. */
+    assert(BLE_LAST_HANDLE == 49);
+    assert(ble_service_end(1) == 7 && ble_service_end(35) == 40);
+    assert(ble_service_end(41) == BLE_LAST_HANDLE);
+    assert(k_ble_attrs[41].uuid == 0x2800 && ble_attr_value(41, v) == 2 && v[0] == 0x0a &&
+           v[1] == 0x18);
+    assert(k_ble_attrs[43].uuid == 0x2a29 && k_ble_attrs[45].uuid == 0x2a24 &&
+           k_ble_attrs[47].uuid == 0x2a25 && k_ble_attrs[49].uuid == 0x2a26);
+    for (unsigned i = 0; i < 6; i++)
+        g_ble.own[i] = (uint8_t)(0x66 - 0x11 * i);
+    assert(ble_attr_value(47, v) == 12 && memcmp(v, "112233445566", 12) == 0);
+    g_xbox_ble = 1;
+    assert(ble_attr_value(43, v) == 9 && memcmp(v, "Microsoft", 9) == 0);
+    assert(ble_attr_value(49, v) == 5 && memcmp(v, "99.99", 5) == 0);
+    g_xbox_ble = 0;
+    assert(ble_attr_value(43, v) == 6 && memcmp(v, "Google", 6) == 0);
+    assert(ble_attr_value(45, v) == 17 && memcmp(v, "Stadia Controller", 17) == 0);
+    assert(ble_attr_value(49, v) == 4 && memcmp(v, "1.00", 4) == 0);
 }
 
 static void walk_config(const uint8_t *d, unsigned n) {

@@ -108,6 +108,9 @@ static void ds_input_full(const pro_input_t *in, uint8_t r[78], uint8_t battery,
     c[7] = s[6];
     c[8] = s[7];
     c[9] = s[8];
+    /* Accel Z at 1g (8192 = the calibration feature's accel unit):
+     * all-zero accel reads as free fall to hosts. */
+    c[26] = 0x20;
     c[32] = c[36] = 0x80;
     c[52] = battery;
     c[53] = connect;

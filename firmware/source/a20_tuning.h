@@ -396,12 +396,15 @@ static void a20_stick(uint16_t *x, uint16_t *y, uint32_t span, uint8_t dead_pct,
         return;
     }
     int32_t dx = (int32_t)*x - 2048, dy = (int32_t)*y - 2048;
-    uint32_t m = a20_isqrt((uint32_t)(dx * dx + dy * dy));
     uint32_t dead = span * dead_pct / 100u, top = span - span * outer_pct / 100u;
-    if (m <= dead || m == 0u) {
+    uint32_t sq = (uint32_t)(dx * dx + dy * dy);
+    /* isqrt(sq) <= dead exactly when sq < (dead + 1)^2, so a resting
+     * stick never pays for the square root. */
+    if (sq < (dead + 1u) * (dead + 1u)) {
         *x = *y = 2048u;
         return;
     }
+    uint32_t m = a20_isqrt(sq);
     if (top <= dead)
         top = dead + 1u;
     uint32_t t = m >= top ? span : (m - dead) * span / (top - dead);

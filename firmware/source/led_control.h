@@ -50,3 +50,44 @@ static int led_chord_step(led_chord_t *state, int guide, int up, int down, int b
         return -1;
     return 0;
 }
+
+/* Blink phase from a deadline instead of dividing the clock every pass.
+ * Resyncs from the absolute phase when the half-period changes or the
+ * caller was away for more than one half-period (sleep, profile switch). */
+typedef struct {
+    uint32_t deadline;
+    uint32_t half_us;
+    uint8_t phase;
+    uint8_t primed;
+} led_phase_t;
+
+static uint8_t led_phase(led_phase_t *s, uint32_t now, uint32_t half_us) {
+    if (!s->primed || s->half_us != half_us ||
+        (int32_t)(now - s->deadline) > (int32_t)half_us) {
+        s->half_us = half_us;
+        s->phase = (uint8_t)((now / half_us) & 1u);
+        s->deadline = now - (now % half_us) + half_us;
+        s->primed = 1u;
+        return s->phase;
+    }
+    if ((int32_t)(now - s->deadline) >= 0) {
+        s->phase ^= 1u;
+        s->deadline += half_us;
+    }
+    return s->phase;
+}
+
+/* Two-sample button debounce: a bank changes state only after the same
+ * raw value on two consecutive main-loop passes (~83 us apart), which
+ * drops single-pass contact bounce for one pass of added latency. */
+typedef struct {
+    uint32_t stable;
+    uint32_t candidate;
+} button_debounce_t;
+
+static uint32_t button_debounce(button_debounce_t *s, uint32_t raw) {
+    uint32_t changed = raw ^ s->stable;
+    s->stable ^= changed & s->candidate;
+    s->candidate = raw ^ s->stable;
+    return s->stable;
+}

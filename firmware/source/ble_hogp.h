@@ -438,7 +438,19 @@ static const ble_attr_t k_ble_attrs[] = {
     {0xff11, 0x08, 1},
     {0x2803, 0x10, 0},
     {0xff12, 0x10, 1},
-    {0x2902, 0, 0}};
+    {0x2902, 0, 0},
+    /* Second Device Information instance appended at the end so the
+     * handles above stay put for bonded hosts: manufacturer, model,
+     * serial, firmware revision. */
+    {0x2800, 0, 0},
+    {0x2803, 2, 0},
+    {0x2a29, 2, 0},
+    {0x2803, 2, 0},
+    {0x2a24, 2, 0},
+    {0x2803, 2, 0},
+    {0x2a25, 2, 0},
+    {0x2803, 2, 0},
+    {0x2a26, 2, 0}};
 #define BLE_LAST_HANDLE ((uint16_t)(sizeof(k_ble_attrs) / sizeof(k_ble_attrs[0]) - 1u))
 static uint16_t ble_service_end(uint16_t h) {
     for (uint16_t i = h + 1; i <= BLE_LAST_HANDLE; ++i)
@@ -454,6 +466,7 @@ static uint16_t ble_attr_value(uint16_t h, uint8_t *out) {
         uint16_t service = h == 1    ? 0x1800
                            : h == 8  ? 0x1801
                            : h == 12 ? 0x180a
+                           : h == 41 ? 0x180a
                            : h == 15 ? 0x180f
                            : h == 35 ? 0xff10
                                      : 0x1812;
@@ -550,6 +563,27 @@ static uint16_t ble_attr_value(uint16_t h, uint8_t *out) {
     if (h == 34) {
         out[0] = g_ble.suspended;
         return 1;
+    }
+    if (h == 43 || h == 45 || h == 49) {
+        /* Same identity split as the PnP ID above. */
+        const char *s = h == 43   ? (g_xbox_ble ? "Microsoft" : "Google")
+                        : h == 45 ? (g_xbox_ble ? "Xbox Wireless Controller" : "Stadia Controller")
+                                  : (g_xbox_ble ? "99.99" : "1.00");
+        unsigned i = 0;
+        while (s[i]) {
+            out[i] = (uint8_t)s[i];
+            ++i;
+        }
+        return i;
+    }
+    if (h == 47) {
+        static const char hx[] = "0123456789ABCDEF";
+        for (unsigned i = 0; i < 6u; ++i) {
+            uint8_t v = g_ble.own[5u - i];
+            out[2u * i] = (uint8_t)hx[v >> 4];
+            out[2u * i + 1u] = (uint8_t)hx[v & 15u];
+        }
+        return 12;
     }
     if (uuid == 0x2902) {
         ble_put16(out, h == 11   ? g_ble.cccd_changed

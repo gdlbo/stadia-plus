@@ -22,6 +22,7 @@
 void bt_uart_write(const uint8_t *data, uint32_t len);
 void bt_log_acl_tx(uint16_t cid, const uint8_t *payload, uint16_t plen);
 void bt_set_rumble(uint8_t left_pct, uint8_t right_pct);
+void bt_acl_completed(void);
 
 typedef struct {
     uint16_t acl_handle;
@@ -132,6 +133,8 @@ static void bt_handle_num_completed_packets(const uint8_t *buf, uint32_t len) {
             continue;
         }
         uint16_t done = (uint16_t)buf[5u + i * 4u] | ((uint16_t)buf[6u + i * 4u] << 8);
+        if (done)
+            bt_acl_completed();
         if (done >= g_bt.acl_in_flight) {
             g_bt.acl_in_flight = 0u;
         } else {
@@ -1142,7 +1145,7 @@ static int hid_handle_output_apply(const uint8_t *data, uint16_t len, const pro_
          * factory calibration, colors, stick parameters) lives in
          * switch_pro.h so host tests can decode it the way SDL does. */
         for (uint8_t i = 0u; i < rlen; ++i)
-            d[5u + i] = switch_spi_byte(addr + i);
+            d[5u + i] = switch_spi_byte(addr + i, g_bt.bd_addr);
         hid_send_subcmd_reply(subcmd, 0x90u, d, (uint8_t)(5u + rlen), in);
     } else if (subcmd == 0x30u && alen >= 1u) {
         g_bt.player_leds = args[0];

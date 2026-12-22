@@ -228,10 +228,89 @@ memcpy(void *dst, const void *src, size_t n) {
 #define RTWDOG_CS REG32(0x400BC000u)
 #define RTWDOG_CNT REG32(0x400BC004u)
 #define RTWDOG_TOVAL REG32(0x400BC008u)
+#define RTWDOG_WIN REG32(0x400BC00Cu)
 
 /* SRC reset status: sticky, write-1-to-clear.  Bit 0 = power-on, 1 = lockup or
  * SYSRESETREQ, 4 = WDOG1/2, 7 = WDOG3/RTWDOG. */
 #define SRC_SRSR REG32(0x400F8008u)
+
+/* Runtime watchdog (RTWDOG): LPO 32.768 kHz / 256 = 128 Hz, TOVAL 1024
+ * is an 8 s window. Longest legitimate blocks are far inside it: HCD
+ * download and codec waits kick from their bounded poll loops, NVM
+ * erase/program is tens of ms, profile-switch delays ~12M cycles.
+ * STOP/WAIT/DBG stay clear so sleep suspend never trips it; sleep and
+ * power-off also disable it explicitly. A fault counter in the SNVS
+ * domain stops re-arming after three fault resets in a row, so a
+ * watchdog-triggered boot loop degrades to running without it instead
+ * of resetting forever; 60 s of stable loop clears the counter. */
+#define SNVS_LPGPR2 REG32(0x400D4108u)
+#define WDOG_FAULT_MAGIC 0x464C5400u /* "FLT" + count in the low byte */
+static uint8_t g_wdog_enabled;
+static uint8_t g_wdog_faults;
+
+static void watchdog_kick(void) {
+    if (g_wdog_enabled)
+        RTWDOG_CNT = 0xB480A602u; /* 32-bit refresh sequence (CMD32EN) */
+}
+
+static void rtwdog_unlock(void) {
+    RTWDOG_CNT = 0xD928C520u;
+    for (uint32_t i = 0u; i < 100000u && !(RTWDOG_CS & (1u << 11)); ++i) {
+    } /* ULK */
+}
+
+static void watchdog_disable(void) {
+    g_wdog_enabled = 0u;
+    rtwdog_unlock();
+    RTWDOG_TOVAL = 0xFFFFu;
+    /* UPDATE | CLK=LPO | PRES=/256 | CMD32EN, EN clear. */
+    RTWDOG_CS = (1u << 5) | (1u << 8) | (1u << 12) | (1u << 13);
+}
+
+static void watchdog_enable(void) {
+#if STADIA_NOR_SMOKE || STADIA_NOR_TRACE
+    return; /* diagnostic builds report faults instead of resetting */
+#else
+    if (g_wdog_faults >= 3u)
+        return;
+    rtwdog_unlock();
+    RTWDOG_TOVAL = 1024u; /* 8 s at 128 Hz */
+    RTWDOG_WIN = 0u;
+    /* UPDATE | EN | CLK=LPO | PRES=/256 | CMD32EN. */
+    RTWDOG_CS = (1u << 5) | (1u << 7) | (1u << 8) | (1u << 12) | (1u << 13);
+    for (uint32_t i = 0u; i < 100000u && !(RTWDOG_CS & (1u << 10)); ++i) {
+    } /* RCS */
+    g_wdog_enabled = (uint8_t)((RTWDOG_CS & (1u << 7)) != 0u);
+    watchdog_kick();
+#endif
+}
+
+/* Read and clear the reset cause once at boot; count fault resets. */
+static void watchdog_boot_account(void) {
+#if STADIA_NOR_SMOKE || STADIA_NOR_TRACE
+    return;
+#else
+    uint32_t srsr = SRC_SRSR & 0x1FFu;
+    SRC_SRSR = 0x1FFu;
+    uint32_t saved = SNVS_LPGPR2;
+    uint32_t faults = (saved & 0xFFFFFF00u) == WDOG_FAULT_MAGIC ? (saved & 0xFFu) : 0u;
+    if (srsr & ((1u << 7) | (1u << 1))) /* RTWDOG, or lockup/SYSRESETREQ fault */
+        faults++;
+    else if (srsr & ((1u << 0) | (1u << 3))) /* power-on: fresh start */
+        faults = 0u;
+    if (faults > 255u)
+        faults = 255u;
+    g_wdog_faults = (uint8_t)faults;
+    SNVS_LPGPR2 = WDOG_FAULT_MAGIC | faults;
+#endif
+}
+
+static void watchdog_stable(void) {
+    if (g_wdog_faults) {
+        g_wdog_faults = 0u;
+        SNVS_LPGPR2 = WDOG_FAULT_MAGIC;
+    }
+}
 
 /* CCM clock gating, dividers, and low-power control */
 #define CCM_CCR REG32(0x400FC000u)
@@ -1161,27 +1240,18 @@ static void bq2742x_wake_pulse(void) {
 
 static void lpuart3_drain_rx(void);
 
-static void battery_poll_and_update(int log_now) {
-    uint16_t soc = 0xFFFFu;
-    uint16_t mv = 0u;
-    uint16_t ma_raw = 0u;
-    uint8_t reg08 = 0xFFu;
-    int soc_ok = (lpi2c_read_u16_le(LPI2C1_BASE, 0x55u, 0x1Cu, &soc) == 0 && soc <= 100u);
-    lpuart3_drain_rx();
-    delay_cycles(20000u); /* Respect BQ2742X t_BUF >= 66 us between commands */
-    int mv_ok =
-        (lpi2c_read_u16_le(LPI2C1_BASE, 0x55u, 0x04u, &mv) == 0 && mv >= 2500u && mv <= 5000u);
-    lpuart3_drain_rx();
-    delay_cycles(20000u);
-    int ma_ok = (lpi2c_read_u16_le(LPI2C1_BASE, 0x55u, 0x10u, &ma_raw) == 0);
-    int16_t ma = (int16_t)ma_raw;
-    if (ma < -5000 || ma > 5000)
-        ma_ok = 0;
-    lpuart3_drain_rx();
-    delay_cycles(20000u);
-    int chg_ok = (lpi2c_read_reg(LPI2C1_BASE, 0x6Bu, 0x08u, &reg08) == 0);
-    lpuart3_drain_rx();
+typedef struct {
+    uint16_t soc, mv;
+    int16_t ma;
+    uint8_t reg08;
+    uint8_t soc_ok, mv_ok, ma_ok, chg_ok;
+} battery_reading_t;
 
+static void battery_apply(const battery_reading_t *rd, int log_now) {
+    uint16_t soc = rd->soc, mv = rd->mv;
+    int16_t ma = rd->ma;
+    uint8_t reg08 = rd->reg08;
+    int soc_ok = rd->soc_ok, mv_ok = rd->mv_ok, ma_ok = rd->ma_ok, chg_ok = rd->chg_ok;
 #if STADIA_A20
     g_a20_battery_flags =
         (uint8_t)((soc_ok ? 1u : 0u) | (mv_ok ? 2u : 0u) | (ma_ok ? 4u : 0u) | (chg_ok ? 8u : 0u));
@@ -1267,6 +1337,66 @@ static void battery_poll_and_update(int log_now) {
     }
 }
 
+/* One gauge/charger register per step. The periodic poll runs stepped
+ * from the main loop so four blocking I2C reads never land in one pass;
+ * boot, wake and banner keep the synchronous full read. Steps are gated
+ * by the caller to >=100 us apart for the BQ2742X t_BUF >= 66 us. */
+static battery_reading_t g_battery_step;
+static uint8_t g_battery_step_idx; /* 0 idle, 1..4 next register, 5 apply */
+
+static void battery_poll_start(void) {
+    g_battery_step = (battery_reading_t){.soc = 0xFFFFu, .reg08 = 0xFFu};
+    g_battery_step_idx = 1u;
+}
+
+static int battery_poll_step(void) {
+    battery_reading_t *rd = &g_battery_step;
+    switch (g_battery_step_idx) {
+    case 1:
+        rd->soc_ok =
+            (uint8_t)(lpi2c_read_u16_le(LPI2C1_BASE, 0x55u, 0x1Cu, &rd->soc) == 0 && rd->soc <= 100u);
+        break;
+    case 2:
+        rd->mv_ok = (uint8_t)(lpi2c_read_u16_le(LPI2C1_BASE, 0x55u, 0x04u, &rd->mv) == 0 &&
+                              rd->mv >= 2500u && rd->mv <= 5000u);
+        break;
+    case 3: {
+        uint16_t ma_raw = 0u;
+        rd->ma_ok = (uint8_t)(lpi2c_read_u16_le(LPI2C1_BASE, 0x55u, 0x10u, &ma_raw) == 0);
+        rd->ma = (int16_t)ma_raw;
+        if (rd->ma < -5000 || rd->ma > 5000)
+            rd->ma_ok = 0u;
+        break;
+    }
+    case 4:
+        rd->chg_ok = (uint8_t)(lpi2c_read_reg(LPI2C1_BASE, 0x6Bu, 0x08u, &rd->reg08) == 0);
+        break;
+    case 5:
+        battery_apply(rd, 1);
+        g_battery_step_idx = 0u;
+        return 0;
+    default:
+        return 0;
+    }
+    ++g_battery_step_idx;
+    lpuart3_drain_rx();
+    return 1;
+}
+
+static void battery_poll_and_update(int log_now) {
+    battery_poll_start();
+    while (g_battery_step_idx != 0u) {
+        if (g_battery_step_idx == 5u) {
+            battery_apply(&g_battery_step, log_now);
+            g_battery_step_idx = 0u;
+            break;
+        }
+        (void)battery_poll_step();
+        if (g_battery_step_idx != 0u && g_battery_step_idx < 5u)
+            delay_cycles(20000u); /* BQ2742X t_BUF >= 66 us between commands */
+    }
+}
+
 #define BT_RX_RING_SIZE (STADIA_XBOX_A2DP ? 8192u : 512u)
 static uint8_t g_rx_ring[BT_RX_RING_SIZE] AUDIO_RAM;
 static volatile uint32_t g_rx_head = 0u;
@@ -1279,6 +1409,13 @@ static uint32_t g_bt_ring_drops;
 static uint32_t g_bt_uart_tx_timeouts;
 static uint32_t g_bt_acl_oversize;
 static uint32_t g_bt_rx_resyncs;
+static uint32_t g_bt_reconn_timeouts;
+static uint32_t g_bt_acl_stall_resets;
+static uint32_t g_acl_last_complete_us;
+
+void bt_acl_completed(void) {
+    g_acl_last_complete_us = ux_now_us();
+}
 
 static void lpuart3_drain_rx(void) {
     for (uint32_t i = 0u; i < 16u; ++i) {
@@ -1323,6 +1460,8 @@ void bt_uart_write(const uint8_t *data, uint32_t len) {
 
 static int lpuart3_getc_timeout(uint8_t *out, uint32_t max_loops) {
     for (uint32_t i = 0u; i < max_loops; ++i) {
+        if ((i & 0xFFFFFu) == 0u)
+            watchdog_kick(); /* HCD download waits here per packet */
         usb_cdc_poll();
         lpuart3_drain_rx();
         if (g_rx_tail != g_rx_head) {
@@ -3486,7 +3625,8 @@ static void hid_cfg_poll(void) {
     case 0x70u: { /* bond/NVM diagnostics for the desktop CLI. Bytes
                    * 23..42 append the BT UART counters as u32 LE:
                    * overruns, ring drops, TX timeouts, ACL oversize,
-                   * RX resyncs. */
+                   * RX resyncs; 43..54 reconnect timeouts, ACL stall
+                   * resets, watchdog fault count | enabled << 8. */
         uint32_t kc = 0u, bc = 0u;
         for (uint32_t i = 0u; i < 4u; ++i)
             if (g_link_keys[i].valid)
@@ -3514,14 +3654,17 @@ static void hid_cfg_poll(void) {
         r[21] = g_bt_link_dirty;
         r[22] = g_ble_bond_dirty;
         {
-            const uint32_t counters[5] = {g_bt_uart_overruns, g_bt_ring_drops,
+            const uint32_t counters[8] = {g_bt_uart_overruns, g_bt_ring_drops,
                                           g_bt_uart_tx_timeouts, g_bt_acl_oversize,
-                                          g_bt_rx_resyncs};
-            for (uint32_t i = 0u; i < 5u; ++i)
+                                          g_bt_rx_resyncs, g_bt_reconn_timeouts,
+                                          g_bt_acl_stall_resets,
+                                          (uint32_t)g_wdog_faults |
+                                              ((uint32_t)g_wdog_enabled << 8)};
+            for (uint32_t i = 0u; i < 8u; ++i)
                 for (uint32_t j = 0u; j < 4u; ++j)
                     r[23u + i * 4u + j] = (uint8_t)(counters[i] >> (8u * j));
         }
-        hid_cfg_reply(op, r, 43u, 0u);
+        hid_cfg_reply(op, r, 55u, 0u);
         break;
     }
     default:
@@ -4362,6 +4505,54 @@ static void bt_start_reconnect(void) {
     }
 }
 
+/* Reconnect states and the ACL in-flight count used to wait forever on
+ * a lost HCI event: a stuck auth/L2CAP step blocked reconnect until
+ * reboot, and lost NumberOfCompletedPackets stopped reports on a live
+ * link. Deadlines are generous against legitimate host behaviour
+ * (paging a sleeping host, security prompts): 15 s paging, 8 s for
+ * auth/encrypt/L2CAP steps, 3 s without any ACL completion. */
+static void bt_link_timeouts(uint32_t now) {
+    static uint8_t prev_state;
+    static uint32_t state_since;
+    uint8_t state = g_bt.reconn_state;
+    if (state != prev_state) {
+        prev_state = state;
+        state_since = now;
+    } else if (state >= 1u && state <= 5u && g_ux_timer_ready &&
+               (uint32_t)(now - state_since) > (state == 1u ? 15000000u : 8000000u)) {
+        ++g_bt_reconn_timeouts;
+        if (state == 1u && g_last_peer_valid)
+            hci_send_cmd_nb(0x0408u, g_last_peer_bd, 6u); /* cancel paging */
+        if (g_bt.connected) {
+            uint8_t disc[3] = {(uint8_t)g_bt.acl_handle,
+                               (uint8_t)((g_bt.acl_handle >> 8) & 0x0Fu), 0x13u};
+            hci_send_cmd_nb(0x0406u, disc, sizeof(disc));
+        }
+        g_bt.reconn_state = 0u;
+        prev_state = 0u;
+        g_bt.hid_ready = 0u;
+        if (!g_radio_muted) {
+            uint8_t scan_both = 0x03u;
+            hci_send_cmd_nb(0x0C1Au, &scan_both, 1u);
+        }
+        if (g_usb_cfg && g_usb_dtr)
+            usb_cdc_puts("BT RECONNECT TIMEOUT -> SCANNING\r\n");
+    }
+    if (!g_bt.connected || g_bt.acl_in_flight == 0u) {
+        g_acl_last_complete_us = now;
+    } else if (g_ux_timer_ready &&
+               (uint32_t)(now - g_acl_last_complete_us) > 3000000u) {
+        ++g_bt_acl_stall_resets;
+        g_bt.acl_in_flight = 0u;
+        g_acl_last_complete_us = now;
+#if STADIA_XBOX_A2DP
+        bt_acl_flush();
+#endif
+        if (g_usb_cfg && g_usb_dtr)
+            usb_cdc_puts("BT ACL STALL -> IN-FLIGHT RESET\r\n");
+    }
+}
+
 static uint32_t bt_link_key_count(void) {
 #if STADIA_BLE_PROFILE
     if (g_controller_profile == PROFILE_STADIA_BLE) {
@@ -4973,10 +5164,16 @@ static uint32_t g_led_written_base;
 static uint8_t g_led_written_addr;
 static uint8_t g_led_retry_wait = 0u;
 static uint32_t g_led_retry_us, g_led_retry_ticks;
+static uint32_t g_led_last_write_us;
+static led_phase_t g_led_phase_player, g_led_phase_cal;
 
-static void lp5562_render(uint32_t base, uint8_t addr) {
+/* now is the caller's time snapshot. Unforced renders (the main loop)
+ * coalesce I2C writes to ~30 Hz: every LED pattern phase is >=120 ms,
+ * and a host streaming DualSense lightbar colours would otherwise put
+ * four blocking I2C writes into as many loop passes as it sends. */
+static void lp5562_render(uint32_t base, uint8_t addr, uint32_t now, int force) {
     if (g_led_retry_wait) {
-        if (g_ux_timer_ready ? (uint32_t)(ux_now_us() - g_led_retry_us) < 20000u
+        if (g_ux_timer_ready ? (uint32_t)(now - g_led_retry_us) < 20000u
                              : (uint32_t)(DIAG_STATUS->ticks - g_led_retry_ticks) < 1024u)
             return;
         g_led_retry_wait = 0u;
@@ -4995,12 +5192,13 @@ static void lp5562_render(uint32_t base, uint8_t addr) {
     if (g_ux_timer_ready) {
         if (g_player_index != player_shown) {
             player_shown = g_player_index;
-            player_blink_start = ux_now_us();
+            player_blink_start = now;
+            g_led_phase_player.primed = 0u;
         }
         if (player_shown >= 1u && player_shown <= 4u) {
-            uint32_t elapsed = ux_now_us() - player_blink_start;
+            uint32_t elapsed = now - player_blink_start;
             if (elapsed < (uint32_t)player_shown * 300000u) {
-                white = ((elapsed / 150000u) & 1u) ? 0u : 255u;
+                white = led_phase(&g_led_phase_player, elapsed, 150000u) ? 0u : 255u;
                 orange = 0u;
                 player_blink = 1;
             }
@@ -5010,24 +5208,24 @@ static void lp5562_render(uint32_t base, uint8_t addr) {
     /* Centre calibration blinks amber; range capture alternates amber and
      * white so the two procedures can be told apart. */
     if (g_stick_calibrating) {
-        orange = ((ux_now_us() / 250000u) & 1u) ? 255u : 0u;
+        orange = led_phase(&g_led_phase_cal, now, 250000u) ? 255u : 0u;
         white = 0u;
         overlay = 1;
     } else if (g_range_capture.active) {
-        uint8_t ph = (uint8_t)((ux_now_us() / 250000u) & 1u);
+        uint8_t ph = led_phase(&g_led_phase_cal, now, 250000u);
         orange = ph ? 255u : 0u;
         white = ph ? 0u : 255u;
         overlay = 1;
     } else
 #endif
         if ((g_options & STADIA_OPT_BATTERY_ALERT) && g_ux_timer_ready &&
-            battery_alert_led(&g_battery_alert, ux_now_us(), &orange)) {
+            battery_alert_led(&g_battery_alert, now, &orange)) {
         white = 0u;
         overlay = 1;
     } else if (player_blink) {
         overlay = 1;
     } else
-        overlay = assistant_ui_led(&g_assistant_ui, ux_now_us(), &orange, &white);
+        overlay = assistant_ui_led(&g_assistant_ui, now, &orange, &white);
     if (overlay) {
         uint32_t scale = g_led_level < LED_LEVEL_COUNT ? k_led_pwm[g_led_level] : 0u;
         if (scale < 64u)
@@ -5061,15 +5259,21 @@ static void lp5562_render(uint32_t base, uint8_t addr) {
         for (uint32_t i = 0u; i < 4u; ++i)
             desired[i] = led_scale(g_led_logical[i]);
     }
-    int changed = !g_led_written_valid || g_led_written_base != base || g_led_written_addr != addr;
+    int fresh = !g_led_written_valid || g_led_written_base != base || g_led_written_addr != addr;
+    int changed = fresh;
     for (uint32_t i = 0u; i < 4u; ++i)
         if (g_led_written[i] != desired[i])
             changed = 1;
     if (!changed)
         return;
+    if (!force && !fresh && g_ux_timer_ready &&
+        (uint32_t)(now - g_led_last_write_us) < 33000u)
+        return; /* deferred: the next loop pass renders the latest state */
     static const uint8_t regs[4] = {0x04u, 0x03u, 0x02u, 0x0eu};
     int good = 1;
     for (uint32_t i = 0u; i < 4u; ++i) {
+        if (!fresh && g_led_written[i] == desired[i])
+            continue;
         if (lpi2c_write_reg(base, addr, regs[i], desired[i]) != 0)
             good = 0;
         g_led_written[i] = desired[i];
@@ -5077,20 +5281,25 @@ static void lp5562_render(uint32_t base, uint8_t addr) {
     g_led_written_base = base;
     g_led_written_addr = addr;
     g_led_written_valid = (uint8_t)good;
+    g_led_last_write_us = now;
     if (!good) {
         g_led_retry_wait = 1u;
-        g_led_retry_us = ux_now_us();
+        g_led_retry_us = now;
         g_led_retry_ticks = DIAG_STATUS->ticks;
     }
 }
 
-static void lp5562_set_rgbw(uint32_t base, uint8_t addr, uint8_t r, uint8_t g, uint8_t b,
-                            uint8_t w) {
+static void lp5562_set_logical(uint8_t r, uint8_t g, uint8_t b, uint8_t w) {
     g_led_logical[0] = r;
     g_led_logical[1] = g;
     g_led_logical[2] = b;
     g_led_logical[3] = w;
-    lp5562_render(base, addr);
+}
+
+static void lp5562_set_rgbw(uint32_t base, uint8_t addr, uint8_t r, uint8_t g, uint8_t b,
+                            uint8_t w) {
+    lp5562_set_logical(r, g, b, w);
+    lp5562_render(base, addr, ux_now_us(), 1);
 }
 
 /* NXP RT1060 CCM_CLPCR errata ERR007265: toggle GPC_IMR2 bit 9 around writes */
@@ -5108,6 +5317,7 @@ static void ccm_set_clpcr(uint32_t val) {
  * Wakeup source: Stadia button (GPIO2_11, active-LOW -> IRQ 82 in GPC_IMR3). */
 static void stadia_enter_sleep(int *has_bt, int has_led, uint32_t i2c_base, uint8_t lp_addr,
                                uint16_t idle_sticks[6], uint8_t mode) {
+    watchdog_disable(); /* suspend is unbounded; re-armed on wake below */
     if (mode < 1u || mode > 4u)
         mode = 4u;
 #if STADIA_BLE_RECONNECT_FIX
@@ -5466,9 +5676,11 @@ static void stadia_enter_sleep(int *has_bt, int has_led, uint32_t i2c_base, uint
         g_ux_timer_ready = (uint8_t)ux_timer_init();
     ux_rearm_from_buttons();
     g_led_written_valid = 0u;
+    watchdog_enable();
 }
 
 static void stadia_power_off(int has_bt, int has_led, uint32_t i2c_base, uint8_t lp_addr) {
+    watchdog_disable(); /* a failed PMIC kill must not reboot the pad */
 #if STADIA_XBOX_A2DP
     a2dp_clear_stream();
 #endif
@@ -5642,13 +5854,9 @@ static void disable_watchdogs(void) {
     WDOG2_WSR = 0xAAAAu;
     WDOG1_WCR = (uint16_t)(WDOG1_WCR & ~(1u << 2));
     WDOG2_WCR = (uint16_t)(WDOG2_WCR & ~(1u << 2));
-    /* RTWDOG (WDOG3): CS.EN is bit 3 - bit 7 is DBG, which is why the old
-     * check never disabled it and the bootloader's watchdog kept rebooting
-     * the application mid-initialisation.  Unlock with the CNT key, push
-     * TOVAL to its maximum, then write CS with UPDATE set and EN clear. */
-    RTWDOG_CNT = 0xD928C520u; /* unlock */
-    RTWDOG_TOVAL = 0xFFFFu;   /* longest possible window */
-    RTWDOG_CS = (RTWDOG_CS | (1u << 5)) & ~(1u << 3);
+    /* RTWDOG (WDOG3) stays off during boot; watchdog_enable() arms it
+     * once the main loop is reached. */
+    watchdog_disable();
 }
 
 static void controller_set_profile(uint8_t target, int *has_bt, int has_led, uint32_t i2c_base,
@@ -5897,6 +6105,7 @@ static void __attribute__((used, noinline)) app_entry(void) {
 #endif
 #endif
 
+    watchdog_boot_account();
     disable_watchdogs();
 #if STADIA_STARTUP_WATCHDOG_MODEL
     startup_watchdog_init(&watchdog_model);
@@ -6095,8 +6304,17 @@ static void __attribute__((used, noinline)) app_entry(void) {
     uint32_t prev_btn_packed = 0u;
     uint8_t prev_in_sig[WIRELESS_SIGNATURE_SIZE] = {0};
     uint8_t prev_in_sig_valid = 0u;
+    button_debounce_t btn_debounce[4] = {{0}};
+    led_phase_t led_blink = {0};
+    uint32_t battery_step_at = 0u;
 
+    watchdog_enable();
     while (1) {
+        /* One time snapshot per pass; every deadline below uses it. */
+        uint32_t loop_now = ux_now_us();
+        watchdog_kick();
+        if (DIAG_STATUS->ticks > 720000u)
+            watchdog_stable(); /* ~60 s up: fault counter resets */
         usb_cdc_poll();
         hid_cfg_poll();
 #if STADIA_A20
@@ -6222,6 +6440,7 @@ static void __attribute__((used, noinline)) app_entry(void) {
         }
         if (has_bt) {
             bt_poll_uart(&in);
+            bt_link_timeouts(loop_now);
         }
         DIAG_STATUS->ticks += 1u;
 
@@ -6241,7 +6460,7 @@ static void __attribute__((used, noinline)) app_entry(void) {
          * lp5562_render. Runs only on battery and when the option is on. */
         if (g_ux_timer_ready) {
             int on_batt = !g_usb_cfg && g_chg_reg08 != 0xFFu && (g_chg_reg08 & 0x04u) == 0u;
-            uint32_t now = ux_now_us();
+            uint32_t now = loop_now;
             if (!(g_options & STADIA_OPT_BATTERY_ALERT))
                 on_batt = 0;
             (void)battery_alert_update(&g_battery_alert, g_bat_soc, on_batt, now);
@@ -6260,9 +6479,18 @@ static void __attribute__((used, noinline)) app_entry(void) {
             }
         }
 
-        /* Periodic battery poll (~5.5 s interval @ ~12k ticks/s) */
+        /* Periodic battery poll (~5.5 s interval @ ~12k ticks/s), one
+         * register per pass so the I2C reads never stack into one pass. */
+        if (g_battery_step_idx != 0u &&
+            (!g_ux_timer_ready || (uint32_t)(loop_now - battery_step_at) >= 100u)) {
+            battery_step_at = loop_now;
+            (void)battery_poll_step();
+        }
         if ((DIAG_STATUS->ticks & 65535u) == 0u) {
-            battery_poll_and_update(1);
+            if (g_battery_step_idx == 0u) {
+                battery_poll_start();
+                battery_step_at = loop_now;
+            }
 #if STADIA_NOR
             /* Persist bond/key changes.  Delayed past the first ~20 s so a
              * flash write can never endanger early boot. */
@@ -6470,10 +6698,10 @@ static void __attribute__((used, noinline)) app_entry(void) {
         idle_psr[2] |= p3;
         idle_psr[3] |= p4;
 
-        uint32_t act1 = (idle_psr[0] & ~p1) & BTN_MASK_GPIO1;
-        uint32_t act2 = (idle_psr[1] & ~p2) & BTN_MASK_GPIO2;
-        uint32_t act3 = (idle_psr[2] & ~p3) & BTN_MASK_GPIO3;
-        uint32_t act4 = (idle_psr[3] & ~p4) & BTN_MASK_GPIO4;
+        uint32_t act1 = button_debounce(&btn_debounce[0], (idle_psr[0] & ~p1) & BTN_MASK_GPIO1);
+        uint32_t act2 = button_debounce(&btn_debounce[1], (idle_psr[1] & ~p2) & BTN_MASK_GPIO2);
+        uint32_t act3 = button_debounce(&btn_debounce[2], (idle_psr[2] & ~p3) & BTN_MASK_GPIO3);
+        uint32_t act4 = button_debounce(&btn_debounce[3], (idle_psr[3] & ~p4) & BTN_MASK_GPIO4);
 
         /* Assistant is now reserved for the non-blocking UX gesture state
          * machine. Old Assistant re-pair, Stadia+Assistant sleep and Stadia+X
@@ -6493,8 +6721,8 @@ static void __attribute__((used, noinline)) app_entry(void) {
         int poweroff_chord = asst_held && (act2 & (1u << 13)) != 0u && (act2 & (1u << 12)) != 0u;
         if (poweroff_chord) {
             if (!poweroff_chord_at)
-                poweroff_chord_at = ux_now_us();
-            else if ((uint32_t)(ux_now_us() - poweroff_chord_at) >= 5000000u) {
+                poweroff_chord_at = loop_now;
+            else if ((uint32_t)(loop_now - poweroff_chord_at) >= 5000000u) {
                 if (g_usb_cfg && g_usb_dtr)
                     usb_cdc_puts("POWER OFF (CHORD)\r\n");
                 stadia_power_off(has_bt, has_led, i2c_base, lp_addr);
@@ -6520,9 +6748,9 @@ static void __attribute__((used, noinline)) app_entry(void) {
         int calibration_chord = asst_held && capture_held && stadia_held;
         if (calibration_chord && !poweroff_chord) {
             if (!calibration_chord_at)
-                calibration_chord_at = ux_now_us();
+                calibration_chord_at = loop_now;
             else if (!g_stick_calibrating &&
-                     (uint32_t)(ux_now_us() - calibration_chord_at) >= 1000000u) {
+                     (uint32_t)(loop_now - calibration_chord_at) >= 1000000u) {
                 /* A20 consumes the former three-button hard-off chord as an
                  * explicit calibration entry; learned centers stay RAM-only. */
                 g_stick_calibrating = 1u;
@@ -6555,7 +6783,7 @@ static void __attribute__((used, noinline)) app_entry(void) {
                                              g_ble_last_valid, g_radio_sleep_pending);
 #endif
         if (g_ux_timer_ready &&
-            start_reconnect_step(&start_reconnect, ux_now_us(), (act2 & (1u << 13)) != 0u,
+            start_reconnect_step(&start_reconnect, loop_now, (act2 & (1u << 13)) != 0u,
                                  reconnect_eligible,
                                  g_wired_input || asst_held || stadia_held || capture_held ||
                                      g_assistant_ui.selecting || g_assistant_ui.consume_inputs)) {
@@ -6582,11 +6810,11 @@ static void __attribute__((used, noinline)) app_entry(void) {
 #endif
         if (g_ux_timer_ready)
             gesture = assistant_ui_step(
-                &g_assistant_ui, ux_now_us(), asst_held, (uint8_t)(act2 & 15u),
+                &g_assistant_ui, loop_now, asst_held, (uint8_t)(act2 & 15u),
                 stadia_held || capture_held || brightness_blocks_gesture, g_controller_profile);
         int reset_event = 0;
         if (g_ux_timer_ready)
-            reset_event = pair_reset_chord_step(&reset_chord, ux_now_us(), stadia_held, top_y_held,
+            reset_event = pair_reset_chord_step(&reset_chord, loop_now, stadia_held, top_y_held,
                                                 asst_held || capture_held || was_selecting ||
                                                     g_assistant_ui.selecting);
 #if !STADIA_ASSISTANT_BRIGHTNESS
@@ -6648,7 +6876,7 @@ static void __attribute__((used, noinline)) app_entry(void) {
         }
         if (gesture.flags & UX_SELECT_CANCEL) {
             if (g_ux_timer_ready)
-                assistant_ui_show(&g_assistant_ui, ux_now_us(), g_controller_profile);
+                assistant_ui_show(&g_assistant_ui, loop_now, g_controller_profile);
         }
         if ((gesture.flags & UX_SELECT_COMMIT) || g_req_profile_toggle ||
             (g_hid_profile_req >= 0 && g_hid_profile_wait == 0)) {
@@ -6688,15 +6916,21 @@ static void __attribute__((used, noinline)) app_entry(void) {
 #if STADIA_XBOX_A2DP
         a2dp_output_poll();
 #endif
-        /* Sample one analog channel per loop to keep UART/USB polling fast */
-        uint32_t ch_idx = DIAG_STATUS->ticks % 6u;
+        /* Sample one axis pair per loop (RX/RY, LX/LY, triggers): both
+         * axes of a stick come from the same pass instead of passes
+         * ~83 us apart, and the full set refreshes in three passes. */
+        uint32_t ch_idx = (DIAG_STATUS->ticks % 3u) * 2u;
         stick_val[ch_idx] = adc_read_avg(ADC1_BASE, k_stick_channels[ch_idx]);
+        stick_val[ch_idx + 1u] = adc_read_avg(ADC1_BASE, k_stick_channels[ch_idx + 1u]);
 #if STADIA_A20
-        /* Rotate ADC channels across loop iterations; 64 fresh readings per
-         * axis avoid blocking USB/BT service while the amber LED marks sampling. */
-        if (g_stick_calibrating && ch_idx < 4u && calibration_count[ch_idx] < 64u) {
-            calibration_sum[ch_idx] += stick_val[ch_idx];
-            calibration_count[ch_idx]++;
+        /* 64 fresh readings per axis while the amber LED marks sampling. */
+        if (g_stick_calibrating && ch_idx < 4u) {
+            for (uint32_t a = ch_idx; a < ch_idx + 2u; ++a) {
+                if (calibration_count[a] < 64u) {
+                    calibration_sum[a] += stick_val[a];
+                    calibration_count[a]++;
+                }
+            }
             if (calibration_count[0] == 64u && calibration_count[1] == 64u &&
                 calibration_count[2] == 64u && calibration_count[3] == 64u) {
                 /* Keep the learned center across profile changes and STOP wake.
@@ -6880,7 +7114,7 @@ static void __attribute__((used, noinline)) app_entry(void) {
             in.btn_right = (uint8_t)((in.btn_right & 0x7fu) | (rt_digital ? 0x80u : 0u));
         }
         if (g_ux_timer_ready) {
-            a20_turbo(&in, ux_now_us(), g_controller_profile);
+            a20_turbo(&in, loop_now, g_controller_profile);
         }
 #endif
         if (g_assistant_ui.selecting || g_assistant_ui.consume_inputs)
@@ -6893,7 +7127,7 @@ static void __attribute__((used, noinline)) app_entry(void) {
          * wireless_input_signature in report_pacer.h). */
         uint8_t in_sig[WIRELESS_SIGNATURE_SIZE];
         wireless_input_signature(&in, in_sig);
-        uint32_t report_now = g_ux_timer_ready ? ux_now_us() : DIAG_STATUS->ticks * 83u;
+        uint32_t report_now = g_ux_timer_ready ? loop_now : DIAG_STATUS->ticks * 83u;
 #if STADIA_BLE_PROFILE
         if (has_bt && g_controller_profile == PROFILE_STADIA_BLE) {
             ble_poll();
@@ -6946,18 +7180,15 @@ static void __attribute__((used, noinline)) app_entry(void) {
         prev_btn_packed = btn_packed;
 
         if (has_led) {
-            /* Blink phase comes from the microsecond timer, not the loop
-             * counter: the loop cadence varies with USB/BT service, which is
-             * what made the pairing blink look irregular. */
-            uint32_t now_us = g_ux_timer_ready ? ux_now_us() : (DIAG_STATUS->ticks * 83u);
-            uint32_t blink_phase = g_bt.reconn_state == 1u
-                                       ? ((now_us / 150000u) & 1u)  /* ~3.3 Hz while paging */
-                                       : ((now_us / 600000u) & 1u); /* ~0.8 Hz idle blink */
-            uint8_t on = (uint8_t)blink_phase;
+            /* Blink phase from a deadline on the pass snapshot: the loop
+             * cadence varies with USB/BT service, which is what made the
+             * pairing blink look irregular when it counted passes. */
+            uint32_t now_us = g_ux_timer_ready ? loop_now : (DIAG_STATUS->ticks * 83u);
+            uint8_t on = led_phase(&led_blink, now_us,
+                                   g_bt.reconn_state == 1u ? 150000u : 600000u);
             uint32_t st;
             if (g_wired_input) {
-                /* USB input active: steady LED, never a pairing blink. */
-                st = 4u;
+                st = 4u; /* USB input active: steady LED, never a pairing blink */
             } else {
                 st = (g_bt.hid_ready || (g_controller_profile == PROFILE_XBOX && g_usb_cfg))
                          ? 4u
@@ -6970,36 +7201,28 @@ static void __attribute__((used, noinline)) app_entry(void) {
                 last_led_state = st;
                 if (st == 4u) {
                     /* Solid Orange + White when HID Interrupt is ready (LP5562 ch G = Orange LED on Stadia PCB) */
-                    lp5562_set_rgbw(i2c_base, lp_addr, 0x00u,
-                                    g_controller_profile == PROFILE_XBOX ? 0u : 0x80u, 0x00u,
-                                    g_controller_profile == PROFILE_STADIA ? 0u : 0xFFu);
+                    lp5562_set_logical(0x00u, g_controller_profile == PROFILE_XBOX ? 0u : 0x80u,
+                                       0x00u, g_controller_profile == PROFILE_STADIA ? 0u : 0xFFu);
                 } else if (st == 3u) {
-                    /* Solid Orange when SDP channel is open (LP5562 ch G = Orange LED on Stadia PCB) */
-                    lp5562_set_rgbw(i2c_base, lp_addr, 0x00u, 0xFFu, 0x00u, 0x00u);
+                    /* Solid Orange when SDP channel is open */
+                    lp5562_set_logical(0x00u, 0xFFu, 0x00u, 0x00u);
                 } else if (st == 2u) {
-                    /* Solid White when ACL is connected */
-                    lp5562_set_rgbw(i2c_base, lp_addr, 0x00u, 0x00u, 0x00u, 0xFFu);
+                    lp5562_set_logical(0x00u, 0x00u, 0x00u, 0xFFu); /* ACL connected */
                 } else if (st == 1u) {
-                    lp5562_set_rgbw(i2c_base, lp_addr, 0x00u, 0x00u, 0x00u, 0xFFu);
+                    lp5562_set_logical(0x00u, 0x00u, 0x00u, 0xFFu);
                 } else if (st == 0u) {
-                    lp5562_set_rgbw(i2c_base, lp_addr, 0x00u, 0x00u, 0x00u, 0x00u);
+                    lp5562_set_logical(0x00u, 0x00u, 0x00u, 0x00u);
                 } else if (st == 5u) {
-                    lp5562_set_rgbw(i2c_base, lp_addr, 0xFFu, 0x00u, 0x00u, 0x00u);
+                    lp5562_set_logical(0xFFu, 0x00u, 0x00u, 0x00u);
                 } else {
-                    lp5562_set_rgbw(i2c_base, lp_addr, 0x00u, 0xFFu, 0x00u, 0x00u);
+                    lp5562_set_logical(0x00u, 0xFFu, 0x00u, 0x00u);
                 }
             }
-            /* Blink on/off are distinct states (1/0, 5/6) handled above on
-             * the phase transition only. The old else-branch rewrote all
-             * four LP5562 PWM registers over I2C on every main-loop pass
-             * while blinking; lp5562_render() below already writes only
-             * when the desired output actually changes. */
+            lp5562_render(i2c_base, lp_addr, now_us, 0);
         }
-        if (has_led)
-            lp5562_render(i2c_base, lp_addr);
 #if STADIA_STARTUP_WATCHDOG_MODEL
         if (g_ux_timer_ready)
-            watchdog_model_poll(ux_now_us());
+            watchdog_model_poll(loop_now);
 #endif
         delay_cycles(5000u);
     }
