@@ -57,12 +57,15 @@ typedef struct {
 static bt_hid_state_t g_bt;
 static uint8_t g_acl_reasm[BT_ACL_REASM_BYTES] AUDIO_RAM;
 #if STADIA_XBOX_A2DP
-typedef struct {uint16_t cid,len;uint8_t payload[400];} bt_pending_acl_t;
+typedef struct {
+    uint16_t cid, len;
+    uint8_t payload[400];
+} bt_pending_acl_t;
 static bt_pending_acl_t g_acl_pending[8] AUDIO_RAM;
-static uint8_t g_acl_pending_read,g_acl_pending_write,g_acl_limit=8u;
-static uint32_t g_audio_rx_acl,g_audio_rx_l2,g_audio_rx_media,g_audio_rx_unrouted;
-static uint32_t g_audio_rx_rejected,g_audio_rx_oversize;
-static uint16_t g_audio_rx_last_cid,g_audio_rx_last_length;
+static uint8_t g_acl_pending_read, g_acl_pending_write, g_acl_limit = 8u;
+static uint32_t g_audio_rx_acl, g_audio_rx_l2, g_audio_rx_media, g_audio_rx_unrouted;
+static uint32_t g_audio_rx_rejected, g_audio_rx_oversize;
+static uint16_t g_audio_rx_last_cid, g_audio_rx_last_length;
 static void bt_acl_flush(void);
 #endif
 
@@ -71,14 +74,14 @@ static void bt_acl_flush(void);
 #endif
 static void bt_hid_init_state(const uint8_t bd_addr[6]) {
 #if STADIA_A15
-    ds_fb.extended=ds_fb.light=ds_fb.seq=0;
+    ds_fb.extended = ds_fb.light = ds_fb.seq = 0;
 #endif
 #if STADIA_XBOX_A2DP
     a2dp_reset();
-    g_acl_pending_read=g_acl_pending_write=0u;
-    g_audio_rx_acl=g_audio_rx_l2=g_audio_rx_media=g_audio_rx_unrouted=0u;
-    g_audio_rx_rejected=g_audio_rx_oversize=0u;
-    g_audio_rx_last_cid=g_audio_rx_last_length=0u;
+    g_acl_pending_read = g_acl_pending_write = 0u;
+    g_audio_rx_acl = g_audio_rx_l2 = g_audio_rx_media = g_audio_rx_unrouted = 0u;
+    g_audio_rx_rejected = g_audio_rx_oversize = 0u;
+    g_audio_rx_last_cid = g_audio_rx_last_length = 0u;
 #endif
     uint8_t keep_bat = g_bt.battery_byte ? g_bt.battery_byte : 0x90u;
     g_bt.acl_handle = 0u;
@@ -88,10 +91,11 @@ static void bt_hid_init_state(const uint8_t bd_addr[6]) {
     }
     g_bt.connected = 0u;
 #if STADIA_BLE_PROFILE
-    if(g_controller_profile==PROFILE_STADIA_BLE)ble_link_reset(bd_addr);
+    if (g_controller_profile == PROFILE_STADIA_BLE)
+        ble_link_reset(bd_addr);
 #endif
 #if STADIA_XBOX_A2DP
-    g_bt.encrypted=0u;
+    g_bt.encrypted = 0u;
 #endif
     g_bt.hid_ready = 0u;
     g_bt.report_mode = 0x3Fu;
@@ -148,18 +152,24 @@ static void hci_send_acl(uint16_t cid, const uint8_t *payload, uint16_t plen) {
     }
     uint8_t hdr[9];
 #if STADIA_BLE_SC
-    if(g_controller_profile==PROFILE_STADIA_BLE&&cid>=0xfffeu){
-        hdr[0]=2;hdr[1]=(uint8_t)g_bt.acl_handle;
-        hdr[2]=(uint8_t)((g_bt.acl_handle>>8)|(cid==0xffffu?0x10u:0u));
-        hdr[3]=(uint8_t)plen;hdr[4]=(uint8_t)(plen>>8);
-        bt_uart_write(hdr,5);bt_uart_write(payload,plen);return;
+    if (g_controller_profile == PROFILE_STADIA_BLE && cid >= 0xfffeu) {
+        hdr[0] = 2;
+        hdr[1] = (uint8_t)g_bt.acl_handle;
+        hdr[2] = (uint8_t)((g_bt.acl_handle >> 8) | (cid == 0xffffu ? 0x10u : 0u));
+        hdr[3] = (uint8_t)plen;
+        hdr[4] = (uint8_t)(plen >> 8);
+        bt_uart_write(hdr, 5);
+        bt_uart_write(payload, plen);
+        return;
     }
 #endif
     uint16_t acl_len = (uint16_t)(plen + 4u);
     hdr[0] = 0x02u; /* HCI ACL Data */
     hdr[1] = (uint8_t)(g_bt.acl_handle & 0xFFu);
-    hdr[2] = (uint8_t)(((g_bt.acl_handle >> 8) & 0x0Fu) |
-        ((STADIA_BLE_PROFILE&&g_controller_profile==PROFILE_STADIA_BLE)?0u:0x20u));
+    hdr[2] =
+        (uint8_t)(((g_bt.acl_handle >> 8) & 0x0Fu) |
+                  ((STADIA_BLE_PROFILE && g_controller_profile == PROFILE_STADIA_BLE) ? 0u
+                                                                                      : 0x20u));
     hdr[3] = (uint8_t)(acl_len & 0xFFu);
     hdr[4] = (uint8_t)(acl_len >> 8);
     hdr[5] = (uint8_t)(plen & 0xFFu);
@@ -175,25 +185,34 @@ static void hci_send_acl(uint16_t cid, const uint8_t *payload, uint16_t plen) {
 
 #if STADIA_XBOX_A2DP
 static void bt_acl_flush(void) {
-    while(g_bt.connected&&g_acl_pending_read!=g_acl_pending_write&&g_bt.acl_in_flight<g_acl_limit){
-        bt_pending_acl_t *p=&g_acl_pending[g_acl_pending_read&7u];
-        hci_send_acl_now(p->cid,p->payload,p->len);++g_acl_pending_read;
+    while (g_bt.connected && g_acl_pending_read != g_acl_pending_write &&
+           g_bt.acl_in_flight < g_acl_limit) {
+        bt_pending_acl_t *p = &g_acl_pending[g_acl_pending_read & 7u];
+        hci_send_acl_now(p->cid, p->payload, p->len);
+        ++g_acl_pending_read;
     }
 }
 #endif
 
 #if STADIA_XBOX_A2DP
-static void hci_send_acl(uint16_t cid,const uint8_t *payload,uint16_t plen) {
-    if(!g_bt.connected)return;
-    if(g_bt.acl_in_flight>=g_acl_limit||g_acl_pending_read!=g_acl_pending_write){
-        if(plen>400u||(uint8_t)(g_acl_pending_write-g_acl_pending_read)>=8u){
-            g_a2dp.stop_requested=1u;return; /* bounded failure, never overwrite a queued response */
+static void hci_send_acl(uint16_t cid, const uint8_t *payload, uint16_t plen) {
+    if (!g_bt.connected)
+        return;
+    if (g_bt.acl_in_flight >= g_acl_limit || g_acl_pending_read != g_acl_pending_write) {
+        if (plen > 400u || (uint8_t)(g_acl_pending_write - g_acl_pending_read) >= 8u) {
+            g_a2dp.stop_requested = 1u;
+            return; /* bounded failure, never overwrite a queued response */
         }
-        bt_pending_acl_t *p=&g_acl_pending[g_acl_pending_write&7u];p->cid=cid;p->len=plen;
-        for(unsigned i=0;i<plen;++i)p->payload[i]=payload[i];
-        ++g_acl_pending_write;bt_acl_flush();return;
+        bt_pending_acl_t *p = &g_acl_pending[g_acl_pending_write & 7u];
+        p->cid = cid;
+        p->len = plen;
+        for (unsigned i = 0; i < plen; ++i)
+            p->payload[i] = payload[i];
+        ++g_acl_pending_write;
+        bt_acl_flush();
+        return;
     }
-    hci_send_acl_now(cid,payload,plen);
+    hci_send_acl_now(cid, payload, plen);
 }
 #endif
 
@@ -213,13 +232,20 @@ static void l2cap_send_sig(uint8_t code, uint8_t id, const uint8_t *data, uint16
 }
 
 #if STADIA_BLE_SC
-static void ble_send_hci_fragments(uint16_t cid,const uint8_t *p,uint16_t n) {
-    if(n>256u||g_ble_hci_bytes<27u)return;
-    uint8_t packet[260];ble_put16(packet,n);ble_put16(packet+2,cid);ble_copy(packet+4,p,n);
-    uint16_t at=0,total=n+4u;
-    while(at<total){
-        uint16_t bytes=total-at;if(bytes>g_ble_hci_bytes)bytes=g_ble_hci_bytes;
-        hci_send_acl(at?0xffffu:0xfffeu,packet+at,bytes);at+=bytes;
+static void ble_send_hci_fragments(uint16_t cid, const uint8_t *p, uint16_t n) {
+    if (n > 256u || g_ble_hci_bytes < 27u)
+        return;
+    uint8_t packet[260];
+    ble_put16(packet, n);
+    ble_put16(packet + 2, cid);
+    ble_copy(packet + 4, p, n);
+    uint16_t at = 0, total = n + 4u;
+    while (at < total) {
+        uint16_t bytes = total - at;
+        if (bytes > g_ble_hci_bytes)
+            bytes = g_ble_hci_bytes;
+        hci_send_acl(at ? 0xffffu : 0xfffeu, packet + at, bytes);
+        at += bytes;
     }
 }
 #endif
@@ -233,10 +259,8 @@ static uint8_t l2cap_next_sig_id(void) {
 }
 
 static void l2cap_send_conn_req(uint16_t psm, uint16_t scid) {
-    uint8_t req[4] = {
-        (uint8_t)(psm & 0xFFu), (uint8_t)(psm >> 8),
-        (uint8_t)(scid & 0xFFu), (uint8_t)(scid >> 8)
-    };
+    uint8_t req[4] = {(uint8_t)(psm & 0xFFu), (uint8_t)(psm >> 8), (uint8_t)(scid & 0xFFu),
+                      (uint8_t)(scid >> 8)};
     l2cap_send_sig(0x02u, l2cap_next_sig_id(), req, 4u);
 }
 
@@ -256,25 +280,20 @@ static void l2cap_send_config_req(uint16_t dcid) {
 
 /* Standard Switch Pro Controller HID Report Descriptor (170 bytes) */
 static const uint8_t k_switch_hid_desc[] = {
-    0x05u, 0x01u, 0x09u, 0x05u, 0xA1u, 0x01u,
-    0x06u, 0x01u, 0xFFu,
-    0x85u, 0x21u, 0x09u, 0x21u, 0x75u, 0x08u, 0x95u, 0x30u, 0x81u, 0x02u,
-    0x85u, 0x30u, 0x09u, 0x30u, 0x75u, 0x08u, 0x95u, 0x30u, 0x81u, 0x02u,
-    0x85u, 0x31u, 0x09u, 0x31u, 0x75u, 0x08u, 0x96u, 0x69u, 0x01u, 0x81u, 0x02u,
-    0x85u, 0x32u, 0x09u, 0x32u, 0x75u, 0x08u, 0x96u, 0x69u, 0x01u, 0x81u, 0x02u,
-    0x85u, 0x33u, 0x09u, 0x33u, 0x75u, 0x08u, 0x96u, 0x69u, 0x01u, 0x81u, 0x02u,
-    0x85u, 0x3Fu, 0x05u, 0x09u, 0x19u, 0x01u, 0x29u, 0x10u, 0x15u, 0x00u, 0x25u, 0x01u,
-    0x75u, 0x01u, 0x95u, 0x10u, 0x81u, 0x02u,
-    0x05u, 0x01u, 0x09u, 0x39u, 0x15u, 0x00u, 0x25u, 0x07u, 0x75u, 0x04u, 0x95u, 0x01u,
-    0x81u, 0x42u, 0x05u, 0x09u, 0x75u, 0x04u, 0x95u, 0x01u, 0x81u, 0x01u,
-    0x05u, 0x01u, 0x09u, 0x30u, 0x09u, 0x31u, 0x09u, 0x33u, 0x09u, 0x34u, 0x16u, 0x00u, 0x00u,
-    0x27u, 0xFFu, 0xFFu, 0x00u, 0x00u, 0x75u, 0x10u, 0x95u, 0x04u, 0x81u, 0x02u,
-    0x06u, 0x00u, 0xFFu, 0x85u, 0x01u, 0x09u, 0x01u, 0x75u, 0x08u, 0x95u, 0x30u, 0x91u, 0x02u,
-    0x85u, 0x10u, 0x09u, 0x10u, 0x75u, 0x08u, 0x95u, 0x30u, 0x91u, 0x02u,
-    0x85u, 0x11u, 0x09u, 0x11u, 0x75u, 0x08u, 0x95u, 0x30u, 0x91u, 0x02u,
-    0x85u, 0x12u, 0x09u, 0x12u, 0x75u, 0x08u, 0x95u, 0x30u, 0x91u, 0x02u,
-    0xC0u
-};
+    0x05u, 0x01u, 0x09u, 0x05u, 0xA1u, 0x01u, 0x06u, 0x01u, 0xFFu, 0x85u, 0x21u, 0x09u, 0x21u,
+    0x75u, 0x08u, 0x95u, 0x30u, 0x81u, 0x02u, 0x85u, 0x30u, 0x09u, 0x30u, 0x75u, 0x08u, 0x95u,
+    0x30u, 0x81u, 0x02u, 0x85u, 0x31u, 0x09u, 0x31u, 0x75u, 0x08u, 0x96u, 0x69u, 0x01u, 0x81u,
+    0x02u, 0x85u, 0x32u, 0x09u, 0x32u, 0x75u, 0x08u, 0x96u, 0x69u, 0x01u, 0x81u, 0x02u, 0x85u,
+    0x33u, 0x09u, 0x33u, 0x75u, 0x08u, 0x96u, 0x69u, 0x01u, 0x81u, 0x02u, 0x85u, 0x3Fu, 0x05u,
+    0x09u, 0x19u, 0x01u, 0x29u, 0x10u, 0x15u, 0x00u, 0x25u, 0x01u, 0x75u, 0x01u, 0x95u, 0x10u,
+    0x81u, 0x02u, 0x05u, 0x01u, 0x09u, 0x39u, 0x15u, 0x00u, 0x25u, 0x07u, 0x75u, 0x04u, 0x95u,
+    0x01u, 0x81u, 0x42u, 0x05u, 0x09u, 0x75u, 0x04u, 0x95u, 0x01u, 0x81u, 0x01u, 0x05u, 0x01u,
+    0x09u, 0x30u, 0x09u, 0x31u, 0x09u, 0x33u, 0x09u, 0x34u, 0x16u, 0x00u, 0x00u, 0x27u, 0xFFu,
+    0xFFu, 0x00u, 0x00u, 0x75u, 0x10u, 0x95u, 0x04u, 0x81u, 0x02u, 0x06u, 0x00u, 0xFFu, 0x85u,
+    0x01u, 0x09u, 0x01u, 0x75u, 0x08u, 0x95u, 0x30u, 0x91u, 0x02u, 0x85u, 0x10u, 0x09u, 0x10u,
+    0x75u, 0x08u, 0x95u, 0x30u, 0x91u, 0x02u, 0x85u, 0x11u, 0x09u, 0x11u, 0x75u, 0x08u, 0x95u,
+    0x30u, 0x91u, 0x02u, 0x85u, 0x12u, 0x09u, 0x12u, 0x75u, 0x08u, 0x95u, 0x30u, 0x91u, 0x02u,
+    0xC0u};
 
 /* Build SDP HID record (handle 0x00010000) into dst, returns byte length */
 static uint16_t sdp_build_hid_record(uint8_t *dst) {
@@ -285,107 +304,201 @@ static uint16_t sdp_build_hid_record(uint8_t *dst) {
     p += 2u;
 
     /* 0x0000: ServiceRecordHandle = 0x00010000 */
-    dst[p++] = 0x09u; dst[p++] = 0x00u; dst[p++] = 0x00u;
-    dst[p++] = 0x0Au; dst[p++] = 0x00u; dst[p++] = 0x01u; dst[p++] = 0x00u; dst[p++] = 0x00u;
+    dst[p++] = 0x09u;
+    dst[p++] = 0x00u;
+    dst[p++] = 0x00u;
+    dst[p++] = 0x0Au;
+    dst[p++] = 0x00u;
+    dst[p++] = 0x01u;
+    dst[p++] = 0x00u;
+    dst[p++] = 0x00u;
 
     /* 0x0001: ServiceClassIDList = { UUID16(0x1124) } */
-    dst[p++] = 0x09u; dst[p++] = 0x00u; dst[p++] = 0x01u;
-    dst[p++] = 0x35u; dst[p++] = 0x03u;
-    dst[p++] = 0x19u; dst[p++] = 0x11u; dst[p++] = 0x24u;
+    dst[p++] = 0x09u;
+    dst[p++] = 0x00u;
+    dst[p++] = 0x01u;
+    dst[p++] = 0x35u;
+    dst[p++] = 0x03u;
+    dst[p++] = 0x19u;
+    dst[p++] = 0x11u;
+    dst[p++] = 0x24u;
 
     /* 0x0004: ProtocolDescriptorList = { {L2CAP, 0x0011}, {HIDP} } */
-    dst[p++] = 0x09u; dst[p++] = 0x00u; dst[p++] = 0x04u;
-    dst[p++] = 0x35u; dst[p++] = 0x0Du;
-    dst[p++] = 0x35u; dst[p++] = 0x06u; dst[p++] = 0x19u; dst[p++] = 0x01u; dst[p++] = 0x00u;
-    dst[p++] = 0x09u; dst[p++] = 0x00u; dst[p++] = 0x11u;
-    dst[p++] = 0x35u; dst[p++] = 0x03u; dst[p++] = 0x19u; dst[p++] = 0x00u; dst[p++] = 0x11u;
+    dst[p++] = 0x09u;
+    dst[p++] = 0x00u;
+    dst[p++] = 0x04u;
+    dst[p++] = 0x35u;
+    dst[p++] = 0x0Du;
+    dst[p++] = 0x35u;
+    dst[p++] = 0x06u;
+    dst[p++] = 0x19u;
+    dst[p++] = 0x01u;
+    dst[p++] = 0x00u;
+    dst[p++] = 0x09u;
+    dst[p++] = 0x00u;
+    dst[p++] = 0x11u;
+    dst[p++] = 0x35u;
+    dst[p++] = 0x03u;
+    dst[p++] = 0x19u;
+    dst[p++] = 0x00u;
+    dst[p++] = 0x11u;
 
     /* 0x000D: AdditionalProtocolDescriptorLists = { { {L2CAP, 0x0013}, {HIDP} } } */
-    dst[p++] = 0x09u; dst[p++] = 0x00u; dst[p++] = 0x0Du;
-    dst[p++] = 0x35u; dst[p++] = 0x0Fu;
-    dst[p++] = 0x35u; dst[p++] = 0x0Du;
-    dst[p++] = 0x35u; dst[p++] = 0x06u; dst[p++] = 0x19u; dst[p++] = 0x01u; dst[p++] = 0x00u;
-    dst[p++] = 0x09u; dst[p++] = 0x00u; dst[p++] = 0x13u;
-    dst[p++] = 0x35u; dst[p++] = 0x03u; dst[p++] = 0x19u; dst[p++] = 0x00u; dst[p++] = 0x11u;
+    dst[p++] = 0x09u;
+    dst[p++] = 0x00u;
+    dst[p++] = 0x0Du;
+    dst[p++] = 0x35u;
+    dst[p++] = 0x0Fu;
+    dst[p++] = 0x35u;
+    dst[p++] = 0x0Du;
+    dst[p++] = 0x35u;
+    dst[p++] = 0x06u;
+    dst[p++] = 0x19u;
+    dst[p++] = 0x01u;
+    dst[p++] = 0x00u;
+    dst[p++] = 0x09u;
+    dst[p++] = 0x00u;
+    dst[p++] = 0x13u;
+    dst[p++] = 0x35u;
+    dst[p++] = 0x03u;
+    dst[p++] = 0x19u;
+    dst[p++] = 0x00u;
+    dst[p++] = 0x11u;
 
     /* 0x0100: ServiceName (keep the original Switch/legacy identity). */
-    dst[p++] = 0x09u; dst[p++] = 0x01u; dst[p++] = 0x00u;
+    dst[p++] = 0x09u;
+    dst[p++] = 0x01u;
+    dst[p++] = 0x00u;
     const char *sname = (STADIA_PC_GENERIC && g_controller_profile == PROFILE_XBOX) ||
-                        g_controller_profile == PROFILE_STADIA
-                            ? controller_profile_name() : "Wireless Gamepad";
+                                g_controller_profile == PROFILE_STADIA
+                            ? controller_profile_name()
+                            : "Wireless Gamepad";
     uint8_t service_len = 0u;
-    while (sname[service_len]) ++service_len;
-    dst[p++] = 0x25u; dst[p++] = service_len;
+    while (sname[service_len])
+        ++service_len;
+    dst[p++] = 0x25u;
+    dst[p++] = service_len;
     for (uint32_t i = 0u; i < service_len; ++i) {
         dst[p++] = (uint8_t)sname[i];
     }
 
     /* 0x0200: HIDDeviceReleaseNumber = 0x0100 */
-    dst[p++] = 0x09u; dst[p++] = 0x02u; dst[p++] = 0x00u;
-    dst[p++] = 0x09u; dst[p++] = 0x01u; dst[p++] = 0x00u;
+    dst[p++] = 0x09u;
+    dst[p++] = 0x02u;
+    dst[p++] = 0x00u;
+    dst[p++] = 0x09u;
+    dst[p++] = 0x01u;
+    dst[p++] = 0x00u;
 
     /* 0x0201: HIDParserVersion = 0x0111 */
-    dst[p++] = 0x09u; dst[p++] = 0x02u; dst[p++] = 0x01u;
-    dst[p++] = 0x09u; dst[p++] = 0x01u; dst[p++] = 0x11u;
+    dst[p++] = 0x09u;
+    dst[p++] = 0x02u;
+    dst[p++] = 0x01u;
+    dst[p++] = 0x09u;
+    dst[p++] = 0x01u;
+    dst[p++] = 0x11u;
 
     /* 0x0202: HIDDeviceSubclass = 0x08 (Gamepad) */
-    dst[p++] = 0x09u; dst[p++] = 0x02u; dst[p++] = 0x02u;
-    dst[p++] = 0x08u; dst[p++] = 0x08u;
+    dst[p++] = 0x09u;
+    dst[p++] = 0x02u;
+    dst[p++] = 0x02u;
+    dst[p++] = 0x08u;
+    dst[p++] = 0x08u;
 
     /* 0x0203: HIDCountryCode = 0x21 */
-    dst[p++] = 0x09u; dst[p++] = 0x02u; dst[p++] = 0x03u;
-    dst[p++] = 0x08u; dst[p++] = 0x21u;
+    dst[p++] = 0x09u;
+    dst[p++] = 0x02u;
+    dst[p++] = 0x03u;
+    dst[p++] = 0x08u;
+    dst[p++] = 0x21u;
 
     /* 0x0204: HIDVirtualCable = true */
-    dst[p++] = 0x09u; dst[p++] = 0x02u; dst[p++] = 0x04u;
-    dst[p++] = 0x28u; dst[p++] = 0x01u;
+    dst[p++] = 0x09u;
+    dst[p++] = 0x02u;
+    dst[p++] = 0x04u;
+    dst[p++] = 0x28u;
+    dst[p++] = 0x01u;
 
     /* 0x0205: HIDReconnectInitiate = true */
-    dst[p++] = 0x09u; dst[p++] = 0x02u; dst[p++] = 0x05u;
-    dst[p++] = 0x28u; dst[p++] = 0x01u;
+    dst[p++] = 0x09u;
+    dst[p++] = 0x02u;
+    dst[p++] = 0x05u;
+    dst[p++] = 0x28u;
+    dst[p++] = 0x01u;
 
     /* 0x0206: HIDDescriptorList = { { 0x22 (Report), str(k_switch_hid_desc) } } */
-    const uint8_t *descriptor = g_controller_profile == PROFILE_STADIA ? k_stadia_hid_desc :
-                               (g_controller_profile == PROFILE_XBOX ? k_xbox_hid_desc : k_switch_hid_desc);
-    uint16_t dlen = g_controller_profile == PROFILE_STADIA ? sizeof(k_stadia_hid_desc) :
-                    (g_controller_profile == PROFILE_XBOX ? sizeof(k_xbox_hid_desc) : sizeof(k_switch_hid_desc));
-    dst[p++] = 0x09u; dst[p++] = 0x02u; dst[p++] = 0x06u;
+    const uint8_t *descriptor =
+        g_controller_profile == PROFILE_STADIA
+            ? k_stadia_hid_desc
+            : (g_controller_profile == PROFILE_XBOX ? k_xbox_hid_desc : k_switch_hid_desc);
+    uint16_t dlen = g_controller_profile == PROFILE_STADIA
+                        ? sizeof(k_stadia_hid_desc)
+                        : (g_controller_profile == PROFILE_XBOX ? sizeof(k_xbox_hid_desc)
+                                                                : sizeof(k_switch_hid_desc));
+    dst[p++] = 0x09u;
+    dst[p++] = 0x02u;
+    dst[p++] = 0x06u;
 #if STADIA_DS_PC
     /* DS5 Bluetooth simple-mode ID 1: four axes, hat, 14 buttons,
      * six reserved bits and two triggers. No enhanced-mode advertisement. */
-    static const uint8_t ds_simple[]={5,1,9,5,0xa1,1,0x85,1,9,0x30,9,0x31,9,0x32,9,0x35,0x15,0,0x26,255,0,0x75,8,0x95,4,0x81,2,
-        9,0x39,0x25,7,0x75,4,0x95,1,0x81,0x42,5,9,0x19,1,0x29,14,0x25,1,0x75,1,0x95,14,0x81,2,0x75,6,0x95,1,0x81,3,
-        5,1,9,0x33,9,0x34,0x26,255,0,0x75,8,0x95,2,0x81,2,
+    static const uint8_t ds_simple[] = {
+        5,    1,    9,    5,    0xa1, 1,    0x85, 1,    9,    0x30, 9,    0x31, 9,    0x32, 9,
+        0x35, 0x15, 0,    0x26, 255,  0,    0x75, 8,    0x95, 4,    0x81, 2,    9,    0x39, 0x25,
+        7,    0x75, 4,    0x95, 1,    0x81, 0x42, 5,    9,    0x19, 1,    0x29, 14,   0x25, 1,
+        0x75, 1,    0x95, 14,   0x81, 2,    0x75, 6,    0x95, 1,    0x81, 3,    5,    1,    9,
+        0x33, 9,    0x34, 0x26, 255,  0,    0x75, 8,    0x95, 2,    0x81, 2,
 #if STADIA_A15
-        6,0,0xff,0x85,0x31,9,0x31,0x95,77,0x81,2,9,0x31,0x91,2,
-        0x85,5,9,5,0x95,40,0xb1,2,0x85,9,9,9,0x95,19,0xb1,2,0x85,0x20,9,0x20,0x95,63,0xb1,2,
+        6,    0,    0xff, 0x85, 0x31, 9,    0x31, 0x95, 77,   0x81, 2,    9,    0x31, 0x91, 2,
+        0x85, 5,    9,    5,    0x95, 40,   0xb1, 2,    0x85, 9,    9,    9,    0x95, 19,   0xb1,
+        2,    0x85, 0x20, 9,    0x20, 0x95, 63,   0xb1, 2,
 #endif
         0xc0};
-    if(g_controller_profile==PROFILE_DS){descriptor=ds_simple;dlen=sizeof(ds_simple);}
+    if (g_controller_profile == PROFILE_DS) {
+        descriptor = ds_simple;
+        dlen = sizeof(ds_simple);
+    }
 #endif
     if (g_controller_profile == PROFILE_XBOX) {
         /* Xbox's 283-byte map does not fit 8-bit SDP element lengths. */
-        dst[p++] = 0x36u; dst[p++] = (uint8_t)((dlen + 8u) >> 8); dst[p++] = (uint8_t)(dlen + 8u);
-        dst[p++] = 0x36u; dst[p++] = (uint8_t)((dlen + 5u) >> 8); dst[p++] = (uint8_t)(dlen + 5u);
-        dst[p++] = 0x08u; dst[p++] = 0x22u;
-        dst[p++] = 0x26u; dst[p++] = (uint8_t)(dlen >> 8); dst[p++] = (uint8_t)dlen;
+        dst[p++] = 0x36u;
+        dst[p++] = (uint8_t)((dlen + 8u) >> 8);
+        dst[p++] = (uint8_t)(dlen + 8u);
+        dst[p++] = 0x36u;
+        dst[p++] = (uint8_t)((dlen + 5u) >> 8);
+        dst[p++] = (uint8_t)(dlen + 5u);
+        dst[p++] = 0x08u;
+        dst[p++] = 0x22u;
+        dst[p++] = 0x26u;
+        dst[p++] = (uint8_t)(dlen >> 8);
+        dst[p++] = (uint8_t)dlen;
     } else {
-        dst[p++] = 0x35u; dst[p++] = (uint8_t)(dlen + 6u);
-        dst[p++] = 0x35u; dst[p++] = (uint8_t)(dlen + 4u);
-        dst[p++] = 0x08u; dst[p++] = 0x22u;
-        dst[p++] = 0x25u; dst[p++] = (uint8_t)dlen;
+        dst[p++] = 0x35u;
+        dst[p++] = (uint8_t)(dlen + 6u);
+        dst[p++] = 0x35u;
+        dst[p++] = (uint8_t)(dlen + 4u);
+        dst[p++] = 0x08u;
+        dst[p++] = 0x22u;
+        dst[p++] = 0x25u;
+        dst[p++] = (uint8_t)dlen;
     }
     for (uint16_t i = 0u; i < dlen; ++i) {
         dst[p++] = descriptor[i];
     }
 
     /* 0x020B: HIDProfileVersion = 0x0100 */
-    dst[p++] = 0x09u; dst[p++] = 0x02u; dst[p++] = 0x0Bu;
-    dst[p++] = 0x09u; dst[p++] = 0x01u; dst[p++] = 0x00u;
+    dst[p++] = 0x09u;
+    dst[p++] = 0x02u;
+    dst[p++] = 0x0Bu;
+    dst[p++] = 0x09u;
+    dst[p++] = 0x01u;
+    dst[p++] = 0x00u;
 
     /* 0x020E: HIDNormallyConnectable = true */
-    dst[p++] = 0x09u; dst[p++] = 0x02u; dst[p++] = 0x0Eu;
-    dst[p++] = 0x28u; dst[p++] = 0x01u;
+    dst[p++] = 0x09u;
+    dst[p++] = 0x02u;
+    dst[p++] = 0x0Eu;
+    dst[p++] = 0x28u;
+    dst[p++] = 0x01u;
 
     uint16_t inner = (uint16_t)(p - 3u);
     dst[seq_len_pos] = (uint8_t)(inner >> 8);
@@ -402,41 +515,71 @@ static uint16_t sdp_build_pnp_record(uint8_t *dst) {
     uint16_t len_pos = p++;
 
     /* 0x0000: ServiceRecordHandle = 0x00010001 */
-    dst[p++] = 0x09u; dst[p++] = 0x00u; dst[p++] = 0x00u;
-    dst[p++] = 0x0Au; dst[p++] = 0x00u; dst[p++] = 0x01u; dst[p++] = 0x00u; dst[p++] = 0x01u;
+    dst[p++] = 0x09u;
+    dst[p++] = 0x00u;
+    dst[p++] = 0x00u;
+    dst[p++] = 0x0Au;
+    dst[p++] = 0x00u;
+    dst[p++] = 0x01u;
+    dst[p++] = 0x00u;
+    dst[p++] = 0x01u;
 
     /* 0x0001: ServiceClassIDList = { UUID16(0x1200) } */
-    dst[p++] = 0x09u; dst[p++] = 0x00u; dst[p++] = 0x01u;
-    dst[p++] = 0x35u; dst[p++] = 0x03u;
-    dst[p++] = 0x19u; dst[p++] = 0x12u; dst[p++] = 0x00u;
+    dst[p++] = 0x09u;
+    dst[p++] = 0x00u;
+    dst[p++] = 0x01u;
+    dst[p++] = 0x35u;
+    dst[p++] = 0x03u;
+    dst[p++] = 0x19u;
+    dst[p++] = 0x12u;
+    dst[p++] = 0x00u;
 
     /* 0x0200: SpecificationID = 0x0103 */
-    dst[p++] = 0x09u; dst[p++] = 0x02u; dst[p++] = 0x00u;
-    dst[p++] = 0x09u; dst[p++] = 0x01u; dst[p++] = 0x03u;
+    dst[p++] = 0x09u;
+    dst[p++] = 0x02u;
+    dst[p++] = 0x00u;
+    dst[p++] = 0x09u;
+    dst[p++] = 0x01u;
+    dst[p++] = 0x03u;
 
     /* 0x0201: VendorID = 0x057E (Nintendo) */
-    dst[p++] = 0x09u; dst[p++] = 0x02u; dst[p++] = 0x01u;
+    dst[p++] = 0x09u;
+    dst[p++] = 0x02u;
+    dst[p++] = 0x01u;
     dst[p++] = 0x09u;
     dst[p++] = (uint8_t)(vendor >> 8);
     dst[p++] = (uint8_t)vendor;
 
     /* 0x0202: ProductID = 0x2009 (Pro Controller) */
-    dst[p++] = 0x09u; dst[p++] = 0x02u; dst[p++] = 0x02u;
+    dst[p++] = 0x09u;
+    dst[p++] = 0x02u;
+    dst[p++] = 0x02u;
     dst[p++] = 0x09u;
     dst[p++] = (uint8_t)(product >> 8);
     dst[p++] = (uint8_t)product;
 
     /* 0x0203: Version = 0x0100 */
-    dst[p++] = 0x09u; dst[p++] = 0x02u; dst[p++] = 0x03u;
-    dst[p++] = 0x09u; dst[p++] = 0x01u; dst[p++] = 0x00u;
+    dst[p++] = 0x09u;
+    dst[p++] = 0x02u;
+    dst[p++] = 0x03u;
+    dst[p++] = 0x09u;
+    dst[p++] = 0x01u;
+    dst[p++] = 0x00u;
 
     /* 0x0204: PrimaryRecord = true */
-    dst[p++] = 0x09u; dst[p++] = 0x02u; dst[p++] = 0x04u;
-    dst[p++] = 0x28u; dst[p++] = 0x01u;
+    dst[p++] = 0x09u;
+    dst[p++] = 0x02u;
+    dst[p++] = 0x04u;
+    dst[p++] = 0x28u;
+    dst[p++] = 0x01u;
 
     /* 0x0205: VendorIDSource = 0x0002 (USB-IF) */
-    dst[p++] = 0x09u; dst[p++] = 0x02u; dst[p++] = 0x05u;
-    dst[p++] = 0x09u; dst[p++] = 0x00u; dst[p++] = 0x02u;
+    dst[p++] = 0x09u;
+    dst[p++] = 0x02u;
+    dst[p++] = 0x05u;
+    dst[p++] = 0x09u;
+    dst[p++] = 0x00u;
+    dst[p++] = 0x02u;
 
     dst[len_pos] = (uint8_t)(p - 2u);
     return p;
@@ -480,10 +623,9 @@ static uint16_t sdp_parse_cont_offset(const uint8_t *cont, uint16_t avail) {
     return 0u;
 }
 
-static void sdp_send_attr_chunk(uint16_t hcid, uint8_t rsp_pdu_id,
-                                uint8_t tid_hi, uint8_t tid_lo,
-                                const uint8_t *full_list, uint16_t full_len,
-                                uint16_t max_bytes, uint16_t offset) {
+static void sdp_send_attr_chunk(uint16_t hcid, uint8_t rsp_pdu_id, uint8_t tid_hi, uint8_t tid_lo,
+                                const uint8_t *full_list, uint16_t full_len, uint16_t max_bytes,
+                                uint16_t offset) {
     static uint8_t rsp[400];
     if (max_bytes == 0u) {
         max_bytes = 64u;
@@ -531,14 +673,14 @@ static void sdp_handle_pdu(const uint8_t *pdu, uint16_t plen) {
     uint8_t tid_lo = pdu[2];
     uint16_t hcid = g_bt.l2cap_host_cid[0];
 
-    uint8_t rsp[STADIA_XBOX_A2DP?32u:24u];
-    static uint8_t full_list[STADIA_XBOX_A2DP?640u:512u];
+    uint8_t rsp[STADIA_XBOX_A2DP ? 32u : 24u];
+    static uint8_t full_list[STADIA_XBOX_A2DP ? 640u : 512u];
     uint16_t rlen = 0u;
 
     if (pdu_id == 0x02u) {
         /* SDP_ServiceSearchRequest */
         uint16_t cnt = 0u;
-        uint32_t handles[STADIA_XBOX_A2DP?3u:2u] = { 0u };
+        uint32_t handles[STADIA_XBOX_A2DP ? 3u : 2u] = {0u};
         if (buf_contains_u16_be(&pdu[5], (uint16_t)(plen - 5u), 0x1124u) ||
             buf_contains_u16_be(&pdu[5], (uint16_t)(plen - 5u), 0x0100u)) {
             handles[cnt++] = 0x00010000u;
@@ -548,11 +690,12 @@ static void sdp_handle_pdu(const uint8_t *pdu, uint16_t plen) {
             handles[cnt++] = 0x00010001u;
         }
 #if STADIA_XBOX_A2DP
-        if(profile_has_audio(g_controller_profile)&&(
-            buf_contains_u16_be(&pdu[5],(uint16_t)(plen-5u),0x110bu)||
-            buf_contains_u16_be(&pdu[5],(uint16_t)(plen-5u),0x110du)||
-            buf_contains_u16_be(&pdu[5],(uint16_t)(plen-5u),0x0100u)||
-            buf_contains_u16_be(&pdu[5],(uint16_t)(plen-5u),0x1002u)))handles[cnt++]=0x10002u;
+        if (profile_has_audio(g_controller_profile) &&
+            (buf_contains_u16_be(&pdu[5], (uint16_t)(plen - 5u), 0x110bu) ||
+             buf_contains_u16_be(&pdu[5], (uint16_t)(plen - 5u), 0x110du) ||
+             buf_contains_u16_be(&pdu[5], (uint16_t)(plen - 5u), 0x0100u) ||
+             buf_contains_u16_be(&pdu[5], (uint16_t)(plen - 5u), 0x1002u)))
+            handles[cnt++] = 0x10002u;
 #endif
         uint16_t param_len = (uint16_t)(5u + cnt * 4u);
         rsp[rlen++] = 0x03u;
@@ -584,9 +727,9 @@ static void sdp_handle_pdu(const uint8_t *pdu, uint16_t plen) {
                               : 0u;
         if (handle != 0x00010000u && handle != 0x00010001u
 #if STADIA_XBOX_A2DP
-            && !(profile_has_audio(g_controller_profile)&&handle==0x10002u)
+            && !(profile_has_audio(g_controller_profile) && handle == 0x10002u)
 #endif
-           ) {
+        ) {
             /* SDP_ErrorResponse: Invalid Service Record Handle (0x0002) */
             rsp[0] = 0x01u;
             rsp[1] = tid_hi;
@@ -600,10 +743,10 @@ static void sdp_handle_pdu(const uint8_t *pdu, uint16_t plen) {
         }
         uint16_t full_len =
 #if STADIA_XBOX_A2DP
-            handle==0x10002u?a2dp_sdp_record(full_list):
+            handle == 0x10002u ? a2dp_sdp_record(full_list) :
 #endif
             (handle == 0x00010001u) ? sdp_build_pnp_record(full_list)
-                                                    : sdp_build_hid_record(full_list);
+                                    : sdp_build_hid_record(full_list);
         sdp_send_attr_chunk(hcid, 0x05u, tid_hi, tid_lo, full_list, full_len, max_bytes, offset);
     } else if (pdu_id == 0x06u && plen >= 10u) {
         /* SDP_ServiceSearchAttributeRequest */
@@ -627,12 +770,13 @@ static void sdp_handle_pdu(const uint8_t *pdu, uint16_t plen) {
         full_list[olen++] = 0x36u;
         olen += 2u; /* reserve 16-bit len */
 #if STADIA_XBOX_A2DP
-        int want_audio=profile_has_audio(g_controller_profile)&&pat_len>0u&&pat_len<=plen-5u&&(
-            buf_contains_u16_be(&pdu[5],pat_len,0x110bu)||
-            buf_contains_u16_be(&pdu[5],pat_len,0x110du)||
-            buf_contains_u16_be(&pdu[5],pat_len,0x0100u)||
-            buf_contains_u16_be(&pdu[5],pat_len,0x1002u));
-        if (want_hid || (!want_pnp&&!want_audio)) {
+        int want_audio = profile_has_audio(g_controller_profile) && pat_len > 0u &&
+                         pat_len <= plen - 5u &&
+                         (buf_contains_u16_be(&pdu[5], pat_len, 0x110bu) ||
+                          buf_contains_u16_be(&pdu[5], pat_len, 0x110du) ||
+                          buf_contains_u16_be(&pdu[5], pat_len, 0x0100u) ||
+                          buf_contains_u16_be(&pdu[5], pat_len, 0x1002u));
+        if (want_hid || (!want_pnp && !want_audio)) {
 #else
         if (want_hid || !want_pnp) {
 #endif
@@ -642,7 +786,8 @@ static void sdp_handle_pdu(const uint8_t *pdu, uint16_t plen) {
             olen += sdp_build_pnp_record(&full_list[olen]);
         }
 #if STADIA_XBOX_A2DP
-        if(want_audio)olen+=a2dp_sdp_record(&full_list[olen]);
+        if (want_audio)
+            olen += a2dp_sdp_record(&full_list[olen]);
 #endif
         uint16_t inner = (uint16_t)(olen - 3u);
         full_list[1] = (uint8_t)(inner >> 8);
@@ -666,7 +811,12 @@ static void hid_send_input_report(const pro_input_t *in) {
     }
     uint16_t hcid = g_bt.l2cap_host_cid[2];
 #if STADIA_A15
-    if(g_controller_profile==PROFILE_DS&&ds_fb.extended){uint8_t p[79]={0xa1};ds_input_full(in,p+1,(ble_battery()+5)/10,ble_clock());hci_send_acl(hcid,p,79);return;}
+    if (g_controller_profile == PROFILE_DS && ds_fb.extended) {
+        uint8_t p[79] = {0xa1};
+        ds_input_full(in, p + 1, (ble_battery() + 5) / 10, ble_clock());
+        hci_send_acl(hcid, p, 79);
+        return;
+    }
 #endif
     if (g_controller_profile != PROFILE_SWITCH) {
         uint8_t pkt[18];
@@ -693,31 +843,53 @@ static void hid_send_input_report(const pro_input_t *in) {
         /* 0x3F basic HID report (13 bytes with 0xA1 header) */
         uint8_t pkt[13];
         uint16_t btns = 0u;
-        if (in->btn_right & (1u << 2)) btns |= (1u << 0); /* B */
-        if (in->btn_right & (1u << 3)) btns |= (1u << 1); /* A */
-        if (in->btn_right & (1u << 0)) btns |= (1u << 2); /* Y */
-        if (in->btn_right & (1u << 1)) btns |= (1u << 3); /* X */
-        if (in->btn_left  & (1u << 6)) btns |= (1u << 4); /* L */
-        if (in->btn_right & (1u << 6)) btns |= (1u << 5); /* R */
-        if (in->btn_left  & (1u << 7)) btns |= (1u << 6); /* ZL */
-        if (in->btn_right & (1u << 7)) btns |= (1u << 7); /* ZR */
-        if (in->btn_shared & (1u << 0)) btns |= (1u << 8);  /* Minus */
-        if (in->btn_shared & (1u << 1)) btns |= (1u << 9);  /* Plus */
-        if (in->btn_shared & (1u << 3)) btns |= (1u << 10); /* L3 */
-        if (in->btn_shared & (1u << 2)) btns |= (1u << 11); /* R3 */
-        if (in->btn_shared & (1u << 4)) btns |= (1u << 12); /* Home */
-        if (in->btn_shared & (1u << 5)) btns |= (1u << 13); /* Capture */
+        if (in->btn_right & (1u << 2))
+            btns |= (1u << 0); /* B */
+        if (in->btn_right & (1u << 3))
+            btns |= (1u << 1); /* A */
+        if (in->btn_right & (1u << 0))
+            btns |= (1u << 2); /* Y */
+        if (in->btn_right & (1u << 1))
+            btns |= (1u << 3); /* X */
+        if (in->btn_left & (1u << 6))
+            btns |= (1u << 4); /* L */
+        if (in->btn_right & (1u << 6))
+            btns |= (1u << 5); /* R */
+        if (in->btn_left & (1u << 7))
+            btns |= (1u << 6); /* ZL */
+        if (in->btn_right & (1u << 7))
+            btns |= (1u << 7); /* ZR */
+        if (in->btn_shared & (1u << 0))
+            btns |= (1u << 8); /* Minus */
+        if (in->btn_shared & (1u << 1))
+            btns |= (1u << 9); /* Plus */
+        if (in->btn_shared & (1u << 3))
+            btns |= (1u << 10); /* L3 */
+        if (in->btn_shared & (1u << 2))
+            btns |= (1u << 11); /* R3 */
+        if (in->btn_shared & (1u << 4))
+            btns |= (1u << 12); /* Home */
+        if (in->btn_shared & (1u << 5))
+            btns |= (1u << 13); /* Capture */
 
         uint8_t hat = 8u;
         uint8_t d = in->btn_left & 0x0Fu;
-        if (d == 0x02u) hat = 0u;      /* Up */
-        else if (d == 0x06u) hat = 1u; /* Up-Right */
-        else if (d == 0x04u) hat = 2u; /* Right */
-        else if (d == 0x05u) hat = 3u; /* Down-Right */
-        else if (d == 0x01u) hat = 4u; /* Down */
-        else if (d == 0x09u) hat = 5u; /* Down-Left */
-        else if (d == 0x08u) hat = 6u; /* Left */
-        else if (d == 0x0Au) hat = 7u; /* Up-Left */
+        if (d == 0x02u)
+            hat = 0u; /* Up */
+        else if (d == 0x06u)
+            hat = 1u; /* Up-Right */
+        else if (d == 0x04u)
+            hat = 2u; /* Right */
+        else if (d == 0x05u)
+            hat = 3u; /* Down-Right */
+        else if (d == 0x01u)
+            hat = 4u; /* Down */
+        else if (d == 0x09u)
+            hat = 5u; /* Down-Left */
+        else if (d == 0x08u)
+            hat = 6u; /* Left */
+        else if (d == 0x0Au)
+            hat = 7u; /* Up-Left */
 
         uint16_t lx16 = (uint16_t)(in->lx << 4);
         uint16_t ly16 = (uint16_t)((4095u - in->ly) << 4);
@@ -745,8 +917,7 @@ static void hid_send_input_report(const pro_input_t *in) {
 static uint8_t wired_switch_dispatch;
 static void wired_switch_reply(const uint8_t *);
 #endif
-static void hid_send_subcmd_reply(uint8_t subcmd, uint8_t ack,
-                                  const uint8_t *data, uint8_t dlen,
+static void hid_send_subcmd_reply(uint8_t subcmd, uint8_t ack, const uint8_t *data, uint8_t dlen,
                                   const pro_input_t *in) {
     if (!g_bt.l2cap_open[2]
 #if STADIA_A16
@@ -774,15 +945,19 @@ static void hid_send_subcmd_reply(uint8_t subcmd, uint8_t ack,
         pkt[16u + i] = data[i];
     }
 #if STADIA_A16
-    if(wired_switch_dispatch){wired_switch_reply(pkt+1);return;}
+    if (wired_switch_dispatch) {
+        wired_switch_reply(pkt + 1);
+        return;
+    }
 #endif
     hci_send_acl(g_bt.l2cap_host_cid[2], pkt, 50u);
 }
 
 static void hid_handle_output(const uint8_t *data, uint16_t len, const pro_input_t *in) {
-    if(STADIA_DS_PC && g_controller_profile==PROFILE_DS){
+    if (STADIA_DS_PC && g_controller_profile == PROFILE_DS) {
 #if STADIA_A15
-        if(len>1&&(data[0]==0xa2||data[0]==0x52))ds_output(data+1,len-1);
+        if (len > 1 && (data[0] == 0xa2 || data[0] == 0x52))
+            ds_output(data + 1, len - 1);
 #endif
         return;
     }
@@ -833,16 +1008,15 @@ static void hid_handle_output(const uint8_t *data, uint16_t len, const pro_input
 
     if (subcmd == 0x01u) {
         /* Bluetooth manual pairing */
-        uint8_t d[1] = { 0x03u };
+        uint8_t d[1] = {0x03u};
         hid_send_subcmd_reply(subcmd, 0x81u, d, 1u, in);
     } else if (subcmd == 0x02u) {
         /* Request device info: Pro Controller (0x03), fw 4.22, MAC */
         uint8_t d[12] = {
-            0x04u, 0x16u, /* fw 4.22 */
-            0x03u, 0x02u, /* Pro Controller */
-            g_bt.bd_addr[5], g_bt.bd_addr[4], g_bt.bd_addr[3],
-            g_bt.bd_addr[2], g_bt.bd_addr[1], g_bt.bd_addr[0],
-            0x01u, 0x02u  /* Use SPI colors */
+            0x04u,           0x16u, /* fw 4.22 */
+            0x03u,           0x02u, /* Pro Controller */
+            g_bt.bd_addr[5], g_bt.bd_addr[4], g_bt.bd_addr[3], g_bt.bd_addr[2],
+            g_bt.bd_addr[1], g_bt.bd_addr[0], 0x01u,           0x02u /* Use SPI colors */
         };
         hid_send_subcmd_reply(subcmd, 0x82u, d, 12u, in);
     } else if (subcmd == 0x03u && alen >= 1u) {
@@ -851,40 +1025,40 @@ static void hid_handle_output(const uint8_t *data, uint16_t len, const pro_input
         hid_send_subcmd_reply(subcmd, 0x80u, 0, 0u, in);
     } else if (subcmd == 0x04u) {
         /* Trigger buttons elapsed time */
-        uint8_t d[14] = { 0 };
+        uint8_t d[14] = {0};
         hid_send_subcmd_reply(subcmd, 0x83u, d, 14u, in);
     } else if (subcmd == 0x10u && alen >= 5u) {
         /* SPI flash read */
-        uint32_t addr = (uint32_t)args[0] | ((uint32_t)args[1] << 8) |
-                        ((uint32_t)args[2] << 16) | ((uint32_t)args[3] << 24);
+        uint32_t addr = (uint32_t)args[0] | ((uint32_t)args[1] << 8) | ((uint32_t)args[2] << 16) |
+                        ((uint32_t)args[3] << 24);
         uint8_t rlen = args[4];
-        if (rlen > 29u) rlen = 29u;
+        if (rlen > 29u)
+            rlen = 29u;
         uint8_t d[34];
-        d[0] = args[0]; d[1] = args[1]; d[2] = args[2]; d[3] = args[3]; d[4] = rlen;
+        d[0] = args[0];
+        d[1] = args[1];
+        d[2] = args[2];
+        d[3] = args[3];
+        d[4] = rlen;
         for (uint8_t i = 0u; i < rlen; ++i) {
             d[5u + i] = 0xFFu;
         }
         /* Factory serial number (0x6000..0x600F): valid ASCII so hosts stop retrying */
-        static const uint8_t k_serial[16] = {
-            'X','A','W','1','0','0','0','0','0','0','0','0','0','1',0x00u,0x00u
-        };
+        static const uint8_t k_serial[16] = {'X', 'A', 'W', '1', '0', '0', '0',   '0',
+                                             '0', '0', '0', '0', '0', '1', 0x00u, 0x00u};
         /* Factory stick cal (0x603D..0x604E): 0x540 (1344) X/Y range around 0x800 center */
-        static const uint8_t k_cal[18] = {
-            0x40u, 0x05u, 0x54u, 0x00u, 0x08u, 0x80u, 0x40u, 0x05u, 0x54u,
-            0x00u, 0x08u, 0x80u, 0x40u, 0x05u, 0x54u, 0x40u, 0x05u, 0x54u
-        };
+        static const uint8_t k_cal[18] = {0x40u, 0x05u, 0x54u, 0x00u, 0x08u, 0x80u,
+                                          0x40u, 0x05u, 0x54u, 0x00u, 0x08u, 0x80u,
+                                          0x40u, 0x05u, 0x54u, 0x40u, 0x05u, 0x54u};
         /* Body / button / grip colors (0x6050..0x605B): Pro Controller dark gray */
-        static const uint8_t k_col[12] = {
-            0x32u, 0x32u, 0x32u, 0xFFu, 0xFFu, 0xFFu,
-            0x32u, 0x32u, 0x32u, 0x32u, 0x32u, 0x32u
-        };
+        static const uint8_t k_col[12] = {0x32u, 0x32u, 0x32u, 0xFFu, 0xFFu, 0xFFu,
+                                          0x32u, 0x32u, 0x32u, 0x32u, 0x32u, 0x32u};
         /* 6-axis horizontal offset (0x6080..0x6085) */
-        static const uint8_t k_imu_off[6] = { 0x50u, 0xFDu, 0x00u, 0x00u, 0xC6u, 0x0Fu };
+        static const uint8_t k_imu_off[6] = {0x50u, 0xFDu, 0x00u, 0x00u, 0xC6u, 0x0Fu};
         /* Factory stick parameters (0x6086 Left, 0x6098 Right): deadzone=0x0AE (174) */
-        static const uint8_t k_stick_params[18] = {
-            0x0Fu, 0x30u, 0x61u, 0xAEu, 0x90u, 0xD9u, 0xD4u, 0x14u, 0x54u,
-            0x41u, 0x15u, 0x54u, 0xC7u, 0x79u, 0x9Cu, 0x33u, 0x36u, 0x63u
-        };
+        static const uint8_t k_stick_params[18] = {0x0Fu, 0x30u, 0x61u, 0xAEu, 0x90u, 0xD9u,
+                                                   0xD4u, 0x14u, 0x54u, 0x41u, 0x15u, 0x54u,
+                                                   0xC7u, 0x79u, 0x9Cu, 0x33u, 0x36u, 0x63u};
         for (uint8_t i = 0u; i < rlen; ++i) {
             uint32_t a = addr + i;
             if (a >= 0x6000u && a < 0x6010u) {
@@ -935,16 +1109,21 @@ static void l2cap_handle_sig(const uint8_t *sig, uint16_t slen) {
         uint16_t psm = (uint16_t)p[0] | ((uint16_t)p[1] << 8);
         uint16_t scid = (uint16_t)p[2] | ((uint16_t)p[3] << 8);
         int idx = -1;
-        if (psm == 0x0001u) idx = 0;
-        else if (psm == 0x0011u) idx = 1;
-        else if (psm == 0x0013u) idx = 2;
+        if (psm == 0x0001u)
+            idx = 0;
+        else if (psm == 0x0011u)
+            idx = 1;
+        else if (psm == 0x0013u)
+            idx = 2;
 #if STADIA_XBOX_A2DP
-        else if(psm==0x19u&&profile_has_audio(g_controller_profile)){
+        else if (psm == 0x19u && profile_has_audio(g_controller_profile)) {
 #if STADIA_JACK_ROUTE
-            if(audio_route_jack_present()){
+            if (audio_route_jack_present()) {
 #endif
-            if(!g_bt.l2cap_open[3])idx=3;
-            else if(!g_bt.l2cap_open[4]&&g_a2dp.state==A2DP_OPEN)idx=4;
+                if (!g_bt.l2cap_open[3])
+                    idx = 3;
+                else if (!g_bt.l2cap_open[4] && g_a2dp.state == A2DP_OPEN)
+                    idx = 4;
 #if STADIA_JACK_ROUTE
             }
 #endif
@@ -963,47 +1142,56 @@ static void l2cap_handle_sig(const uint8_t *sig, uint16_t slen) {
             g_bt.l2cap_cfg_rx[idx] = 0u;
             g_bt.l2cap_cfg_tx[idx] = 0u;
 #if STADIA_XBOX_A2DP
-            if(idx==3){
+            if (idx == 3) {
 #if !STADIA_JACK_ROUTE
-                g_a2dp.signal_cid=scid;
+                g_a2dp.signal_cid = scid;
 #endif
             }
-            if(idx==4)g_a2dp.media_cid=0;
+            if (idx == 4)
+                g_a2dp.media_cid = 0;
 #endif
             rsp[0] = (uint8_t)(dcid & 0xFFu);
             rsp[1] = (uint8_t)(dcid >> 8);
             rsp[2] = (uint8_t)(scid & 0xFFu);
             rsp[3] = (uint8_t)(scid >> 8);
-            rsp[4] = 0x00u; rsp[5] = 0x00u; /* Success */
-            rsp[6] = 0x00u; rsp[7] = 0x00u;
+            rsp[4] = 0x00u;
+            rsp[5] = 0x00u; /* Success */
+            rsp[6] = 0x00u;
+            rsp[7] = 0x00u;
             l2cap_send_sig(0x03u, id, rsp, 8u);
             l2cap_send_config_req(scid);
         } else {
-            rsp[0] = 0x00u; rsp[1] = 0x00u;
+            rsp[0] = 0x00u;
+            rsp[1] = 0x00u;
             rsp[2] = (uint8_t)(scid & 0xFFu);
             rsp[3] = (uint8_t)(scid >> 8);
-            rsp[4] = 0x02u; rsp[5] = 0x00u; /* PSM not supported */
-            rsp[6] = 0x00u; rsp[7] = 0x00u;
+            rsp[4] = 0x02u;
+            rsp[5] = 0x00u; /* PSM not supported */
+            rsp[6] = 0x00u;
+            rsp[7] = 0x00u;
             l2cap_send_sig(0x03u, id, rsp, 8u);
         }
     } else if (code == 0x03u && len >= 8u) {
         /* L2CAP_Connection_Response (for controller-initiated HID Control / Interrupt) */
         uint16_t dcid = (uint16_t)p[0] | ((uint16_t)p[1] << 8);
         uint16_t scid = (uint16_t)p[2] | ((uint16_t)p[3] << 8);
-        uint16_t res  = (uint16_t)p[4] | ((uint16_t)p[5] << 8);
+        uint16_t res = (uint16_t)p[4] | ((uint16_t)p[5] << 8);
         if (res == 0x0001u) {
             /* Connection Pending (host security check in progress) -> wait for final 0x03 */
             return;
         }
 #if STADIA_JACK_ROUTE
-        if(scid==0x43u||scid==0x44u){
-            unsigned idx=scid-0x40u;
-            if(res!=0u||dcid<0x40u||!audio_route_jack_present()){
-                audio_route_fail();return;
+        if (scid == 0x43u || scid == 0x44u) {
+            unsigned idx = scid - 0x40u;
+            if (res != 0u || dcid < 0x40u || !audio_route_jack_present()) {
+                audio_route_fail();
+                return;
             }
-            g_bt.l2cap_host_cid[idx]=dcid;g_bt.l2cap_open[idx]=1;
-            g_bt.l2cap_cfg_rx[idx]=g_bt.l2cap_cfg_tx[idx]=0;
-            l2cap_send_config_req(dcid);return;
+            g_bt.l2cap_host_cid[idx] = dcid;
+            g_bt.l2cap_open[idx] = 1;
+            g_bt.l2cap_cfg_rx[idx] = g_bt.l2cap_cfg_tx[idx] = 0;
+            l2cap_send_config_req(dcid);
+            return;
         }
 #endif
         if (res == 0x0000u && (scid == 0x0041u || scid == 0x0042u)) {
@@ -1023,35 +1211,42 @@ static void l2cap_handle_sig(const uint8_t *sig, uint16_t slen) {
         uint16_t scid = dcid;
         int open_intr_next = 0;
 #if STADIA_XBOX_A2DP
-        if(dcid==0x43u||dcid==0x44u){
-            uint16_t at=4u;
-            while(at<len){
-                if((uint16_t)(len-at)<2u)return;
-                uint8_t type=p[at],size=p[at+1];
-                if((uint16_t)(len-at-2u)<size)return;
-                if((type&0x7fu)==4u&&size>=1u&&p[at+2]!=0u){
-                    uint8_t basic[]={0,0,0,0,1,0,4,9,0,0,0,0,0,0,0,0,0};
-                    uint16_t host=g_bt.l2cap_host_cid[dcid-0x40u];
-                    basic[0]=(uint8_t)host;basic[1]=(uint8_t)(host>>8);
-                    l2cap_send_sig(5u,id,basic,sizeof(basic));return;
+        if (dcid == 0x43u || dcid == 0x44u) {
+            uint16_t at = 4u;
+            while (at < len) {
+                if ((uint16_t)(len - at) < 2u)
+                    return;
+                uint8_t type = p[at], size = p[at + 1];
+                if ((uint16_t)(len - at - 2u) < size)
+                    return;
+                if ((type & 0x7fu) == 4u && size >= 1u && p[at + 2] != 0u) {
+                    uint8_t basic[] = {0, 0, 0, 0, 1, 0, 4, 9, 0, 0, 0, 0, 0, 0, 0, 0, 0};
+                    uint16_t host = g_bt.l2cap_host_cid[dcid - 0x40u];
+                    basic[0] = (uint8_t)host;
+                    basic[1] = (uint8_t)(host >> 8);
+                    l2cap_send_sig(5u, id, basic, sizeof(basic));
+                    return;
                 }
-                if((type&0x7fu)!=1u&&(type&0x7fu)!=2u&&(type&0x7fu)!=4u&&!(type&0x80u)){
-                    uint8_t reject[]={0,0,0,0,3,0};
-                    uint16_t host=g_bt.l2cap_host_cid[dcid-0x40u];
-                    reject[0]=(uint8_t)host;reject[1]=(uint8_t)(host>>8);
-                    l2cap_send_sig(5u,id,reject,sizeof(reject));return;
+                if ((type & 0x7fu) != 1u && (type & 0x7fu) != 2u && (type & 0x7fu) != 4u &&
+                    !(type & 0x80u)) {
+                    uint8_t reject[] = {0, 0, 0, 0, 3, 0};
+                    uint16_t host = g_bt.l2cap_host_cid[dcid - 0x40u];
+                    reject[0] = (uint8_t)host;
+                    reject[1] = (uint8_t)(host >> 8);
+                    l2cap_send_sig(5u, id, reject, sizeof(reject));
+                    return;
                 }
-                at=(uint16_t)(at+size+2u);
+                at = (uint16_t)(at + size + 2u);
             }
         }
 #endif
-        if (dcid >= 0x0040u && dcid < 0x0040u+BT_CHANNELS) {
+        if (dcid >= 0x0040u && dcid < 0x0040u + BT_CHANNELS) {
             uint32_t idx = (uint32_t)(dcid - 0x0040u);
             scid = g_bt.l2cap_host_cid[idx];
             if ((flags & 1u) == 0u) {
                 g_bt.l2cap_cfg_rx[idx] = 1u;
-                if (idx == 1u && g_bt.reconn_state == 4u &&
-                    g_bt.l2cap_cfg_rx[1] && g_bt.l2cap_cfg_tx[1] && !g_bt.l2cap_open[2]) {
+                if (idx == 1u && g_bt.reconn_state == 4u && g_bt.l2cap_cfg_rx[1] &&
+                    g_bt.l2cap_cfg_tx[1] && !g_bt.l2cap_open[2]) {
                     open_intr_next = 1;
                 }
                 if (g_bt.l2cap_cfg_rx[2] && g_bt.l2cap_cfg_tx[2]) {
@@ -1060,10 +1255,10 @@ static void l2cap_handle_sig(const uint8_t *sig, uint16_t slen) {
                 }
             }
 #if STADIA_XBOX_A2DP
-            if(idx==3u&&g_bt.l2cap_cfg_rx[3]&&g_bt.l2cap_cfg_tx[3])
-                g_a2dp.signal_cid=g_bt.l2cap_host_cid[3];
-            if(idx==4u&&g_bt.l2cap_cfg_rx[4]&&g_bt.l2cap_cfg_tx[4])
-                g_a2dp.media_cid=g_bt.l2cap_host_cid[4];
+            if (idx == 3u && g_bt.l2cap_cfg_rx[3] && g_bt.l2cap_cfg_tx[3])
+                g_a2dp.signal_cid = g_bt.l2cap_host_cid[3];
+            if (idx == 4u && g_bt.l2cap_cfg_rx[4] && g_bt.l2cap_cfg_tx[4])
+                g_a2dp.media_cid = g_bt.l2cap_host_cid[4];
 #endif
         }
         uint8_t rsp[26];
@@ -1073,8 +1268,10 @@ static void l2cap_handle_sig(const uint8_t *sig, uint16_t slen) {
         }
         rsp[0] = (uint8_t)(scid & 0xFFu);
         rsp[1] = (uint8_t)(scid >> 8);
-        rsp[2] = 0x00u; rsp[3] = 0x00u;
-        rsp[4] = 0x00u; rsp[5] = 0x00u; /* Success */
+        rsp[2] = 0x00u;
+        rsp[3] = 0x00u;
+        rsp[4] = 0x00u;
+        rsp[5] = 0x00u; /* Success */
         for (uint16_t i = 0u; i < opt_len; ++i) {
             rsp[6u + i] = p[4u + i];
         }
@@ -1088,17 +1285,17 @@ static void l2cap_handle_sig(const uint8_t *sig, uint16_t slen) {
         uint16_t scid = (uint16_t)p[0] | ((uint16_t)p[1] << 8);
         uint16_t flags = (uint16_t)p[2] | ((uint16_t)p[3] << 8);
         uint16_t res = (uint16_t)p[4] | ((uint16_t)p[5] << 8);
-        if (res == 0u && (flags & 1u) == 0u && scid >= 0x0040u && scid < 0x0040u+BT_CHANNELS) {
+        if (res == 0u && (flags & 1u) == 0u && scid >= 0x0040u && scid < 0x0040u + BT_CHANNELS) {
             uint32_t idx = (uint32_t)(scid - 0x0040u);
             g_bt.l2cap_cfg_tx[idx] = 1u;
 #if STADIA_XBOX_A2DP
-            if(idx==3u&&g_bt.l2cap_cfg_rx[3]&&g_bt.l2cap_cfg_tx[3])
-                g_a2dp.signal_cid=g_bt.l2cap_host_cid[3];
-            if(idx==4u&&g_bt.l2cap_cfg_rx[4]&&g_bt.l2cap_cfg_tx[4])
-                g_a2dp.media_cid=g_bt.l2cap_host_cid[4];
+            if (idx == 3u && g_bt.l2cap_cfg_rx[3] && g_bt.l2cap_cfg_tx[3])
+                g_a2dp.signal_cid = g_bt.l2cap_host_cid[3];
+            if (idx == 4u && g_bt.l2cap_cfg_rx[4] && g_bt.l2cap_cfg_tx[4])
+                g_a2dp.media_cid = g_bt.l2cap_host_cid[4];
 #endif
-            if (idx == 1u && g_bt.reconn_state == 4u &&
-                g_bt.l2cap_cfg_rx[1] && g_bt.l2cap_cfg_tx[1] && !g_bt.l2cap_open[2]) {
+            if (idx == 1u && g_bt.reconn_state == 4u && g_bt.l2cap_cfg_rx[1] &&
+                g_bt.l2cap_cfg_tx[1] && !g_bt.l2cap_open[2]) {
                 g_bt.reconn_state = 5u;
                 l2cap_send_conn_req(0x0013u, 0x0042u);
             }
@@ -1111,7 +1308,7 @@ static void l2cap_handle_sig(const uint8_t *sig, uint16_t slen) {
         /* L2CAP_Disconnection_Request */
         uint16_t dcid = (uint16_t)p[0] | ((uint16_t)p[1] << 8);
         uint16_t scid = (uint16_t)p[2] | ((uint16_t)p[3] << 8);
-        if (dcid >= 0x0040u && dcid < 0x0040u+BT_CHANNELS) {
+        if (dcid >= 0x0040u && dcid < 0x0040u + BT_CHANNELS) {
             uint32_t idx = (uint32_t)(dcid - 0x0040u);
             g_bt.l2cap_open[idx] = 0u;
             g_bt.l2cap_cfg_rx[idx] = 0u;
@@ -1120,39 +1317,48 @@ static void l2cap_handle_sig(const uint8_t *sig, uint16_t slen) {
                 g_bt.hid_ready = 0u;
             }
 #if STADIA_XBOX_A2DP
-            if(idx>=3u){
+            if (idx >= 3u) {
                 a2dp_clear_stream();
-                if(idx==3u){g_a2dp.signal_cid=0;g_a2dp.state=A2DP_IDLE;}
-                else{g_a2dp.media_cid=0;if(g_a2dp.state>A2DP_CONFIGURED)g_a2dp.state=A2DP_CONFIGURED;}
+                if (idx == 3u) {
+                    g_a2dp.signal_cid = 0;
+                    g_a2dp.state = A2DP_IDLE;
+                } else {
+                    g_a2dp.media_cid = 0;
+                    if (g_a2dp.state > A2DP_CONFIGURED)
+                        g_a2dp.state = A2DP_CONFIGURED;
+                }
             }
 #endif
         }
-        uint8_t rsp[4] = { p[0], p[1], p[2], p[3] };
+        uint8_t rsp[4] = {p[0], p[1], p[2], p[3]};
         (void)scid;
         l2cap_send_sig(0x07u, id, rsp, 4u);
     } else if (code == 0x0Au && len >= 2u) {
         /* L2CAP_Information_Request */
         uint16_t itype = (uint16_t)p[0] | ((uint16_t)p[1] << 8);
         if (itype == 0x0002u) {
-            uint8_t rsp[8] = { p[0], p[1], 0x00u, 0x00u, 0x80u, 0x00u, 0x00u, 0x00u };
+            uint8_t rsp[8] = {p[0], p[1], 0x00u, 0x00u, 0x80u, 0x00u, 0x00u, 0x00u};
             l2cap_send_sig(0x0Bu, id, rsp, 8u);
         } else if (itype == 0x0003u) {
-            uint8_t rsp[12] = { p[0], p[1], 0x00u, 0x00u, 0x02u, 0x00u, 0x00u, 0x00u, 0x00u, 0x00u, 0x00u, 0x00u };
+            uint8_t rsp[12] = {p[0],  p[1],  0x00u, 0x00u, 0x02u, 0x00u,
+                               0x00u, 0x00u, 0x00u, 0x00u, 0x00u, 0x00u};
             l2cap_send_sig(0x0Bu, id, rsp, 12u);
         } else {
-            uint8_t rsp[4] = { p[0], p[1], 0x01u, 0x00u }; /* Not supported */
+            uint8_t rsp[4] = {p[0], p[1], 0x01u, 0x00u}; /* Not supported */
             l2cap_send_sig(0x0Bu, id, rsp, 4u);
         }
     }
 }
 
 #if STADIA_XBOX_A2DP
-static void l2cap_handle_sig(const uint8_t *sig,uint16_t n) {
-    while(n>=4u){
-        uint16_t bytes=(uint16_t)sig[2]|((uint16_t)sig[3]<<8);
-        if((uint32_t)bytes+4u>n)return;
-        l2cap_handle_sig_one(sig,(uint16_t)(bytes+4u));
-        sig+=bytes+4u;n=(uint16_t)(n-bytes-4u);
+static void l2cap_handle_sig(const uint8_t *sig, uint16_t n) {
+    while (n >= 4u) {
+        uint16_t bytes = (uint16_t)sig[2] | ((uint16_t)sig[3] << 8);
+        if ((uint32_t)bytes + 4u > n)
+            return;
+        l2cap_handle_sig_one(sig, (uint16_t)(bytes + 4u));
+        sig += bytes + 4u;
+        n = (uint16_t)(n - bytes - 4u);
     }
 }
 #endif
@@ -1160,37 +1366,58 @@ static void l2cap_handle_sig(const uint8_t *sig,uint16_t n) {
 static void bt_dispatch_l2cap(uint16_t cid, const uint8_t *payload, uint16_t l2_len,
                               const pro_input_t *in) {
 #if STADIA_BLE_PROFILE
-    if(g_controller_profile==PROFILE_STADIA_BLE){
-        if(cid==4u)ble_att(payload,l2_len);
-        else if(cid==6u)ble_smp(payload,l2_len);
+    if (g_controller_profile == PROFILE_STADIA_BLE) {
+        if (cid == 4u)
+            ble_att(payload, l2_len);
+        else if (cid == 6u)
+            ble_smp(payload, l2_len);
         return;
     }
 #endif
 #if STADIA_XBOX_A2DP
-    ++g_audio_rx_l2;g_audio_rx_last_cid=cid;g_audio_rx_last_length=l2_len;
-    if(cid==0x44u)++g_audio_rx_media;
-    if(cid>=0x43u&&cid<=0x44u&&
-       !(profile_has_audio(g_controller_profile)&&g_bt.l2cap_cfg_rx[cid-0x40u]&&g_bt.l2cap_cfg_tx[cid-0x40u]))
+    ++g_audio_rx_l2;
+    g_audio_rx_last_cid = cid;
+    g_audio_rx_last_length = l2_len;
+    if (cid == 0x44u)
+        ++g_audio_rx_media;
+    if (cid >= 0x43u && cid <= 0x44u &&
+        !(profile_has_audio(g_controller_profile) && g_bt.l2cap_cfg_rx[cid - 0x40u] &&
+          g_bt.l2cap_cfg_tx[cid - 0x40u]))
         ++g_audio_rx_unrouted;
-    if(cid>0x44u)++g_audio_rx_unrouted;
+    if (cid > 0x44u)
+        ++g_audio_rx_unrouted;
 #endif
     if (cid == 0x0001u) {
         l2cap_handle_sig(payload, l2_len);
     } else if (cid == 0x0040u) {
         sdp_handle_pdu(payload, l2_len);
 #if STADIA_XBOX_A2DP
-    } else if(cid==0x43u&&profile_has_audio(g_controller_profile)&&g_bt.l2cap_cfg_rx[3]&&g_bt.l2cap_cfg_tx[3]){
-        a2dp_signal(payload,l2_len);
-    } else if(cid==0x44u&&profile_has_audio(g_controller_profile)&&g_bt.l2cap_cfg_rx[4]&&g_bt.l2cap_cfg_tx[4]){
-        a2dp_media(payload,l2_len);
+    } else if (cid == 0x43u && profile_has_audio(g_controller_profile) && g_bt.l2cap_cfg_rx[3] &&
+               g_bt.l2cap_cfg_tx[3]) {
+        a2dp_signal(payload, l2_len);
+    } else if (cid == 0x44u && profile_has_audio(g_controller_profile) && g_bt.l2cap_cfg_rx[4] &&
+               g_bt.l2cap_cfg_tx[4]) {
+        a2dp_media(payload, l2_len);
 #endif
     } else if (cid == 0x0041u && l2_len >= 1u) {
         /* HID Control (0x5x SET_REPORT, 0x7x SET_PROTOCOL, 0x1x HID_CONTROL, 0x6x GET_PROTOCOL) */
         uint8_t hdr_type = (uint8_t)(payload[0] & 0xF0u);
         if (hdr_type == 0x40u && g_controller_profile != PROFILE_SWITCH) {
 #if STADIA_A15
-            if(g_controller_profile==PROFILE_DS&&(payload[0]&3)==3&&l2_len>=2){uint8_t p[65]={0xa3};unsigned size=ds_feature(payload[1],g_bt.bd_addr,p+1);
-                if(size){unsigned send=size+1;if((payload[0]&8)&&l2_len>=4){unsigned limit=ble_u16(payload+2);if(send>limit+1)send=limit+1;}hci_send_acl(g_bt.l2cap_host_cid[1],p,send);return;}}
+            if (g_controller_profile == PROFILE_DS && (payload[0] & 3) == 3 && l2_len >= 2) {
+                uint8_t p[65] = {0xa3};
+                unsigned size = ds_feature(payload[1], g_bt.bd_addr, p + 1);
+                if (size) {
+                    unsigned send = size + 1;
+                    if ((payload[0] & 8) && l2_len >= 4) {
+                        unsigned limit = ble_u16(payload + 2);
+                        if (send > limit + 1)
+                            send = limit + 1;
+                    }
+                    hci_send_acl(g_bt.l2cap_host_cid[1], p, send);
+                    return;
+                }
+            }
 #endif
             if ((payload[0] & 3u) == 1u && l2_len >= 2u &&
                 payload[1] == profile_input_id(g_controller_profile)) {
@@ -1209,7 +1436,7 @@ static void bt_dispatch_l2cap(uint16_t cid, const uint8_t *payload, uint16_t l2_
             uint8_t ack = 0x00u; /* HANDSHAKE_SUCCESS */
             hci_send_acl(g_bt.l2cap_host_cid[1], &ack, 1u);
         } else if (hdr_type == 0x60u) {
-            uint8_t proto[2] = { 0xA0u, 0x01u }; /* Report Protocol */
+            uint8_t proto[2] = {0xA0u, 0x01u}; /* Report Protocol */
             hci_send_acl(g_bt.l2cap_host_cid[1], proto, 2u);
         }
     } else if (cid == 0x0042u) {
@@ -1226,9 +1453,11 @@ static void bt_handle_acl(const uint8_t *acl, uint32_t len, const pro_input_t *i
     }
 #if STADIA_XBOX_A2DP
     ++g_audio_rx_acl;
-    if(!g_bt.connected||(((uint16_t)acl[0]|((uint16_t)(acl[1]&15u)<<8))!=g_bt.acl_handle)||
-       ((uint32_t)((uint16_t)acl[2]|((uint16_t)acl[3]<<8))!=len-4u)){
-        ++g_audio_rx_rejected;return;
+    if (!g_bt.connected ||
+        (((uint16_t)acl[0] | ((uint16_t)(acl[1] & 15u) << 8)) != g_bt.acl_handle) ||
+        ((uint32_t)((uint16_t)acl[2] | ((uint16_t)acl[3] << 8)) != len - 4u)) {
+        ++g_audio_rx_rejected;
+        return;
     }
 #endif
     uint8_t pb = (uint8_t)((acl[1] >> 4) & 0x03u);

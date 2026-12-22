@@ -1,0 +1,23 @@
+# Firmware C style: readable, 4-space indent, attached braces.
+# Generated/data headers (bcm43458f_hcd.h) and vendor/ are not formatted.
+BasedOnStyle: LLVM
+Language: Cpp
+IndentWidth: 4
+TabWidth: 4
+UseTab: Never
+ColumnLimit: 100
+PointerAlignment: Right
+BreakBeforeBraces: Attach
+AllowShortFunctionsOnASingleLine: None
+AllowShortIfStatementsOnASingleLine: Never
+AllowShortLoopsOnASingleLine: false
+AllowShortBlocksOnASingleLine: Never
+AllowShortCaseLabelsOnASingleLine: false
+SortIncludes: Never
+ReflowComments: false
+AlignConsecutiveAssignments: false
+AlignConsecutiveDeclarations: false
+AlignTrailingComments: true
+SpaceBeforeParens: ControlStatements
+Cpp11BracedListStyle: true
+MaxEmptyLinesToKeep: 1
