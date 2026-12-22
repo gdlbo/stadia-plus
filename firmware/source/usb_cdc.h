@@ -306,9 +306,7 @@ static void usb_handle_setup(void) {
             } /* no IAD without audio */
             if (wired_xbox())
                 profile_put16(b + 10, STADIA_XUSB_PID);
-            /* Switch profile reports the genuine Pro Controller bcdDevice:
-             * SDL folds it into the joystick GUID Steam Input keys on. */
-            profile_put16(b + 12, g_controller_profile == PROFILE_SWITCH ? 0x200 : 0x316);
+            profile_put16(b + 12, 0x316);
             usb_ep0_tx(b, 18, wLen);
             return;
         }
@@ -341,35 +339,23 @@ static void usb_handle_setup(void) {
             usb_ep0_tx(b, n, wLen);
             return;
         }
-        /* Switch profile USB identity matches a genuine Pro Controller.
-         * SDL CRCs the original manufacturer + " " + product strings
-         * verbatim into the joystick GUID, and Steam Input only forwards
-         * rumble to the known "Nintendo Switch Pro Controller" GUID
-         * (crc fb56). Nothing is shortened: manufacturer
-         * "Nintendo Co., Ltd." + product "Switch Pro Controller" CRCs to
-         * 1c39 (verified on hardware), and the old Stadia manufacturer
-         * string gave f1c9 -- both unknown generic controllers: input
-         * and HOME LED worked, Steam never sent rumble packets. The
-         * manufacturer string must be exactly "Nintendo" so the
-         * concatenation is "Nintendo Switch Pro Controller". */
-        if (dt == 3 && (wVal & 255) == 1 && g_controller_profile == PROFILE_SWITCH) {
-            const char *s = "Nintendo";
-            unsigned n = 2;
-            while (*s && n < 250) {
-                b[n++] = *s++;
-                b[n++] = 0;
-            }
-            b[0] = n;
-            b[1] = 3;
-            usb_ep0_tx(b, n, wLen);
-            return;
-        }
+        /* Switch profile strings stay honest (manufacturer "Stadia",
+         * product "Pro Controller"). Renaming them to Nintendo /
+         * "Switch Pro Controller" plus bcdDevice 0x0200 was tried in
+         * #31/#32 to match the SDL joystick GUID of a genuine pad
+         * (crc fb56): verified on hardware, Steam still sent only the
+         * HOME LED subcommand and no rumble, exactly as before. SDL
+         * and Steam Input classify the controller by VID/PID alone
+         * (057e:2009 -> Switch Pro in controller_type.h GuessControllerType
+         * and in SDL_hidapi_switch IsSupportedDevice, which checks the
+         * gamepad type derived from VID/PID, never the strings), and
+         * SDL's rumble capability comes from the device-info type byte
+         * (0x03 Pro), which we already answer. The strings only feed
+         * the GUID CRC, which does not gate rumble, so there is no
+         * reason to impersonate Nintendo in them. */
         if (dt == 3 && ((wVal & 255) == 2 || (wVal & 255) == 3)) {
             const char *s = (wVal & 255) == 2
-                                ? (wired_xbox() ? "Xbox 360 Controller"
-                                   : g_controller_profile == PROFILE_SWITCH
-                                       ? "Switch Pro Controller"
-                                       : controller_profile_name())
+                                ? (wired_xbox() ? "Xbox 360 Controller" : controller_profile_name())
                             : wired_xbox()                               ? "A16X"
                             : g_controller_profile == PROFILE_STADIA_BLE ? "A16B"
                             : g_controller_profile == PROFILE_STADIA     ? "A16C"
@@ -484,6 +470,22 @@ static void usb_handle_setup(void) {
 
     /* Vendor HID configuration interface (feature report 0x10). */
     if (wIndex == wired_cfg_ifnum()) {
+        if (bmReq == 0x21u && bReq == 0x09u &&
+            ((wVal >> 8) != 3u || (wVal & 255u) != HID_CFG_REPORT)) {
+            /* A host speaking the gamepad protocol (e.g. Steam/SDL
+             * rumble output report 0x10) to this collection instead of
+             * the gamepad interface: both share the profile VID/PID, so
+             * a host that picks the wrong HID collection sends its
+             * packets here, where they used to vanish silently. Log
+             * report id + type so the host log can tell that apart
+             * from a host that never sends rumble at all. */
+            uint8_t pkt[2] = {(uint8_t)wVal, (uint8_t)(wVal >> 8)};
+            host_log_add(HOST_LOG_USB_EP0, g_controller_profile, HOST_LOG_REJECTED, pkt,
+                         sizeof(pkt));
+            wired_bad++;
+            USB_EPCTRL(0) |= 0x10001;
+            return;
+        }
         if (bmReq == 0x81u && bReq == 0x06u && wVal == 0x2200u) {
             usb_ep0_tx(k_cfg_hid_report, sizeof(k_cfg_hid_report), wLen);
             return;

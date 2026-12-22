@@ -23,8 +23,13 @@ static unsigned wired_hid_ifnum(void) {
 static unsigned wired_audio_as_ifnum(void) {
     return usb_no_cdc() ? 2u : 4u;
 }
+/* Usage Joystick (0x04), not Game Pad (0x05): that is what a genuine
+ * Pro Controller's 203-byte report descriptor declares, and what the
+ * USB emulation projects copy (SwitchProControllerEsp32S3, espp
+ * switch_pro). SDL/Steam classify by VID/PID either way, but hosts
+ * that do look at the top-level usage should see the same one. */
 static const uint8_t wired_switch_map[] = {
-    5,    1,    9,    5,    0xa1, 1,    6,    0,    0xff, 0x15, 0,    0x26, 255,  0,
+    5,    1,    9,    4,    0xa1, 1,    6,    0,    0xff, 0x15, 0,    0x26, 255,  0,
     0x75, 8,    0x95, 63,   0x85, 0x30, 9,    1,    0x81, 2,    0x85, 0x21, 9,    2,
     0x81, 2,    0x85, 0x81, 9,    3,    0x81, 2,    0x85, 1,    9,    4,    0x91, 2,
     0x85, 0x10, 9,    5,    0x91, 2,    0x85, 0x80, 9,    6,    0x91, 2,    0xc0};
