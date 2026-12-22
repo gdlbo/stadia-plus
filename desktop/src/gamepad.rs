@@ -562,7 +562,10 @@ fn axis8(v: u8) -> f32 {
 }
 
 fn axis12(v: u16) -> f32 {
-    ((v as f32) - 2048.0) / 2047.0
+    // Usable stick travel is ±1344 counts around the 2048 centre (the
+    // firmware stick span), not the full 12-bit range — dividing by 2047
+    // under-reads full deflection as ~0.66.
+    (((v as f32) - 2048.0) / 1344.0).clamp(-1.0, 1.0)
 }
 
 fn hat(bits: u8, s: &mut PadState) {

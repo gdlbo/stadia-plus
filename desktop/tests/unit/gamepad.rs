@@ -118,3 +118,18 @@ fn dualsense_idle_and_face() {
     assert!((s.lt - 1.0).abs() < 0.01 && s.lt_digital);
     assert!(s.rt > 0.4 && s.rt < 0.6 && s.rt_digital);
 }
+
+#[test]
+fn switch_stick_full_deflection_uses_1344_span() {
+    // LX at centre+1344, RX at centre-1344, Y axes centred (12-bit packed).
+    let buf = [
+        0x30u8, 0, 0x81, 0, 0, 0, 0x40, 0x0D, 0x80, 0xC0, 0x02, 0x80,
+    ];
+    let s = decode(&buf).expect("switch decode");
+    assert!((s.lx - 1.0).abs() < 0.01, "lx={}", s.lx);
+    assert!((s.rx + 1.0).abs() < 0.01, "rx={}", s.rx);
+    assert!(s.ly.abs() < 0.01 && s.ry.abs() < 0.01);
+    // Raw extremes beyond the usable span clamp instead of exceeding ±1.
+    assert_eq!(axis12(4095), 1.0);
+    assert_eq!(axis12(0), -1.0);
+}

@@ -1625,7 +1625,10 @@ function parseSwitchReport(data) {
   const v = new Uint8Array(data.buffer, data.byteOffset, data.byteLength);
   if (v.length < 11) return null;
   const br = v[2], bs = v[3], bl = v[4];
-  const axis12 = raw => Math.max(-1, Math.min(1, (raw - 2048) / 2048));
+  // Usable stick travel is ±1344 counts around the 2048 centre (the firmware
+  // stick span), not the full 12-bit range — dividing by 2048 under-reads
+  // full deflection as ~0.66.
+  const axis12 = raw => Math.max(-1, Math.min(1, (raw - 2048) / 1344));
   const lx = v[5] | ((v[6] & 0x0F) << 8), ly = (v[6] >> 4) | (v[7] << 4);
   const rx = v[8] | ((v[9] & 0x0F) << 8), ry = (v[9] >> 4) | (v[10] << 4);
   const pressed = {
