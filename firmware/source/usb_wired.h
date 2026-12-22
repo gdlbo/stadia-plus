@@ -62,7 +62,12 @@ static unsigned wired_config(uint8_t *out,unsigned cap,int hs,int other){
     out[2]=len;out[3]=len>>8;out[4]=(ch?5u:3u)+1u;return len;
 }
 static pro_input_t wired_state;
-static uint8_t wired_seq,wired_reply[64],wired_reply_len,wired_sw_enabled,wired_sw_mode,wired_sw_led;
+static uint8_t wired_seq,wired_reply[64],wired_reply_len,wired_sw_mode,wired_sw_led;
+/* Vibration defaults to enabled, matching the Bluetooth path
+ * (g_bt.rumble_enabled = 1 on link reset) and a real Pro Controller.
+ * Starting at 0 made wired Switch rumble dead for hosts that never send
+ * subcommand 0x48 (e.g. WebHID pages that only set report mode). */
+static uint8_t wired_sw_enabled=1u;
 static uint32_t wired_out_count,wired_in_count,wired_bad;
 /* USB report encoder is separate from Classic HIDP/LE HOGP encoders; never put
  * Bluetooth framing bytes (A1/A2) on the USB interrupt endpoints. */
