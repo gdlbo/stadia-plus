@@ -42,6 +42,7 @@ windows = { version = "0.62.2", optional = true, features = ["Devices_Bluetooth"
 
 [profile.release]
 opt-level = "z"
-lto = true
+lto = "thin"
 codegen-units = 1
 strip = "symbols"
+panic = "unwind"
