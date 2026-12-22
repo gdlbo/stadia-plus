@@ -34,7 +34,7 @@ pub enum Request {
     /// Every tuning value and mapping back to the firmware defaults.
     DefaultTuning,
     Calibrate,
-    /// Range calibration step: RANGE_START, RANGE_FINISH, RANGE_CANCEL, RANGE_FORGET.
+    /// Calibration step: RANGE_START, RANGE_FINISH, RANGE_CANCEL, CALIBRATION_RESET.
     RangeCalibration(u8),
     /// Write a whole record (preset or import) to the edited profile.
     ApplyRecord([u8; RECORD_LEN]),
@@ -1365,6 +1365,7 @@ impl Worker {
                     ),
                     (RANGE_FINISH, 2) => t("Stick range calibrated · Save to keep it"),
                     (RANGE_FORGET, _) => t("Stick range calibration removed · Save to keep it"),
+                    (CALIBRATION_RESET, _) => t("Calibration reset · Save to keep it"),
                     _ => t("Stick range calibration cancelled"),
                 });
                 self.publish(false);

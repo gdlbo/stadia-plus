@@ -3021,7 +3021,8 @@ static void hid_cfg_poll(void) {
             break;
         }
         if (n == 1u) {
-            /* Range calibration: 1 start, 2 finish, 3 cancel, 4 forget. */
+            /* Calibration: 1 range start, 2 range finish, 3 range cancel,
+             * 4 forget range, 5 reset center and range to factory. */
             if (c[3] == 1u && !g_stick_calibrating) {
                 a20_range_capture_start(&g_range_capture);
                 g_a20_led_refresh = 1u;
@@ -3037,6 +3038,14 @@ static void hid_cfg_poll(void) {
                 g_a20_led_refresh = 1u;
             } else if (c[3] == 4u) {
                 g_stick_range.valid = 0u;
+            } else if (c[3] == 5u) {
+                g_stick_calibrating = 0u;
+                g_a20_cal_request = 0u;
+                g_stick_center_calibrated = 0u;
+                g_range_capture.active = 0u;
+                g_stick_range.valid = 0u;
+                g_a20_reset_centers = 1u;
+                g_a20_led_refresh = 1u;
             } else {
                 hid_cfg_reply(op, 0, 0u, 4u);
                 break;

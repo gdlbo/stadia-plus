@@ -670,3 +670,45 @@ msgstr "Host packet log copied"
 
 msgid "host packet log status {}"
 msgstr "host packet log status {}"
+
+msgid "1 · Center — fix drift"
+msgstr "1 · Center — fix drift"
+
+msgid "Calibrate center"
+msgstr "Calibrate center"
+
+msgid "2 · Range — reach the edges"
+msgstr "2 · Range — reach the edges"
+
+msgid "Back to the factory center and range"
+msgstr "Back to the factory center and range"
+
+msgid "Reset calibration"
+msgstr "Reset calibration"
+
+msgid "If a stick pulls on its own: let go of both sticks, tap the button and do not touch them"
+msgstr "If a stick pulls on its own: let go of both sticks, tap the button and do not touch them"
+
+msgid "If a stick does not reach 100%: tap Start, roll both sticks around their edges, then tap Done"
+msgstr "If a stick does not reach 100%: tap Start, roll both sticks around their edges, then tap Done"
+
+msgid "Roll both sticks around their edges a few times, then tap Done"
+msgstr "Roll both sticks around their edges a few times, then tap Done"
+
+msgid "Done"
+msgstr "Done"
+
+msgid "Close"
+msgstr "Close"
+
+msgid "range calibration started; roll both sticks around their edges"
+msgstr "range calibration started; roll both sticks around their edges"
+
+msgid "range calibration completed; save to keep it"
+msgstr "range calibration completed; save to keep it"
+
+msgid "range calibration cancelled"
+msgstr "range calibration cancelled"
+
+msgid "calibration reset; save to keep it"
+msgstr "calibration reset; save to keep it"

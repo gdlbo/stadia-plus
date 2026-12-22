@@ -590,25 +590,37 @@ export component TuningView inherits M3ScrollView {
                     text: @tr("Calibration");
                 }
 
-                Hint {
-                    text: @tr("Center: let go of both sticks, then press Center. Range: press Start, roll both sticks around their edges a few times, then Finish. Save to keep the result");
+                M3Label {
+                    text: @tr("1 · Center — fix drift");
                 }
-
+                Hint {
+                    text: @tr("If a stick pulls on its own: let go of both sticks, press the button and do not touch them");
+                }
                 HorizontalLayout {
-                    spacing: 6px;
-
                     M3Button {
-                        label: @tr("Center");
+                        label: @tr("Calibrate center");
                         variant: ButtonVariant.outlined;
                         control-height: 32px;
                         enabled: root.can-calibrate && root.range-status != 1;
                         clicked => { root.calibrate(); }
                     }
+                    Rectangle { horizontal-stretch: 1; }
+                }
+
+                M3Label {
+                    text: @tr("2 · Range — reach the edges");
+                }
+                Hint {
+                    text: @tr("If a stick does not reach 100%: press Start, roll both sticks around their edges, then press Finish");
+                }
+                HorizontalLayout {
+                    spacing: 6px;
 
                     if root.range-status >= 0 && root.range-status != 1: M3Button {
-                        label: @tr("Range: Start");
+                        label: @tr("Start");
                         variant: ButtonVariant.outlined;
                         control-height: 32px;
+                        enabled: root.can-calibrate;
                         clicked => { root.range-calibration(1); }
                     }
                     if root.range-status == 1: M3Button {
@@ -622,12 +634,6 @@ export component TuningView inherits M3ScrollView {
                         control-height: 32px;
                         clicked => { root.range-calibration(3); }
                     }
-                    if root.range-status == 2: M3Button {
-                        label: @tr("Forget range");
-                        variant: ButtonVariant.text;
-                        control-height: 32px;
-                        clicked => { root.range-calibration(4); }
-                    }
                     Rectangle {
                         horizontal-stretch: 1;
                     }
@@ -638,6 +644,22 @@ export component TuningView inherits M3ScrollView {
                         font-size: 11px;
                         color: root.range-status == 1 ? M3Theme.primary : M3Theme.on-surface-variant;
                         vertical-alignment: center;
+                    }
+                }
+
+                HorizontalLayout {
+                    spacing: 6px;
+                    Hint {
+                        text: @tr("Back to the factory center and range");
+                        vertical-alignment: center;
+                    }
+                    Rectangle { horizontal-stretch: 1; }
+                    M3Button {
+                        label: @tr("Reset calibration");
+                        variant: ButtonVariant.text;
+                        control-height: 32px;
+                        enabled: root.can-calibrate && root.range-status != 1;
+                        clicked => { root.range-calibration(5); }
                     }
                 }
             }

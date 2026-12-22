@@ -83,11 +83,14 @@ pub const STICK_SWAP: u8 = 16;
 pub const OPTION_BATTERY_ALERT: u8 = 1;
 pub const OPTION_DEBUG: u8 = 2;
 
-/// Range-calibration sub-commands of [`OP_CALIBRATE`].
+/// Calibration sub-commands of [`OP_CALIBRATE`]. An empty payload starts
+/// center calibration; these select the range steps and the full reset.
 pub const RANGE_START: u8 = 1;
 pub const RANGE_FINISH: u8 = 2;
 pub const RANGE_CANCEL: u8 = 3;
 pub const RANGE_FORGET: u8 = 4;
+/// Reset center and range calibration to factory values.
+pub const CALIBRATION_RESET: u8 = 5;
 
 pub const DEFAULT_TUNING: [u8; TUNING_LEN] = [
     4, 0, 0, 0, 100, 100, 3, 10, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16,
