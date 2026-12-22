@@ -63,7 +63,7 @@ const STRINGS = {
     connectBtn:'Connect controller', connectSdpBtn:'Already in flashing mode',
     featuresTitle:'Features',
     featureModesTitle:'Emulation modes', featureModesBody:'Xbox, DualSense and Stadia profiles for Windows, Linux, Steam and Android, plus Switch Pro mode for Nintendo Switch (including OLED)',
-    featureTuningTitle:'Controller tuning', featureTuningBody:'Dead zones, stick response curves, trigger range, rumble strength, turbo and LED brightness',
+    featureTuningTitle:'Controller tuning', featureTuningBody:'Dead zones, stick response curves, trigger range, rumble strength, auto-repeat and LED brightness',
     featureFlashTitle:'Firmware updates', featureFlashBody:'Install and update Stadia+ firmware right from this page, without third-party tools',
     featureTestTitle:'Input test', featureTestBody:'Check the sticks, triggers and every button in real time — works without a WebHID connection',
     appsTitle:'Apps for Android, Windows and Linux',
@@ -120,12 +120,12 @@ const STRINGS = {
     tuningCodeHint:'The code carries every setting of this profile — paste it here or in the app to copy the setup',
     tuningCodeExport:'Code for the current settings', tuningCodeImport:'Apply a code from elsewhere',
     tuningCopy:'Copy', close:'Close',
-    subSticks:'Sticks', subTriggers:'Triggers', subButtons:'Buttons and turbo', subPower:'Power and system',
+    subSticks:'Sticks', subTriggers:'Triggers', subButtons:'Buttons and auto-repeat', subPower:'Power and system',
     cardSticks:'Dead zones and curves', cardStickOptions:'Stick options', cardTriggers:'Travel and actuation (LT / RT)',
-    cardResponse:'Rumble and LED', cardPowerOptions:'Power and options', cardTurbo:'Turbo', cardRemap:'Button remap',
+    cardResponse:'Rumble and LED', cardPowerOptions:'Power and options', cardTurbo:'Auto-repeat', cardRemap:'Button remap',
     remapChanged:'Changed', remapReset:'Reset remap',
     groupFace:'Face buttons', groupDpad:'D-pad', groupBumpers:'Bumpers and sticks', groupSystem:'System',
-    turboHint:'Hold a turbo button and it presses itself over and over — handy for games that ask for rapid tapping. Pick the buttons below and how many presses per second',
+    turboHint:'Hold a button and it presses itself over and over — handy for games that ask for rapid tapping. Pick the buttons below and how many presses per second',
     turboButtonsHint:'Buttons that repeat while held',
     trigRangeHint:'The active part of the trigger travel: below the start nothing happens, past the end the trigger is fully pressed',
     trigDigitalHint:'Threshold for modes with digital triggers, such as Switch Pro',
@@ -141,9 +141,9 @@ const STRINGS = {
     trigLow:'Travel start (low)', trigHigh:'Travel end (high)', trigDigital:'Digital actuation point',
     led:'LED brightness', rumble:'Rumble strength', rumbleTest:'Check',
     idle:'Sleep when not connected', idleLinked:'Sleep while connected', idleUnit:'min',
-    turboRate:'Turbo speed', turboButtons:'Buttons with turbo', remap:'Button remap', stickFlags:'Stick options',
+    turboRate:'Auto-repeat speed', turboButtons:'Buttons with auto-repeat', remap:'Button remap', stickFlags:'Stick options',
     invertLX:'Invert X', invertLY:'Invert Y', invertRX:'Invert X', invertRY:'Invert Y', swapSticks:'Swap sticks', leftStickShort:'Left stick', rightStickShort:'Right stick',
-    previewTitle:'Settings preview', previewSticks:'Stick preview', previewCurve:'Response curve', previewTrigger:'Trigger preview',
+    previewTitle:'Settings preview', previewSticks:'Stick preview', previewCurve:'Response curve', previewTrigger:'Trigger preview', trigLegendRange:'Active travel', trigLegendDigital:'Digital point',
     tuningShareTitle:'Profile code', tuningExport:'Copy', tuningImport:'Apply code',
     calibrate:'Calibrate center', rangeStart:'Calibrate range', rangeFinish:'Done', rangeCancel:'Cancel',
     optBattery:'Low-battery alert', optDebug:'Debug console',
@@ -201,7 +201,7 @@ const STRINGS = {
     connectBtn:'Подключить контроллер', connectSdpBtn:'Уже в режиме прошивки',
     featuresTitle:'Возможности',
     featureModesTitle:'Режимы эмуляции', featureModesBody:'Профили Xbox, DualSense и Stadia для Windows, Linux, Steam и Android, а также режим Switch Pro для Nintendo Switch (включая OLED)',
-    featureTuningTitle:'Тюнинг контроллера', featureTuningBody:'Мёртвые зоны, кривые отклика стиков, рабочий диапазон триггеров, сила вибрации, турбо и яркость LED',
+    featureTuningTitle:'Тюнинг контроллера', featureTuningBody:'Мёртвые зоны, кривые отклика стиков, рабочий диапазон триггеров, сила вибрации, автоповтор и яркость LED',
     featureFlashTitle:'Обновление прошивки', featureFlashBody:'Установка и обновление прошивки Stadia+ прямо со страницы без сторонних утилит',
     featureTestTitle:'Тест ввода', featureTestBody:'Проверка стиков, триггеров и всех кнопок в реальном времени — работает без подключения по WebHID',
     appsTitle:'Приложения для Android, Windows и Linux',
@@ -258,12 +258,12 @@ const STRINGS = {
     tuningCodeHint:'Код содержит все настройки этого профиля — вставьте его здесь или в приложении, чтобы перенести настройку',
     tuningCodeExport:'Код текущих настроек', tuningCodeImport:'Применить код из другого места',
     tuningCopy:'Копировать', close:'Закрыть',
-    subSticks:'Стики', subTriggers:'Триггеры', subButtons:'Кнопки и турбо', subPower:'Питание и система',
+    subSticks:'Стики', subTriggers:'Триггеры', subButtons:'Кнопки и автоповтор', subPower:'Питание и система',
     cardSticks:'Мёртвые зоны и кривые', cardStickOptions:'Опции стиков', cardTriggers:'Ход и срабатывание (LT / RT)',
-    cardResponse:'Вибрация и подсветка', cardPowerOptions:'Питание и опции', cardTurbo:'Турбо', cardRemap:'Переназначение кнопок',
+    cardResponse:'Вибрация и подсветка', cardPowerOptions:'Питание и опции', cardTurbo:'Автоповтор', cardRemap:'Переназначение кнопок',
     remapChanged:'Изменено', remapReset:'Сбросить ремап',
     groupFace:'Лицевые', groupDpad:'Крестовина', groupBumpers:'Бамперы и стики', groupSystem:'Системные',
-    turboHint:'Удерживайте кнопку с турбо — она будет нажиматься сама снова и снова, удобно в играх с быстрыми нажатиями. Выберите кнопки ниже и число нажатий в секунду',
+    turboHint:'Удерживайте кнопку — она будет нажиматься сама снова и снова, удобно в играх с быстрыми нажатиями. Выберите кнопки ниже и число нажатий в секунду',
     turboButtonsHint:'Кнопки, которые повторяются при удержании',
     trigRangeHint:'Активная часть хода триггера: ниже начала ничего не происходит, после конца триггер нажат полностью',
     trigDigitalHint:'Порог для режимов с цифровыми триггерами, например Switch Pro',
@@ -279,9 +279,9 @@ const STRINGS = {
     trigLow:'Начало хода (низ)', trigHigh:'Конец хода (верх)', trigDigital:'Цифровая точка срабатывания',
     led:'Яркость подсветки (LED)', rumble:'Сила вибрации', rumbleTest:'Проверить',
     idle:'Сон без подключения', idleLinked:'Сон при подключении', idleUnit:'мин',
-    turboRate:'Скорость турбо', turboButtons:'Кнопки с турбо', remap:'Переназначение кнопок', stickFlags:'Опции стиков',
+    turboRate:'Скорость автоповтора', turboButtons:'Кнопки с автоповтором', remap:'Переназначение кнопок', stickFlags:'Опции стиков',
     invertLX:'Инверсия X', invertLY:'Инверсия Y', invertRX:'Инверсия X', invertRY:'Инверсия Y', swapSticks:'Поменять стики местами', leftStickShort:'Левый стик', rightStickShort:'Правый стик',
-    previewTitle:'Предпросмотр настроек', previewSticks:'Предпросмотр стиков', previewCurve:'Кривая отклика', previewTrigger:'Предпросмотр триггера',
+    previewTitle:'Предпросмотр настроек', previewSticks:'Предпросмотр стиков', previewCurve:'Кривая отклика', previewTrigger:'Предпросмотр триггера', trigLegendRange:'Активный ход', trigLegendDigital:'Цифровая точка',
     tuningShareTitle:'Код профиля', tuningExport:'Копировать', tuningImport:'Применить код',
     calibrate:'Калибровка центра', rangeStart:'Калибровка диапазона', rangeFinish:'Готово', rangeCancel:'Отмена',
     optBattery:'Оповещение о разряде', optDebug:'Отладочная консоль',
@@ -523,7 +523,16 @@ $('unsupported-test').onclick = () => {
   $('tab-test').scrollIntoView({ behavior: 'smooth' });
 };
 
+function syncTuningAvailability() {
+  const off = !state.device;
+  for (const id of ['tuning-load', 'calibrate-btn', 'range-start']) {
+    const el = document.getElementById(id);
+    if (el) el.disabled = off;
+  }
+  document.querySelectorAll('.rumble-check-btn').forEach(el => { el.disabled = off; });
+}
 function renderStatus() {
+  syncTuningAvailability();
   const dot = $('status-dot'), text = $('status-text');
   if (state.device) {
     dot.className = 'status-dot ok';
@@ -1059,7 +1068,7 @@ function buildTuningControls() {
     for (const i of indexes) {
       const item = document.createElement('div');
       item.className = 'remap-row';
-      item.innerHTML = `<span class="remap-src">${escapeHtml(names[i])}</span>
+      item.innerHTML = `<span class="remap-src${'↑↓←→'.includes(names[i]) ? ' arrow-label' : ''}">${escapeHtml(names[i])}</span>
         <span class="remap-arrow">→</span>
         <div class="dropdown"><button class="dropdown-btn" type="button" aria-haspopup="listbox" aria-expanded="false">
         <span class="dropdown-value"></span><span class="dropdown-chevron">${icon('chevron-down')}</span></button>
@@ -1090,14 +1099,17 @@ function buildTuningControls() {
       state.record[byte] = input.checked ? state.record[byte] | bit : state.record[byte] & ~bit;
       onRecordEdited();
     };
-    wrap.append(input, document.createTextNode(names[i]));
+    const chipLabel = document.createElement('span');
+    if ('↑↓←→'.includes(names[i])) chipLabel.className = 'arrow-label';
+    chipLabel.textContent = names[i];
+    wrap.append(input, chipLabel);
     turboGrid.append(wrap);
   }
   const turboRateRow = sliderRow(SLIDER_DEFS.turboRate);
   turboRateRow.classList.add('turbo-rate');
   const turboLabel = document.createElement('div');
   turboLabel.className = 'select-block';
-  turboLabel.innerHTML = `<span>${t('turboButtons')}</span><small class="muted">${t('turboButtonsHint')}</small>`;
+  turboLabel.innerHTML = `<span>${t('turboButtons')}</span>`;
   btnHost.append(card('cardTurbo', [hintEl('turboHint'), turboRateRow, turboLabel, turboGrid]));
 
   // --- power: rumble + LED, sleep sliders go to the options card in HTML
@@ -1105,7 +1117,7 @@ function buildTuningControls() {
   powerHost.innerHTML = '';
   const rumbleRow = sliderRow(SLIDER_DEFS.rumble);
   const rumbleCheck = document.createElement('button');
-  rumbleCheck.type = 'button'; rumbleCheck.className = 'btn tonal small-btn';
+  rumbleCheck.type = 'button'; rumbleCheck.className = 'btn tonal small-btn rumble-check-btn';
   rumbleCheck.textContent = t('rumbleCheck');
   rumbleCheck.onclick = async () => {
     try {
@@ -1133,6 +1145,7 @@ function buildTuningControls() {
   const sleepHost = $('tuning-power-sliders');
   sleepHost.innerHTML = '';
   sleepHost.append(sliderRow(SLIDER_DEFS.idle), sliderRow(SLIDER_DEFS.idleLinked));
+  syncTuningAvailability();
 }
 function syncTuningControls() {
   document.querySelectorAll('#tab-tuning input[type=range]').forEach(input => {

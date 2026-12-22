@@ -20,7 +20,7 @@
 <meta name="twitter:description" content="Switch emulation modes, tune sticks and triggers, and update Stadia+ firmware in the browser over USB">
 <meta name="twitter:image" content="https://gdlbo.github.io/stadia-plus/assets/og.png">
 <link rel="icon" href="assets/logo.svg" type="image/svg+xml">
-<link rel="stylesheet" href="styles.css?v=20261222g">
+<link rel="stylesheet" href="styles.css?v=20261222h">
 <script>
   try {
     var t = localStorage.getItem('stadia-theme');
@@ -385,6 +385,10 @@
               <div class="trigger-live rt" id="trigger-live-r" hidden></div>
             </div>
             <div class="trigger-scale mono"><span>0%</span><span id="preview-trigger-label"></span><span>100%</span></div>
+            <div class="trigger-legend">
+              <span><i class="legend-range"></i><span data-i18n="trigLegendRange"></span></span>
+              <span><i class="legend-digital"></i><span data-i18n="trigLegendDigital"></span></span>
+            </div>
             <p class="muted small trigger-live-note" data-i18n="triggerLiveNote"></p>
           </aside>
         </div>
@@ -701,6 +705,6 @@
 
 <div class="toasts" id="toasts" aria-live="polite"></div>
 
-<script type="module" src="app.js?v=20261222g"></script>
+<script type="module" src="app.js?v=20261222h"></script>
 </body>
 </html>
