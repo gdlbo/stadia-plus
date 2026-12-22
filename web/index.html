@@ -629,6 +629,15 @@
             <p class="mono diag-result" id="diag-rumble-status"></p>
           </div>
           <div class="card diag-card">
+            <h2 data-i18n="diagHostLogTitle"></h2>
+            <p class="muted small" data-i18n="diagHostLogHint"></p>
+            <div class="row wrap">
+              <button class="btn tonal" type="button" id="diag-hostlog-read" data-i18n="diagHostLogRead"></button>
+              <button class="btn outlined" type="button" id="diag-hostlog-clear" data-i18n="logClear"></button>
+            </div>
+            <pre class="mono diag-result" id="diag-hostlog-output" style="white-space:pre-wrap;word-break:break-all" hidden></pre>
+          </div>
+          <div class="card diag-card">
             <h2 data-i18n="diagDriftTitle"></h2>
             <p class="muted small" data-i18n="diagDriftHint"></p>
             <div class="drift-progress" id="diag-drift-progress" hidden><i></i></div>

@@ -4,8 +4,10 @@ import {
   requestFrame, parseResponse, responseMatches, parseInfo, parseBuild,
   parseBuildStamp, parseTelemetry, parseRecord, recordWrite, recordValid,
   exportRecord, importRecord, parseOptions, statusName, validateImage,
-} from './protocol.js?v=20261222d';
-import { WebHidTransport, loadFlashloader, Flashloader, sdpUnlockState, pickHidDevice, outputReportSizes } from './flasher.js?v=20261222d';
+  HOST_LOG_CLEAR, HOST_LOG_TRANSPORTS, HOST_LOG_PROFILES, HOST_LOG_RESULTS,
+  parseHostLogPage, formatHostLog, formatHostLogBytes,
+} from './protocol.js?v=20261222h';
+import { WebHidTransport, loadFlashloader, Flashloader, sdpUnlockState, pickHidDevice, outputReportSizes } from './flasher.js?v=20261222h';
 
 const $ = id => document.getElementById(id);
 const sleep = ms => new Promise(r => setTimeout(r, ms));
@@ -174,6 +176,12 @@ const STRINGS = {
     diagDriftStart:'Measure drift', diagDriftMeasuring:'Measuring… do not touch the sticks', diagDriftNeedPad:'Connect a controller first',
     diagDriftOk:'OK', diagDriftWarn:'noticeable offset', diagDriftBad:'likely drift',
     diagResetShort:'Reset',
+    diagHostLogTitle:'Host packets', diagHostLogRead:'Host packet log',
+    diagHostLogHint:'Packets sent by the host to the controller, oldest first — read them after trying rumble in Steam',
+    diagHostLogNeedUsb:'Connect the controller over USB first',
+    diagHostLogNeedFirmware:'This needs newer firmware with host packet logging',
+    diagHostLogReading:'Reading…', diagHostLogEmpty:'Host packet log is empty',
+    diagHostLogCleared:'Host packet log cleared',
     diagInfoTitle:'Diagnostics', diagCopy:'Copy report', diagDownload:'Download JSON', diagCopied:'Report copied',
     diagBattery:'Battery', diagProfile:'Profile', diagFirmware:'Firmware', diagMapping:'Mapping', diagAxesButtons:'Inputs',
     diagActuator:'Rumble', diagUpdateRate:'Polling rate', diagMaxTravel:'Max travel', diagUnavailable:'—', diagHz:'Hz', diagAxesWord:'axes', diagButtonsWord:'buttons',
@@ -312,6 +320,12 @@ const STRINGS = {
     diagDriftStart:'Замерить дрифт', diagDriftMeasuring:'Замер… не трогайте стики', diagDriftNeedPad:'Сначала подключите контроллер',
     diagDriftOk:'норма', diagDriftWarn:'заметное смещение', diagDriftBad:'похоже на дрифт',
     diagResetShort:'Сбросить',
+    diagHostLogTitle:'Хост-пакеты', diagHostLogRead:'Лог хост-пакетов',
+    diagHostLogHint:'Пакеты от хоста к контроллеру, от старых к новым — читайте после проверки вибрации в Steam',
+    diagHostLogNeedUsb:'Сначала подключите контроллер по USB',
+    diagHostLogNeedFirmware:'Нужна новая прошивка с логом хост-пакетов',
+    diagHostLogReading:'Чтение…', diagHostLogEmpty:'Лог хост-пакетов пуст',
+    diagHostLogCleared:'Лог хост-пакетов очищен',
     diagInfoTitle:'Диагностика', diagCopy:'Копировать отчёт', diagDownload:'Скачать JSON', diagCopied:'Отчёт скопирован',
     diagBattery:'Батарея', diagProfile:'Профиль', diagFirmware:'Прошивка', diagMapping:'Раскладка', diagAxesButtons:'Входы',
     diagActuator:'Вибрация', diagUpdateRate:'Частота опроса', diagMaxTravel:'Макс. ход', diagUnavailable:'—', diagHz:'Гц', diagAxesWord:'оси', diagButtonsWord:'кнопок',
@@ -1361,7 +1375,7 @@ const DIAG_BUTTONS = [
   ['Guide',16],['Capture',17],
 ];
 const diag = {
-  pad: null, seen: new Set(), drift: null, driftSamples: null,
+  pad: null, seen: new Set(), drift: null, driftSamples: null, hostLog: null,
   maxTravel: { lt: 0, rt: 0, l: 0, r: 0 }, stamps: [], lastStamp: null, rate: 0,
 };
 function diagExpected() {
@@ -1400,6 +1414,7 @@ function diagReport() {
     drift: diag.drift,
     buttonsChecked: diagExpected().filter(([, i]) => diag.seen.has(i)).map(([n]) => n),
     buttonsMissing: diagExpected().filter(([, i]) => !diag.seen.has(i)).map(([n]) => n),
+    hostLog: diag.hostLog,
   };
 }
 function renderDiagInfo() {
@@ -1423,6 +1438,10 @@ function renderDiagInfo() {
       : pad?.vibrationActuator?.type || (state.device ? 'WebHID' : t('diagNoMotors'))],
     [t('diagUpdateRate'), pad ? `~${Math.round(diag.rate)} ${t('diagHz')}` : t('diagUnavailable')],
     [t('diagMaxTravel'), `LT ${Math.round(diag.maxTravel.lt * 100)}% · RT ${Math.round(diag.maxTravel.rt * 100)}% · L ${diag.maxTravel.l.toFixed(2)} · R ${diag.maxTravel.r.toFixed(2)}`]);
+  if (diag.hostLog) {
+    rows.push([t('diagHostLogRead'),
+      `${diag.hostLog.entries.length} · out ${diag.hostLog.out} · bad ${diag.hostLog.bad}`]);
+  }
   host.innerHTML = rows.map(([k, v]) => `<div><dt>${escapeHtml(k)}</dt><dd>${escapeHtml(String(v))}</dd></div>`).join('');
 }
 let rumbleTimer = null;
@@ -1461,6 +1480,86 @@ $('diag-rumble-stop').onclick = async () => {
   setRumbleActive(null);
   $('diag-rumble-status').textContent = t('diagRumbleStopped');
 };
+// Host packet log (OP.HOST_LOG): what the host sent the controller,
+// read page by page over the vendor channel. Checked after trying
+// rumble in Steam, where Switch Pro vibration may never arrive.
+function hostLogOutput(text) {
+  const el = $('diag-hostlog-output');
+  el.hidden = false;
+  el.textContent = text;
+}
+function hostLogReport(result) {
+  return {
+    total: result.total, out: result.out, bad: result.bad,
+    entries: result.entries.map(e => ({
+      seq: e.seq, repeats: e.repeats,
+      transport: HOST_LOG_TRANSPORTS[e.transport] ?? e.transport,
+      profile: HOST_LOG_PROFILES[e.profile] ?? e.profile,
+      result: HOST_LOG_RESULTS[e.result] ?? e.result,
+      len: e.len, bytes: formatHostLogBytes(e.bytes),
+    })),
+  };
+}
+function hostLogGate() {
+  if (!state.device) { hostLogOutput(t('diagHostLogNeedUsb')); return false; }
+  if (!supports(CAP.HOST_LOG)) {
+    hostLogOutput(t('diagHostLogNeedFirmware'));
+    log('host log: firmware has no CAP_HOST_LOG', 'warn');
+    return false;
+  }
+  return true;
+}
+function hostLogFailed(e) {
+  hostLogOutput(`${t('diagHostLogNeedFirmware')} (${e.message})`);
+  log(`host log: ${e.message}`);
+}
+async function hostLogBusy(run) {
+  const buttons = [$('diag-hostlog-read'), $('diag-hostlog-clear')];
+  buttons.forEach(b => { b.disabled = true; });
+  try { await run(); } finally { buttons.forEach(b => { b.disabled = false; }); }
+}
+$('diag-hostlog-read').onclick = () => hostLogBusy(async () => {
+  if (!hostLogGate()) return;
+  hostLogOutput(t('diagHostLogReading'));
+  try {
+    const entries = [];
+    let start = 0, total = 0, out = 0, bad = 0;
+    for (let pages = 0; ; pages++) {
+      if (pages > 300) throw new Error('host log has too many pages');
+      let page = null;
+      for (let attempt = 0; attempt < 3 && !page; attempt++) {
+        const parsed = parseHostLogPage(await checked(OP.HOST_LOG, new Uint8Array([start])));
+        if (!parsed) throw new Error('bad host log page');
+        // An untagged reply can be a stale previous page; re-ask.
+        if (parsed.start === start) page = parsed;
+      }
+      if (!page) throw new Error(`host log page start mismatch at ${start}`);
+      ({ total, out, bad } = page);
+      entries.push(...page.entries);
+      start += page.count;
+      if (start >= total) break;
+      if (!page.count) throw new Error(`host log stopped at ${start} of ${total}`);
+    }
+    const result = { total, out, bad, entries };
+    diag.hostLog = hostLogReport(result);
+    const text = formatHostLog(result);
+    hostLogOutput(entries.length ? text : `${text}\n${t('diagHostLogEmpty')}`);
+    for (const line of text.split('\n')) log(line, 'info');
+    renderDiagInfo();
+  } catch (e) { hostLogFailed(e); }
+});
+$('diag-hostlog-clear').onclick = () => hostLogBusy(async () => {
+  if (!hostLogGate()) return;
+  try {
+    const page = parseHostLogPage(await checked(OP.HOST_LOG, new Uint8Array([HOST_LOG_CLEAR])));
+    diag.hostLog = page
+      ? hostLogReport({ total: page.total, out: page.out, bad: page.bad, entries: page.entries })
+      : { total: 0, out: 0, bad: 0, entries: [] };
+    hostLogOutput(t('diagHostLogCleared'));
+    log('host log cleared', 'ok');
+    renderDiagInfo();
+  } catch (e) { hostLogFailed(e); }
+});
 $('diag-drift-start').onclick = () => {
   if (!diag.pad) { $('diag-drift-result').textContent = t('diagDriftNeedPad'); return; }
   diag.driftSamples = [];
@@ -1495,7 +1594,8 @@ $('diag-drift-start').onclick = () => {
   }, 3000);
 };
 $('diag-reset').onclick = () => {
-  diag.seen.clear(); diag.drift = null;
+  diag.seen.clear(); diag.drift = null; diag.hostLog = null;
+  $('diag-hostlog-output').hidden = true;
   diag.maxTravel = { lt: 0, rt: 0, l: 0, r: 0 };
   $('diag-drift-result').textContent = '';
   $('diag-drift-start').textContent = t('diagDriftStart');
