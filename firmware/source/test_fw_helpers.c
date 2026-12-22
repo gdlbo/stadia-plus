@@ -1,6 +1,7 @@
 /* Host tests for small firmware helpers: report pacing, low-battery alert,
- * the XUSB10 compatible-ID descriptor, gamepad polling intervals and the
- * host output-report log. */
+ * the XUSB10 compatible-ID descriptor, gamepad polling intervals, the
+ * host output-report log, and the SDL-audit profile fixes (DualSense BT
+ * framing/features, Xbox trigger rumble, XUSB control packets). */
 #include <assert.h>
 #include <stdint.h>
 #include <string.h>
@@ -10,6 +11,16 @@
 #include "battery_alert.h"
 #include "switch_rumble.h"
 #include "host_log.h"
+#include "ds_feedback.h"
+
+/* ds_feedback drives the motors through this; capture instead. */
+static uint8_t stub_rumble_l, stub_rumble_r;
+void bt_set_rumble(uint8_t left_pct, uint8_t right_pct) {
+    stub_rumble_l = left_pct;
+    stub_rumble_r = right_pct;
+    g_rumble_l = left_pct;
+    g_rumble_r = right_pct;
+}
 
 static void pacer(void) {
     report_pacer_t p = {0};
@@ -147,11 +158,137 @@ static void host_log(void) {
     assert(host_log_total() == 0);
 }
 
+static void xbox_rumble(void) {
+    uint8_t l, r;
+    profile_bt_rumble_reset();
+    /* Trigger-only update (enable bits 3+2) folds into the main motors. */
+    const uint8_t trig[9] = {3, 0x0c, 80, 40, 0, 0, 0, 0, 0};
+    assert(profile_bt_rumble(trig, 9, &l, &r) && l == 80 && r == 40);
+    /* Main-only update must not clear the trigger magnitudes, and the
+     * folded output is the max of the two on each side. */
+    const uint8_t main_only[9] = {3, 0x03, 0, 0, 30, 90, 0, 0, 0};
+    assert(profile_bt_rumble(main_only, 9, &l, &r) && l == 80 && r == 90);
+    /* A packet with no enable bits changes nothing. */
+    const uint8_t none[9] = {3, 0, 0, 0, 0, 0, 0, 0, 0};
+    assert(profile_bt_rumble(none, 9, &l, &r) && l == 80 && r == 90);
+    /* Explicit zero with the enable bits set does stop that actuator. */
+    const uint8_t stop_trig[9] = {3, 0x0c, 0, 0, 0, 0, 0, 0, 0};
+    assert(profile_bt_rumble(stop_trig, 9, &l, &r) && l == 30 && r == 90);
+    const uint8_t stop_all[9] = {3, 0x0f, 0, 0, 0, 0, 0, 0, 0};
+    assert(profile_bt_rumble(stop_all, 9, &l, &r) && l == 0 && r == 0);
+    /* Magnitudes clamp to 100; reset forgets state across links. */
+    const uint8_t over[9] = {3, 0x08, 200, 0, 0, 0, 0, 0, 0};
+    assert(profile_bt_rumble(over, 9, &l, &r) && l == 100 && r == 0);
+    profile_bt_rumble_reset();
+    assert(profile_bt_rumble(none, 9, &l, &r) && l == 0 && r == 0);
+    assert(!profile_bt_rumble(trig, 8, &l, &r));
+    /* XUSB guide LED and rumble-disable packets, incl. zero padding. */
+    const uint8_t led[3] = {1, 3, 6};
+    const uint8_t led_pad[8] = {1, 3, 6, 0, 0, 0, 0, 0};
+    const uint8_t disable[3] = {2, 3, 0};
+    const uint8_t rumble[8] = {0, 8, 0, 255, 128, 0, 0, 0};
+    assert(profile_xusb_control(led, 3) == 1);
+    assert(profile_xusb_control(led_pad, 8) == 1);
+    assert(profile_xusb_control(disable, 3) == 2);
+    assert(profile_xusb_control(rumble, 8) == 0);
+    const uint8_t bad_tail[4] = {1, 3, 6, 1};
+    assert(profile_xusb_control(bad_tail, 4) == 0);
+    const uint8_t bad_disable[3] = {2, 3, 1};
+    assert(profile_xusb_control(bad_disable, 3) == 0);
+    /* Unknown SOC is full, never 0%. */
+    assert(profile_battery_percent(0xFFFF) == 100);
+    assert(profile_battery_percent(0) == 0 && profile_battery_percent(57) == 57);
+}
+
+static void dualsense(void) {
+    uint8_t pkt[78];
+    /* SDL framing: [0x31][seq<<4|0x02][common]. Common[0] bit0 + motors,
+     * common[2]=right, common[3]=left. */
+    memset(pkt, 0, sizeof(pkt));
+    pkt[0] = 0x31;
+    pkt[1] = 0x02;
+    pkt[2] = 0x01;
+    pkt[4] = 255; /* right */
+    pkt[5] = 128; /* left */
+    ds_sign(0xa2, pkt, sizeof(pkt));
+    assert(ds_output(pkt, sizeof(pkt)) == HOST_LOG_ACCEPTED_RUMBLE);
+    assert(stub_rumble_l == 50 && stub_rumble_r == 100);
+    /* Same with a sequence number in the high nibble. */
+    pkt[1] = 0x72;
+    ds_sign(0xa2, pkt, sizeof(pkt));
+    assert(ds_output(pkt, sizeof(pkt)) == HOST_LOG_ACCEPTED_RUMBLE);
+    assert(stub_rumble_l == 50 && stub_rumble_r == 100);
+    /* Linux framing: [0x31][seq<<4][0x10][common]. */
+    memset(pkt, 0, sizeof(pkt));
+    pkt[0] = 0x31;
+    pkt[1] = 0x30;
+    pkt[2] = 0x10;
+    pkt[3] = 0x01;
+    pkt[5] = 0;   /* right */
+    pkt[6] = 255; /* left */
+    ds_sign(0xa2, pkt, sizeof(pkt));
+    assert(ds_output(pkt, sizeof(pkt)) == HOST_LOG_ACCEPTED_RUMBLE);
+    assert(stub_rumble_l == 100 && stub_rumble_r == 0);
+    /* Unknown low nibble, and a bad CRC, are still rejected. */
+    pkt[1] = 0x31;
+    ds_sign(0xa2, pkt, sizeof(pkt));
+    assert(ds_output(pkt, sizeof(pkt)) == HOST_LOG_REJECTED);
+    pkt[1] = 0x02;
+    assert(ds_output(pkt, sizeof(pkt)) == HOST_LOG_REJECTED); /* stale CRC */
+    /* Feature reads enable enhanced BT for 0x05, 0x09 and 0x20 alike. */
+    const uint8_t addr[6] = {1, 2, 3, 4, 5, 6};
+    uint8_t feat[64];
+    const uint8_t ids[3] = {5, 9, 0x20};
+    for (unsigned i = 0; i < 3; ++i) {
+        ds_fb.extended = 0;
+        assert(ds_feature(ids[i], addr, feat) > 0);
+        assert(ds_fb.extended == 1);
+        assert(feat[0] == ids[i]);
+    }
+    /* Firmware version at offset 44 meets SDL's enhanced-rumble floor. */
+    assert(ds_feature(0x20, addr, feat) == 64);
+    assert((feat[44] | (feat[45] << 8)) >= 0x0224);
+    /* Battery status byte: level 0..10, state in the high nibble. */
+    assert(ds_battery_status(0, 0) == 0x00);
+    assert(ds_battery_status(55, 0) == 0x06);
+    assert(ds_battery_status(55, 1) == 0x16);
+    assert(ds_battery_status(100, 1) == 0x2a);
+    assert(ds_battery_status(100, 0) == 0x0a);
+    /* Full input report carries battery + connect at common 52/53. */
+    pro_input_t in = {.lx = 2048, .ly = 2048, .rx = 2048, .ry = 2048};
+    uint8_t report[78];
+    ds_input_full(&in, report, ds_battery_status(55, 1), 0x08, 1000);
+    assert(report[0] == 0x31 && report[2 + 52] == 0x16 && report[2 + 53] == 0x08);
+}
+
+static void signature(void) {
+    pro_input_t in = {.lx = 2048, .ly = 2048, .rx = 2048, .ry = 2048};
+    uint8_t a[WIRELESS_SIGNATURE_SIZE], b[WIRELESS_SIGNATURE_SIZE];
+    wireless_input_signature(&in, a);
+    /* A 4-count stick move (invisible at the old >>4) changes the signature. */
+    in.lx = 2052;
+    wireless_input_signature(&in, b);
+    assert(memcmp(a, b, sizeof(a)) != 0);
+    /* Sub-step noise within the same >>2 bucket does not. */
+    in.lx = 2051;
+    wireless_input_signature(&in, b);
+    in.lx = 2048;
+    wireless_input_signature(&in, a);
+    assert(memcmp(a, b, sizeof(a)) == 0);
+    /* Full deflection differs from centre in the high byte too. */
+    in.ry = 4095;
+    wireless_input_signature(&in, b);
+    assert(memcmp(a, b, sizeof(a)) != 0);
+}
+
 int main(void) {
     pacer();
     battery();
     descriptors();
     switch_rumble();
     host_log();
+    xbox_rumble();
+    dualsense();
+    signature();
     return 0;
 }

@@ -55,6 +55,7 @@ typedef struct {
     uint8_t connected, encrypted, type, peer[6], own[6], smp, random_count;
     uint8_t req[7], rsp[7], random[40], confirm[16], stk[16];
     uint16_t handle, mtu, cccd_input, cccd_battery, cccd_changed;
+    uint8_t battery_notified; /* last notified percent, 0xFF = none yet */
     uint8_t protocol, suspended, report[16], output[8];
     uint32_t pairing_at, att_requests, notifications, pair_failures, rx_errors;
     uint8_t last_pair_reason, last_peer_reason, peer_auth, security_requested;
@@ -90,12 +91,13 @@ static void ble_pair_fail(uint8_t reason);
 #include "ble_sc.h"
 #endif
 static void ble_link_reset(const uint8_t own[6]) {
+    profile_bt_rumble_reset();
 #if STADIA_BLE_SC
     ble_sc_abort();
 #endif
     uint8_t address[6];
     ble_copy(address, own, 6);
-    g_ble = (ble_hogp_t){.mtu = 23, .protocol = 1};
+    g_ble = (ble_hogp_t){.mtu = 23, .protocol = 1, .battery_notified = 0xff};
     ble_copy(g_ble.own, address, 6);
     g_ble.report[0] = 8;
     for (unsigned i = 3; i < 7; ++i)
@@ -296,6 +298,7 @@ static void ble_encryption(int enabled) {
 #endif
     if (!enabled) {
         g_ble.cccd_input = g_ble.cccd_battery = 0;
+        g_ble.battery_notified = 0xff;
 #if STADIA_BLE_SC
         g_ble.secure_connection = 0;
         ble_sc_abort();
@@ -722,8 +725,11 @@ static void ble_att(const uint8_t *p, uint16_t n) {
                 error = 0x13;
             else if (h == 9)
                 g_ble.cccd_changed = c;
-            else if (h == 16)
+            else if (h == 16) {
                 g_ble.cccd_battery = c;
+                if (c == 1u)
+                    g_ble.battery_notified = 0xff; /* initial notify from ble_poll */
+            }
             else {
                 g_ble.cccd_input = c;
                 int stored = 0;
@@ -850,6 +856,18 @@ static void ble_poll(void) {
      * enabled: hosts otherwise often keep 30-50 ms, which caps the input rate.
      * 7.5-11.25 ms, slave latency 4 (idle events may be skipped to save
      * battery), 2 s supervision timeout. A refusal is harmless. */
+    /* Battery Level notifications (handle 15): the characteristic declared
+     * notify and hosts subscribe, but nothing was ever sent, so SDL/host
+     * battery stayed at whatever the first read returned for the whole
+     * session. Send on subscribe and whenever the percent changes. */
+    if (g_ble.connected && g_ble.encrypted && g_ble.cccd_battery == 1u) {
+        uint8_t level = ble_battery();
+        if (level != g_ble.battery_notified) {
+            uint8_t out[4] = {0x1b, 15, 0, level};
+            ble_send(4, out, sizeof(out));
+            g_ble.battery_notified = level;
+        }
+    }
     static uint8_t param_requested, param_id;
     if (!g_ble.connected)
         param_requested = 0;

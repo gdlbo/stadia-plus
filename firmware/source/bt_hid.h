@@ -74,6 +74,7 @@ static void bt_acl_flush(void);
 #include "ds_feedback.h"
 #endif
 static void bt_hid_init_state(const uint8_t bd_addr[6]) {
+    profile_bt_rumble_reset();
 #if STADIA_A15
     ds_fb.extended = ds_fb.light = ds_fb.seq = 0;
 #endif
@@ -814,7 +815,13 @@ static void hid_send_input_report(const pro_input_t *in) {
 #if STADIA_A15
     if (g_controller_profile == PROFILE_DS && ds_fb.extended) {
         uint8_t p[79] = {0xa1};
-        ds_input_full(in, p + 1, (ble_battery() + 5) / 10, ble_clock());
+        /* Real charge state from the same poll that feeds the Switch
+         * battery byte: its 0x10 bit is charging/power-good, which also
+         * means USB is attached for the connect-state byte. Previously
+         * this always reported discharging with no USB. */
+        int charging = (g_bt.battery_byte & 0x10u) != 0u;
+        ds_input_full(in, p + 1, ds_battery_status(ble_battery(), charging),
+                      charging ? 0x08u : 0u, ble_clock());
         hci_send_acl(hcid, p, 79);
         return;
     }
