@@ -403,13 +403,59 @@ static int profile_xusb_rumble(const uint8_t *data, uint32_t len, uint8_t *left,
     return 1;
 }
 
+/* XUSB non-rumble output packets hosts send during init: guide LED
+ * {01,03,mode} and rumble-disable {02,03,00}. Returns 1 for LED, 2 for
+ * rumble-disable, 0 otherwise. Accepting them (instead of rejecting) keeps
+ * the host log honest: SDL/xpad send the LED packet on every open, and a
+ * rejected record looked like a rumble failure. Zero padding to the
+ * endpoint size is tolerated; any nonzero tail is not this packet. */
+static int profile_xusb_control(const uint8_t *data, uint32_t len) {
+    if (len < 3u || data[1] != 3u || (data[0] != 1u && data[0] != 2u))
+        return 0;
+    if (data[0] == 2u && data[2] != 0u)
+        return 0;
+    for (uint32_t i = 3u; i < len; ++i)
+        if (data[i] != 0u)
+            return 0;
+    return data[0] == 1u ? 1 : 2;
+}
+
+/* Xbox PID rumble state, one magnitude per actuator in wire order:
+ * left trigger, right trigger, strong (left), weak (right). */
+static uint8_t profile_xbox_motors[4];
+static void profile_bt_rumble_reset(void) {
+    for (unsigned i = 0; i < 4; ++i)
+        profile_xbox_motors[i] = 0u;
+}
+
 static int profile_bt_rumble(const uint8_t *data, uint32_t len, uint8_t *left, uint8_t *right) {
-    /* HID report ID 3 + 8-byte PID output; trigger actuators are not present. */
+    /* HID report ID 3 + 8-byte PID output. Enable bits select which
+     * actuators this packet updates (bit0 weak/right, bit1 strong/left,
+     * bit2 right trigger, bit3 left trigger); a cleared bit means "leave
+     * that actuator as it was", not zero -- SDL sends trigger-only and
+     * main-only updates separately, and zeroing the rest killed the other
+     * effect. There are no trigger actuators, so each trigger magnitude
+     * folds into the main motor on its side (max, not sum, so a combined
+     * update cannot overdrive past what either effect asked for). */
     if (len != 9u || data[0] != 3u)
         return 0;
-    *left = (data[1] & 2u) ? (data[4] > 100u ? 100u : data[4]) : 0u;
-    *right = (data[1] & 1u) ? (data[5] > 100u ? 100u : data[5]) : 0u;
+    static const uint8_t enable_bit[4] = {8u, 4u, 2u, 1u};
+    for (unsigned i = 0; i < 4; ++i)
+        if (data[1] & enable_bit[i])
+            profile_xbox_motors[i] = data[2 + i] > 100u ? 100u : data[2 + i];
+    *left = profile_xbox_motors[2] > profile_xbox_motors[0] ? profile_xbox_motors[2]
+                                                             : profile_xbox_motors[0];
+    *right = profile_xbox_motors[3] > profile_xbox_motors[1] ? profile_xbox_motors[3]
+                                                              : profile_xbox_motors[1];
     return 1;
+}
+
+/* Battery percent for host reports. An unknown SOC (gauge has not answered
+ * yet, 0xFFFF) must not read as 0%: hosts treat that as a dying battery and
+ * SDL reports power state from it. Full matches the Switch battery_byte
+ * fallback (0x90) used for the same case. */
+static uint8_t profile_battery_percent(uint16_t soc) {
+    return soc <= 100u ? (uint8_t)soc : 100u;
 }
 
 static uint8_t profile_axis8(uint16_t raw, int invert) {

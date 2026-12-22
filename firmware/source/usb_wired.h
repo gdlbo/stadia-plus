@@ -283,7 +283,10 @@ static unsigned wired_input(uint8_t *p) {
         p[9] = s[7];
         p[10] = s[8];
         p[33] = p[37] = 0x80;
-        p[53] = 0x20 + (ble_battery() + 5) / 10;
+        /* Charging while on USB (complete at 100%), connect byte says USB.
+         * This used to hardcode "complete" at any level with connect 0. */
+        p[53] = ds_battery_status(ble_battery(), 1);
+        p[54] = 0x08;
         uint32_t t = ble_clock() * 3u;
         for (unsigned i = 0; i < 4; i++)
             p[28 + i] = t >> (8 * i);
@@ -332,6 +335,15 @@ static int wired_output_apply(const uint8_t *p, unsigned n) {
         n = 5;
 #endif
     if (wired_xbox()) {
+        int control = profile_xusb_control(p, n);
+        if (control == 1)
+            return HOST_LOG_ACCEPTED; /* guide LED: no LED ring to drive */
+        if (control == 2) {
+            /* Rumble-disable: stop the motors, but do not latch a disable
+             * -- a later rumble packet from the same host must still work. */
+            bt_set_rumble(0u, 0u);
+            return HOST_LOG_ACCEPTED;
+        }
         if (!profile_xusb_rumble(p, n, &l, &r))
             return HOST_LOG_REJECTED;
     } else if (g_controller_profile == PROFILE_DS) {
