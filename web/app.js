@@ -145,6 +145,17 @@ const STRINGS = {
     testHint:'Press any button on the controller so the browser can see it',
     digitalButtons:'Digital buttons', leftStick:'Left stick', rightStick:'Right stick',
     testStateTitle:'State', testNoPresses:'No buttons pressed', testPressed:'Pressed',
+    diagRumbleTitle:'Rumble test', diagRumbleHint:'Uses the Gamepad vibration actuator, or WebHID rumble when the controller is connected above',
+    diagWeak:'Weak', diagStrong:'Strong', diagStop:'Stop', diagRumbleUnavailable:'Rumble is not exposed by this browser or profile',
+    diagRumbleViaGamepad:'Sent through the Gamepad API', diagRumbleViaWebHid:'Sent through WebHID', diagRumbleStopped:'Stopped',
+    diagDriftTitle:'Stick drift', diagDriftHint:'Leave both sticks untouched, then measure for 3 seconds',
+    diagDriftStart:'Measure drift', diagDriftMeasuring:'Measuring… do not touch the sticks', diagDriftNeedPad:'Connect a controller first',
+    diagDriftOk:'OK', diagDriftWarn:'noticeable offset', diagDriftBad:'likely drift',
+    diagChecklistTitle:'Button checklist', diagChecklistHint:'Press every button once', diagReset:'Reset checks',
+    diagInfoTitle:'Diagnostics', diagCopy:'Copy report', diagDownload:'Download JSON', diagCopied:'Report copied',
+    diagBattery:'Battery', diagProfile:'Profile', diagFirmware:'Firmware', diagMapping:'Mapping', diagAxesButtons:'Axes / buttons',
+    diagActuator:'Vibration actuator', diagUpdateRate:'Data updates', diagMaxTravel:'Max travel', diagGyro:'Gyro',
+    diagGyroNone:'not exposed by the Gamepad API', diagUnavailable:'—', diagPerSec:'/s',
     footerDisclaimer:'Open experimental project, not affiliated with Google, Nintendo, Microsoft or Sony',
     themeLight:'Light theme', themeDark:'Dark theme',
     btnNames:['A','B','X','Y','LB','RB','LT','RT','Options','Menu','Assistant','Capture','L3','R3','D-Up','D-Down','D-Left'],
@@ -249,6 +260,17 @@ const STRINGS = {
     testHint:'Нажмите любую кнопку на контроллере, чтобы браузер его увидел',
     digitalButtons:'Цифровые кнопки', leftStick:'Левый стик', rightStick:'Правый стик',
     testStateTitle:'Состояние', testNoPresses:'Нажатий нет', testPressed:'Нажато',
+    diagRumbleTitle:'Проверка вибрации', diagRumbleHint:'Через вибратор Gamepad API или WebHID, если контроллер подключён выше',
+    diagWeak:'Слабая', diagStrong:'Сильная', diagStop:'Стоп', diagRumbleUnavailable:'Вибрация не отдаётся этим браузером или профилем',
+    diagRumbleViaGamepad:'Отправлено через Gamepad API', diagRumbleViaWebHid:'Отправлено через WebHID', diagRumbleStopped:'Остановлено',
+    diagDriftTitle:'Дрифт стиков', diagDriftHint:'Не трогайте стики и замерьте 3 секунды',
+    diagDriftStart:'Замерить дрифт', diagDriftMeasuring:'Замер… не трогайте стики', diagDriftNeedPad:'Сначала подключите контроллер',
+    diagDriftOk:'норма', diagDriftWarn:'заметное смещение', diagDriftBad:'похоже на дрифт',
+    diagChecklistTitle:'Чеклист кнопок', diagChecklistHint:'Нажмите каждую кнопку один раз', diagReset:'Сбросить проверки',
+    diagInfoTitle:'Диагностика', diagCopy:'Копировать отчёт', diagDownload:'Скачать JSON', diagCopied:'Отчёт скопирован',
+    diagBattery:'Батарея', diagProfile:'Профиль', diagFirmware:'Прошивка', diagMapping:'Маппинг', diagAxesButtons:'Оси / кнопки',
+    diagActuator:'Вибратор', diagUpdateRate:'Обновления данных', diagMaxTravel:'Макс. ход', diagGyro:'Гироскоп',
+    diagGyroNone:'Gamepad API не отдаёт', diagUnavailable:'—', diagPerSec:'/с',
     footerDisclaimer:'Открытый экспериментальный проект, не аффилирован с Google, Nintendo, Microsoft и Sony',
     themeLight:'Светлая тема', themeDark:'Тёмная тема',
     btnNames:['A','B','X','Y','LB','RB','LT','RT','Options','Menu','Assistant','Capture','L3','R3','Вверх','Вниз','Влево'],
@@ -1055,11 +1077,158 @@ function renderButtonsGrid() {
   });
 }
 let gamepadRaf = null;
+
+// Diagnostics on the Test tab: rumble, drift, checklist, update rate, export.
+// Everything here is measured from what the browser actually exposes —
+// Gamepad API has no gyro/battery, so those come from WebHID telemetry
+// when connected and are reported as unavailable otherwise.
+const DIAG_BUTTONS = [
+  ['A',0],['B',1],['X',2],['Y',3],['LB',4],['RB',5],['LT',6],['RT',7],
+  ['Back',8],['Start',9],['L3',10],['R3',11],['↑',12],['↓',13],['←',14],['→',15],
+  ['Guide',16],['Capture',17],['Assistant',18],
+];
+const diag = {
+  pad: null, seen: new Set(), drift: null, driftSamples: null,
+  maxTravel: { lt: 0, rt: 0, l: 0, r: 0 }, stamps: [], lastStamp: null, rate: 0,
+};
+function renderDiagChecklist() {
+  const host = $('diag-checklist');
+  if (!host) return;
+  host.innerHTML = DIAG_BUTTONS.map(([name, i]) =>
+    `<span class="check-chip${diag.seen.has(i) ? ' done' : ''}">${diag.seen.has(i) ? '✓ ' : ''}${escapeHtml(name)}</span>`).join('');
+  $('diag-checklist-count').textContent = `${diag.seen.size}/${DIAG_BUTTONS.length}`;
+}
+function diagReport() {
+  const pad = diag.pad;
+  return {
+    generatedAt: new Date().toISOString(),
+    controller: pad ? pad.id : null,
+    mapping: pad?.mapping || null,
+    axes: pad?.axes?.length ?? null,
+    buttons: pad?.buttons?.length ?? null,
+    vibrationActuator: pad?.vibrationActuator?.type || null,
+    batteryPercent: state.battery,
+    profile: state.info ? (PROFILES[state.info.profile] || state.info.profile) : null,
+    firmware: state.build?.id || null,
+    dataUpdatesPerSecond: Math.round(diag.rate),
+    maxTravel: diag.maxTravel,
+    drift: diag.drift,
+    buttonsChecked: DIAG_BUTTONS.filter(([, i]) => diag.seen.has(i)).map(([n]) => n),
+    buttonsMissing: DIAG_BUTTONS.filter(([, i]) => !diag.seen.has(i)).map(([n]) => n),
+  };
+}
+function renderDiagInfo() {
+  const host = $('diag-info');
+  if (!host) return;
+  const pad = diag.pad;
+  const rows = [
+    [t('diagBattery'), state.battery != null ? `${state.battery}%` : t('diagUnavailable')],
+    [t('diagProfile'), state.info ? (PROFILES[state.info.profile] || `#${state.info.profile}`) : t('diagUnavailable')],
+    [t('diagFirmware'), state.build?.id || t('diagUnavailable')],
+    [t('diagMapping'), pad?.mapping || t('diagUnavailable')],
+    [t('diagAxesButtons'), pad ? `${pad.axes.length} / ${pad.buttons.length}` : t('diagUnavailable')],
+    [t('diagActuator'), pad?.vibrationActuator?.type || (state.device ? 'WebHID' : t('diagUnavailable'))],
+    [t('diagUpdateRate'), pad ? `~${Math.round(diag.rate)}${t('diagPerSec')}` : t('diagUnavailable')],
+    [t('diagMaxTravel'), `LT ${Math.round(diag.maxTravel.lt * 100)}% · RT ${Math.round(diag.maxTravel.rt * 100)}% · L ${diag.maxTravel.l.toFixed(2)} · R ${diag.maxTravel.r.toFixed(2)}`],
+    [t('diagGyro'), t('diagGyroNone')],
+  ];
+  host.innerHTML = rows.map(([k, v]) => `<div><dt>${escapeHtml(k)}</dt><dd>${escapeHtml(String(v))}</dd></div>`).join('');
+}
+async function diagRumble(strong, weak) {
+  const status = $('diag-rumble-status');
+  const actuator = diag.pad?.vibrationActuator;
+  try {
+    if (actuator?.playEffect) {
+      await actuator.playEffect('dual-rumble', { duration: 700, strongMagnitude: strong, weakMagnitude: weak });
+      status.textContent = t('diagRumbleViaGamepad');
+    } else if (state.device && supports(CAP.RUMBLE)) {
+      const level = Math.round(Math.max(strong, weak) * 255);
+      await command(OP.TEST_RUMBLE, new Uint8Array([level]));
+      status.textContent = t('diagRumbleViaWebHid');
+    } else {
+      status.textContent = t('diagRumbleUnavailable');
+    }
+  } catch (e) { status.textContent = e.message; }
+}
+$('diag-rumble-weak').onclick = () => diagRumble(0.15, 0.6);
+$('diag-rumble-strong').onclick = () => diagRumble(1, 0.7);
+$('diag-rumble-stop').onclick = async () => {
+  try { await diag.pad?.vibrationActuator?.reset?.(); } catch { /* ignore */ }
+  $('diag-rumble-status').textContent = t('diagRumbleStopped');
+};
+$('diag-drift-start').onclick = () => {
+  if (!diag.pad) { $('diag-drift-result').textContent = t('diagDriftNeedPad'); return; }
+  diag.driftSamples = [];
+  $('diag-drift-start').disabled = true;
+  $('diag-drift-result').textContent = t('diagDriftMeasuring');
+  setTimeout(() => {
+    const samples = diag.driftSamples || [];
+    diag.driftSamples = null;
+    $('diag-drift-start').disabled = false;
+    if (!samples.length) { $('diag-drift-result').textContent = t('diagDriftNeedPad'); return; }
+    const stat = idx => {
+      const xs = samples.map(a => a[idx]), ys = samples.map(a => a[idx + 1]);
+      const mx = xs.reduce((a, b) => a + b, 0) / xs.length;
+      const my = ys.reduce((a, b) => a + b, 0) / ys.length;
+      const offset = Math.hypot(mx, my);
+      const peak = Math.max(...samples.map(a => Math.hypot(a[idx], a[idx + 1])));
+      const verdict = offset < 0.03 ? t('diagDriftOk') : offset < 0.08 ? t('diagDriftWarn') : t('diagDriftBad');
+      return { meanX: +mx.toFixed(3), meanY: +my.toFixed(3), offset: +offset.toFixed(3), peak: +peak.toFixed(3), verdict };
+    };
+    diag.drift = { left: stat(0), right: stat(2), samples: samples.length };
+    const f = d => `${d.offset.toFixed(3)} (${d.verdict}, peak ${d.peak.toFixed(3)})`;
+    $('diag-drift-result').textContent = `L ${f(diag.drift.left)} · R ${f(diag.drift.right)}`;
+  }, 3000);
+};
+$('diag-reset').onclick = () => {
+  diag.seen.clear(); diag.drift = null;
+  diag.maxTravel = { lt: 0, rt: 0, l: 0, r: 0 };
+  $('diag-drift-result').textContent = '';
+  renderDiagChecklist(); renderDiagInfo();
+};
+$('diag-copy').onclick = async () => {
+  await navigator.clipboard.writeText(JSON.stringify(diagReport(), null, 2));
+  toast(t('diagCopied'));
+};
+$('diag-download').onclick = () => {
+  const blob = new Blob([JSON.stringify(diagReport(), null, 2)], { type: 'application/json' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = 'stadia-plus-test-report.json';
+  a.click();
+  URL.revokeObjectURL(a.href);
+};
+renderDiagChecklist();
 function startGamepadLoop() {
   stopGamepadLoop();
   const fmt = v => `${v >= 0 ? '+' : '−'}${Math.abs(v).toFixed(2)}`;
   const tick = () => {
     const pad = [...navigator.getGamepads()].find(Boolean);
+    diag.pad = pad || null;
+    if (pad) {
+      let changed = false;
+      pad.buttons.forEach((b, i) => {
+        if ((b.pressed || b.value > 0.5) && !diag.seen.has(i)) { diag.seen.add(i); changed = true; }
+      });
+      if (changed) renderDiagChecklist();
+      diag.maxTravel.lt = Math.max(diag.maxTravel.lt, pad.buttons[6]?.value || 0);
+      diag.maxTravel.rt = Math.max(diag.maxTravel.rt, pad.buttons[7]?.value || 0);
+      diag.maxTravel.l = Math.max(diag.maxTravel.l, Math.hypot(pad.axes[0] || 0, pad.axes[1] || 0));
+      diag.maxTravel.r = Math.max(diag.maxTravel.r, Math.hypot(pad.axes[2] || 0, pad.axes[3] || 0));
+      if (diag.driftSamples) diag.driftSamples.push([...pad.axes]);
+      const stamp = pad.timestamp;
+      if (stamp != null && stamp !== diag.lastStamp) {
+        diag.lastStamp = stamp;
+        const now = performance.now();
+        diag.stamps.push(now);
+        diag.stamps = diag.stamps.filter(x => now - x <= 2000);
+        diag.rate = diag.stamps.length / 2;
+      }
+      if (!tick._diagAt || performance.now() - tick._diagAt > 500) {
+        tick._diagAt = performance.now();
+        renderDiagInfo();
+      }
+    }
     $('gamepad-name').textContent = pad
       ? pad.id.replace(/\s*\(Vendor:.*\)$/, '') +
         (pad.id.match(/Vendor: ([0-9a-f]+) Product: ([0-9a-f]+)/i)

@@ -563,6 +563,42 @@
           </div>
         </div>
       </div>
+      <div class="diag-grid">
+        <div class="card diag-card">
+          <h2 data-i18n="diagRumbleTitle"></h2>
+          <p class="muted small" data-i18n="diagRumbleHint"></p>
+          <div class="row wrap">
+            <button class="btn tonal" type="button" id="diag-rumble-weak" data-i18n="diagWeak"></button>
+            <button class="btn filled" type="button" id="diag-rumble-strong" data-i18n="diagStrong"></button>
+            <button class="btn outlined" type="button" id="diag-rumble-stop" data-i18n="diagStop"></button>
+          </div>
+          <p class="mono diag-result" id="diag-rumble-status"></p>
+        </div>
+        <div class="card diag-card">
+          <h2 data-i18n="diagDriftTitle"></h2>
+          <p class="muted small" data-i18n="diagDriftHint"></p>
+          <div class="row wrap">
+            <button class="btn tonal" type="button" id="diag-drift-start" data-i18n="diagDriftStart"></button>
+          </div>
+          <p class="mono diag-result" id="diag-drift-result"></p>
+        </div>
+        <div class="card diag-card">
+          <h2 data-i18n="diagChecklistTitle"></h2>
+          <p class="muted small"><span id="diag-checklist-count"></span> · <span data-i18n="diagChecklistHint"></span></p>
+          <div class="checklist" id="diag-checklist"></div>
+          <div class="row wrap">
+            <button class="btn text" type="button" id="diag-reset" data-i18n="diagReset"></button>
+          </div>
+        </div>
+        <div class="card diag-card">
+          <h2 data-i18n="diagInfoTitle"></h2>
+          <dl class="diag-info mono" id="diag-info"></dl>
+          <div class="row wrap">
+            <button class="btn tonal" type="button" id="diag-copy" data-i18n="diagCopy"></button>
+            <button class="btn outlined" type="button" id="diag-download" data-i18n="diagDownload"></button>
+          </div>
+        </div>
+      </div>
     </section>
   </div>
 
