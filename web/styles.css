@@ -295,10 +295,11 @@ button.feature-card:hover .feature-arrow { color:var(--primary); }
 .slider-row label { font-size:14.5px; }
 .slider-row output { font-variant-numeric:tabular-nums; font-weight:650; min-width:52px; text-align:right; }
 .slider-row input[type="range"] { grid-column:1 / -1; }
-.slider-pair { display:grid; grid-template-columns:1fr 1fr; gap:0 28px; }
-.curve-pair { display:grid; grid-template-columns:1fr 1fr; gap:28px; }
+.slider-pair { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr); gap:0 28px; }
+.curve-pair { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr); gap:28px; }
+.curve-pair .select-block { min-width:0; }
 .curve-pair .connected-group, .shape-block .connected-group { width:100%; }
-.curve-pair .connected-group .btn, .shape-block .connected-group .btn { flex:1; }
+.curve-pair .connected-group .btn, .shape-block .connected-group .btn { flex:1 1 0; min-width:0; padding:0 8px; }
 input[type="range"] { -webkit-appearance:none; appearance:none; width:100%; height:28px; background:transparent; cursor:pointer; --fill:0%; }
 input[type="range"]::-webkit-slider-runnable-track { height:12px; border-radius:6px;
   background:linear-gradient(to right,
@@ -593,8 +594,8 @@ input[type="range"]::-moz-range-thumb { width:4px; height:24px; border-radius:2p
 .tuning-subtabs button[aria-selected="true"] { background:var(--secondary-container); color:var(--on-secondary-container); border-radius:999px; }
 .tuning-side { display:flex; flex-direction:column; gap:16px; }
 .tuning-side .calibration-card { flex:1; }
-.calibration-card .row { display:grid; grid-template-columns:1fr 1fr; gap:8px; }
-.calibration-card .row .btn { width:100%; }
+.calibration-card .row { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr); gap:8px; }
+.calibration-card .row .btn { width:100%; min-width:0; padding:0 12px; }
 .tuning-side .card, .tuning-power-grid .card { margin-bottom:0; }
 .card-hint { margin:0 0 8px; text-wrap:balance; }
 .flag-groups { display:grid; grid-template-columns:1fr 1fr; gap:16px 28px; }
