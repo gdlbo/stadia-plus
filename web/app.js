@@ -4,8 +4,8 @@ import {
   requestFrame, parseResponse, responseMatches, parseInfo, parseBuild,
   parseBuildStamp, parseTelemetry, parseRecord, recordWrite, recordValid,
   exportRecord, importRecord, parseOptions, statusName, validateImage,
-} from './protocol.js?v=20261222c';
-import { WebHidTransport, loadFlashloader, Flashloader, sdpUnlockState, pickHidDevice, outputReportSizes } from './flasher.js?v=20261222c';
+} from './protocol.js?v=20261222d';
+import { WebHidTransport, loadFlashloader, Flashloader, sdpUnlockState, pickHidDevice, outputReportSizes } from './flasher.js?v=20261222d';
 
 const $ = id => document.getElementById(id);
 const sleep = ms => new Promise(r => setTimeout(r, ms));
@@ -550,6 +550,38 @@ async function checked(op, payload, opts) {
 }
 const supports = cap => !!state.build && (state.build.capabilities & cap) === cap;
 
+// OP.TEST_RUMBLE payload is a motor index (0 = left, 1 = right), not a
+// level: the firmware rejects anything above 1, runs that motor at 100%
+// (scaled by the rumble-strength tuning) and stops it with a ~0.25 s
+// watchdog. Sending a 0-255 level therefore did nothing in every profile,
+// Switch Pro included. Repeat the command to sustain the test.
+let rumbleRepeat = null;
+function stopRumbleRepeat() {
+  if (rumbleRepeat) { clearInterval(rumbleRepeat); rumbleRepeat = null; }
+}
+async function testRumbleWebHid(motors, durationMs = 700) {
+  stopRumbleRepeat();
+  let busy = false;
+  const fire = async () => {
+    if (busy) return;
+    busy = true;
+    try {
+      for (const motor of motors) {
+        const r = await command(OP.TEST_RUMBLE, new Uint8Array([motor]));
+        if (r.status !== 0) throw new Error(statusName(r.status));
+      }
+    } finally { busy = false; }
+  };
+  await fire();
+  if (durationMs > 250) {
+    const until = Date.now() + durationMs;
+    rumbleRepeat = setInterval(() => {
+      if (Date.now() >= until) { stopRumbleRepeat(); return; }
+      fire().catch(e => { stopRumbleRepeat(); log(`rumble: ${e.message}`); });
+    }, 200);
+  }
+}
+
 async function pickDevice(filters, requiredOutputIds = []) {
   const devices = await navigator.hid.requestDevice({ filters });
   if (!devices.length) return null;
@@ -919,9 +951,8 @@ function buildTuningControls() {
   rumbleTestBtn.textContent = t('rumbleTest');
   rumbleTestBtn.onclick = async () => {
     try {
-      const level = Math.round(state.record[KEY.RUMBLE] * 2.55);
-      const r = await command(OP.TEST_RUMBLE, new Uint8Array([level]));
-      log(`rumble status ${statusName(r.status)}`);
+      await testRumbleWebHid([0, 1], 500);
+      log('rumble test sent');
     } catch (e) { log(`rumble: ${e.message}`); }
   };
   host.append(card('cardResponse', [
@@ -1212,27 +1243,30 @@ function setRumbleActive(btn) {
   clearTimeout(rumbleTimer);
   if (btn) rumbleTimer = setTimeout(() => setRumbleActive(null), 700);
 }
-async function diagRumble(strong, weak, btn) {
+async function diagRumble(motors, strong, weak, btn) {
   const status = $('diag-rumble-status');
   const actuator = diag.pad?.vibrationActuator;
   try {
-    if (actuator?.playEffect) {
+    // WebHID first when connected: it works in every profile, while the
+    // Gamepad actuator is absent for the Switch Pro WebHID pad and may be
+    // frozen when Chromium's Nintendo init never completed.
+    if (state.device && supports(CAP.RUMBLE)) {
+      setRumbleActive(btn);
+      await testRumbleWebHid(motors, 700);
+      status.textContent = t('diagRumbleViaWebHid');
+    } else if (actuator?.playEffect) {
       setRumbleActive(btn);
       await actuator.playEffect('dual-rumble', { duration: 700, strongMagnitude: strong, weakMagnitude: weak });
       status.textContent = t('diagRumbleViaGamepad');
-    } else if (state.device && supports(CAP.RUMBLE)) {
-      setRumbleActive(btn);
-      const level = Math.round(Math.max(strong, weak) * 255);
-      await command(OP.TEST_RUMBLE, new Uint8Array([level]));
-      status.textContent = t('diagRumbleViaWebHid');
     } else {
       status.textContent = t('diagRumbleUnavailable');
     }
   } catch (e) { setRumbleActive(null); status.textContent = e.message; }
 }
-$('diag-rumble-weak').onclick = e => diagRumble(0.15, 0.6, e.currentTarget);
-$('diag-rumble-strong').onclick = e => diagRumble(1, 0.7, e.currentTarget);
+$('diag-rumble-weak').onclick = e => diagRumble([0], 0.15, 0.6, e.currentTarget);
+$('diag-rumble-strong').onclick = e => diagRumble([0, 1], 1, 0.7, e.currentTarget);
 $('diag-rumble-stop').onclick = async () => {
+  stopRumbleRepeat();
   try { await diag.pad?.vibrationActuator?.reset?.(); } catch { /* ignore */ }
   setRumbleActive(null);
   $('diag-rumble-status').textContent = t('diagRumbleStopped');
