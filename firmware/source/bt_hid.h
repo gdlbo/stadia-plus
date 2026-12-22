@@ -1,6 +1,7 @@
 #pragma once
 #include <stdint.h>
 #include "controller_profile.h"
+#include "host_log.h"
 #include "xbox_hid_descriptor.h"
 #include "stadia_hid_descriptor.h"
 #include "switch_rumble.h"
@@ -953,13 +954,15 @@ static void hid_send_subcmd_reply(uint8_t subcmd, uint8_t ack, const uint8_t *da
     hci_send_acl(g_bt.l2cap_host_cid[2], pkt, 50u);
 }
 
-static void hid_handle_output(const uint8_t *data, uint16_t len, const pro_input_t *in) {
+/* Returns a HOST_LOG_* result: rejected, accepted without a motor
+ * command, or accepted with the motors left nonzero/zero. */
+static int hid_handle_output_apply(const uint8_t *data, uint16_t len, const pro_input_t *in) {
     if (STADIA_DS_PC && g_controller_profile == PROFILE_DS) {
 #if STADIA_A15
         if (len > 1 && (data[0] == 0xa2 || data[0] == 0x52))
-            ds_output(data + 1, len - 1);
+            return ds_output(data + 1, len - 1);
 #endif
-        return;
+        return HOST_LOG_REJECTED;
     }
     if (g_controller_profile != PROFILE_SWITCH) {
         uint8_t left, right;
@@ -969,13 +972,13 @@ static void hid_handle_output(const uint8_t *data, uint16_t len, const pro_input
                         ? profile_stadia_rumble(data + 1, len - 1u, &left, &right)
                         : profile_bt_rumble(data + 1, len - 1u, &left, &right);
         }
-        if (valid) {
-            bt_set_rumble(left, right);
-        }
-        return;
+        if (!valid)
+            return HOST_LOG_REJECTED;
+        bt_set_rumble(left, right);
+        return host_log_result_motor();
     }
     if (len < 11u) {
-        return;
+        return HOST_LOG_REJECTED;
     }
     /* Output report: [0xA2 or 0x52, report_id, timer, rumble[8], (subcmd, args...)] */
     uint8_t rpt_id = data[1];
@@ -983,10 +986,10 @@ static void hid_handle_output(const uint8_t *data, uint16_t len, const pro_input
         uint8_t l, r;
         switch_rumble_decode(&data[3], &l, &r);
         bt_set_rumble(g_bt.rumble_enabled ? l : 0u, g_bt.rumble_enabled ? r : 0u);
-        return;
+        return host_log_result_motor();
     }
     if (rpt_id != 0x01u || len < 12u) {
-        return;
+        return HOST_LOG_REJECTED;
     }
     uint8_t subcmd = data[11];
     const uint8_t *args = &data[12];
@@ -1000,10 +1003,13 @@ static void hid_handle_output(const uint8_t *data, uint16_t len, const pro_input
      * stop: SDL/Chromium fill them with neutral data, and applying them
      * clipped any active 0x10 effect whenever a subcommand interleaved. */
     uint8_t l, r;
+    int motor_applied = 0;
     if (switch_rumble_decode(&data[3], &l, &r)) {
         bt_set_rumble(g_bt.rumble_enabled ? l : 0u, g_bt.rumble_enabled ? r : 0u);
+        motor_applied = 1;
     } else if (subcmd == 0x48u && !g_bt.rumble_enabled) {
         bt_set_rumble(0u, 0u);
+        motor_applied = 1;
     }
 
     if (subcmd == 0x01u) {
@@ -1086,6 +1092,23 @@ static void hid_handle_output(const uint8_t *data, uint16_t len, const pro_input
         /* Generic ACK for 0x08, 0x21, 0x38, 0x40, etc. */
         hid_send_subcmd_reply(subcmd, 0x80u, 0, 0u, in);
     }
+    return motor_applied ? host_log_result_motor() : HOST_LOG_ACCEPTED;
+}
+
+/* Log every Bluetooth host output report. The wired Switch path reuses
+ * this handler with a synthetic 0xA2 frame; that packet is logged by
+ * wired_output() with its USB transport instead, so skip it here. */
+static int hid_handle_output(const uint8_t *data, uint16_t len, const pro_input_t *in) {
+    int result = hid_handle_output_apply(data, len, in);
+#if STADIA_A16
+    if (!wired_switch_dispatch)
+#endif
+        host_log_add(HOST_LOG_BLUETOOTH,
+                     (g_xbox_ble && g_controller_profile == PROFILE_STADIA_BLE)
+                         ? PROFILE_XBOX
+                         : g_controller_profile,
+                     (uint8_t)result, data, len);
+    return result;
 }
 
 #if STADIA_XBOX_A2DP

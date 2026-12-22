@@ -1,5 +1,6 @@
 #pragma once
 #include <stdint.h>
+#include "host_log.h"
 /* BT 0x31, see Linux hid-playstation and SDL_hidapi_ps5. */
 static struct {
     uint32_t ok, bad, motors, lights;
@@ -19,26 +20,30 @@ static void ds_sign(uint8_t seed, uint8_t *p, unsigned n) {
     for (unsigned i = 0; i < 4; i++)
         p[n - 4 + i] = (uint8_t)(c >> (8 * i));
 }
+/* Returns a HOST_LOG_* result. */
 static int ds_output(const uint8_t *r, unsigned n) {
     if (n != 78 || r[0] != 0x31 || r[2] != 0x10) {
         ds_fb.bad++;
-        return 0;
+        return HOST_LOG_REJECTED;
     }
     uint32_t crc = ds_crc(0xa2, r, 74);
     for (unsigned i = 0; i < 4; i++)
         if (r[74 + i] != (uint8_t)(crc >> (8 * i))) {
             ds_fb.bad++;
-            return 0;
+            return HOST_LOG_REJECTED;
         }
     const uint8_t *c = r + 3;
     ds_fb.ok++;
     ds_fb.extended = 1;
+    int motor_applied = 0;
     if ((c[0] & 1) || (c[38] & 4)) {
         bt_set_rumble((c[3] * 100u + 127) / 255, (c[2] * 100u + 127) / 255);
         ds_fb.motors++;
+        motor_applied = 1;
     } else if (!c[0] && !c[1] && !c[38]) {
         bt_set_rumble(0, 0);
         ds_fb.motors++;
+        motor_applied = 1;
     }
     if (c[1] & 8)
         ds_fb.light = 0;
@@ -49,7 +54,7 @@ static int ds_output(const uint8_t *r, unsigned n) {
         ds_fb.b = c[46];
         ds_fb.lights++;
     }
-    return 1;
+    return motor_applied ? host_log_result_motor() : HOST_LOG_ACCEPTED;
 }
 static void ds_input_full(const pro_input_t *in, uint8_t r[78], uint8_t battery, uint32_t time_us) {
     uint8_t s[18];

@@ -197,6 +197,8 @@ export component AppWindow inherits LogHost {
     in-out property <int> current-profile: -1;
     in-out property <bool> ble-busy: false;
     in-out property <string> diagnostics-text: @tr("Connect to view controller health, battery, and firmware capabilities");
+    in-out property <string> host-log-text: "";
+    in-out property <bool> host-log-open: false;
     in-out property <string> tuning-text: @tr("Connect to read tuning for the selected profile");
     in-out property <[int]> tuning-values;
     in-out property <int> remap-button: 0;
@@ -253,6 +255,9 @@ export component AppWindow inherits LogHost {
     callback reset-clicked();
     callback sdp-clicked();
     callback diagnostics-clicked();
+    callback host-log-clicked();
+    callback clear-host-log-clicked();
+    callback copy-host-log();
     callback calibrate-clicked();
     callback rumble-clicked(int);
     callback tuning-changed(int, int);
@@ -714,6 +719,53 @@ export component AppWindow inherits LogHost {
                             wrap: word-wrap;
                         }
                     }
+                    M3ListItem {
+                        icon: Icon.list;
+                        label: @tr("Host packet log");
+                        supporting: @tr("Packets sent to the host, recorded by the firmware");
+                        trailing: root.host-log-open ? "▲" : "▼";
+                        chevron: false;
+                        enabled: root.ready;
+                        clicked => { root.host-log-clicked(); }
+                    }
+
+                    if root.host-log-open && root.host-log-text != "": Rectangle {
+                        height: host-log-detail.preferred-height + 24px;
+                        background: M3Theme.surface-container-low;
+
+                        host-log-detail := VerticalLayout {
+                            x: 16px;
+                            y: 4px;
+                            width: parent.width - 32px;
+                            spacing: 8px;
+
+                            M3Code {
+                                text: root.host-log-text;
+                                wrap: word-wrap;
+                            }
+
+                            HorizontalLayout {
+                                alignment: start;
+
+                                M3Button {
+                                    control-height: 40px;
+                                    label: @tr("Copy");
+                                    icon: Icon.copy;
+                                    variant: ButtonVariant.tonal;
+                                    clicked => { root.copy-host-log(); }
+                                }
+                            }
+                        }
+                    }
+
+                    M3ListItem {
+                        icon: Icon.trash;
+                        label: @tr("Clear host packet log");
+                        supporting: @tr("Remove all recorded host packets");
+                        enabled: root.ready;
+                        clicked => { root.clear-host-log-clicked(); }
+                    }
+
                     M3ListItem {
                         icon: Icon.chip;
                         label: @tr("Reboot to update mode");

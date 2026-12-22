@@ -758,8 +758,7 @@ static void adc1_init_sticks(uint16_t idle_sticks[6]) {
 /* Haptics: FlexPWM4 SM2 Ch A (GPIO_B1_14) + GPIO2_16 (Left),
  *          FlexPWM4 SM3 Ch A (GPIO_B1_15) + GPIO2_17 (Right).
  * GPIO2_16 / GPIO2_17 are active-LOW motor driver enables (0=ON, 1=OFF). */
-static uint8_t g_rumble_l = 0u;
-static uint8_t g_rumble_r = 0u;
+/* g_rumble_l/g_rumble_r are defined in host_log.h (see there). */
 static uint32_t g_rumble_wdog = 0u;
 
 static void haptics_gpio_safe_off(void) {
@@ -2858,7 +2857,7 @@ static void hid_cfg_reply(uint8_t op, const uint8_t *payload, uint8_t len, uint8
     }
     b[0] = HID_CFG_MAGIC;
 #if STADIA_A20
-    if (op == 0x05u || (op >= 0x20u && op <= 0x2Bu))
+    if (op == 0x05u || (op >= 0x20u && op <= 0x2Cu))
         b[62] = g_a20_transaction;
 #endif
     for (uint32_t i = 0u; i < 63u; ++i)
@@ -2947,10 +2946,11 @@ static void hid_cfg_poll(void) {
             break;
         }
         /* Caps: tuning, telemetry, calibration, rumble, per-profile tuning,
-         * extended record (0x28/0x29), range calibration, options (0x2A/0x2B). */
+         * extended record (0x28/0x29), range calibration, options (0x2A/0x2B),
+         * host output log (0x2C, bit 8). */
         r[0] = 1u;
         r[1] = 0xFFu;
-        r[2] = 0u;
+        r[2] = 0x01u;
         unsigned len = sizeof(STADIA_BUILD_ID) - 1u;
         if (len > 56u)
             len = 56u;
@@ -3189,6 +3189,27 @@ static void hid_cfg_poll(void) {
         }
         r[0] = g_options;
         hid_cfg_reply(op, r, 1u, rc == 0 ? 0u : 5u);
+        break;
+    }
+    case 0x2Cu: { /* HOST_LOG: start index from the oldest record, or
+                   * 0xFF to clear. Reply page format: host_log.h. */
+        if (n != 1u) {
+            hid_cfg_reply(op, 0, 0u, 4u);
+            break;
+        }
+        uint8_t start = c[3];
+        if (start == 0xFFu) {
+            /* Clearing is a write, so it takes the paired-BLE gate the
+             * other writes have; reading the log does not. */
+            if (g_hid_cfg_from_ble && !a20_cfg_ble_paired()) {
+                hid_cfg_reply(op, 0, 0u, 7u);
+                break;
+            }
+            host_log_clear();
+            start = 0u;
+        }
+        unsigned len = host_log_page(start, wired_out_count, wired_bad, r);
+        hid_cfg_reply(op, r, (uint8_t)len, 0u);
         break;
     }
 #endif

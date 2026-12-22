@@ -27,6 +27,7 @@ test = r'''
 #define STADIA_XBOX_BLE 1
 #define STADIA_A15 1
 #include "controller_profile.h"
+#include "host_log.h"
 #include "a20_tuning.h"
 static struct { uint8_t connected,encrypted,type,peer[6],cfg_retained_bond; } g_ble;
 static struct { uint8_t valid,type,peer[6]; } g_ble_bonds[4];
@@ -77,6 +78,14 @@ int main(void) {
     command(0x25,1,1,0); assert(result==0 && calls==1 && g_rumble_wdog==3000);
     g_ble.connected=0; command(0x22,2,1,11); assert(result==7);
     g_hid_cfg_from_ble=0; command(0x22,2,1,11); assert(result==0); /* USB */
+    /* Host log: reading is open, clearing takes the paired-BLE gate. */
+    { const uint8_t pkt[]={0x10,1,2}; host_log_add(0,0,2,pkt,3); }
+    g_hid_cfg_from_ble=1; g_ble.connected=1; g_ble.encrypted=0;
+    command(0x2C,1,0,0); assert(result==0 && host_log_total()==1); /* unpaired read */
+    command(0x2C,1,0xff,0); assert(result==7 && host_log_total()==1); /* unpaired clear */
+    command(0x2C,0,0,0); assert(result==4); /* missing start */
+    g_hid_cfg_from_ble=0;
+    command(0x2C,1,0xff,0); assert(result==0 && host_log_total()==0); /* USB clear */
     return 0;
 }
 '''

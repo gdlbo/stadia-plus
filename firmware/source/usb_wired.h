@@ -1,4 +1,5 @@
 #pragma once
+#include "host_log.h"
 #include "ble_stock_report.h"
 #include "stadia_hid_descriptor.h"
 #include "hid_config.h"
@@ -244,7 +245,7 @@ static unsigned wired_reply_pop(uint8_t *out) {
  * Starting at 0 made wired Switch rumble dead for hosts that never send
  * subcommand 0x48 (e.g. WebHID pages that only set report mode). */
 static uint8_t wired_sw_enabled = 1u;
-static uint32_t wired_out_count, wired_in_count, wired_bad;
+static uint32_t wired_in_count; /* wired_out_count/wired_bad: host_log.h */
 static uint8_t wired_last_id, wired_last_len;
 /* USB report encoder is separate from Classic HIDP/LE HOGP encoders; never put
  * Bluetooth framing bytes (A1/A2) on the USB interrupt endpoints. */
@@ -297,11 +298,12 @@ static unsigned wired_input(uint8_t *p) {
     return 64;
 }
 /* Class-specific output reports return motor percentages, then share the same
- * hardware haptics driver. USB host padding is handled only for known formats. */
-static int wired_output(const uint8_t *p, unsigned n) {
+ * hardware haptics driver. USB host padding is handled only for known formats.
+ * Returns a HOST_LOG_* result. */
+static int wired_output_apply(const uint8_t *p, unsigned n) {
     uint8_t l, r;
     if (!n || n > 64)
-        return 0;
+        return HOST_LOG_REJECTED;
 #if STADIA_A17
     /* Accept host buffers padded to endpoint size without interpreting
      * a different report ID or a truncated effect as a motor command. */
@@ -314,10 +316,10 @@ static int wired_output(const uint8_t *p, unsigned n) {
 #endif
     if (wired_xbox()) {
         if (!profile_xusb_rumble(p, n, &l, &r))
-            return 0;
+            return HOST_LOG_REJECTED;
     } else if (g_controller_profile == PROFILE_DS) {
         if (n < 48 || p[0] != 2)
-            return 0;
+            return HOST_LOG_REJECTED;
         const uint8_t *c = p + 1;
         if (c[1] & 8)
             ds_fb.light = 0;
@@ -329,7 +331,7 @@ static int wired_output(const uint8_t *p, unsigned n) {
             ds_fb.lights++;
         }
         if (!(c[0] & 1) && !(c[38] & 4) && (c[0] || c[1] || c[38]))
-            return 1;
+            return HOST_LOG_ACCEPTED; /* light/trigger update, no motor command */
         l = c[3] * 100u / 255;
         r = c[2] * 100u / 255;
         ds_fb.motors++;
@@ -349,16 +351,16 @@ static int wired_output(const uint8_t *p, unsigned n) {
                     reply[4 + i] = g_bt.bd_addr[i];
             }
             wired_reply_push(reply, 64);
-            return 1;
+            return HOST_LOG_ACCEPTED;
         }
         if (switch_output_is_rumble_only(p[0]) && n == 9) { /* id + rumble, no packet-number byte */
             uint8_t l, r;
             switch_rumble_decode(p + 1, &l, &r);
             bt_set_rumble(wired_sw_enabled ? l : 0u, wired_sw_enabled ? r : 0u);
-            return 1;
+            return host_log_result_motor();
         }
         if (n < 10 || (p[0] != 1 && !switch_output_is_rumble_only(p[0])))
-            return 0;
+            return HOST_LOG_REJECTED;
         uint8_t frame[65] = {0xa2};
         for (unsigned i = 0; i < n; i++)
             frame[1 + i] = p[i];
@@ -367,7 +369,7 @@ static int wired_output(const uint8_t *p, unsigned n) {
         g_bt.report_mode = wired_sw_mode;
         g_bt.player_leds = wired_sw_led;
         wired_switch_dispatch = 1;
-        hid_handle_output(frame, n + 1, &wired_state);
+        int result = hid_handle_output(frame, n + 1, &wired_state);
         wired_switch_dispatch = 0;
         wired_sw_enabled = g_bt.rumble_enabled;
         wired_sw_mode = g_bt.report_mode;
@@ -376,11 +378,20 @@ static int wired_output(const uint8_t *p, unsigned n) {
         g_bt.report_mode = m;
         g_bt.player_leds = a;
         g_bt.timer = t;
-        return 1;
+        return result;
     } else if (!profile_stadia_rumble(p, n, &l, &r))
-        return 0;
+        return HOST_LOG_REJECTED;
     bt_set_rumble(l, r);
-    return 1;
+    return host_log_result_motor();
+}
+/* Log every wired host output report as the host sent it (before the
+ * padding/placeholder handling above), with the motor state it left.
+ * Returns nonzero when the packet was accepted. */
+static int wired_output(const uint8_t *p, unsigned n, uint8_t transport) {
+    int result = wired_output_apply(p, n);
+    host_log_add(transport, wired_xbox() ? PROFILE_XBOX : g_controller_profile,
+                 (uint8_t)result, p, n);
+    return result != HOST_LOG_REJECTED;
 }
 static void wired_switch_reply(const uint8_t *p) {
     wired_reply_push(p, 49);

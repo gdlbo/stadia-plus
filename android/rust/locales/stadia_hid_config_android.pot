@@ -637,3 +637,35 @@ msgstr ""
 
 msgid "Confirm below that the unlock is one-time and irreversible"
 msgstr ""
+
+msgid "Host packet log"
+msgstr ""
+
+msgid "Clear host packet log"
+msgstr ""
+
+msgid "Host packet log: {} entries · out {} · bad {}"
+msgstr ""
+
+
+msgid "Host packet log cleared"
+msgstr ""
+
+msgid "This firmware does not support the host packet log. Update the controller firmware"
+msgstr ""
+
+msgid "Invalid host packet log response from the controller"
+msgstr ""
+
+
+msgid "Packets sent to the host, recorded by the firmware"
+msgstr ""
+
+msgid "Remove all recorded host packets"
+msgstr ""
+
+msgid "Host packet log copied"
+msgstr ""
+
+msgid "host packet log status {}"
+msgstr ""

@@ -2,9 +2,10 @@
 // mirroring desktop/tests/unit/flasher.rs. Run: node tests/run.mjs
 import assert from 'node:assert';
 import {
-  OP, frame, requestFrame, parseResponse, responseMatches, parseInfo,
+  OP, CAP, frame, requestFrame, parseResponse, responseMatches, parseInfo,
   parseRecord, recordWrite, exportRecord, importRecord, DEFAULT_RECORD,
   validateImage, IMAGE_SIZE,
+  HOST_LOG_CLEAR, parseHostLogPage, formatHostLog, formatHostLogEntry,
 } from '../protocol.js';
 import { Flashloader, loadFlashloader, sdpUnlocked, sdpUnlockState, WebHidTransport, outputReportSizes, pickHidDevice } from '../flasher.js';
 
@@ -49,6 +50,68 @@ import { Flashloader, loadFlashloader, sdpUnlocked, sdpUnlockState, WebHidTransp
   assert.ok(text.startsWith('STADIA1-'));
   assert.deepEqual(importRecord(text), DEFAULT_RECORD);
   assert.equal(importRecord(text.slice(0, -2) + '00'), null);
+}
+// host packet log page parse/format
+{
+  assert.equal(OP.HOST_LOG, 0x2C);
+  assert.equal(CAP.HOST_LOG, 1 << 8);
+  assert.equal(HOST_LOG_CLEAR, 0xFF);
+  const entry = (seq, repeats, transport, profile, result, bytes, len = bytes.length) => {
+    const e = new Uint8Array(20);
+    e.set([seq & 0xFF, seq >> 8, repeats & 0xFF, repeats >> 8,
+      transport, profile, result, len]);
+    e.set(bytes.slice(0, 12), 8);
+    return e;
+  };
+  // two entries: Switch rumble over USB, then a rejected BT packet whose
+  // original length exceeds the 12 captured bytes
+  const payload = new Uint8Array([
+    1, 3, 0, 2, 0x2C, 0x01, 5, 0,
+    ...entry(0x1234, 7, 0, 0, 2, [0x01, 0x00, 0xFF]),
+    ...entry(0x1235, 0, 2, 4, 0,
+      [0xA2, 0x11, 0x22, 0x33, 0x44, 0x55, 0x66, 0x77, 0x88, 0x99, 0xAA, 0xBB], 48),
+  ]);
+  const page = parseHostLogPage(payload);
+  assert.equal(page.total, 3); assert.equal(page.start, 0); assert.equal(page.count, 2);
+  assert.equal(page.out, 0x012C); assert.equal(page.bad, 5);
+  assert.deepEqual(page.entries[0], {
+    seq: 0x1234, repeats: 7, transport: 0, profile: 0, result: 2, len: 3,
+    bytes: new Uint8Array([0x01, 0x00, 0xFF]),
+  });
+  assert.equal(page.entries[1].len, 48);
+  assert.equal(page.entries[1].bytes.length, 12);
+  assert.equal(formatHostLogEntry(page.entries[0]),
+    '#4660 repeats=7 usb-out switch accepted+rumble len=3 01 00 FF');
+  assert.equal(formatHostLog({ total: page.total, out: page.out, bad: page.bad, entries: page.entries }),
+    'host log: total=3 out=300 bad=5\n'
+    + '#4660 repeats=7 usb-out switch accepted+rumble len=3 01 00 FF\n'
+    + '#4661 repeats=0 bluetooth dualsense rejected len=48 A2 11 22 33 44 55 66 77 88 99 AA BB');
+  // last page / empty log / unknown enum values stay readable
+  const tail = parseHostLogPage(new Uint8Array([
+    1, 3, 2, 1, 0x2C, 0x01, 5, 0, ...entry(9, 1, 1, 3, 3, []),
+  ]));
+  assert.equal(formatHostLogEntry(tail.entries[0]),
+    '#9 repeats=1 usb-ep0 stadia-ble accepted+no-rumble len=0 -');
+  assert.deepEqual(parseHostLogPage(new Uint8Array([1, 0, 0, 0, 0, 0, 0, 0])).entries, []);
+  assert.equal(formatHostLogEntry({
+    seq: 1, repeats: 0, transport: 9, profile: 8, result: 7, len: 1,
+    bytes: new Uint8Array([0xAB]),
+  }), '#1 repeats=0 transport=9 profile=8 result=7 len=1 AB');
+  // malformed pages
+  assert.equal(parseHostLogPage(new Uint8Array([2, 0, 0, 0, 0, 0, 0, 0])), null, 'bad version');
+  assert.equal(parseHostLogPage(new Uint8Array([1, 1, 0])), null, 'short header');
+  assert.equal(parseHostLogPage(payload.slice(0, 20)), null, 'truncated entry');
+  assert.equal(parseHostLogPage(new Uint8Array([1, 1, 0, 3, 0, 0, 0, 0])), null, 'count over page max');
+  assert.equal(parseHostLogPage(new Uint8Array([1, 1, 2, 0, 0, 0, 0, 0])), null, 'start past total');
+  assert.equal(parseHostLogPage(new Uint8Array([1, 1, 0, 2, 0, 0, 0, 0,
+    ...entry(1, 0, 0, 0, 1, []), ...entry(2, 0, 0, 0, 1, [])])), null, 'count past total');
+  // tagged request, untagged reply still matches
+  const { request, tag } = requestFrame(OP.HOST_LOG, new Uint8Array([0]));
+  assert.ok(tag !== 0);
+  assert.equal(request[1], 0x2C); assert.equal(request[3], 0);
+  assert.ok(responseMatches(parseResponse(request), OP.HOST_LOG, tag));
+  assert.ok(responseMatches({ op: OP.HOST_LOG | 0x80, status: 0, tag: 0 }, OP.HOST_LOG, tag));
+  assert.ok(!responseMatches({ op: OP.HOST_LOG | 0x80, status: 0, tag: tag ^ 1 }, OP.HOST_LOG, tag));
 }
 // image validation
 {

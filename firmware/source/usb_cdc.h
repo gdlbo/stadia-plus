@@ -2,6 +2,7 @@
 #include <stdint.h>
 #include <stddef.h>
 #include "controller_profile.h"
+#include "host_log.h"
 #include "usb_profile_desc.h"
 #if STADIA_A16
 #include "usb_wired.h"
@@ -744,9 +745,17 @@ static void usb_cdc_poll(void) {
             usb_ep0_ack();
         } else if ((comp & 1) && wired_set_len) {
             unsigned token = USB_OCRAM->dtd[0].token;
-            int ok = !(token & 0x7fff0068) && USB_OCRAM->ctrl_rx[0] == wired_set_id &&
-                     wired_output(USB_OCRAM->ctrl_rx, wired_set_len);
+            unsigned set_len = wired_set_len;
             wired_set_len = 0;
+            int ok;
+            if ((token & 0x7fff0068) || USB_OCRAM->ctrl_rx[0] != wired_set_id) {
+                /* wired_output() never sees these; log the refusal here. */
+                host_log_add(HOST_LOG_USB_EP0,
+                             wired_xbox() ? PROFILE_XBOX : g_controller_profile,
+                             HOST_LOG_REJECTED, USB_OCRAM->ctrl_rx, set_len);
+                ok = 0;
+            } else
+                ok = wired_output(USB_OCRAM->ctrl_rx, set_len, HOST_LOG_USB_EP0);
             if (ok) {
                 wired_out_count++;
                 usb_ep0_ack();
@@ -788,16 +797,30 @@ static void usb_cdc_poll(void) {
             if (wired_xbox())
                 posted = 32;
 #endif
-            if (rem <= posted && !(token & 0x68) && wired_output(USB_OCRAM->xbox_rx, posted - rem))
+            if (rem > posted || (token & 0x68)) {
+                /* Transfer error: wired_output() never sees the packet. */
+                host_log_add(HOST_LOG_USB_OUT,
+                             wired_xbox() ? PROFILE_XBOX : g_controller_profile,
+                             HOST_LOG_REJECTED, USB_OCRAM->xbox_rx,
+                             rem <= posted ? posted - rem : posted);
+                wired_bad++;
+            } else if (wired_output(USB_OCRAM->xbox_rx, posted - rem, HOST_LOG_USB_OUT))
                 wired_out_count++;
             else
                 wired_bad++;
 #else
             uint32_t got = rem <= 32u ? 32u - rem : 0u;
             uint8_t left, right;
-            if (!(token & 0x68u) && profile_xusb_rumble(USB_OCRAM->xbox_rx, got, &left, &right)) {
+            int ok = !(token & 0x68u) &&
+                     profile_xusb_rumble(USB_OCRAM->xbox_rx, got, &left, &right);
+            if (ok) {
                 bt_set_rumble(left, right);
-            }
+                wired_out_count++;
+            } else
+                wired_bad++;
+            host_log_add(HOST_LOG_USB_OUT, g_controller_profile,
+                         ok ? host_log_result_motor() : HOST_LOG_REJECTED, USB_OCRAM->xbox_rx,
+                         got);
 #endif
             usb_start_dtd(6u, USB_OCRAM->xbox_rx,
 #if STADIA_A17

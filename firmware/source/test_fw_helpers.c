@@ -1,5 +1,6 @@
 /* Host tests for small firmware helpers: report pacing, low-battery alert,
- * the XUSB10 compatible-ID descriptor and gamepad polling intervals. */
+ * the XUSB10 compatible-ID descriptor, gamepad polling intervals and the
+ * host output-report log. */
 #include <assert.h>
 #include <stdint.h>
 #include <string.h>
@@ -8,6 +9,7 @@
 #include "report_pacer.h"
 #include "battery_alert.h"
 #include "switch_rumble.h"
+#include "host_log.h"
 
 static void pacer(void) {
     report_pacer_t p = {0};
@@ -81,10 +83,75 @@ static void switch_rumble(void) {
     assert(!switch_output_is_rumble_only(0x01));
 }
 
+static void host_log(void) {
+    const uint8_t rumble[10] = {0x10, 0x74, 0xC8, 0x3D, 0x72, 0x74, 0xC8, 0x3D, 0x72, 0x00};
+    const uint8_t subcmd[12] = {0x01, 0x00, 0x00, 0x01, 0x40, 0x40,
+                                0x00, 0x01, 0x40, 0x40, 0x48, 0x01};
+    host_log_clear();
+    assert(host_log_total() == 0 && !host_log_entry_at(0));
+    /* Identical consecutive packets coalesce; seq still counts packets. */
+    for (unsigned i = 0; i < 50; i++)
+        host_log_add(HOST_LOG_USB_OUT, 0, HOST_LOG_ACCEPTED_RUMBLE, rumble, sizeof(rumble));
+    host_log_add(HOST_LOG_USB_EP0, 0, HOST_LOG_ACCEPTED, subcmd, sizeof(subcmd));
+    host_log_add(HOST_LOG_USB_EP0, 0, HOST_LOG_ACCEPTED, subcmd, sizeof(subcmd));
+    assert(host_log_total() == 2);
+    const host_log_entry_t *e = host_log_entry_at(0);
+    assert(e->seq == 0 && e->repeats == 50 && e->transport == HOST_LOG_USB_OUT);
+    assert(e->profile == 0 && e->result == HOST_LOG_ACCEPTED_RUMBLE && e->len == 10);
+    assert(!memcmp(e->data, rumble, sizeof(rumble)) && e->data[10] == 0 && e->data[11] == 0);
+    e = host_log_entry_at(1);
+    assert(e->seq == 50 && e->repeats == 2 && e->result == HOST_LOG_ACCEPTED);
+    /* Same bytes but a different result or length do not coalesce. */
+    host_log_add(HOST_LOG_USB_EP0, 0, HOST_LOG_REJECTED, subcmd, sizeof(subcmd));
+    host_log_add(HOST_LOG_USB_EP0, 0, HOST_LOG_REJECTED, subcmd, 11);
+    assert(host_log_total() == 4);
+    /* Page serialization: header, then 20-byte records, at most 2. */
+    uint8_t page[HOST_LOG_PAGE_WIRE];
+    unsigned n = host_log_page(0, 0x1234, 7, page);
+    assert(n == HOST_LOG_HEADER_WIRE + 2 * HOST_LOG_ENTRY_WIRE);
+    assert(page[0] == 1 && page[1] == 4 && page[2] == 0 && page[3] == 2);
+    assert(page[4] == 0x34 && page[5] == 0x12 && page[6] == 7 && page[7] == 0);
+    assert(page[8] == 0 && page[9] == 0 && page[10] == 50 && page[11] == 0);
+    assert(page[12] == HOST_LOG_USB_OUT && page[13] == 0);
+    assert(page[14] == HOST_LOG_ACCEPTED_RUMBLE && page[15] == 10);
+    assert(!memcmp(page + 16, rumble, sizeof(rumble)));
+    n = host_log_page(3, 0, 0, page);
+    assert(n == HOST_LOG_HEADER_WIRE + HOST_LOG_ENTRY_WIRE && page[3] == 1);
+    n = host_log_page(4, 0, 0, page); /* past the end: empty page */
+    assert(n == HOST_LOG_HEADER_WIRE && page[1] == 4 && page[2] == 4 && page[3] == 0);
+    /* The ring keeps the newest 32 records, oldest first. */
+    host_log_clear();
+    for (unsigned i = 0; i < 40; i++) {
+        uint8_t pkt[2] = {0x10, (uint8_t)i};
+        host_log_add(HOST_LOG_BLUETOOTH, 0, HOST_LOG_ACCEPTED_NO_RUMBLE, pkt, sizeof(pkt));
+    }
+    assert(host_log_total() == HOST_LOG_CAPACITY);
+    assert(host_log_entry_at(0)->seq == 8 && host_log_entry_at(0)->data[1] == 8);
+    assert(host_log_entry_at(31)->seq == 39 && host_log_entry_at(31)->data[1] == 39);
+    assert(!host_log_entry_at(32));
+    /* Long packets keep their length (capped) and first 12 bytes. */
+    uint8_t big[300];
+    for (unsigned i = 0; i < sizeof(big); i++)
+        big[i] = (uint8_t)i;
+    host_log_clear();
+    host_log_add(HOST_LOG_USB_OUT, 4, HOST_LOG_ACCEPTED_RUMBLE, big, sizeof(big));
+    e = host_log_entry_at(0);
+    assert(e->seq == 0 && e->len == 255 && !memcmp(e->data, big, HOST_LOG_DATA));
+    /* Motor state decides between the two accepted-with-motor results. */
+    g_rumble_l = g_rumble_r = 0;
+    assert(host_log_result_motor() == HOST_LOG_ACCEPTED_NO_RUMBLE);
+    g_rumble_r = 40;
+    assert(host_log_result_motor() == HOST_LOG_ACCEPTED_RUMBLE);
+    g_rumble_r = 0;
+    host_log_clear();
+    assert(host_log_total() == 0);
+}
+
 int main(void) {
     pacer();
     battery();
     descriptors();
     switch_rumble();
+    host_log();
     return 0;
 }

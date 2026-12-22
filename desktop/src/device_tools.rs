@@ -8,6 +8,7 @@ use stadia_core::fuse_checks::{
     MIN_BATTERY_PERCENT, STOCK_ID,
 };
 
+use crate::host_log::{clear_host_log, read_host_log};
 use crate::i18n::{t, tf};
 use crate::protocol::*;
 use crate::{ble, hid};
@@ -42,6 +43,10 @@ pub enum Request {
     /// Global option bit on or off.
     SetOption(u8, bool),
     Rumble(u8),
+    /// Read every page of the firmware's host packet log into the app log.
+    HostLog,
+    /// Clear the firmware's host packet log.
+    ClearHostLog,
     /// UI language changed: republish translated models and status.
     LanguageChanged,
     /// The user confirmed (or withdrew) that the FIELD_RETURN unlock is
@@ -1420,6 +1425,62 @@ impl Worker {
         }
     }
 
+    /// Host packet log diagnostics: read all pages into the app log (one
+    /// `push_log` line per entry), or clear the firmware's log.
+    fn host_log(&mut self, clear: bool) {
+        let unsupported = || {
+            t("This firmware does not support the host packet log. Update the controller firmware")
+        };
+        let result = self
+            .session
+            .as_ref()
+            .ok_or_else(|| t("Connect a controller first"))
+            .and_then(|session| {
+                if !session.supports(CAP_HOST_LOG) {
+                    return Err(unsupported());
+                }
+                let fetch = |start: u8| {
+                    let reply = session.transport.command(OP_HOST_LOG, &[start])?;
+                    if reply.is_unsupported() {
+                        Err(unsupported())
+                    } else {
+                        reply.checked_payload().map(<[u8]>::to_vec)
+                    }
+                };
+                if clear {
+                    clear_host_log(fetch).map(|()| None)
+                } else {
+                    read_host_log(fetch).map(Some)
+                }
+            });
+        match result {
+            Ok(Some(log)) => {
+                let count = log.entries.len();
+                self.log(tf(
+                    "Host packet log: {} entries · out {} · bad {}",
+                    &[&count, &log.out, &log.bad],
+                ));
+                // The shared formatter's first line repeats out/bad.
+                for line in format_host_log(&log.entries, log.out, log.bad).lines().skip(1) {
+                    self.log(line);
+                }
+                self.status(tf(
+                    "Host packet log: {} entries written to the Log tab",
+                    &[&count],
+                ));
+            }
+            Ok(None) => {
+                self.log("host packet log: cleared");
+                self.status(t("Host packet log cleared"));
+            }
+            Err(err) => {
+                self.log(format!("host packet log: {err}"));
+                self.status(err.clone());
+                self.notify_error(err);
+            }
+        }
+    }
+
     /// Undo (`defaults == false`) or reset to defaults, as ordinary live edits.
     fn restore_tuning(&mut self, defaults: bool) {
         let Some(session) = &self.session else {
@@ -1593,6 +1654,8 @@ impl Worker {
             Request::CopyToProfile(profile) => self.copy_to_profile(profile),
             Request::SetOption(bit, on) => self.set_option(bit, on),
             Request::Rumble(motor) => self.action(OP_TEST_RUMBLE, &[motor]),
+            Request::HostLog => self.host_log(false),
+            Request::ClearHostLog => self.host_log(true),
             Request::FuseAcknowledged(acknowledged) => {
                 self.fuse_acknowledged = acknowledged;
                 self.fuse_published.clear();

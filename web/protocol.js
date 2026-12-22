@@ -11,12 +11,13 @@ export const OP = {
   TELEMETRY: 0x23, CALIBRATE: 0x24, TEST_RUMBLE: 0x25,
   GET_PROFILE_TUNING: 0x26, SET_PROFILE_TUNING: 0x27,
   GET_PROFILE_RECORD: 0x28, SET_PROFILE_RECORD: 0x29,
-  GET_OPTIONS: 0x2A, SET_OPTIONS: 0x2B, NVM_DIAGNOSTICS: 0x70,
+  GET_OPTIONS: 0x2A, SET_OPTIONS: 0x2B, HOST_LOG: 0x2C, NVM_DIAGNOSTICS: 0x70,
 };
 
 export const CAP = {
   TUNING: 1, TELEMETRY: 2, CALIBRATION: 4, RUMBLE: 8,
   PROFILE_TUNING: 16, RECORD: 32, RANGE_CALIBRATION: 64, OPTIONS: 128,
+  HOST_LOG: 1 << 8,
 };
 
 export const TUNING_LEN = 25;
@@ -161,7 +162,7 @@ let nextTag = 0;
 export function requestFrame(op, payload = new Uint8Array(0), taggedSave = false) {
   const request = frame(op, payload);
   let tag = 0;
-  if ((op >= OP.BUILD && op <= OP.SET_OPTIONS) || (op === OP.SAVE && taggedSave)) {
+  if ((op >= OP.BUILD && op <= OP.HOST_LOG) || (op === OP.SAVE && taggedSave)) {
     do { nextTag = (nextTag + 1) & 0xFF; } while (nextTag === 0);
     tag = nextTag;
   }
@@ -188,7 +189,11 @@ export function parseResponse(buf) {
 
 export function responseMatches(r, requestOp, tag) {
   return (r.op === requestOp || r.op === (requestOp | 0x80))
-    && (r.tag === tag || (requestOp === OP.BUILD && r.tag === 0 && (r.status === 3 || r.status === 6)));
+    && (r.tag === tag
+      || (requestOp === OP.BUILD && r.tag === 0 && (r.status === 3 || r.status === 6))
+      // HOST_LOG firmware may not echo the request tag yet; accept an
+      // untagged reply and let the caller check the page start instead.
+      || (requestOp === OP.HOST_LOG && r.tag === 0));
 }
 
 export function parseInfo(p) {
@@ -251,6 +256,68 @@ export function parseTelemetry(p) {
     range: p[7] <= 2 ? p[7] : 0,
     centers: [u16(8), u16(10), u16(12), u16(14)],
   };
+}
+
+// ---- Host packet log (OP.HOST_LOG) ----
+// Request payload is [start], the index from the oldest entry, or
+// [HOST_LOG_CLEAR] to empty the log. The reply payload is
+// [version=1, total, start, count, out u16le, bad u16le, entries...]
+// with at most HOST_LOG_PAGE_MAX entries of HOST_LOG_ENTRY_LEN bytes:
+// seq u16le, repeats u16le, transport, profile, result, len, bytes[12].
+// len is the original packet length; only the first 12 bytes are kept,
+// so len > 12 means the captured bytes are truncated.
+export const HOST_LOG_CLEAR = 0xFF;
+export const HOST_LOG_ENTRY_LEN = 20;
+export const HOST_LOG_PAGE_MAX = 2;
+export const HOST_LOG_TRANSPORTS = ['usb-out', 'usb-ep0', 'bluetooth'];
+export const HOST_LOG_PROFILES = ['switch', 'xbox', 'stadia', 'stadia-ble', 'dualsense'];
+export const HOST_LOG_RESULTS = [
+  'rejected', 'accepted', 'accepted+rumble', 'accepted+no-rumble',
+];
+
+export function parseHostLogPage(p) {
+  if (p.length < 8 || p[0] !== 1) return null;
+  const total = p[1], start = p[2], count = p[3];
+  if (count > HOST_LOG_PAGE_MAX || start > total || count > total - start) return null;
+  if (p.length < 8 + count * HOST_LOG_ENTRY_LEN) return null;
+  const u16 = i => p[i] | (p[i + 1] << 8);
+  const entries = [];
+  for (let n = 0; n < count; n++) {
+    const o = 8 + n * HOST_LOG_ENTRY_LEN;
+    const len = p[o + 7];
+    entries.push({
+      seq: p[o] | (p[o + 1] << 8),
+      repeats: p[o + 2] | (p[o + 3] << 8),
+      transport: p[o + 4],
+      profile: p[o + 5],
+      result: p[o + 6],
+      len,
+      bytes: p.slice(o + 8, o + 8 + Math.min(len, 12)),
+    });
+  }
+  return { version: p[0], total, start, count, out: u16(4), bad: u16(6), entries };
+}
+
+export function formatHostLogBytes(bytes) {
+  return [...bytes].map(b => b.toString(16).toUpperCase().padStart(2, '0')).join(' ');
+}
+
+const hostLogName = (names, value, label) => names[value] ?? `${label}=${value}`;
+
+export function formatHostLogEntry(entry) {
+  const hex = formatHostLogBytes(entry.bytes);
+  return `#${entry.seq} repeats=${entry.repeats}`
+    + ` ${hostLogName(HOST_LOG_TRANSPORTS, entry.transport, 'transport')}`
+    + ` ${hostLogName(HOST_LOG_PROFILES, entry.profile, 'profile')}`
+    + ` ${hostLogName(HOST_LOG_RESULTS, entry.result, 'result')}`
+    + ` len=${entry.len} ${hex || '-'}`;
+}
+
+// log is { total, out, bad, entries } as aggregated over all pages.
+export function formatHostLog(log) {
+  const lines = [`host log: total=${log.total} out=${log.out} bad=${log.bad}`];
+  for (const entry of log.entries) lines.push(formatHostLogEntry(entry));
+  return lines.join('\n');
 }
 
 // ---- Firmware image validation (desktop/src/tools_data.rs) ----

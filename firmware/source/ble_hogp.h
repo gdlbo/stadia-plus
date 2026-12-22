@@ -1,6 +1,7 @@
 #pragma once
 #include <stdint.h>
 #include <stddef.h>
+#include "host_log.h"
 #include "ble_crypto.h"
 #include "stadia_hid_descriptor.h"
 #if STADIA_BLE_STOCK_REPORT
@@ -753,27 +754,44 @@ static void ble_att(const uint8_t *p, uint16_t n) {
                     bt_set_rumble(0, 0);
             }
         } else if (h == 27) {
+            /* Output report value as received (no report ID on BLE);
+             * log profiles are PROFILE_XBOX / PROFILE_STADIA_BLE. */
+            unsigned value_len = n >= 3 ? n - 3 : 0;
 #if STADIA_XBOX_BLE
             if (g_xbox_ble) {
-                if (n != 11)
+                if (n != 11) {
                     error = 0x0d;
-                else {
+                    host_log_add(HOST_LOG_BLUETOOTH, 1, HOST_LOG_REJECTED, p + 3, value_len);
+                } else {
                     uint8_t r[9] = {3}, l = 0, v = 0;
                     ble_copy(r + 1, p + 3, 8);
                     ble_copy(g_ble.output, p + 3, 8);
-                    if (profile_bt_rumble(r, 9, &l, &v) && !g_ble.suspended)
+                    int valid = profile_bt_rumble(r, 9, &l, &v);
+                    if (valid && !g_ble.suspended)
                         bt_set_rumble(l, v);
+                    host_log_add(HOST_LOG_BLUETOOTH, 1,
+                                 !valid ? HOST_LOG_REJECTED
+                                 : g_ble.suspended ? HOST_LOG_ACCEPTED
+                                                   : host_log_result_motor(),
+                                 p + 3, value_len);
                 }
             } else
 #endif
-                if (n != 7)
+                if (n != 7) {
                 error = 0x0d;
-            else {
+                host_log_add(HOST_LOG_BLUETOOTH, 3, HOST_LOG_REJECTED, p + 3, value_len);
+            } else {
                 uint8_t report[5] = {5}, left = 0, right = 0;
                 ble_copy(report + 1, p + 3, 4);
                 ble_copy(g_ble.output, p + 3, 4);
-                if (profile_stadia_rumble(report, 5, &left, &right) && !g_ble.suspended)
+                int valid = profile_stadia_rumble(report, 5, &left, &right);
+                if (valid && !g_ble.suspended)
                     bt_set_rumble(left, right);
+                host_log_add(HOST_LOG_BLUETOOTH, 3,
+                             !valid ? HOST_LOG_REJECTED
+                             : g_ble.suspended ? HOST_LOG_ACCEPTED
+                                               : host_log_result_motor(),
+                             p + 3, value_len);
             }
         } else
             error = 3;
