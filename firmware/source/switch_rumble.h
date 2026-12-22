@@ -1,5 +1,6 @@
 #pragma once
 #include <stdint.h>
+#include "rumble_adapt.h"
 
 /* Nintendo Switch HD-rumble helpers, kept pure for host tests.
  *
@@ -10,13 +11,15 @@
  * Amplitude codes are logarithmic; treating the code as a percentage
  * overestimates quiet effects, which is preferable to losing them in the
  * ERM motors' dead zone, and strong effects still saturate at 100. */
-static uint8_t switch_rumble_decode_side(const uint8_t r[4]) {
+/* Band amplitudes of one side, each 0..100. The codes are logarithmic,
+ * so these percentages are already perceptual: no extra curve on top. */
+static void switch_rumble_bands(const uint8_t r[4], uint8_t *lf, uint8_t *hf) {
     uint32_t hf_raw = (uint32_t)(r[1] & 0xFEu);
     uint32_t lf_code = (((uint32_t)(r[3] & 0x7Fu)) << 1) | (((uint32_t)r[2] >> 7) & 1u);
     uint32_t lf_raw = (lf_code > 0x80u) ? (lf_code - 0x80u) : 0u;
     uint32_t hf_pct = (hf_raw * 100u) / 200u;
-    uint32_t pct = (hf_pct > lf_raw) ? hf_pct : lf_raw;
-    return (uint8_t)(pct > 100u ? 100u : pct);
+    *lf = (uint8_t)(lf_raw > 100u ? 100u : lf_raw);
+    *hf = (uint8_t)(hf_pct > 100u ? 100u : hf_pct);
 }
 
 /* Decode both sides of an output report's 8 rumble bytes. Returns nonzero
@@ -25,8 +28,34 @@ static uint8_t switch_rumble_decode_side(const uint8_t r[4]) {
  * Chromium fill it with neutral/current data), so callers must not use it
  * to stop an active effect; report 0x10 with neutral data is the stop. */
 static int switch_rumble_decode(const uint8_t rumble[8], uint8_t *left, uint8_t *right) {
-    *left = switch_rumble_decode_side(rumble);
-    *right = switch_rumble_decode_side(rumble + 4);
+    uint8_t lf_l, hf_l, lf_r, hf_r;
+    switch_rumble_bands(rumble, &lf_l, &hf_l);
+    switch_rumble_bands(rumble + 4, &lf_r, &hf_r);
+    int identical = 1;
+    for (unsigned i = 0; i < 4; i++)
+        if (rumble[i] != rumble[4 + i])
+            identical = 0;
+    if (identical) {
+        /* SDL/Steam classic rumble on a Switch profile is not stereo HD:
+         * the driver duplicates one block to both sides, encoding the
+         * low-frequency (heavy) motor in the low band and the
+         * high-frequency (light) motor in the high band at a fixed
+         * ~150 Hz. Demixing the bands back onto Stadia's heavy-left /
+         * light-right ERMs reconstructs the authored classic pair;
+         * taking max(band) per side, as before, drove both motors at
+         * max(low, high) and erased the distinction entirely. A native
+         * effect that genuinely authors identical sides lands the same
+         * way, which still reads as a centered effect with the low
+         * timbre on the heavy motor and the high timbre on the light. */
+        *left = lf_l;
+        *right = hf_l;
+    } else {
+        /* Native stereo HD: keep the authored pan, combine each side's
+         * bands energetically (the high band discounted: on an ERM the
+         * speed needed for that band already produces force). */
+        *left = rumble_mix_energy(lf_l, hf_l, 80u);
+        *right = rumble_mix_energy(lf_r, hf_r, 80u);
+    }
     return (*left != 0u) || (*right != 0u);
 }
 

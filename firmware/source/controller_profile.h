@@ -1,6 +1,7 @@
 #pragma once
 #include <stdint.h>
 #include <stddef.h>
+#include "rumble_adapt.h"
 
 /* RAM-only profiles. No NOR writes, provisioning changes or eFuse operations. */
 #ifndef STADIA_TRIMODE
@@ -455,18 +456,19 @@ static int profile_bt_rumble(const uint8_t *data, uint32_t len, uint8_t *left, u
      * that actuator as it was", not zero -- SDL sends trigger-only and
      * main-only updates separately, and zeroing the rest killed the other
      * effect. There are no trigger actuators, so each trigger magnitude
-     * folds into the main motor on its side (max, not sum, so a combined
-     * update cannot overdrive past what either effect asked for). */
+     * folds into the grip motor on its side as a soft-OR: trigger-only
+     * effects (ABS, gunfire ticks) keep their authored strength, a
+     * trigger layered over grip rumble still adds, and the fold
+     * saturates smoothly instead of the old max(), which made the
+     * trigger invisible whenever the grip was already stronger. */
     if (len != 9u || data[0] != 3u)
         return 0;
     static const uint8_t enable_bit[4] = {8u, 4u, 2u, 1u};
     for (unsigned i = 0; i < 4; ++i)
         if (data[1] & enable_bit[i])
             profile_xbox_motors[i] = data[2 + i] > 100u ? 100u : data[2 + i];
-    *left = profile_xbox_motors[2] > profile_xbox_motors[0] ? profile_xbox_motors[2]
-                                                             : profile_xbox_motors[0];
-    *right = profile_xbox_motors[3] > profile_xbox_motors[1] ? profile_xbox_motors[3]
-                                                              : profile_xbox_motors[1];
+    *left = rumble_soft_or(profile_xbox_motors[2], profile_xbox_motors[0]);
+    *right = rumble_soft_or(profile_xbox_motors[3], profile_xbox_motors[1]);
     return 1;
 }
 
@@ -570,3 +572,4 @@ static uint8_t profile_bt_input_frame(const pro_input_t *in, uint8_t out[18]) {
 }
 
 void bt_set_rumble(uint8_t left_pct, uint8_t right_pct);
+void bt_set_haptics(uint8_t left_pct, uint8_t right_pct);

@@ -17,6 +17,10 @@
 
 /* ds_feedback drives the motors through this; capture instead. */
 static uint8_t stub_rumble_l, stub_rumble_r;
+void bt_set_haptics(uint8_t left_pct, uint8_t right_pct) {
+    stub_rumble_l = left_pct;
+    stub_rumble_r = right_pct;
+}
 void bt_set_rumble(uint8_t left_pct, uint8_t right_pct) {
     stub_rumble_l = left_pct;
     stub_rumble_r = right_pct;
@@ -87,6 +91,16 @@ static void switch_rumble(void) {
     assert(switch_rumble_decode(left_only, &l, &r) && l == 100 && r == 0);
     const uint8_t quiet[8] = {0x00, 0x02, 0x40, 0x40, 0x00, 0x01, 0x40, 0x40};
     assert(switch_rumble_decode(quiet, &l, &r) && l > 0 && r == 0);
+    /* SDL classic demix: identical blocks carry low motor in the low
+     * band and high motor in the high band; they must land on separate
+     * motors, not both at max(low, high). */
+    const uint8_t low_only[8] = {0x74, 0x00, 0x3D, 0x72, 0x74, 0x00, 0x3D, 0x72};
+    assert(switch_rumble_decode(low_only, &l, &r) && l == 100 && r == 0);
+    const uint8_t high_only[8] = {0x74, 0xC8, 0x40, 0x40, 0x74, 0xC8, 0x40, 0x40};
+    assert(switch_rumble_decode(high_only, &l, &r) && l == 0 && r == 100);
+    /* Native stereo: pan preserved, bands combine energetically. */
+    const uint8_t stereo[8] = {0x74, 0xC8, 0x3D, 0x72, 0x00, 0x02, 0x40, 0x40};
+    assert(switch_rumble_decode(stereo, &l, &r) && l == 100 && r == 1);
     /* Host spelling variants: zero placeholder, MCU report 0x11. */
     const uint8_t prefixed[3] = {0x00, 0x10, 0x00};
     assert(switch_output_skip(prefixed, 3) == 1u);
@@ -259,13 +273,13 @@ static void xbox_rumble(void) {
     /* Trigger-only update (enable bits 3+2) folds into the main motors. */
     const uint8_t trig[9] = {3, 0x0c, 80, 40, 0, 0, 0, 0, 0};
     assert(profile_bt_rumble(trig, 9, &l, &r) && l == 80 && r == 40);
-    /* Main-only update must not clear the trigger magnitudes, and the
-     * folded output is the max of the two on each side. */
+    /* Main-only update must not clear the trigger magnitudes; the fold
+     * is a soft-OR, so the trigger still adds over the grip. */
     const uint8_t main_only[9] = {3, 0x03, 0, 0, 30, 90, 0, 0, 0};
-    assert(profile_bt_rumble(main_only, 9, &l, &r) && l == 80 && r == 90);
+    assert(profile_bt_rumble(main_only, 9, &l, &r) && l == 86 && r == 94);
     /* A packet with no enable bits changes nothing. */
     const uint8_t none[9] = {3, 0, 0, 0, 0, 0, 0, 0, 0};
-    assert(profile_bt_rumble(none, 9, &l, &r) && l == 80 && r == 90);
+    assert(profile_bt_rumble(none, 9, &l, &r) && l == 86 && r == 94);
     /* Explicit zero with the enable bits set does stop that actuator. */
     const uint8_t stop_trig[9] = {3, 0x0c, 0, 0, 0, 0, 0, 0, 0};
     assert(profile_bt_rumble(stop_trig, 9, &l, &r) && l == 30 && r == 90);
@@ -379,6 +393,39 @@ static void signature(void) {
     assert(memcmp(a, b, sizeof(a)) != 0);
 }
 
+static void rumble_adapt(void) {
+    /* VCA sqrt curve: quiet DualSense amplitudes stay felt on ERM. */
+    assert(rumble_curve_vca(0) == 0 && rumble_curve_vca(100) == 100);
+    assert(rumble_curve_vca(10) == 31 && rumble_curve_vca(25) == 50);
+    assert(rumble_curve_vca(50) == 70);
+    /* Energy mix and soft-OR saturation. */
+    assert(rumble_mix_energy(50, 50, 100) == 70);
+    assert(rumble_mix_energy(100, 100, 80) == 100);
+    assert(rumble_mix_energy(0, 1, 80) == 1);
+    assert(rumble_soft_or(0, 80) == 80 && rumble_soft_or(90, 40) == 94);
+    /* Envelope: onset kick, settle, no re-kick on refresh. */
+    rumble_env_t e = {0};
+    assert(rumble_env_set(&e, 20, 0) == 65);          /* kick past stiction */
+    assert(rumble_env_set(&e, 20, 5000) == 65);       /* refresh: same kick */
+    assert(rumble_env_poll(&e, 10000) == 0xFF);       /* kick still running */
+    assert(rumble_env_poll(&e, 40000) == 20);         /* settled to target */
+    /* Sharp attack overshoots briefly; gentle change does not. */
+    assert(rumble_env_set(&e, 80, 50000) == 100);
+    assert(rumble_env_poll(&e, 70000) == 80);
+    assert(rumble_env_set(&e, 70, 80000) == 70);
+    /* Sustained effect stops immediately. */
+    assert(rumble_env_set(&e, 0, 200000) == 0);
+    /* Isolated short pulse stretches to the minimum on-time. */
+    assert(rumble_env_set(&e, 60, 300000) == 100);
+    assert(rumble_env_set(&e, 0, 310000) == 100);     /* held, not cut */
+    assert(rumble_env_poll(&e, 335000) == 0xFF);
+    assert(rumble_env_poll(&e, 341000) == 0);
+    /* Reset forgets everything. */
+    rumble_env_set(&e, 50, 400000);
+    rumble_env_reset(&e);
+    assert(e.target == 0 && e.output == 0 && rumble_env_poll(&e, 500000) == 0xFF);
+}
+
 int main(void) {
     pacer();
     battery();
@@ -390,5 +437,6 @@ int main(void) {
     xbox_rumble();
     dualsense();
     signature();
+    rumble_adapt();
     return 0;
 }
