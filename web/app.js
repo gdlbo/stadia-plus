@@ -97,7 +97,7 @@ const STRINGS = {
     flashloaderHintTitle:'Where do I get these files?',
     flashAdvancedBody:'They live in firmware/tools/stadiatool/data/ in the stadia-plus repository. The browser does not keep them between reloads, so keep them nearby',
     fileLoaded:'Loaded', fileMissing:'Not chosen', replace:'Replace file', flashloaderReady:'Flashloader files ready (3/3)', editFiles:'Change', bytesUnit:'B', copySha:'Copy SHA-256', shaCopied:'SHA-256 copied',
-    customImage:'Custom image, not in the catalog', slot:'Slot', imageFile:'File', imageSize:'Size', imageBuild:'Build', imageBuilt:'Built', localTime:'local',
+    customImage:'Custom image, not in the catalog', slot:'Slot', imageFile:'File', imageSize:'Size', imageBuild:'Build', imageBuilt:'Built',
     flashRisk:'I understand this is experimental and I flash at my own risk',
     missingImage:'firmware image', missingFlashloader:'flashloader files', missingRisk:'risk confirmation',
     flashMissingPrefix:'Still needed:', flashReady:'Everything is ready — start with step 1 or 2',
@@ -201,7 +201,7 @@ const STRINGS = {
     flashloaderHintTitle:'Где взять эти файлы?',
     flashAdvancedBody:'Они лежат в firmware/tools/stadiatool/data/ в репозитории stadia-plus. Браузер не сохраняет их между перезагрузками, держите их под рукой',
     fileLoaded:'Загружен', fileMissing:'Не выбран', replace:'Заменить файл', flashloaderReady:'Файлы flashloader готовы (3/3)', editFiles:'Изменить', bytesUnit:'Б', copySha:'Копировать SHA-256', shaCopied:'SHA-256 скопирован',
-    customImage:'Свой образ, не из каталога', slot:'Слот', imageFile:'Файл', imageSize:'Размер', imageBuild:'Сборка', imageBuilt:'Дата сборки', localTime:'локальное',
+    customImage:'Свой образ, не из каталога', slot:'Слот', imageFile:'Файл', imageSize:'Размер', imageBuild:'Сборка', imageBuilt:'Дата сборки',
     flashRisk:'Понимаю, что это экспериментально, прошиваю на свой страх и риск',
     missingImage:'образ прошивки', missingFlashloader:'файлы flashloader', missingRisk:'подтверждение риска',
     flashMissingPrefix:'Ещё нужно:', flashReady:'Всё готово — начните с шага 1 или 2',
@@ -1267,7 +1267,7 @@ function renderImageCard() {
   const buildCells = image.build ? `
     ${detail(t('imageBuild'), `<span class="mono">${escapeHtml(image.build.version)} · ${escapeHtml(image.build.commit)}</span>`)}
     ${detail(t('imageBuilt'), `<span class="mono">${escapeHtml(image.build.built)}</span>` +
-      (times ? `<span class="mono image-local">${times.local} · ${t('localTime')} · ${times.relative}</span>` : ''))}` : '';
+      (times ? `<span class="mono image-local">${times.local} · ${times.relative}</span>` : ''))}` : '';
   el.innerHTML = `
     <div class="row"><strong>${escapeHtml(image.known || t('customImage'))}</strong>
       <button class="btn text" type="button" id="image-replace">${t('replace')}</button></div>
