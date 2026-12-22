@@ -5,7 +5,7 @@ import {
   parseBuildStamp, parseTelemetry, parseRecord, recordWrite, recordValid,
   exportRecord, importRecord, parseOptions, statusName, validateImage,
 } from './protocol.js';
-import { WebHidTransport, loadFlashloader, Flashloader, sdpUnlockState } from './flasher.js';
+import { WebHidTransport, loadFlashloader, Flashloader, sdpUnlockState, pickHidDevice, outputReportSizes } from './flasher.js';
 
 const $ = id => document.getElementById(id);
 const sleep = ms => new Promise(r => setTimeout(r, ms));
@@ -273,7 +273,7 @@ const state = {
   device: null, info: null, build: null, telemetryTimer: null, battery: null,
   image: null, imageBytes: null,
   files: { flashloader: null, fcbVendor: null, fcbW25q: null },
-  flashing: false, wakeLock: null, flashStage: 'sdp', flashError: false,
+  flashing: false, flashBusy: false, wakeLock: null, flashStage: 'sdp', flashError: false,
   record: new Uint8Array(DEFAULT_RECORD), savedRecord: new Uint8Array(DEFAULT_RECORD),
   tuningProfile: 2, unlockStatus: 'unknown', unlockProduct: '', awaitingUnlockCheck: false,
   tab: null, logCount: 0, logErrors: 0, flashloaderExpanded: false,
@@ -462,7 +462,13 @@ async function command(op, payload = new Uint8Array(0), { taggedSave = false } =
     await sleep(6);
     const deadline = Date.now() + replyMs;
     while (Date.now() < deadline) {
-      const view = await device.receiveFeatureReport(REPORT_ID);
+      // receiveFeatureReport can hang forever if the device resets
+      // (OP.SDP) or is unplugged mid-reply; bound each wait.
+      const view = await Promise.race([
+        device.receiveFeatureReport(REPORT_ID),
+        sleep(Math.max(1, deadline - Date.now())).then(() => null),
+      ]);
+      if (!view) break;
       const bytes = new Uint8Array(view.buffer, view.byteOffset, view.byteLength);
       const data = bytes.length > 64 && bytes[0] === REPORT_ID ? bytes.slice(1, 65) : bytes.slice(0, 64);
       try {
@@ -481,10 +487,21 @@ async function checked(op, payload, opts) {
 }
 const supports = cap => !!state.build && (state.build.capabilities & cap) === cap;
 
-async function pickDevice(filters) {
+async function pickDevice(filters, requiredOutputIds = []) {
   const devices = await navigator.hid.requestDevice({ filters });
   if (!devices.length) return null;
-  const device = devices[0];
+  const device = pickHidDevice(devices, requiredOutputIds);
+  if (requiredOutputIds.length) {
+    const sizes = outputReportSizes(device);
+    const missing = requiredOutputIds.filter(id => !sizes.has(id));
+    log(`picked ${device.productName || '(unnamed)'}: output reports ` +
+      ([...sizes].map(([id, n]) => `${id}:${n}B`).join(' ') || 'none'));
+    if (missing.length) {
+      throw new Error(
+        `this device does not declare output report(s) ${missing.join(', ')} — ` +
+        'pick the flashing-mode device itself, not another collection');
+    }
+  }
   if (!device.opened) await device.open();
   return device;
 }
@@ -1105,9 +1122,9 @@ function stopGamepadLoop() {
 
 // ------------------------------------------------------------------ flashing
 const FLASHLOADER_FILES = [
-  ['flashloader', 'restricted_ivt_flashloader.bin'],
-  ['fcbVendor', 'flashloader_fcb_get_vendor_id.bin'],
-  ['fcbW25q', 'flashloader_fcb_w25q128jw.bin'],
+  ['flashloader', 'restricted_ivt_flashloader.bin', 100672],
+  ['fcbVendor', 'flashloader_fcb_get_vendor_id.bin', 512],
+  ['fcbW25q', 'flashloader_fcb_w25q128jw.bin', 512],
 ];
 function renderChecklist() {
   const list = $('file-checklist');
@@ -1149,11 +1166,15 @@ function pickFlashloaderFile(key) {
 async function acceptFlashloaderFiles(files, forceKey = null) {
   for (const file of files) {
     const bytes = new Uint8Array(await file.arrayBuffer());
-    let key = forceKey;
-    if (!key) {
-      const match = FLASHLOADER_FILES.find(([, name]) => name === file.name);
-      if (!match) { log(`ignored unknown file: ${file.name}`, 'warn'); continue; }
-      key = match[0];
+    // A known filename always wins over the clicked row, so the two
+    // same-sized FCB files cannot be swapped by picking in the wrong row.
+    const byName = FLASHLOADER_FILES.find(([, name]) => name === file.name);
+    const key = byName ? byName[0] : forceKey;
+    if (!key) { log(`ignored unknown file: ${file.name}`, 'warn'); continue; }
+    const [, expectedName, expectedSize] = FLASHLOADER_FILES.find(([k]) => k === key);
+    if (bytes.length !== expectedSize) {
+      log(`rejected ${file.name}: expected ${expectedName} (${expectedSize} bytes), got ${bytes.length}`, 'warn');
+      continue;
     }
     state.files[key] = bytes;
     log(`${file.name}: ${bytes.length} bytes`, 'ok');
@@ -1238,7 +1259,11 @@ function flashMissing() {
   if (!$('flash-risk').checked) missing.push(t('missingRisk'));
   return missing;
 }
-const flashReady = () => flashMissing().length === 0 && !state.flashing;
+// flashReady must not depend on state.flashing: that flag stays true
+// for the whole multi-stage session (wake lock + unload warning), and
+// gating the stage buttons on it disabled step 2/3 after step 1.
+// flashBusy is the per-operation lock.
+const flashReady = () => flashMissing().length === 0 && !state.flashBusy;
 function refreshFlash() {
   renderUnlock();
   const missing = flashMissing();
@@ -1261,16 +1286,25 @@ function refreshFlash() {
 }
 $('flash-risk').onchange = refreshFlash;
 
+async function acquireWakeLock() {
+  try { state.wakeLock = await navigator.wakeLock?.request('screen'); } catch {}
+}
+document.addEventListener('visibilitychange', () => {
+  // The browser drops the wake lock when the tab is hidden.
+  if (state.flashing && document.visibilityState === 'visible' && !state.wakeLock) {
+    acquireWakeLock();
+  }
+});
 async function beginFlash() {
   state.flashing = true; state.flashError = false;
-  try { state.wakeLock = await navigator.wakeLock?.request('screen'); } catch {}
+  await acquireWakeLock();
   window.addEventListener('beforeunload', warnUnload);
   refreshFlash();
 }
 function endFlash() {
   state.flashing = false;
-  state.wakeLock?.release().catch(() => {});
-  state.wakeLock = null;
+  const lock = state.wakeLock; state.wakeLock = null;
+  lock?.release().catch(() => {});
   window.removeEventListener('beforeunload', warnUnload);
   refreshFlash();
 }
@@ -1300,6 +1334,7 @@ function flashProgress(p) {
 }
 $('stage-update-btn').onclick = async () => {
   if (!flashReady() || !state.device) return;
+  state.flashBusy = true;
   await beginFlash();
   try {
     state.flashStage = 'update'; refreshFlash();
@@ -1309,16 +1344,17 @@ $('stage-update-btn').onclick = async () => {
   } catch (e) {
     state.flashError = true;
     log(`flashing mode: ${e.message}`); setFlashStatus(e.message); endFlash();
-  }
+  } finally { state.flashBusy = false; }
   refreshFlash();
 };
 $('stage-sdp-btn').onclick = async () => {
   if (!flashReady()) return;
+  state.flashBusy = true;
   if (!state.flashing) await beginFlash();
-  let transport = null;
+  let transport = null, device = null;
   try {
     state.flashStage = 'sdp'; refreshFlash();
-    const device = await pickDevice([SDP_ID]);
+    device = await pickDevice([SDP_ID], [1, 2]);
     if (!device) { log('no flashing-mode device picked', 'warn'); return; }
     const unlockStatus = setUnlockStatus(device.productName);
     log(`flashing mode: ${device.productName || '(unnamed)'} — ${unlockStatus}`);
@@ -1337,16 +1373,19 @@ $('stage-sdp-btn').onclick = async () => {
     state.flashError = true;
     log(`flashloader load failed: ${e.message}`); setFlashStatus(e.message); endFlash();
   } finally {
-    transport?.close(); refreshFlash();
+    transport?.close();
+    await device?.close().catch(() => {});
+    state.flashBusy = false; refreshFlash();
   }
 };
 $('stage-flashloader-btn').onclick = async () => {
   if (!flashReady()) return;
+  state.flashBusy = true;
   if (!state.flashing) await beginFlash();
-  let transport = null;
+  let transport = null, device = null;
   try {
     state.flashStage = 'flashloader'; refreshFlash();
-    const device = await pickDevice([FLASHLOADER_ID]);
+    device = await pickDevice([FLASHLOADER_ID], [1, 2]);
     if (!device) { log('no flashloader device picked', 'warn'); return; }
     transport = new WebHidTransport(device);
     state.flashStage = 'write'; refreshFlash();
@@ -1362,7 +1401,9 @@ $('stage-flashloader-btn').onclick = async () => {
     state.flashError = true;
     log(`flash failed: ${e.message}`); setFlashStatus(e.message);
   } finally {
-    transport?.close(); endFlash();
+    transport?.close();
+    await device?.close().catch(() => {});
+    state.flashBusy = false; endFlash();
   }
 };
 

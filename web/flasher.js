@@ -7,43 +7,102 @@
 // are third-party blobs from firmware/tools/stadiatool/data/); the user
 // picks them as files, same as the firmware image.
 
-const sleep = ms => new Promise(r => setTimeout(r, ms));
+// Declared output-report sizes (bytes, without report id) from the
+// device's collections, walking nested children. WebHID/Chromium pads
+// short reports on Windows but sends them short on Linux/macOS, and the
+// SDP ROM / flashloader descriptors declare fixed sizes — so always
+// send exactly the declared size.
+export function outputReportSizes(device) {
+  const sizes = new Map();
+  const walk = (collections) => {
+    for (const collection of collections || []) {
+      for (const report of collection.outputReports || []) {
+        let bits = 0;
+        for (const item of report.items || []) {
+          bits += (item.reportSize || 0) * (item.reportCount || 0);
+        }
+        const bytes = Math.ceil(bits / 8);
+        if (bytes > (sizes.get(report.reportId) || 0)) sizes.set(report.reportId, bytes);
+      }
+      walk(collection.children);
+    }
+  };
+  walk(device?.collections);
+  return sizes;
+}
+
+// requestDevice can return several HIDDevice objects for one physical
+// device (one per top-level collection); devices[0] may be a collection
+// without the output reports we need. Pick the one that declares them,
+// preferring the vendor usage page like desktop open_hid().
+export function pickHidDevice(devices, requiredOutputIds = []) {
+  if (!devices?.length) return null;
+  const score = (device) => {
+    const sizes = outputReportSizes(device);
+    let value = requiredOutputIds.filter(id => sizes.has(id)).length * 2;
+    if ((device.collections || []).some(c => c.usagePage === 0xFF00)) value += 1;
+    return value;
+  };
+  return [...devices].sort((a, b) => score(b) - score(a))[0];
+}
 
 export class WebHidTransport {
   constructor(device) {
     this.device = device;
+    this.sizes = outputReportSizes(device);
     this.queue = [];
     this.waiters = [];
+    this.disconnected = false;
     this.onReport = (e) => {
       const bytes = new Uint8Array(e.data.buffer, e.data.byteOffset, e.data.byteLength);
       const report = new Uint8Array(bytes.length + 1);
       report[0] = e.reportId;
       report.set(bytes, 1);
       const waiter = this.waiters.shift();
-      if (waiter) waiter(report); else this.queue.push(report);
+      if (waiter) waiter.resolve(report); else this.queue.push(report);
+    };
+    this.onDisconnect = (e) => {
+      if (e.device !== device) return;
+      this.disconnected = true;
+      for (const waiter of this.waiters.splice(0)) {
+        clearTimeout(waiter.timer);
+        waiter.reject(new Error('HID device disconnected'));
+      }
     };
     device.addEventListener('inputreport', this.onReport);
+    globalThis.navigator?.hid?.addEventListener?.('disconnect', this.onDisconnect);
   }
 
   async write(report) {
-    let last;
-    for (let attempt = 0; attempt < 3; attempt++) {
-      try {
-        await this.device.sendReport(report[0], report.slice(1));
-        return;
-      } catch (err) {
-        last = err;
-        if (attempt < 2) await sleep(200);
+    let data = report.slice(1);
+    const declared = this.sizes.get(report[0]);
+    if (declared !== undefined) {
+      if (data.length > declared) {
+        throw new Error(
+          `output report ${report[0]} is ${data.length} bytes but the device declares ${declared}`);
+      }
+      if (data.length < declared) {
+        const padded = new Uint8Array(declared);
+        padded.set(data);
+        data = padded;
       }
     }
-    throw new Error(`HID write failed: ${last?.message || last}`);
+    // No retry: if a data chunk actually reached the device but the
+    // promise still rejected, resending it would desync the SDP /
+    // flashloader stream and corrupt the transfer.
+    try {
+      await this.device.sendReport(report[0], data);
+    } catch (err) {
+      throw new Error(`HID write failed: ${err?.message || err}`);
+    }
   }
 
   async read(timeoutMs) {
     if (this.queue.length) return this.queue.shift();
-    return new Promise(resolve => {
-      const waiter = (report) => { clearTimeout(timer); resolve(report); };
-      const timer = setTimeout(() => {
+    if (this.disconnected) throw new Error('HID device disconnected');
+    return new Promise((resolve, reject) => {
+      const waiter = { resolve, reject, timer: null };
+      waiter.timer = setTimeout(() => {
         this.waiters = this.waiters.filter(w => w !== waiter);
         resolve(null);
       }, timeoutMs);
@@ -51,7 +110,10 @@ export class WebHidTransport {
     });
   }
 
-  close() { this.device.removeEventListener('inputreport', this.onReport); }
+  close() {
+    this.device.removeEventListener('inputreport', this.onReport);
+    globalThis.navigator?.hid?.removeEventListener?.('disconnect', this.onDisconnect);
+  }
 }
 
 export function sdpUnlockState(productName) {
@@ -81,6 +143,7 @@ async function sdpCommand(transport, kind, address, count) {
 }
 
 export async function loadFlashloader(transport, image) {
+  if (!image?.length) throw new Error('flashloader image is empty');
   await sdpCommand(transport, 0x0404, 0x20000000, image.length);
   for (let off = 0; off < image.length; off += 1024) {
     const report = new Uint8Array(1025);
@@ -122,8 +185,8 @@ export class Flashloader {
     await this.transport.write(report);
   }
 
-  async receiveFrame() {
-    const report = await this.transport.read(15000);
+  async receiveFrame(timeoutMs = 15000) {
+    const report = await this.transport.read(timeoutMs);
     if (!report) throw new Error('flashloader: timed out waiting for a report');
     if (report.length < 4) throw new Error('flashloader: short report');
     const size = report[2] | (report[3] << 8);
@@ -145,11 +208,11 @@ export class Flashloader {
     return (flags & 1) !== 0;
   }
 
-  async receiveResponse() {
+  async receiveResponse(timeoutMs) {
     const chunks = [];
     let total = 0;
     for (;;) {
-      const { id, payload } = await this.receiveFrame();
+      const { id, payload } = await this.receiveFrame(timeoutMs);
       if (id === 3) {
         if (!Flashloader.handleResponse(payload)) break;
       } else if (id === 4) {
@@ -211,7 +274,14 @@ export class Flashloader {
 
   async reset() {
     await this.sendCommand(0x0B, 0, []);
-    await this.receiveResponse();
+    // The controller may reset before the response frame is delivered;
+    // a timeout/disconnect after the command was sent is success, not
+    // a failed flash. A real error status still throws.
+    try {
+      await this.receiveResponse(3000);
+    } catch (err) {
+      if (!/timed out|disconnected/.test(err.message)) throw err;
+    }
   }
 
   async configureMemory(kind, address) {
@@ -228,6 +298,12 @@ export class Flashloader {
   async set32(address, value) { await this.fillMemory(address, 4, value >>> 0); }
 
   async flash(image, progress) {
+    if (this.fcbVendorId?.length !== 512) {
+      throw new Error('FCB vendor-id file must be exactly 512 bytes');
+    }
+    if (this.fcbW25q128jw?.length && this.fcbW25q128jw.length !== 512) {
+      throw new Error('FCB W25Q128JW file must be exactly 512 bytes');
+    }
     if (image.length < 0x500) throw new Error('firmware image is too short');
     const word = o => new DataView(image.buffer, image.byteOffset + o).getUint32(0, true);
     const bootable = new DataView(image.buffer, image.byteOffset).getUint32(0, false) === 0xD1002041;
