@@ -4,8 +4,8 @@ import {
   requestFrame, parseResponse, responseMatches, parseInfo, parseBuild,
   parseBuildStamp, parseTelemetry, parseRecord, recordWrite, recordValid,
   exportRecord, importRecord, parseOptions, statusName, validateImage,
-} from './protocol.js';
-import { WebHidTransport, loadFlashloader, Flashloader, sdpUnlockState, pickHidDevice, outputReportSizes } from './flasher.js';
+} from './protocol.js?v=20261222c';
+import { WebHidTransport, loadFlashloader, Flashloader, sdpUnlockState, pickHidDevice, outputReportSizes } from './flasher.js?v=20261222c';
 
 const $ = id => document.getElementById(id);
 const sleep = ms => new Promise(r => setTimeout(r, ms));
@@ -586,8 +586,8 @@ async function refreshCard() {
   $('cc-profile-sub').textContent = t('profileDetails')[info.profile] || '';
   const vid = state.device.vendorId.toString(16).padStart(4, '0');
   const pid = state.device.productId.toString(16).padStart(4, '0');
-  $('cc-connection').textContent = `USB · ${vid}:${pid}`;
-  $('cc-settings').textContent = info.nvmLoaded ? t('ccSettingsSaved') : t('ccSettingsDefault');
+  $('cc-connection').textContent = `USB · ${vid}:${pid}`; $('cc-connection-row').hidden = false;
+  $('cc-settings').textContent = info.nvmLoaded ? t('ccSettingsSaved') : t('ccSettingsDefault'); $('cc-settings-row').hidden = false;
   state.tuningProfile = info.profile;
   profileDropdown?.setValue(info.profile);
   $('options-row').hidden = !supports(CAP.OPTIONS);
@@ -615,9 +615,10 @@ async function refreshCard() {
         const power = [tel.usbPower ? t('ccPowerUsb') : t('ccPowerBattery')];
         if (tel.millivolts) power.push(`${(tel.millivolts / 1000).toFixed(2)} V`);
         if (tel.milliamps != null) power.push(`${tel.milliamps} mA`);
-        $('cc-power').textContent = power.join(' · ');
+        $('cc-power').textContent = power.join(' · '); $('cc-power-row').hidden = false;
         $('cc-calibration').textContent = tel.range ? t('ccCalibRange')
           : tel.calibration ? t('ccCalibDone') : t('ccCalibNone');
+        $('cc-calibration-row').hidden = false;
         renderStatus();
       }
     } catch { /* best effort */ }
