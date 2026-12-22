@@ -1,8 +1,9 @@
 import { M3Theme, M3Shape, M3Motion, M3Type } from "../theme.slint";
 import { Icon, M3Icon } from "../../../../shared/ui/m3_icon.slint";
 
-// Transient message: hides on its own after a few seconds, or on tap/swipe.
-// Errors use the error container, stay a little longer and offer an action.
+// Transient message: slides up, hides on its own after a few seconds, or
+// on tap/swipe (the whole container follows the finger, like Compose).
+// Errors use the error container, stay longer and offer an action.
 export component M3Snackbar inherits Rectangle {
     in property <string> action-label;
     out property <bool> showing;
@@ -20,17 +21,20 @@ export component M3Snackbar inherits Rectangle {
         root.message = value;
         root.error = is-error;
         root.showing = true;
-        expiry.interval = is-error ? 5000ms : 2800ms;
+        expiry.interval = is-error ? 8000ms : root.action-label != "" ? 6000ms : 4000ms;
         expiry.running = true;
     }
 
     height: max(48px, content.preferred-height);
     visible: root.opacity > 0.01;
+    clip: true;
     opacity: root.showing ? max(0, 1 - abs(root.drag) / 160px) : 0;
-    border-radius: M3Shape.radius-lg;
-    background: root.error ? M3Theme.error-container : M3Theme.inverse-surface;
     animate opacity { duration: M3Motion.effects; easing: M3Motion.standard-ease; }
-    animate background { duration: M3Motion.effects; easing: M3Motion.standard-ease; }
+    // Dragging follows the finger 1:1; releasing springs back or dismisses.
+    animate drag {
+        duration: touch.pressed ? 0ms : 280ms;
+        easing: M3Motion.spring-soft;
+    }
 
     expiry := Timer {
         interval: 2800ms;
@@ -58,8 +62,21 @@ export component M3Snackbar inherits Rectangle {
         moved => { root.drag = self.mouse-x - self.start; }
     }
 
+    container := Rectangle {
+        x: root.drag;
+        // Slide up on show, sink back on hide, like the Compose snackbar.
+        y: root.showing ? 0px : 16px;
+        width: parent.width;
+        height: parent.height;
+        border-radius: M3Shape.radius-lg;
+        background: root.error ? M3Theme.error-container : M3Theme.inverse-surface;
+        animate y { duration: M3Motion.spatial-fast; easing: M3Motion.emphasized; }
+        animate background { duration: M3Motion.effects; easing: M3Motion.standard-ease; }
+    }
+
     content := HorizontalLayout {
         x: root.drag;
+        y: container.y;
         padding-left: 16px;
         padding-right: 8px;
         padding-top: 12px;
@@ -82,16 +99,17 @@ export component M3Snackbar inherits Rectangle {
             vertical-alignment: center;
             wrap: word-wrap;
         }
-        if root.error && root.action-label != "" : VerticalLayout {
+        if root.action-label != "" : VerticalLayout {
             alignment: center;
             Rectangle {
-                height: 36px;
+                height: 48px;
                 width: action-text.preferred-width + 24px;
                 border-radius: 18px;
-                background: action-touch.has-hover ? M3Theme.on-error-container.with-alpha(0.12) : transparent;
+                background: action-touch.has-hover ?
+                    (root.error ? M3Theme.on-error-container : M3Theme.inverse-primary).with-alpha(0.12) : transparent;
                 action-text := Text {
                     text: root.action-label;
-                    color: M3Theme.on-error-container;
+                    color: root.error ? M3Theme.on-error-container : M3Theme.inverse-primary;
                     font-size: M3Type.label-large;
                     font-weight: 700;
                     horizontal-alignment: center;

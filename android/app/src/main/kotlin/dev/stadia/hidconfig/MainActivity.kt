@@ -26,7 +26,14 @@ class MainActivity : NativeActivity() {
         super.onCreate(savedInstanceState)
         val preferences = UiPreferences(this)
         val saved = preferences.read()
-        appearance = WindowAppearance(this, NativeBridge::safeArea, NativeBridge::setSystemDark, NativeBridge::setSystemAccents)
+        appearance =
+            WindowAppearance(
+                this,
+                NativeBridge::safeArea,
+                NativeBridge::setSystemDark,
+                NativeBridge::setSystemAccents,
+                NativeBridge::setFontScale,
+            )
         bluetooth = BluetoothController(this, NativeBridge::setBleAddress)
         gamepad = GamepadInput(this, NativeBridge::gamepad)
         actions = PlatformActions(this, preferences, appearance, bluetooth)

@@ -29,8 +29,9 @@
             android:name=".MainActivity"
             android:exported="true"
             android:screenOrientation="sensor"
-            android:configChanges="orientation|keyboardHidden|screenSize|screenLayout|uiMode"
-            android:theme="@android:style/Theme.Material.NoActionBar">
+            android:resizeableActivity="true"
+            android:configChanges="orientation|keyboardHidden|screenSize|screenLayout|smallestScreenSize|uiMode"
+            android:theme="@style/Theme.StadiaPlus">
             <meta-data
                 android:name="android.app.lib_name"
                 android:value="stadia_hid_config_android" />

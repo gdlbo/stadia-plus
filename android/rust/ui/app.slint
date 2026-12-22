@@ -9,7 +9,7 @@ import {
     M3Label,
     M3Code,
 } from "theme.slint";
-export { M3Theme, M3Haptics, LogEntry, LogFilter }
+export { M3Theme, M3Haptics, M3Type, LogEntry, LogFilter }
 import {
     ActivityLog,
     LogEntry,
@@ -46,8 +46,8 @@ import { M3ScrollView } from "components/m3_scroll_view.slint";
 import { M3Control } from "components/m3_control.slint";
 import { StadiaPad } from "../../../shared/ui/stadia_pad.slint";
 
-// One top-level destination. Pages cross-fade: the outgoing page fades out
-// first, then the incoming page fades in.
+// One top-level destination. Pages fade through with a short shared-axis
+// slide toward their spatial order, like Compose navigation transitions.
 component Page inherits Rectangle {
     in property <int> index;
     in property <int> current;
@@ -56,11 +56,13 @@ component Page inherits Rectangle {
 
     visible: root.opacity > 0.01;
     opacity: root.active ? 1 : 0;
+    x: root.active ? 0px : (root.index < root.current ? -28px : 28px);
     animate opacity {
         duration: root.active ? 210ms : 90ms;
         delay: root.active ? 90ms : 0ms;
         easing: M3Motion.standard-ease;
     }
+    animate x { duration: 300ms; easing: M3Motion.emphasized; }
 
     M3ScrollView {
         VerticalLayout {
@@ -332,8 +334,9 @@ export component AppWindow inherits LogHost {
 
     // Tablets and landscape phones: navigation rail on the left, centred column.
     private property <length> safe-width: root.width - root.system-insets.left - root.system-insets.right;
-    private property <bool> wide: root.safe-width >= 700px;
-    private property <length> rail: root.wide ? 80px : 0px;
+    // M3 window size class: medium starts at 600dp and gets the rail.
+    private property <bool> wide: root.safe-width >= 600px;
+    private property <length> rail: root.wide ? 96px : 0px;
     private property <length> content-width: min(root.safe-width - root.rail, 672px);
     private property <length> content-x: root.system-insets.left + root.rail + (root.safe-width - root.rail - root.content-width) / 2;
     private property <length> bottom-edge: root.wide ? root.height - root.inset-bottom : dock.y;
@@ -437,7 +440,7 @@ export component AppWindow inherits LogHost {
                 alignment: center;
 
                 M3IconButton {
-                    size: 40px;
+                    size: 48px;
                     icon: Icon.settings;
                     label: @tr("Settings");
                     clicked => { root.settings-open = true; }
@@ -629,6 +632,7 @@ export component AppWindow inherits LogHost {
                         label: @tr("I understand: the unlock is one-time and irreversible");
                         supporting: root.unlock-acknowledged ? @tr("Confirmed") : @tr("Tap to confirm before unlocking from the desktop app");
                         clicked => {
+                            M3Haptics.perform(root.unlock-acknowledged ? 4 : 3);
                             root.unlock-acknowledged = !root.unlock-acknowledged;
                             root.unlock-acknowledged-changed(root.unlock-acknowledged);
                         }
@@ -774,7 +778,7 @@ export component AppWindow inherits LogHost {
                         supporting: root.info-text;
                         trailing: root.info-open ? "▲" : "▼";
                         chevron: false;
-                        clicked => { root.info-open = !root.info-open; }
+                        clicked => { M3Haptics.perform(root.info-open ? 4 : 3); root.info-open = !root.info-open; }
                     }
 
                     if root.info-open: Rectangle {
@@ -1325,7 +1329,7 @@ export component AppWindow inherits LogHost {
                 M3Button {
                     label: root.report-open ? @tr("Hide input values") : @tr("Show input values");
                     variant: ButtonVariant.text;
-                    clicked => { root.report-open = !root.report-open; }
+                    clicked => { M3Haptics.perform(root.report-open ? 4 : 3); root.report-open = !root.report-open; }
                 }
 
                 if root.report-open: Rectangle {

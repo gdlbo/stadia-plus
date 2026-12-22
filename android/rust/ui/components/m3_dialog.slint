@@ -61,7 +61,10 @@ export component M3Dialog inherits Rectangle {
 
         Rectangle {
             width: min(312px, parent.width - 48px);
-            height: dialog-content.preferred-height;
+            // Never taller than the window (short landscape/split windows):
+            // the content scrolls instead of sliding off-screen.
+            height: min(dialog-content.preferred-height, parent.height - 48px);
+            clip: true;
             x: (parent.width - self.width) / 2;
             y: (parent.height - self.height) / 2
                 + (root.back-active ? root.back-progress * 32px : 0px);

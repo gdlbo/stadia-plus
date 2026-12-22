@@ -34,7 +34,11 @@ export component M3Button inherits M3Control {
         easing: M3Motion.spring;
     }
 
-    background: !root.enabled ? M3Theme.disabled-container :
+    // Disabled text/outlined buttons keep a transparent container in M3;
+    // only filled/tonal/danger show the disabled container colour.
+    background: !root.enabled ?
+        (root.variant == ButtonVariant.text || root.variant == ButtonVariant.outlined ?
+            transparent : M3Theme.disabled-container) :
         root.variant == ButtonVariant.filled ? M3Theme.primary :
         root.variant == ButtonVariant.tonal ? M3Theme.secondary-container :
         root.variant == ButtonVariant.danger ? M3Theme.error-container : transparent;

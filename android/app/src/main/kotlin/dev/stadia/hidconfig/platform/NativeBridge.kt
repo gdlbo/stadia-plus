@@ -129,6 +129,9 @@ internal object NativeBridge {
     external fun setSystemAccents(colors: IntArray)
 
     @JvmStatic
+    external fun setFontScale(scale: Float)
+
+    @JvmStatic
     private external fun initJavaBridge(usbClass: Class<*>)
 
     @JvmStatic

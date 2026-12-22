@@ -326,6 +326,16 @@ pub extern "system" fn Java_dev_stadia_hidconfig_platform_NativeBridge_setSystem
     ACCENTS_DIRTY.store(true, Ordering::Relaxed);
 }
 
+/// Called from the Android bridge with the system font scale (clamped).
+#[no_mangle]
+pub extern "system" fn Java_dev_stadia_hidconfig_platform_NativeBridge_setFontScale(
+    _env: jni::JNIEnv,
+    _class: jni::objects::JClass,
+    scale: jni::sys::jfloat,
+) {
+    FONT_SCALE.store(scale.clamp(0.85, 1.3).to_bits(), Ordering::Relaxed);
+}
+
 /// Called from the Android bridge with the saved theme, accent source and language.
 #[no_mangle]
 pub extern "system" fn Java_dev_stadia_hidconfig_platform_NativeBridge_setSavedPrefs(
@@ -573,6 +583,9 @@ static BATTERY_PERCENT: std::sync::atomic::AtomicI32 = std::sync::atomic::Atomic
 static BATTERY_CHARGING: AtomicBool = AtomicBool::new(false);
 /// Whether Android is in night mode, pushed by the Android bridge.
 static SYSTEM_DARK: AtomicBool = AtomicBool::new(true);
+/// System font scale as f32 bits, pushed by the Android bridge.
+static FONT_SCALE: std::sync::atomic::AtomicU32 =
+    std::sync::atomic::AtomicU32::new(1.0f32.to_bits());
 /// Saved UI preferences pushed by Java before the UI starts (language -1 = follow the system).
 static SAVED_THEME: std::sync::atomic::AtomicI32 = std::sync::atomic::AtomicI32::new(0);
 static SAVED_ACCENT: std::sync::atomic::AtomicI32 = std::sync::atomic::AtomicI32::new(0);
@@ -633,6 +646,9 @@ fn capitalize(s: &str) -> String {
 }
 
 fn toast(ui: &AppWindow, text: &str, error: bool) {
+    // Async results announce themselves haptically, like Compose M3:
+    // confirm on success, reject on error.
+    perform_haptic(if error { 5 } else { 1 });
     ui.invoke_show_toast(capitalize(text).into(), error);
 }
 
@@ -653,7 +669,8 @@ fn tuning_from_ui(ui: &AppWindow) -> Option<[u8; 25]> {
 static SYSTEM_ACCENTS: Mutex<Vec<u32>> = Mutex::new(Vec::new());
 static ACCENTS_DIRTY: AtomicBool = AtomicBool::new(false);
 
-/// Plays a haptic tick. Kind 0 is a tick, 1 confirms, and 2 switches segments.
+/// Plays semantic haptic feedback. Kinds: 0 tick, 1 confirm, 2 segment
+/// switch, 3 toggle on, 4 toggle off, 5 reject, 6 gesture threshold.
 fn perform_haptic(kind: i32) {
     if let Err(error) = with_java_class(&NATIVE_BRIDGE_CLASS, |env, class| {
         env.call_static_method(class, "haptic", "(I)V", &[JValue::Int(kind)])?;
@@ -1410,6 +1427,10 @@ fn android_main(app: slint::android::AndroidApp) {
             let dark = SYSTEM_DARK.load(Ordering::Relaxed);
             if ui.global::<M3Theme>().get_system_dark() != dark {
                 ui.global::<M3Theme>().set_system_dark(dark);
+            }
+            let font_scale = f32::from_bits(FONT_SCALE.load(Ordering::Relaxed));
+            if (ui.global::<M3Type>().get_font_scale() - font_scale).abs() > f32::EPSILON {
+                ui.global::<M3Type>().set_font_scale(font_scale);
             }
             let axes = std::array::from_fn::<_, 6, _>(|index| {
                 f32::from_bits(PAD_AXES[index].load(Ordering::Relaxed))

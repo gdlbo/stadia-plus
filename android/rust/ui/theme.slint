@@ -53,11 +53,13 @@ export global M3Theme {
     out property <color> inverse-surface: is-dark ? #E6E8EE : #2D313A;
     out property <color> inverse-on-surface: is-dark ? #1F232C : #F0F1F6;
     out property <color> inverse-primary: is-dark ? #D94426 : #FFB4A1;
-    out property <color> scrim: #000000A6;
+    // M3 scrim is 32% black; the sheet/dialog surfaces carry the contrast.
+    out property <color> scrim: #00000052;
 }
 
 // Haptic feedback bridge: Rust installs the handler (see lib.rs) and forwards
-// it to the Android view. Kinds: 0 tick, 1 confirm, 2 segment switch.
+// it to the Android view. Kinds: 0 tick, 1 confirm, 2 segment switch,
+// 3 toggle on, 4 toggle off, 5 reject, 6 gesture threshold.
 export global M3Haptics {
     callback perform(int);
 }
@@ -76,27 +78,30 @@ export global M3Shape {
 }
 
 export global M3Type {
-    out property <length> display-small: 34px;
+    // System font scale pushed from Android (Configuration.fontScale),
+    // clamped so fixed-height rows survive; 1.0 is the design size.
+    in-out property <float> font-scale: 1;
+    out property <length> display-small: 34px * self.font-scale;
     out property <int> display-small-weight: 800;
-    out property <length> headline-small: 24px;
+    out property <length> headline-small: 24px * self.font-scale;
     out property <int> headline-small-weight: 700;
-    out property <length> title-large: 20px;
+    out property <length> title-large: 20px * self.font-scale;
     out property <int> title-large-weight: 700;
-    out property <length> title-medium: 16px;
+    out property <length> title-medium: 16px * self.font-scale;
     out property <int> title-medium-weight: 600;
-    out property <length> title-small: 14px;
+    out property <length> title-small: 14px * self.font-scale;
     out property <int> title-small-weight: 600;
-    out property <length> label-large: 14px;
+    out property <length> label-large: 14px * self.font-scale;
     out property <int> label-large-weight: 700;
-    out property <length> label-medium: 12px;
+    out property <length> label-medium: 12px * self.font-scale;
     out property <int> label-medium-weight: 700;
-    out property <length> label-small: 11px;
+    out property <length> label-small: 11px * self.font-scale;
     out property <int> label-small-weight: 600;
-    out property <length> body-large: 16px;
-    out property <length> body-medium: 14px;
+    out property <length> body-large: 16px * self.font-scale;
+    out property <length> body-medium: 14px * self.font-scale;
     out property <int> body-medium-weight: 400;
-    out property <length> body-small: 12px;
-    out property <length> code-small: 12px;
+    out property <length> body-small: 12px * self.font-scale;
+    out property <length> code-small: 12px * self.font-scale;
     out property <string> code-family: "monospace";
 }
 

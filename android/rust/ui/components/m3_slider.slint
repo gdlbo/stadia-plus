@@ -128,6 +128,11 @@ export component M3Slider inherits Rectangle {
                 }
             }
             touch := TouchArea {
+                // 48px hit height around the 28px track, like Compose's
+                // minimum interactive size; only x is read, so the extra
+                // vertical area cannot change the value.
+                y: -10px;
+                height: 48px;
                 enabled: root.enabled;
                 pointer-event(event) => {
                     if (event.kind == PointerEventKind.down) {

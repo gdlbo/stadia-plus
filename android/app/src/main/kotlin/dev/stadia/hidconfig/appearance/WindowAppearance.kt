@@ -21,6 +21,7 @@ internal class WindowAppearance(
     private val publishSafeArea: (SafeArea) -> Unit,
     private val publishNightMode: (Boolean) -> Unit,
     private val publishAccents: (IntArray) -> Unit,
+    private val publishFontScale: (Float) -> Unit,
 ) {
     private var themeMode = 0
 
@@ -42,6 +43,22 @@ internal class WindowAppearance(
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
             // Slint draws the surface behind the system buttons in three-button mode.
             window.isNavigationBarContrastEnforced = false
+            window.isStatusBarContrastEnforced = false
+        }
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            // Vote for the panel's highest refresh rate at the current
+            // resolution, like Compose does; without a vote a native
+            // surface can be held at 60 Hz on a 120 Hz display.
+            val display = activity.display
+            val mode = display?.mode
+            val fastest =
+                display?.supportedModes
+                    ?.filter { it.physicalWidth == mode?.physicalWidth && it.physicalHeight == mode?.physicalHeight }
+                    ?.maxByOrNull { it.refreshRate }
+            if (fastest != null && fastest.refreshRate > 60f) {
+                window.attributes =
+                    window.attributes.apply { preferredRefreshRate = fastest.refreshRate }
+            }
         }
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
             window.attributes =
@@ -62,6 +79,9 @@ internal class WindowAppearance(
             requestApplyInsets()
         }
         setThemeMode(initialTheme)
+        // Publish night mode, accents and font scale before the first
+        // frame so a light system does not flash the dark defaults.
+        refresh()
     }
 
     fun detach() {
@@ -77,6 +97,9 @@ internal class WindowAppearance(
         safeArea(activity.window.decorView.rootWindowInsets)?.let(publishSafeArea)
         activity.findViewById<View>(android.R.id.content).requestApplyInsets()
         publishNightMode(systemDark())
+        // Respect the system font size, clamped to what fixed-height
+        // rows survive; Compose scales type the same way via sp.
+        publishFontScale(activity.resources.configuration.fontScale.coerceIn(0.85f, 1.3f))
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
             // Light/dark pairs in the order read by Slint's Material theme.
             publishAccents(

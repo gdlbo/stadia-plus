@@ -30,14 +30,36 @@ internal class PlatformActions(
         }
     }
 
+    @Volatile
+    private var lastTickMs = 0L
+
+    /**
+     * Semantic haptics, mirroring Compose M3: 0 tick, 1 confirm,
+     * 2 segment switch, 3 toggle on, 4 toggle off, 5 reject,
+     * 6 gesture threshold. Tick-like kinds are throttled so a fast
+     * slider drag cannot queue a buzz per value.
+     */
     fun haptic(kind: Int) {
+        val api = Build.VERSION.SDK_INT
         val feedback =
             when {
-                kind == 1 && Build.VERSION.SDK_INT >= Build.VERSION_CODES.R -> HapticFeedbackConstants.CONFIRM
+                kind == 1 && api >= Build.VERSION_CODES.R -> HapticFeedbackConstants.CONFIRM
                 kind == 1 -> HapticFeedbackConstants.KEYBOARD_TAP
-                kind == 2 && Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE -> HapticFeedbackConstants.SEGMENT_TICK
+                kind == 2 && api >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE -> HapticFeedbackConstants.SEGMENT_TICK
+                kind == 3 && api >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE -> HapticFeedbackConstants.TOGGLE_ON
+                kind == 4 && api >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE -> HapticFeedbackConstants.TOGGLE_OFF
+                kind == 5 && api >= Build.VERSION_CODES.R -> HapticFeedbackConstants.REJECT
+                kind == 5 -> HapticFeedbackConstants.LONG_PRESS
+                kind == 6 && api >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE ->
+                    HapticFeedbackConstants.GESTURE_THRESHOLD_ACTIVATE
+                kind == 6 && api >= Build.VERSION_CODES.R -> HapticFeedbackConstants.GESTURE_START
                 else -> HapticFeedbackConstants.CLOCK_TICK
             }
+        if (kind == 0 || kind == 2) {
+            val now = android.os.SystemClock.uptimeMillis()
+            if (now - lastTickMs < 40) return
+            lastTickMs = now
+        }
         onMainThread("play haptic feedback") { activity.window.decorView.performHapticFeedback(feedback) }
     }
 

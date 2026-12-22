@@ -20,7 +20,7 @@ export component M3NavItem inherits M3Control {
     indicator := Rectangle {
         x: (parent.width - self.width) / 2;
         y: 6px;
-        width: root.selected || root.keyboard-focus ? 64px : 32px;
+        width: root.selected || root.keyboard-focus ? 56px : 32px;
         height: 32px;
         border-radius: 16px;
         border-width: root.keyboard-focus ? 2px : 0px;
@@ -84,13 +84,14 @@ export component M3NavigationBar inherits Rectangle {
     }
 }
 
-// Navigation rail for wide screens (tablets, landscape): the same destinations, stacked.
+// Navigation rail for medium/wide screens (landscape, tablets): the same
+// destinations, stacked. 96px is the M3E collapsed rail width.
 export component M3NavigationRail inherits Rectangle {
     in-out property <int> selected: 0;
     in property <length> top-inset: 0px;
     callback chosen(int);
 
-    width: 80px;
+    width: 96px;
     background: M3Theme.surface-container;
     accessible-role: tab-list;
     accessible-label: @tr("Sections");
