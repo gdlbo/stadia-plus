@@ -4,8 +4,8 @@ import {
   requestFrame, parseResponse, responseMatches, parseInfo, parseBuild,
   parseBuildStamp, parseTelemetry, parseRecord, recordWrite, recordValid,
   exportRecord, importRecord, parseOptions, statusName, validateImage,
-} from './protocol.js';
-import { WebHidTransport, loadFlashloader, Flashloader, sdpUnlockState, pickHidDevice, outputReportSizes } from './flasher.js';
+} from './protocol.js?v=20261222c';
+import { WebHidTransport, loadFlashloader, Flashloader, sdpUnlockState, pickHidDevice, outputReportSizes } from './flasher.js?v=20261222c';
 
 const $ = id => document.getElementById(id);
 const sleep = ms => new Promise(r => setTimeout(r, ms));
@@ -586,8 +586,8 @@ async function refreshCard() {
   $('cc-profile-sub').textContent = t('profileDetails')[info.profile] || '';
   const vid = state.device.vendorId.toString(16).padStart(4, '0');
   const pid = state.device.productId.toString(16).padStart(4, '0');
-  $('cc-connection').textContent = `USB · ${vid}:${pid}`;
-  $('cc-settings').textContent = info.nvmLoaded ? t('ccSettingsSaved') : t('ccSettingsDefault');
+  $('cc-connection').textContent = `USB · ${vid}:${pid}`; $('cc-connection-row').hidden = false;
+  $('cc-settings').textContent = info.nvmLoaded ? t('ccSettingsSaved') : t('ccSettingsDefault'); $('cc-settings-row').hidden = false;
   state.tuningProfile = info.profile;
   profileDropdown?.setValue(info.profile);
   $('options-row').hidden = !supports(CAP.OPTIONS);
@@ -615,9 +615,10 @@ async function refreshCard() {
         const power = [tel.usbPower ? t('ccPowerUsb') : t('ccPowerBattery')];
         if (tel.millivolts) power.push(`${(tel.millivolts / 1000).toFixed(2)} V`);
         if (tel.milliamps != null) power.push(`${tel.milliamps} mA`);
-        $('cc-power').textContent = power.join(' · ');
+        $('cc-power').textContent = power.join(' · '); $('cc-power-row').hidden = false;
         $('cc-calibration').textContent = tel.range ? t('ccCalibRange')
           : tel.calibration ? t('ccCalibDone') : t('ccCalibNone');
+        $('cc-calibration-row').hidden = false;
         renderStatus();
       }
     } catch { /* best effort */ }
@@ -634,6 +635,12 @@ async function connect() {
     log(`connected: ${device.productName || '(unnamed)'} ` +
       `${device.vendorId.toString(16).padStart(4, '0')}:${device.productId.toString(16).padStart(4, '0')}`, 'ok');
     await refreshCard();
+    if (device.vendorId === 0x057E && device.productId === 0x2009) {
+      const granted = await navigator.hid.getDevices().catch(() => []);
+      for (const d of granted.filter(d => d.vendorId === 0x057E && d.productId === 0x2009)) {
+        attachSwitchDevice(d).catch(e => log(`test WebHID: ${e.message}`));
+      }
+    }
     showTab('overview');
     toast(t('connectedToast'));
     await loadRecord().catch(e => log(`tuning load: ${e.message}`));
@@ -1310,24 +1317,44 @@ function parseSwitchReport(data) {
     buttons: Array.from({ length: 19 }, (_, i) => ({ pressed: !!pressed[i], value: pressed[i] ? 1 : 0 })),
   };
 }
+const switchListeners = new WeakSet();
+async function attachSwitchDevice(device) {
+  if (!device || switchListeners.has(device)) return;
+  switchListeners.add(device);
+  if (!device.opened) await device.open();
+  const cols = (device.collections || []).map(c =>
+    `0x${c.usagePage.toString(16)}/0x${c.usage.toString(16)}`).join(' ');
+  log(`test WebHID: ${device.productName || 'Switch Pro'} collections ${cols || '?'}`);
+  const seenReports = new Set();
+  device.addEventListener('inputreport', e => {
+    if (!seenReports.has(e.reportId)) {
+      seenReports.add(e.reportId);
+      log(`test WebHID: input report 0x${e.reportId.toString(16)} (${e.data.byteLength} bytes)`);
+    }
+    if (e.reportId === 0x30) webHidPad = parseSwitchReport(e.data);
+  });
+  // Ask for full report mode 0x30 (subcommand 0x03) in case the firmware
+  // waits for it like a real Pro Controller; harmless if it streams anyway.
+  const hasOut1 = (device.collections || []).some(c =>
+    (c.outputReports || []).some(r => r.reportId === 0x01));
+  if (hasOut1) {
+    const pkt = new Uint8Array(48);
+    pkt[1] = 0x00; pkt[2] = 0x01; pkt[3] = 0x40; pkt[4] = 0x40; // neutral rumble L
+    pkt[5] = 0x00; pkt[6] = 0x01; pkt[7] = 0x40; pkt[8] = 0x40; // neutral rumble R
+    pkt[9] = 0x03; pkt[10] = 0x30; // subcommand: set report mode 0x30
+    device.sendReport(0x01, pkt).catch(e => log(`test WebHID: report mode: ${e.message}`));
+  }
+}
 async function connectSwitchWebHid() {
   try {
+    // Chrome returns one HIDDevice per top-level collection: the vendor
+    // config collection and the gamepad collection are separate objects.
+    // Listening only to devices[0] can attach to the config collection,
+    // which never sends 0x30 — attach to all of them.
     const devices = await navigator.hid.requestDevice({ filters: [{ vendorId: 0x057E, productId: 0x2009 }] });
-    const device = devices[0];
-    if (!device) return;
-    if (!device.opened) await device.open();
-    const seenReports = new Set();
-    device.addEventListener('inputreport', e => {
-      if (!seenReports.has(e.reportId)) {
-        seenReports.add(e.reportId);
-        log(`test WebHID: input report 0x${e.reportId.toString(16)} (${e.data.byteLength} bytes)`);
-      }
-      if (e.reportId === 0x30) webHidPad = parseSwitchReport(e.data);
-    });
-    navigator.hid.addEventListener('disconnect', e => {
-      if (e.device === device) webHidPad = null;
-    });
-    log(`test WebHID: ${device.productName || 'Switch Pro'} opened`);
+    if (!devices.length) return;
+    for (const device of devices) await attachSwitchDevice(device);
+    log(`test WebHID: ${devices[0].productName || 'Switch Pro'} opened (${devices.length} collection(s))`);
   } catch (e) { log(`test WebHID: ${e.message}`); }
 }
 function startGamepadLoop() {

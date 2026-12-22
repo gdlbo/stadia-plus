@@ -168,8 +168,8 @@ button.feature-card:hover .feature-arrow { color:var(--primary); }
 .hint-icon { flex:none; width:40px; height:40px; border-radius:12px; display:grid; place-items:center; background:var(--secondary-container); color:var(--on-secondary-container); }
 
 /* overview */
-.overview-grid { display:grid; grid-template-columns:1.15fr .85fr; gap:16px; align-items:stretch; }
-.overview-card, .fuse-card { display:flex; flex-direction:column; height:100%; }
+.overview-grid { display:grid; grid-template-columns:1.15fr .85fr; gap:16px; align-items:start; }
+.overview-card, .fuse-card { display:flex; flex-direction:column; height:auto; align-self:start; }
 .overview-main { display:grid; grid-template-columns:196px 1fr; gap:24px; align-items:start; }
 .overview-left { display:grid; justify-items:start; gap:10px; align-content:start; }
 .overview-left strong { font-size:18px; line-height:24px; }
@@ -185,7 +185,8 @@ button.feature-card:hover .feature-arrow { color:var(--primary); }
 .meta-table > div:last-child { border-bottom:0; padding-bottom:0; }
 .meta-table dt { color:var(--on-surface-variant); flex:none; }
 .meta-table dd { margin:0; font-size:14px; font-weight:600; text-align:right; font-variant-numeric:tabular-nums; }
-.overview-actions, .fuse-actions { margin-top:auto; padding-top:24px; flex-wrap:wrap; }
+.overview-actions { margin-top:24px; padding-top:0; flex-wrap:wrap; }
+.fuse-actions { margin-top:24px; padding-top:0; flex-wrap:wrap; }
 .fuse-card .note { border-left:3px solid var(--warning); padding:4px 0 4px 12px; color:var(--on-surface-variant); font-size:14px; }
 .unlock-result { margin-top:16px; padding:16px 20px; border-radius:16px; font-size:14px; }
 .unlock-result.ok { background:var(--success-container); color:var(--on-success-container); }
@@ -541,10 +542,6 @@ input[type="range"]::-moz-range-thumb { width:4px; height:24px; border-radius:2p
 .diag-info dd { margin:0; text-align:right; font-variant-numeric:tabular-nums; }
 @media (max-width:860px) { .diag-grid { grid-template-columns:1fr; } }
 
-/* overview: cards keep natural height, expanding details must not stretch the left card */
-.overview-grid { align-items:start; }
-.overview-card, .fuse-card { height:auto; }
-.overview-actions { margin-top:24px; }
 .fuse-actions { margin-top:24px; }
 
 /* test: Switch Pro banner */
