@@ -318,17 +318,19 @@ pub extern "system" fn Java_dev_stadia_hidconfig_platform_NativeBridge_setSystem
     SYSTEM_DARK.store(dark != 0, Ordering::Relaxed);
 }
 
-/// Called from the Android bridge with the Material You accent palette (12 colours).
+/// Called from the Android bridge with the Material You accent palette
+/// (40 colours: accent pairs, then the neutral1/neutral2 ramps; see
+/// WindowAppearance.kt and theme.slint, which requires exactly 40).
 #[no_mangle]
 pub extern "system" fn Java_dev_stadia_hidconfig_platform_NativeBridge_setSystemAccents(
     env: jni::JNIEnv,
     _class: jni::objects::JClass,
     colors: jni::sys::jintArray,
 ) {
-    if env.get_array_length(colors).ok() != Some(12) {
+    if env.get_array_length(colors).ok() != Some(40) {
         return;
     }
-    let mut buf = [0i32; 12];
+    let mut buf = [0i32; 40];
     if env.get_int_array_region(colors, 0, &mut buf).is_err() {
         return;
     }
@@ -435,6 +437,47 @@ pub extern "system" fn Java_dev_stadia_hidconfig_platform_NativeBridge_backGestu
     });
 }
 
+/// Live language switch from Kotlin: the choice changed outside the
+/// in-app picker (system Settings per-app language, or the device
+/// language under Auto) and locale is in configChanges, so the
+/// activity was not recreated and android_main will not re-read the
+/// startup statics. Choice: -1 = Auto (last setSystemLanguage value),
+/// 0 = English, 1 = Russian, 2 = Chinese (zh-CN). Deliberately does
+/// not save_pref: Kotlin already mirrored the choice, and writing it
+/// back would echo into LocaleManager.
+#[no_mangle]
+pub extern "system" fn Java_dev_stadia_hidconfig_platform_NativeBridge_applyLanguageChoice(
+    _env: jni::JNIEnv,
+    _class: jni::objects::JClass,
+    choice: jni::sys::jint,
+) {
+    if !(-1..=2).contains(&choice) {
+        return;
+    }
+    SAVED_LANG.store(choice, Ordering::Relaxed);
+    match choice {
+        0 => i18n::set_language("en"),
+        1 => i18n::set_language("ru"),
+        2 => i18n::set_language("zh"),
+        _ => {
+            let system = SYSTEM_LANGUAGE.lock().unwrap().clone();
+            i18n::set_language(&system);
+        }
+    }
+    // Before android_main creates the window the statics above are
+    // enough: startup reads SAVED_LANG/SYSTEM_LANGUAGE itself.
+    let weak = UI_WEAK.lock().unwrap().clone();
+    if let Some(weak) = weak {
+        let _ = weak.upgrade_in_event_loop(move |ui| {
+            let _ = slint::select_bundled_translation(i18n::language());
+            ui.set_language_index(choice);
+            if !ui.get_connected() {
+                ui.set_status_text(t("Not connected").into());
+            }
+        });
+    }
+}
+
 /// App-shortcut destination from Kotlin (see PENDING_DESTINATION).
 #[no_mangle]
 pub extern "system" fn Java_dev_stadia_hidconfig_platform_NativeBridge_openDestination(
@@ -485,6 +528,15 @@ fn apply_pending_destination(ui: &AppWindow) {
 /// registers the predictive-back callback only then. At the root the
 /// system keeps its own back-to-home animation.
 fn push_back_enabled(ui: &AppWindow) {
+    // A gesture whose layer disappeared without commit/cancel (the
+    // callback was unregistered mid-gesture, a shortcut closed the
+    // overlays) must not leave the preview offset stuck on screen.
+    // Commit clears back-active in the same event-loop turn as
+    // handle-back, so this only fires for genuinely stale state.
+    if !ui.get_can_go_back() && ui.get_back_active() {
+        ui.set_back_active(false);
+        ui.set_back_progress(0.0);
+    }
     let enabled = i32::from(ui.get_can_go_back());
     // Re-push about once a second even when unchanged: a push can be
     // silently lost while Kotlin has no PredictiveBack attached yet
@@ -932,7 +984,7 @@ fn flush_tuning_first(entries: Vec<PendingTuning>) -> Result<(), String> {
     }
 }
 
-/// Material You accent palette (12 ARGB colours) and a flag set when it changes.
+/// Material You accent palette (40 ARGB colours) and a flag set when it changes.
 static SYSTEM_ACCENTS: Mutex<Vec<u32>> = Mutex::new(Vec::new());
 static ACCENTS_DIRTY: AtomicBool = AtomicBool::new(false);
 
@@ -1339,10 +1391,13 @@ fn fuse_checks_text() -> (String, &'static str) {
         if check.status == CheckStatus::NotApplicable {
             continue;
         }
+        // No ✓/✗ dingbats: Roboto has no glyphs for them and the
+        // Skia font fallback on Android does not reach a symbol font,
+        // so they rendered as tofu boxes. +/!/× are in Roboto.
         let mark = match check.status {
-            CheckStatus::Pass => "✓",
+            CheckStatus::Pass => "+",
             CheckStatus::Warn => "!",
-            _ => "✗",
+            _ => "×",
         };
         let text = match check.id {
             CheckId::InSdpMode => match &device {
@@ -1611,14 +1666,15 @@ fn android_main(app: slint::android::AndroidApp) {
     slint::android::init(app).expect("slint android init");
 
     // Language choice: -1 = Auto (device language), 0 = English,
-    // 1 = Russian. On Android 13+ Kotlin already resolved it from the
+    // 1 = Russian, 2 = Simplified Chinese. On Android 13+ Kotlin already resolved it from the
     // system per-app language setting before this thread started.
     // Bundled translations are selected by language code.
     i18n::set_language(&SYSTEM_LANGUAGE.lock().unwrap());
-    let language_choice = SAVED_LANG.load(Ordering::Relaxed).clamp(-1, 1);
+    let language_choice = SAVED_LANG.load(Ordering::Relaxed).clamp(-1, 2);
     match language_choice {
         0 => i18n::set_language("en"),
         1 => i18n::set_language("ru"),
+        2 => i18n::set_language("zh"),
         _ => {}
     }
 
@@ -1626,7 +1682,7 @@ fn android_main(app: slint::android::AndroidApp) {
     *UI_WEAK.lock().unwrap() = Some(ui.as_weak());
     // Slint requires a component to exist before a bundled language is selected.
     let _ = slint::select_bundled_translation(i18n::language());
-    // language-index carries the choice (-1/0/1), not the effective
+    // language-index carries the choice (-1/0/1/2), not the effective
     // language, so the settings segmented control can show Auto.
     ui.set_language_index(language_choice);
     ui.set_app_version(env!("CARGO_PKG_VERSION").into());
@@ -1637,14 +1693,6 @@ fn android_main(app: slint::android::AndroidApp) {
         .set_mode(SAVED_THEME.load(Ordering::Relaxed).clamp(0, 2));
     ui.global::<M3Theme>()
         .set_use_system_colors(SAVED_ACCENT.load(Ordering::Relaxed) == 1);
-    ui.on_accent_chosen({
-        let weak = ui.as_weak();
-        move |use_system| {
-            let Some(ui) = weak.upgrade() else { return };
-            ui.global::<M3Theme>().set_use_system_colors(use_system);
-            save_pref("accent", i32::from(use_system));
-        }
-    });
     ui.on_open_github(|| open_url("https://github.com/gdlbo/stadia-plus"));
     ui.on_unlock_guide_clicked(|| {
         open_url("https://github.com/gdlbo/stadia-plus/blob/main/docs/install-firmware.md")
@@ -1670,14 +1718,15 @@ fn android_main(app: slint::android::AndroidApp) {
     ui.on_language_chosen({
         let weak = ui.as_weak();
         move |index: i32| {
-            // -1 = Auto, 0 = English, 1 = Russian.
-            if !(-1..=1).contains(&index) {
+            // -1 = Auto, 0 = English, 1 = Russian, 2 = Chinese.
+            if !(-1..=2).contains(&index) {
                 return;
             }
             SAVED_LANG.store(index, Ordering::Relaxed);
             match index {
                 0 => i18n::set_language("en"),
                 1 => i18n::set_language("ru"),
+                2 => i18n::set_language("zh"),
                 _ => {
                     let system = SYSTEM_LANGUAGE.lock().unwrap().clone();
                     i18n::set_language(&system);
@@ -2302,7 +2351,7 @@ fn android_main(app: slint::android::AndroidApp) {
                 )?;
                 Ok(BleOutcome::Tuning(
                     tf(
-                        "{} · button {} → target {} · use Save to persist",
+                        "{} · button {} -> target {} · use Save to persist",
                         &[&tuning_summary(profile, record), &(button + 1), &target],
                     ),
                     Some(record),

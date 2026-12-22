@@ -13,7 +13,8 @@ import android.util.Log
  * language picker (Android 13+, [LocaleManager]).
  *
  * Choice encoding everywhere (preference, Rust bridge, UI):
- * -1 = Auto (follow the system), 0 = English, 1 = Russian.
+ * -1 = Auto (follow the system), 0 = English, 1 = Russian,
+ * 2 = Chinese (zh-CN).
  *
  * On Android 13+ the system setting is the source of truth: an empty
  * application locale list means Auto, otherwise the first locale wins.
@@ -21,11 +22,20 @@ import android.util.Log
  * one-time migration source for installs that chose a language in-app
  * before this sync existed. Below Android 13 there is no system picker,
  * so the preference alone decides.
+ *
+ * The activity declares `locale|layoutDirection` in configChanges:
+ * writing the system setting must not recreate the NativeActivity
+ * (recreation re-enters android_main/Slint init in the same process
+ * and broke language switching on hardware). The native UI applies
+ * the translation itself — instantly for in-app picks, and via
+ * NativeBridge.pushLanguageChoice when MainActivity sees the
+ * configuration change from an external (system Settings) change.
  */
 internal object AppLanguage {
     const val AUTO = -1
     const val ENGLISH = 0
     const val RUSSIAN = 1
+    const val CHINESE = 2
 
     /**
      * Resolves the effective choice at startup, migrating a pre-sync
@@ -44,9 +54,9 @@ internal object AppLanguage {
             when {
                 systemTag != null -> {
                     // Explicit system choice wins. An unsupported tag
-                    // (the picker only offers en/ru, so this needs adb
-                    // or a restore) is shown as Auto; picking a language
-                    // in-app overwrites it, Auto clears it.
+                    // (the picker only offers en/ru/zh-CN, so this
+                    // needs adb or a restore) is shown as Auto; picking
+                    // a language in-app overwrites it, Auto clears it.
                     val choice = choiceForTag(systemTag)
                     if (saved != choice || !preferences.languageSystemSynced()) {
                         preferences.saveLanguage(choice, systemSynced = true)
@@ -56,10 +66,10 @@ internal object AppLanguage {
                 !preferences.languageSystemSynced() -> {
                     // First run with the sync: migrate the old in-app
                     // choice. Marker and mirror are committed before
-                    // writing the system setting, so the activity
-                    // recreation that write triggers reads the explicit
+                    // writing the system setting, so the configuration
+                    // change that write triggers reads the explicit
                     // locale back and cannot loop. Auto stays an empty
-                    // list and needs no write (and no recreation).
+                    // list and needs no write.
                     preferences.saveLanguage(saved, systemSynced = true)
                     if (saved != AUTO) {
                         LocaleManagerBridge.setApplicationLanguage(context, saved)
@@ -81,17 +91,18 @@ internal object AppLanguage {
 
     /**
      * Writes an in-app choice to the system setting. No-op below
-     * Android 13 and when the system already holds this choice, so
-     * re-tapping the current language does not recreate the activity.
-     * A real change recreates the activity by the system's doing; the
-     * recreated instance reads the new locale in [resolveAtStartup]
-     * and writes nothing back.
+     * Android 13 and when the system already holds this exact locale
+     * tag, so re-tapping the current language does not churn a
+     * configuration change. A real change is delivered to the running
+     * activity as onConfigurationChanged (locale is in configChanges,
+     * so no recreation); MainActivity recognises it as our own write
+     * and does not push it back into the native UI.
      */
     fun applyChoice(
         context: Context,
         choice: Int,
     ) {
-        if (choice !in AUTO..RUSSIAN) return
+        if (choice !in AUTO..CHINESE) return
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return
         try {
             if (LocaleManagerBridge.applicationLanguageTag(context) != tagForChoice(choice)) {
@@ -103,9 +114,10 @@ internal object AppLanguage {
     }
 
     /**
-     * The device language, ignoring any per-app override. The activity
-     * resources already reflect the per-app locale, so they cannot be
-     * used to resolve Auto.
+     * The device language subtag ("en", "ru", "zh"), ignoring any
+     * per-app override. The activity resources already reflect the
+     * per-app locale, so they cannot be used to resolve Auto. The
+     * native side treats "zh" as the bundled zh-CN translation.
      */
     fun systemLanguage(context: Context): String {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
@@ -118,10 +130,14 @@ internal object AppLanguage {
         return Resources.getSystem().configuration.locales.get(0)?.language ?: "en"
     }
 
+    /** Maps a BCP 47 tag ("en", "ru-RU", "zh-CN", ...) to a choice. */
     private fun choiceForTag(tag: String): Int =
-        when (tag) {
+        when (tag.substringBefore('-').lowercase()) {
             "en" -> ENGLISH
             "ru" -> RUSSIAN
+            // Only Simplified Chinese is bundled; any zh-* system
+            // choice resolves to it.
+            "zh" -> CHINESE
             else -> AUTO
         }
 
@@ -129,6 +145,7 @@ internal object AppLanguage {
         when (choice) {
             ENGLISH -> "en"
             RUSSIAN -> "ru"
+            CHINESE -> "zh-CN"
             else -> null
         }
 }
@@ -139,11 +156,16 @@ private object LocaleManagerBridge {
     private fun manager(context: Context): LocaleManager? =
         context.applicationContext.getSystemService(LocaleManager::class.java)
 
-    /** First application locale's language, or null when the list is empty (Auto). */
+    /**
+     * First application locale's full BCP 47 tag ("en", "zh-CN"), or
+     * null when the list is empty (Auto). The full tag matters:
+     * comparing only the language subtag against "zh-CN" would never
+     * match and every re-tap would rewrite the system setting.
+     */
     fun applicationLanguageTag(context: Context): String? {
         val locales = manager(context)?.applicationLocales ?: return null
         if (locales.isEmpty) return null
-        return locales.get(0)?.language
+        return locales.get(0)?.toLanguageTag()
     }
 
     fun setApplicationLanguage(
@@ -154,6 +176,7 @@ private object LocaleManagerBridge {
             when (choice) {
                 AppLanguage.ENGLISH -> LocaleList.forLanguageTags("en")
                 AppLanguage.RUSSIAN -> LocaleList.forLanguageTags("ru")
+                AppLanguage.CHINESE -> LocaleList.forLanguageTags("zh-CN")
                 else -> LocaleList.getEmptyLocaleList()
             }
         manager(context)?.setApplicationLocales(locales)

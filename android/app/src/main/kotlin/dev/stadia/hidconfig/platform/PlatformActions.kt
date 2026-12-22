@@ -27,12 +27,13 @@ internal class PlatformActions(
         value: Int,
     ) {
         if (key == "lang") {
-            if (value !in -1..1) return
+            if (value !in AppLanguage.AUTO..AppLanguage.CHINESE) return
             // Mirror first (committed), then write the system per-app
-            // language on Android 13+. That write recreates the
-            // activity; the new instance reads the choice back from
-            // the system setting and does not write again, so there
-            // is no recreation loop. Below Android 13 the preference
+            // language on Android 13+. Locale is in configChanges, so
+            // that write arrives as onConfigurationChanged instead of
+            // recreating the activity; MainActivity recognises the
+            // echo (NativeBridge.languageChoice) and does not push it
+            // back into the native UI. Below Android 13 the preference
             // is the only store and the sync marker stays untouched,
             // so an OS upgrade still migrates this choice.
             val synced = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) true else null

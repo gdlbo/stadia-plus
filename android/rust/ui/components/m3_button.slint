@@ -21,7 +21,9 @@ export component M3Button inherits M3Control {
     private property <length> icon-slot: root.icon != Icon.none ? 28px : 0px;
 
     accessible-label: root.label;
-    min-height: root.control-height;
+    // Grow past control-height when the label wraps to two lines in a
+    // narrow row, instead of eliding it.
+    min-height: max(root.control-height, content.preferred-height);
     min-width: root.fill ? 40px : caption.preferred-width + root.icon-slot + 32px;
     // Buttons sharing a row (horizontal-stretch > 0) get identical widths.
     preferred-width: root.fill ? 0px : self.min-width;
@@ -49,11 +51,13 @@ export component M3Button inherits M3Control {
         root.variant == ButtonVariant.outlined ? M3Theme.on-surface : M3Theme.primary;
     outlined: root.variant == ButtonVariant.outlined;
 
-    HorizontalLayout {
+    content := HorizontalLayout {
         alignment: center;
         spacing: 8px;
         padding-left: 16px;
         padding-right: 16px;
+        padding-top: 6px;
+        padding-bottom: 6px;
         if root.icon != Icon.none : M3Icon {
             width: 20px;
             height: 20px;
@@ -68,7 +72,10 @@ export component M3Button inherits M3Control {
             font-weight: M3Type.label-large-weight;
             horizontal-alignment: center;
             vertical-alignment: center;
-            overflow: elide;
+            // Wrap, never elide: a two-line label beats «Гайд по
+            // разб…». Single-word labels still need a wide enough
+            // row, which the call sites now give them.
+            wrap: word-wrap;
         }
     }
 }

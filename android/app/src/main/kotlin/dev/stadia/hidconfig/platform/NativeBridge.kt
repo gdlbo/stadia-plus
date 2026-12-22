@@ -1,8 +1,10 @@
 package dev.stadia.hidconfig.platform
 
+import android.util.Log
 import dev.stadia.hidconfig.appearance.SafeArea
 import dev.stadia.hidconfig.bluetooth.BluetoothStatus
 import dev.stadia.hidconfig.input.GamepadState
+import dev.stadia.hidconfig.settings.AppLanguage
 import dev.stadia.hidconfig.settings.SavedUiPreferences
 import java.lang.ref.WeakReference
 import java.time.LocalTime
@@ -20,6 +22,27 @@ internal object NativeBridge {
 
     @Volatile
     private var predictiveBack = WeakReference<PredictiveBack>(null)
+
+    /** Last can-go-back value pushed from Rust; -1 = none yet. Log-only. */
+    @Volatile
+    private var backEnabledPushed = -1
+
+    /**
+     * Language choice the native UI was last told about (startup push,
+     * in-app pick via [savePref], or [pushLanguageChoice]). Lets
+     * MainActivity tell an external per-app language change (system
+     * Settings picker, delivered as a configuration change now that
+     * locale is in configChanges) apart from the echo of our own
+     * LocaleManager write after an in-app pick.
+     */
+    @Volatile
+    var languageChoice: Int = AppLanguage.AUTO
+        private set
+
+    /** Device language last pushed to Rust; resolves the Auto choice. */
+    @Volatile
+    var systemLanguagePushed: String = ""
+        private set
 
     private val actions: PlatformActions?
         get() = activityActions.get()
@@ -49,10 +72,44 @@ internal object NativeBridge {
     /** Called from Rust when Back gains/loses an in-app destination. */
     @JvmStatic
     fun setBackEnabled(enabled: Int) {
+        if (enabled != backEnabledPushed) {
+            backEnabledPushed = enabled
+            Log.i(
+                PredictiveBack.TAG,
+                "setBackEnabled($enabled), predictiveBack attached=${predictiveBack.get() != null}",
+            )
+        }
         predictiveBack.get()?.setEnabled(enabled != 0)
     }
 
-    fun preferences(value: SavedUiPreferences) = setSavedPrefs(value.theme, value.accent, value.language)
+    fun preferences(value: SavedUiPreferences) {
+        languageChoice = value.language
+        setSavedPrefs(value.theme, value.accent, value.language)
+    }
+
+    /** Pushes the device language (Auto resolution) and remembers it. */
+    fun pushSystemLanguage(language: String) {
+        systemLanguagePushed = language
+        setSystemLanguage(language)
+    }
+
+    /**
+     * Tells the running native UI to switch language live. Used when
+     * the choice changed outside the in-app picker (system Settings
+     * per-app language, or the device language under Auto): with
+     * locale in configChanges the activity is not recreated, so
+     * android_main does not re-read the startup statics.
+     */
+    fun pushLanguageChoice(choice: Int) {
+        languageChoice = choice
+        try {
+            applyLanguageChoice(choice)
+        } catch (error: UnsatisfiedLinkError) {
+            // Native side without the live-switch entry point yet: the
+            // choice still applies on next cold start via preferences.
+            Log.w("StadiaLanguage", "applyLanguageChoice not in native library", error)
+        }
+    }
 
     fun safeArea(value: SafeArea) = setSystemInsets(value.left, value.top, value.right, value.bottom)
 
@@ -82,6 +139,12 @@ internal object NativeBridge {
         key: String,
         value: Int,
     ) {
+        // The in-app picker already applied this choice in the native
+        // UI; remember it so the LocaleManager configuration change
+        // that follows is not mistaken for an external change.
+        if (key == "lang" && value in AppLanguage.AUTO..AppLanguage.CHINESE) {
+            languageChoice = value
+        }
         actions?.savePreference(key, value)
     }
 
@@ -129,6 +192,16 @@ internal object NativeBridge {
 
     @JvmStatic
     external fun setSystemLanguage(language: String)
+
+    /**
+     * Live language switch for the running UI: choice encoding is
+     * AppLanguage (-1 Auto, 0 English, 1 Russian, 2 Chinese zh-CN).
+     * Rust must hop to the Slint event loop, re-select the bundled
+     * translation and update language-index; Auto resolves through
+     * the last [setSystemLanguage] value ("zh" means zh-CN).
+     */
+    @JvmStatic
+    external fun applyLanguageChoice(choice: Int)
 
     @JvmStatic
     external fun setSystemDark(dark: Boolean)

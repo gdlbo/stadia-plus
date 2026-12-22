@@ -4,12 +4,21 @@ import { M3ScrollView } from "m3_scroll_view.slint";
 // Modal bottom sheet: scrim, drag-handle surface, slides up with an emphasized ease.
 //
 // Dismissal follows the Android model:
-//  - drag the handle/header strip down: the panel follows the finger, and on
-//    release either settles back or closes, decided by distance and velocity;
+//  - drag down by the handle/header strip or by the sheet body: the panel
+//    follows the finger, and on release either settles back or closes,
+//    decided by distance and velocity (ModalBottomSheet feel);
 //  - predictive-back progress (0..1, pushed from the platform) slides the
-//    panel down and fades the scrim while the gesture is in flight.
-// Dragging is confined to the handle/header strip so it never fights the
-// scrollable content or the controls inside the sheet.
+//    panel down and fades the scrim while the gesture is in flight. It
+//    drives dismiss-offset directly and is independent of scroll motion.
+//
+// Body-drag arbitration is nested scrolling, owned by the inner
+// M3ScrollView's single SwipeGestureHandler (no second handler here):
+// the header strip still grabs immediately, while a body drag first
+// scrolls the content back to its top and only the excess past the top
+// moves the sheet (pull-down-* callbacks). Controls inside keep their
+// taps; a body drag starts only after the touch slop in a mostly
+// vertical downward direction, which cancels the child's press instead
+// of clicking on release, and horizontal slider drags never capture.
 export component M3Sheet inherits Rectangle {
     in property <bool> open;
     in property <Edges> insets;
@@ -24,8 +33,14 @@ export component M3Sheet inherits Rectangle {
     private property <length> drag-start-y: 0px;
     private property <length> drag-last-y: 0px;
     private property <duration> drag-last-tick: 0ms;
-    // Downward finger velocity in px/ms, smoothed over move events.
+    // Downward finger velocity in px/s, smoothed over move events
+    // (header strip; body drags report theirs from the scroll view).
     private property <float> drag-velocity: 0;
+    // Body drag via the scroll view's pull-down handoff: pull-base is
+    // the panel offset when the excess started (non-zero when grabbing
+    // the sheet mid spring-back), so the panel does not jump.
+    private property <bool> body-dragging: false;
+    private property <length> pull-base: 0px;
     private property <length> panel-height: panel.height;
     private property <length> dismiss-offset: root.drag-offset
         + (root.back-active ? root.back-progress * root.panel-height : 0px);
@@ -50,9 +65,27 @@ export component M3Sheet inherits Rectangle {
             sheet-focus.focus();
         } else {
             root.dragging = false;
+            root.body-dragging = false;
             root.drag-offset = 0px;
             root.drag-velocity = 0;
         }
+    }
+
+    // Release decision shared by header and body drags: a downward
+    // fling past 500px/s (with a minimum travel, so a flick at rest
+    // does not dismiss) or a drag past 35% of the panel closes;
+    // anything else springs back. Velocity is px/s, positive down.
+    function finish-drag(velocity: float) {
+        let fling = velocity > 500 && root.drag-offset > 24px;
+        let far-enough = root.drag-offset > root.panel-height * 0.35;
+        root.dragging = false;
+        root.body-dragging = false;
+        // The open=false slide-down animation continues from the
+        // dragged position, so reset the offset first either way;
+        // without closing, the reset is the spring-back.
+        root.drag-offset = 0px;
+        if (fling || far-enough) { root.closed(); }
+        root.drag-velocity = 0;
     }
 
     // Spring the panel back after a cancelled drag; while the finger is down
@@ -112,6 +145,38 @@ export component M3Sheet inherits Rectangle {
             panel-scroll := M3ScrollView {
                 height: panel.height - root.insets.bottom;
                 content-height: panel-content.preferred-height;
+                // Body drag: excess pull past the content top moves
+                // the sheet; see the header comment for arbitration.
+                pull-down-enabled: root.open;
+                pull-down-moved(offset) => {
+                    if (offset <= 0px) {
+                        // Back at the top: the sheet springs back and
+                        // the rest of the gesture scrolls the content.
+                        // Pulling down again re-engages below.
+                        if (root.body-dragging) {
+                            root.body-dragging = false;
+                            root.dragging = false;
+                            root.drag-offset = 0px;
+                        }
+                    } else {
+                        if (!root.body-dragging) {
+                            root.body-dragging = true;
+                            root.dragging = true;
+                            root.pull-base = root.drag-offset;
+                        }
+                        root.drag-offset = root.pull-base + offset;
+                    }
+                }
+                pull-down-released(velocity) => {
+                    if (root.body-dragging) { root.finish-drag(velocity); }
+                }
+                pull-down-cancelled => {
+                    if (root.body-dragging) {
+                        root.body-dragging = false;
+                        root.dragging = false;
+                        root.drag-offset = 0px;
+                    }
+                }
 
                 panel-content := VerticalLayout {
                     width: panel-scroll.visible-width;
@@ -137,9 +202,10 @@ export component M3Sheet inherits Rectangle {
             }
 
             // Drag strip over the handle and the title area. It sits above the
-            // scroll view but only covers the header, so content scrolling and
-            // controls below it keep their touches. Absolute coordinates are
-            // used because the panel moves with the finger.
+            // scroll view but only covers the header, so grabbing the pill
+            // drags the sheet immediately even when the content is scrolled,
+            // while the body below goes through nested scrolling. Absolute
+            // coordinates are used because the panel moves with the finger.
             drag-strip := TouchArea {
                 width: panel.width;
                 height: 72px;
@@ -153,18 +219,11 @@ export component M3Sheet inherits Rectangle {
                         root.drag-last-y = self.absolute-position.y + self.mouse-y;
                         root.drag-last-tick = animation-tick();
                         root.drag-velocity = 0;
-                    } else if (event.kind == PointerEventKind.up || event.kind == PointerEventKind.cancel) {
-                        let fling = root.drag-velocity > 0.5 && root.drag-offset > 24px;
-                        let far-enough = root.drag-offset > root.panel-height * 0.35;
+                    } else if (event.kind == PointerEventKind.up) {
+                        root.finish-drag(root.drag-velocity);
+                    } else if (event.kind == PointerEventKind.cancel) {
                         root.dragging = false;
-                        if (event.kind == PointerEventKind.up && (fling || far-enough)) {
-                            // The open=false slide-down animation continues from
-                            // the dragged position, so reset the offset first.
-                            root.drag-offset = 0px;
-                            root.closed();
-                        } else {
-                            root.drag-offset = 0px;
-                        }
+                        root.drag-offset = 0px;
                         root.drag-velocity = 0;
                     }
                 }
@@ -174,7 +233,7 @@ export component M3Sheet inherits Rectangle {
                         let now = animation-tick();
                         let dt = (now - root.drag-last-tick) / 1ms;
                         if (dt > 0) {
-                            let instant = (now-y - root.drag-last-y) / 1px / dt;
+                            let instant = (now-y - root.drag-last-y) / 1px / dt * 1000;
                             root.drag-velocity = root.drag-velocity * 0.6 + instant * 0.4;
                         }
                         root.drag-last-y = now-y;

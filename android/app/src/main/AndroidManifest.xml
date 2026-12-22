@@ -25,13 +25,24 @@
 
         <receiver android:name=".UsbPermissionReceiver" android:exported="false" />
 
+        <!-- locale|layoutDirection: per-app language writes must not
+             recreate the NativeActivity (re-entering android_main /
+             Slint init in-process broke language switching); the
+             running UI applies translations itself and MainActivity
+             forwards external changes live. uiMode|fontScale|density|
+             colorMode for the same reason: dark theme, font size and
+             display-size/fold density changes are re-read and pushed
+             to the running UI by WindowAppearance.refresh() from
+             onConfigurationChanged/onResume/onWindowFocusChanged
+             instead of recreating the native surface. -->
         <activity
             android:name=".MainActivity"
             android:exported="true"
             android:launchMode="singleTop"
             android:screenOrientation="sensor"
             android:resizeableActivity="true"
-            android:configChanges="orientation|keyboardHidden|screenSize|screenLayout|smallestScreenSize|uiMode"
+            android:enableOnBackInvokedCallback="true"
+            android:configChanges="orientation|keyboardHidden|screenSize|screenLayout|smallestScreenSize|uiMode|locale|layoutDirection|fontScale|density|colorMode"
             android:theme="@style/Theme.StadiaPlus">
             <meta-data
                 android:name="android.app.lib_name"

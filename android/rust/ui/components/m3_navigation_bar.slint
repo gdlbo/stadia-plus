@@ -8,7 +8,10 @@ export component M3NavItem inherits M3Control {
     in property <bool> selected;
 
     background: transparent;
-    hover-layer: transparent;
+    // No pressed/hover state layer or ripple: holding a nav item must
+    // not paint the cell behind the indicator pill and label or change
+    // how the label looks. Only the selected indicator shows.
+    state-layer-enabled: false;
     border-width: 0px;
     ink: root.selected ? M3Theme.on-surface : M3Theme.on-surface-variant;
     accessible-role: tab;
@@ -25,9 +28,7 @@ export component M3NavItem inherits M3Control {
         border-radius: 16px;
         border-width: root.keyboard-focus ? 2px : 0px;
         border-color: M3Theme.focus-indicator;
-        background: root.selected ? M3Theme.secondary-container :
-            root.is-pressed ? M3Theme.on-surface.with-alpha(0.12) :
-            root.is-hovered ? M3Theme.on-surface.with-alpha(0.08) : transparent;
+        background: root.selected ? M3Theme.secondary-container : transparent;
         animate width { duration: M3Motion.spatial-fast; easing: M3Motion.spring; }
         animate background { duration: M3Motion.effects; easing: M3Motion.standard-ease; }
         M3Icon {

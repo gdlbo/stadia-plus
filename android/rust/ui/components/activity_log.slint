@@ -124,11 +124,14 @@ export component ActivityLog inherits FocusScope {
 
     // During a predictive-back gesture the log slides toward the edge the
     // gesture came from and fades, previewing the screen underneath.
-    x: root.back-active
+    // While the clear confirmation sheet is open, Back dismisses the
+    // sheet instead, so the sheet previews (slides down) and the log
+    // itself stays put.
+    x: root.back-active && !root.confirming-clear
         ? (root.back-edge == 1 ? -1 : 1) * root.back-progress * root.width * 0.18 : 0px;
     y: root.open ? 0px : 24px;
     visible: root.open || self.opacity > 0.01;
-    opacity: root.open ? 1 - (root.back-active ? root.back-progress * 0.35 : 0) : 0;
+    opacity: root.open ? 1 - (root.back-active && !root.confirming-clear ? root.back-progress * 0.35 : 0) : 0;
     focus-on-click: false;
     animate opacity {
         duration: root.back-active ? 0ms : 200ms;
@@ -230,7 +233,7 @@ export component ActivityLog inherits FocusScope {
 
             search := TextInput {
                 x: 18px;
-                width: parent.width - self.x - (root.query == "" ? 18px : clear-search.width + 12px);
+                width: max(0px, parent.width - self.x - (root.query == "" ? 18px : clear-search.width + 12px));
                 height: parent.height;
                 text <=> root.query;
                 color: M3Theme.on-surface;
@@ -241,6 +244,12 @@ export component ActivityLog inherits FocusScope {
             }
 
             clear-search := M3Button {
+                // Outside a layout an element without width/height fills
+                // its parent, so size the button explicitly: otherwise it
+                // covers the whole search bar as soon as it becomes
+                // visible and the TextInput width above goes negative.
+                width: self.preferred-width;
+                height: self.min-height;
                 x: parent.width - self.width - 4px;
                 y: (parent.height - self.height) / 2;
                 visible: root.query != "";
@@ -394,14 +403,20 @@ export component ActivityLog inherits FocusScope {
     M3Dialog {
         open: root.confirming-clear;
         width: root.width;
-        y: root.insets.top;
-        height: root.content-bottom - self.y;
+        // Anchor the sheet above the keyboard while it is up; without a
+        // keyboard the sheet surface extends into the bottom inset like
+        // the other sheets.
+        height: root.keyboard-top > 0px ? root.keyboard-top : root.height;
+        insets: root.keyboard-top > 0px
+            ? { top: root.insets.top, bottom: 0px, left: root.insets.left, right: root.insets.right }
+            : root.insets;
         heading: @tr("Clear activity log?");
         detail: @tr("All entries will be deleted, including those hidden by filters");
         confirm-label: @tr("Clear");
         icon: Icon.trash;
         destructive: true;
-        dismiss-on-scrim: false;
+        back-progress: root.back-progress;
+        back-active: root.back-active;
         cancelled => { root.go-back(); }
         confirmed => {
             root.confirming-clear = false;

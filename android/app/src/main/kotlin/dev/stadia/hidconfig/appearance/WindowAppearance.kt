@@ -50,21 +50,6 @@ internal class WindowAppearance(
             window.isNavigationBarContrastEnforced = false
             window.isStatusBarContrastEnforced = false
         }
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-            // Vote for the panel's highest refresh rate at the current
-            // resolution, like Compose does; without a vote a native
-            // surface can be held at 60 Hz on a 120 Hz display.
-            val display = activity.display
-            val mode = display?.mode
-            val fastest =
-                display?.supportedModes
-                    ?.filter { it.physicalWidth == mode?.physicalWidth && it.physicalHeight == mode?.physicalHeight }
-                    ?.maxByOrNull { it.refreshRate }
-            if (fastest != null && fastest.refreshRate > 60f) {
-                window.attributes =
-                    window.attributes.apply { preferredRefreshRate = fastest.refreshRate }
-            }
-        }
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
             window.attributes =
                 window.attributes.apply {
@@ -157,7 +142,36 @@ internal class WindowAppearance(
     ): ActivityManager.TaskDescription =
         ActivityManager.TaskDescription(label, null as Bitmap?, color)
 
+    /**
+     * Re-reads everything the system can change behind our back —
+     * night mode, Monet palette (wallpaper), font scale, insets/
+     * density, display refresh rate — and pushes it to the running
+     * UI. Called on attach, onResume, onWindowFocusChanged and
+     * onConfigurationChanged; every value is read fresh from
+     * resources/window, nothing is cached across calls except the
+     * in-app theme mode and the task-description dedup key.
+     */
     fun refresh() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            // Vote for the panel's highest refresh rate at the current
+            // resolution, like Compose does; without a vote a native
+            // surface can be held at 60 Hz on a 120 Hz display. In
+            // refresh(), not attach(): folding/unfolding or moving to
+            // another display while backgrounded changes the panel.
+            val display = activity.display
+            val mode = display?.mode
+            val fastest =
+                display?.supportedModes
+                    ?.filter { it.physicalWidth == mode?.physicalWidth && it.physicalHeight == mode?.physicalHeight }
+                    ?.maxByOrNull { it.refreshRate }
+            val window = activity.window
+            if (fastest != null && fastest.refreshRate > 60f &&
+                window.attributes.preferredRefreshRate != fastest.refreshRate
+            ) {
+                window.attributes =
+                    window.attributes.apply { preferredRefreshRate = fastest.refreshRate }
+            }
+        }
         safeArea(activity.window.decorView.rootWindowInsets)?.let(publishSafeArea)
         activity.findViewById<View>(android.R.id.content).requestApplyInsets()
         publishNightMode(systemDark())

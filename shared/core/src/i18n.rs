@@ -1,7 +1,7 @@
 //! Minimal runtime localization for Rust-side user-facing strings.
 //!
-//! English source strings are the message ids (gettext style). The Russian
-//! catalog is the same `.po` file Slint bundles for `@tr` strings in the UI,
+//! English source strings are the message ids (gettext style). The translated
+//! catalogs are the same `.po` file Slint bundles for `@tr` strings in the UI,
 //! embedded at compile time and parsed once on first use. When the current
 //! language is English, or a message has no Russian translation, the message
 //! id itself is shown, so untranslated strings degrade to English instead of
@@ -21,31 +21,44 @@ use std::sync::OnceLock;
 
 const EN: usize = 0;
 const RU: usize = 1;
+const ZH: usize = 2;
 
 static LANGUAGE: AtomicUsize = AtomicUsize::new(EN);
 
-/// Russian catalog text registered by the application: the same `.po` file
+/// Catalog texts registered by the application: the same `.po` files
 /// Slint bundles for `@tr` strings. The header entry and any UI-only entries
 /// are harmless here: lookups are by exact msgid.
 static RU_CATALOG_PO: OnceLock<&'static str> = OnceLock::new();
+static ZH_CATALOG_PO: OnceLock<&'static str> = OnceLock::new();
 
-/// Register the application's Russian `.po` text. Only the first call counts.
+/// Register one of the application's `.po` texts; the catalog language is
+/// read from its `Language:` header (`ru` or `zh`). Only the first call
+/// per language counts. A catalog without a language header is treated
+/// as Russian, the only language registered before Chinese existed.
 pub fn register_catalog(po: &'static str) {
-    let _ = RU_CATALOG_PO.set(po);
+    if po.contains("\"Language: zh") {
+        let _ = ZH_CATALOG_PO.set(po);
+    } else {
+        let _ = RU_CATALOG_PO.set(po);
+    }
 }
 
 static RU_CATALOG: OnceLock<HashMap<String, String>> = OnceLock::new();
+static ZH_CATALOG: OnceLock<HashMap<String, String>> = OnceLock::new();
 
 fn language_from_code(code: &str) -> usize {
-    if code.trim().to_ascii_lowercase().starts_with("ru") {
+    let code = code.trim().to_ascii_lowercase();
+    if code.starts_with("ru") {
         RU
+    } else if code.starts_with("zh") {
+        ZH
     } else {
         EN
     }
 }
 
 /// Pick the initial language from the environment: `STADIA_LANG` wins when
-/// set, otherwise `LC_ALL`, then `LANG` (`ru*` selects Russian); anything
+/// set, otherwise `LC_ALL`, then `LANG` (`ru*` Russian, `zh*` Chinese); anything
 /// else, including no variables at all, is English.
 pub fn init() {
     for variable in ["STADIA_LANG", "LC_ALL", "LANG"] {
@@ -59,38 +72,37 @@ pub fn init() {
     LANGUAGE.store(EN, Ordering::Relaxed);
 }
 
-/// Switch the language by code (`"ru"`, `"ru_RU"`, `"en"`, ...). Unknown
+/// Switch the language by code (`"ru"`, `"zh"`, `"en"`, ...). Unknown
 /// codes fall back to English.
 pub fn set_language(code: &str) {
     LANGUAGE.store(language_from_code(code), Ordering::Relaxed);
 }
 
-/// Current language code: `"en"` or `"ru"`. This is also the name Slint's
-/// bundled translations are selected by.
+/// Current language code: `"en"`, `"ru"` or `"zh"`. This is also the name
+/// Slint's bundled translations are selected by.
 pub fn language() -> &'static str {
-    if LANGUAGE.load(Ordering::Relaxed) == RU {
-        "ru"
-    } else {
-        "en"
+    match LANGUAGE.load(Ordering::Relaxed) {
+        RU => "ru",
+        ZH => "zh",
+        _ => "en",
     }
 }
 
-/// Index of the current language in the UI selector (0 = English, 1 = Russian).
+/// Index of the current language in the UI selector
+/// (0 = English, 1 = Russian, 2 = Chinese).
 pub fn language_index() -> i32 {
-    if LANGUAGE.load(Ordering::Relaxed) == RU {
-        1
-    } else {
-        0
-    }
+    LANGUAGE.load(Ordering::Relaxed) as i32
 }
 
 /// Translate a message id into the current language.
 pub fn t(msgid: &str) -> String {
-    if LANGUAGE.load(Ordering::Relaxed) != RU {
-        return msgid.to_owned();
-    }
-    let catalog =
-        RU_CATALOG.get_or_init(|| parse_po(RU_CATALOG_PO.get().copied().unwrap_or_default()));
+    let catalog = match LANGUAGE.load(Ordering::Relaxed) {
+        RU => RU_CATALOG
+            .get_or_init(|| parse_po(RU_CATALOG_PO.get().copied().unwrap_or_default())),
+        ZH => ZH_CATALOG
+            .get_or_init(|| parse_po(ZH_CATALOG_PO.get().copied().unwrap_or_default())),
+        _ => return msgid.to_owned(),
+    };
     catalog
         .get(msgid)
         .filter(|translation| !translation.is_empty())

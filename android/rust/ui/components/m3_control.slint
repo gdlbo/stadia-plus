@@ -11,6 +11,10 @@ export component M3Control inherits Rectangle {
     in property <color> ink: M3Theme.on-surface;
     in property <bool> outlined;
     in property <color> hover-layer: root.ink.with-alpha(0.08);
+    // Pressed/hover state layer + ripple. Navigation items turn this
+    // off: pressing one must not paint the cell behind the indicator
+    // pill and label, only the selected indicator shows.
+    in property <bool> state-layer-enabled: true;
     out property <bool> is-pressed: root.enabled && (pointer.pressed || root.key-down);
     out property <bool> has-focus: focus-target.has-focus;
     out property <bool> is-hovered: pointer.has-hover && !root.pointer-focus;
@@ -31,6 +35,7 @@ export component M3Control inherits Rectangle {
     animate ripple-size { duration: 450ms; easing: M3Motion.emphasized; }
 
     function start-ripple(x: length, y: length) {
+        if (!root.state-layer-enabled) { return; }
         root.ripple-x = x;
         root.ripple-y = y;
         root.ripple-on = true;
@@ -71,8 +76,9 @@ export component M3Control inherits Rectangle {
         border-bottom-left-radius: root.border-bottom-left-radius;
         border-bottom-right-radius: root.border-bottom-right-radius;
         clip: true;
-        background: !root.enabled ? transparent : root.is-pressed ?
-            root.ink.with-alpha(0.10) : root.is-hovered ? root.hover-layer : transparent;
+        background: !root.enabled || !root.state-layer-enabled ? transparent
+            : root.is-pressed ? root.ink.with-alpha(0.10)
+            : root.is-hovered ? root.hover-layer : transparent;
         animate background { duration: M3Motion.effects; easing: M3Motion.standard-ease; }
         Rectangle {
             x: root.ripple-x - root.ripple-size / 2;
@@ -82,7 +88,7 @@ export component M3Control inherits Rectangle {
             border-radius: root.ripple-size / 2;
             background: root.ink.with-alpha(0.16);
             // The fade waits a beat so a fast tap still shows the ripple.
-            opacity: root.ripple-on ? 1 : 0;
+            opacity: root.ripple-on && root.state-layer-enabled ? 1 : 0;
             animate opacity {
                 duration: root.ripple-on ? 60ms : 250ms;
                 delay: root.ripple-on ? 0ms : 120ms;

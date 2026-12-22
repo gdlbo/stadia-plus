@@ -18,7 +18,6 @@ import {
 import {
     M3Button,
     ButtonVariant,
-    ButtonShape,
 } from "components/m3_button.slint";
 import { M3IconButton } from "components/m3_icon_button.slint";
 import { Icon, M3Icon } from "../../../shared/ui/m3_icon.slint";
@@ -54,17 +53,36 @@ component Page inherits Rectangle {
     in property <int> index;
     in property <int> current;
     in property <length> bottom-space: 0px;
+    // Predictive-back gesture state (only while no overlay is open;
+    // the host gates it). Back from a non-root tab previews the
+    // Controller page underneath, Decompose-style: the exiting page
+    // slides toward the gesture edge and fades, the entering page
+    // fades in from a small counter-offset. Cancel springs both back
+    // via the animate blocks; commit switches `current` and the
+    // normal fade-through takes over from the dragged position.
+    in property <float> back-progress: 0;
+    in property <bool> back-active: false;
+    in property <int> back-edge: 0;
     private property <bool> active: root.index == root.current;
+    private property <bool> back-exit: root.back-active && root.active && root.index != 0;
+    private property <bool> back-enter: root.back-active && root.index == 0 && root.current != 0;
 
     visible: root.opacity > 0.01;
-    opacity: root.active ? 1 : 0;
-    x: root.active ? 0px : (root.index < root.current ? -28px : 28px);
+    opacity: root.back-exit ? 1 - root.back-progress * 0.25
+        : root.back-enter ? root.back-progress
+        : root.active ? 1 : 0;
+    x: root.back-exit ? (root.back-edge == 1 ? -1 : 1) * root.back-progress * root.width * 0.12
+        : root.back-enter ? (root.back-edge == 1 ? 1 : -1) * (1 - root.back-progress) * 28px
+        : root.active ? 0px : (root.index < root.current ? -28px : 28px);
     animate opacity {
-        duration: root.active ? 210ms : 90ms;
-        delay: root.active ? 90ms : 0ms;
+        duration: root.back-active ? 0ms : root.active ? 210ms : 90ms;
+        delay: root.back-active ? 0ms : root.active ? 90ms : 0ms;
         easing: M3Motion.standard-ease;
     }
-    animate x { duration: 300ms; easing: M3Motion.emphasized; }
+    animate x {
+        duration: root.back-active ? 0ms : 300ms;
+        easing: M3Motion.emphasized;
+    }
 
     M3ScrollView {
         VerticalLayout {
@@ -255,13 +273,21 @@ export component AppWindow inherits LogHost {
     in-out property <int> back-edge: 0;
     in-out property <bool> can-go-back: root.overlay-open || root.page != 0;
     host-back-progress: root.back-progress;
-    host-back-active: root.back-active;
+    host-back-active: root.back-active && !root.dialog-open && !root.sheet-open;
     host-back-edge: root.back-edge;
     host-can-go-back: root.can-go-back;
 
-    private property <bool> overlay-open: root.settings-open || root.connect-open
-        || root.calibrate-open || root.reset-armed || root.reset-defaults-armed
-        || root.sdp-armed || root.log-open;
+    // Nested back layers, in handle-back order: confirmation dialog
+    // over sheet over log over tab. Only the topmost open layer gets
+    // the gesture preview (back-active below); lower layers stay put
+    // as the preview destination, like Decompose's single selected
+    // BackCallback per gesture.
+    private property <bool> dialog-open: root.reset-armed || root.reset-defaults-armed
+        || root.sdp-armed;
+    private property <bool> sheet-open: root.settings-open || root.connect-open
+        || root.calibrate-open;
+    private property <bool> overlay-open: root.dialog-open || root.sheet-open
+        || root.log-open;
     back-requested => { return root.handle-back(); }
 
     // Close the topmost layer, or return to the root tab. Returns false at
@@ -361,7 +387,6 @@ export component AppWindow inherits LogHost {
     callback tuning-revert();
     callback remap-changed(int, int);
     callback language-chosen(int);
-    callback accent-chosen(bool);
 
     changed connected => { root.unsaved = false; }
 
@@ -435,7 +460,7 @@ export component AppWindow inherits LogHost {
         root.remap-changed(root.remap-button, root.remap-target);
     }
 
-    // Main screen. While a sheet, dialog or the log is open this scope
+    // Main screen. While a sheet or the log is open this scope
     // is disabled, which takes the whole background out of the Tab
     // order: keyboard focus stays inside the overlay (focus trap).
     // Pointer input is unaffected; the overlay scrims block it.
@@ -514,29 +539,22 @@ export component AppWindow inherits LogHost {
 
         // ───────────────────────── Pages ─────────────────────────
         pages := Rectangle {
-            // Predictive back from a non-root tab: the page slides toward the
-            // gesture edge and fades, previewing the return to Controller.
-            private property <bool> back-preview: root.back-active && !root.overlay-open && root.page != 0;
-            x: root.content-x + (self.back-preview
-                ? (root.back-edge == 1 ? -1 : 1) * root.back-progress * root.content-width * 0.12 : 0px);
+            // Predictive back from a non-root tab is animated per page
+            // (see Page): the exiting page slides/fades while the
+            // Controller page previews underneath it.
+            x: root.content-x;
             y: header.preferred-height + 4px;
             width: root.content-width;
             height: root.height - header.preferred-height - 4px - (root.wide ? 0px : 64px) - root.inset-bottom;
             clip: true;
-            opacity: self.back-preview ? 1 - root.back-progress * 0.25 : 1;
-            animate x {
-                duration: root.back-active ? 0ms : 300ms;
-                easing: M3Motion.emphasized;
-            }
-            animate opacity {
-                duration: root.back-active ? 0ms : 200ms;
-                easing: M3Motion.standard-ease;
-            }
 
             // ── Controller ──
             Page {
                 index: 0;
                 current: root.page;
+                back-progress: root.back-progress;
+                back-active: root.back-active && !root.overlay-open;
+                back-edge: root.back-edge;
                 bottom-space: 80px;
 
                 if !root.connected: M3Card {
@@ -581,15 +599,16 @@ export component AppWindow inherits LogHost {
                             horizontal-alignment: center;
                         }
 
-                        HorizontalLayout {
-                            spacing: 2px;
+                        // Stacked full-width: side by side, the busy
+                        // "Connecting…" label (and even "Bluetooth" at a
+                        // large system font scale) elides on a phone.
+                        VerticalLayout {
+                            spacing: 8px;
 
                             M3Button {
                                 label: @tr("USB");
                                 icon: Icon.usb;
-                                horizontal-stretch: 1;
                                 fill: true;
-                                shape: ButtonShape.leading;
                                 variant: ButtonVariant.filled;
                                 enabled: !root.ble-busy;
                                 clicked => { root.connect-clicked(); }
@@ -598,9 +617,7 @@ export component AppWindow inherits LogHost {
                             M3Button {
                                 label: root.ble-busy ? @tr("Connecting…") : @tr("Bluetooth");
                                 icon: Icon.bluetooth;
-                                horizontal-stretch: 1;
                                 fill: true;
-                                shape: ButtonShape.trailing;
                                 variant: ButtonVariant.tonal;
                                 enabled: !root.ble-busy;
                                 clicked => { root.ble-connect-clicked(); }
@@ -656,12 +673,15 @@ export component AppWindow inherits LogHost {
                             wrap: word-wrap;
                         }
 
-                        HorizontalLayout {
+                        // Stacked full-width: "Check status" / "Unlock
+                        // guide" translations (e.g. «Гайд по
+                        // разблокировке») do not fit half a phone card
+                        // next to an icon and elided.
+                        VerticalLayout {
                             spacing: 8px;
 
                             M3Button {
                                 control-height: 40px;
-                                horizontal-stretch: 1;
                                 fill: true;
                                 label: @tr("Check status");
                                 icon: Icon.refresh;
@@ -672,7 +692,6 @@ export component AppWindow inherits LogHost {
 
                             M3Button {
                                 control-height: 40px;
-                                horizontal-stretch: 1;
                                 fill: true;
                                 label: @tr("Unlock guide");
                                 icon: Icon.info;
@@ -682,7 +701,9 @@ export component AppWindow inherits LogHost {
                         }
 
                         if root.unlock-verdict == "blocked" || root.unlock-verdict == "ready": Rectangle {
-                            height: 68px;
+                            // Height follows the wrapped label: the
+                            // confirmation text must not elide.
+                            height: max(68px, unlock-row.preferred-height);
                             border-radius: M3Shape.radius-lg;
                             background: M3Theme.surface-container-low;
 
@@ -702,9 +723,11 @@ export component AppWindow inherits LogHost {
                                 }
                             }
 
-                            HorizontalLayout {
+                            unlock-row := HorizontalLayout {
                                 padding-left: 16px;
                                 padding-right: 12px;
+                                padding-top: 12px;
+                                padding-bottom: 12px;
                                 spacing: 16px;
 
                                 Rectangle {
@@ -729,14 +752,14 @@ export component AppWindow inherits LogHost {
                                         color: M3Theme.on-surface;
                                         font-size: M3Type.title-small;
                                         font-weight: 500;
-                                        overflow: elide;
+                                        wrap: word-wrap;
                                     }
 
                                     Text {
                                         text: root.unlock-acknowledged ? @tr("Confirmed") : @tr("Tap to confirm before unlocking from the desktop app");
                                         color: M3Theme.on-surface-variant;
                                         font-size: M3Type.label-medium;
-                                        overflow: elide;
+                                        wrap: word-wrap;
                                     }
                                 }
 
@@ -825,12 +848,15 @@ export component AppWindow inherits LogHost {
                             }
                         }
 
-                        HorizontalLayout {
+                        // Stacked full-width, like the connect and
+                        // bootloader pairs: «Подключение» / "Reconnect"
+                        // elides in half a phone card at larger font
+                        // scales.
+                        VerticalLayout {
                             spacing: 8px;
 
                             M3Button {
                                 control-height: 40px;
-                                horizontal-stretch: 1;
                                 fill: true;
                                 label: @tr("Reconnect");
                                 icon: Icon.swap;
@@ -841,7 +867,6 @@ export component AppWindow inherits LogHost {
 
                             M3Button {
                                 control-height: 40px;
-                                horizontal-stretch: 1;
                                 fill: true;
                                 label: @tr("Refresh");
                                 icon: Icon.refresh;
@@ -893,7 +918,8 @@ export component AppWindow inherits LogHost {
                                 icon: Icon.info;
                                 label: @tr("Device information");
                                 supporting: root.info-text;
-                                trailing: root.info-open ? "▲" : "▼";
+                                expandable: true;
+                                expanded: root.info-open;
                                 chevron: false;
                                 clicked => { M3Haptics.perform(root.info-open ? 4 : 3); root.info-open = !root.info-open; }
                             }
@@ -924,7 +950,8 @@ export component AppWindow inherits LogHost {
                                 icon: Icon.list;
                                 label: @tr("Host packet log");
                                 supporting: @tr("Packets sent to the host, recorded by the firmware");
-                                trailing: root.host-log-open ? "▲" : "▼";
+                                expandable: true;
+                                expanded: root.host-log-open;
                                 chevron: false;
                                 enabled: root.ready;
                                 clicked => { root.host-log-clicked(); }
@@ -997,6 +1024,9 @@ export component AppWindow inherits LogHost {
             Page {
                 index: 1;
                 current: root.page;
+                back-progress: root.back-progress;
+                back-active: root.back-active && !root.overlay-open;
+                back-edge: root.back-edge;
                 bottom-space: root.unsaved && root.connected ? 136px : 80px;
 
                 if !root.connected: Rectangle {
@@ -1042,9 +1072,7 @@ export component AppWindow inherits LogHost {
                     }
                 }
                 if root.connected: HorizontalLayout {
-                    height: 40px;
                     spacing: 8px;
-                    alignment: start;
 
                     Rectangle {
                         y: 4px;
@@ -1063,8 +1091,13 @@ export component AppWindow inherits LogHost {
                         }
                     }
 
+                    // Takes the width left by the profile chip and
+                    // wraps its label instead of pushing the chip off
+                    // screen ("Reset to defaults" at large font scales).
                     M3Button {
                         control-height: 40px;
+                        horizontal-stretch: 1;
+                        fill: true;
                         label: @tr("Reset to defaults");
                         variant: ButtonVariant.text;
                         icon: Icon.restore;
@@ -1378,6 +1411,9 @@ export component AppWindow inherits LogHost {
             Page {
                 index: 2;
                 current: root.page;
+                back-progress: root.back-progress;
+                back-active: root.back-active && !root.overlay-open;
+                back-edge: root.back-edge;
                 bottom-space: 80px;
 
                 M3Segmented {
@@ -1548,7 +1584,7 @@ export component AppWindow inherits LogHost {
         save-bar := Rectangle {
             x: root.content-x + 16px;
             width: root.content-width - 32px;
-            height: 56px;
+            height: save-bar-content.preferred-height;
             y: root.bottom-edge - self.height - 12px + (shown ? 0px : 16px);
             private property <bool> shown: root.page == 1 && root.unsaved && root.connected;
             visible: self.opacity > 0.01;
@@ -1564,22 +1600,27 @@ export component AppWindow inherits LogHost {
                 easing: M3Motion.emphasized;
             }
 
-            HorizontalLayout {
+            // Label on its own line, actions below: in one row the
+            // label («Есть несохранённые изменения») was squeezed to a
+            // few characters between the two buttons on a phone.
+            save-bar-content := VerticalLayout {
                 padding-left: 16px;
                 padding-right: 8px;
-                spacing: 8px;
+                padding-top: 12px;
+                padding-bottom: 8px;
+                spacing: 4px;
 
                 Text {
-                    horizontal-stretch: 1;
                     text: @tr("Not saved to flash");
                     color: M3Theme.on-surface;
                     font-size: M3Type.body-medium;
                     font-weight: 600;
-                    vertical-alignment: center;
+                    wrap: word-wrap;
                 }
 
-                VerticalLayout {
-                    alignment: center;
+                HorizontalLayout {
+                    alignment: end;
+                    spacing: 8px;
 
                     M3Button {
                         control-height: 40px;
@@ -1588,10 +1629,6 @@ export component AppWindow inherits LogHost {
                         enabled: root.ready;
                         clicked => { root.unsaved = false; root.tuning-revert(); }
                     }
-                }
-
-                VerticalLayout {
-                    alignment: center;
 
                     M3Button {
                         control-height: 40px;
@@ -1622,7 +1659,7 @@ export component AppWindow inherits LogHost {
 
         toast := M3Snackbar {
             x: root.content-x + 16px;
-            y: root.bottom-edge - self.height - 12px - (save-bar.visible ? 68px : 0px);
+            y: root.bottom-edge - self.height - 12px - (save-bar.visible ? save-bar.height + 12px : 0px);
             width: root.content-width - 32px;
             action-label: @tr("Log");
             action => { root.log-open = true; }
@@ -1631,7 +1668,7 @@ export component AppWindow inherits LogHost {
 
     // Settings tooltip overlay: positioned over the header button but
     // declared after the pages so the bubble is not covered by them.
-    // Sheets and dialogs below still draw over it.
+    // Sheets below still draw over it.
     M3Tooltip {
         width: 48px;
         height: 48px;
@@ -1651,7 +1688,7 @@ export component AppWindow inherits LogHost {
         label: @tr("Settings");
         open: root.settings-open;
         back-progress: root.back-progress;
-        back-active: root.back-active;
+        back-active: root.back-active && !root.dialog-open;
         closed => { root.settings-open = false; }
 
         Text {
@@ -1671,20 +1708,12 @@ export component AppWindow inherits LogHost {
             chosen(i) => { M3Theme.mode = i; }
         }
 
-        if M3Theme.dynamic-available: Caption {
-            text: @tr("Accent colors");
-        }
-        if M3Theme.dynamic-available: M3Segmented {
-            options: [@tr("Stadia"), @tr("System")];
-            selected: M3Theme.use-system-colors ? 1 : 0;
-            chosen(i) => { root.accent-chosen(i == 1); }
-        }
         Caption {
             text: @tr("Language");
         }
 
         M3Segmented {
-            options: [@tr("Auto"), "English", "Русский"];
+            options: [@tr("Auto"), "English", "Русский", "简体中文"];
             selected: root.language-index + 1;
             chosen(i) => { root.language-chosen(i - 1); }
         }
@@ -1723,7 +1752,7 @@ export component AppWindow inherits LogHost {
         insets: root.system-insets;
         label: @tr("Connection");
         back-progress: root.back-progress;
-        back-active: root.back-active;
+        back-active: root.back-active && !root.dialog-open;
         open: root.connect-open;
         closed => { root.connect-open = false; }
 
@@ -1739,27 +1768,25 @@ export component AppWindow inherits LogHost {
             wrap: word-wrap;
         }
 
-        HorizontalLayout {
-            spacing: 2px;
+        // Stacked full-width, same as the connect card: the busy
+        // "Connecting…" label does not fit half a phone sheet.
+        VerticalLayout {
+            spacing: 8px;
 
             M3Button {
                 label: @tr("USB");
                 icon: Icon.usb;
                 control-height: 56px;
-                horizontal-stretch: 1;
                 fill: true;
-                shape: ButtonShape.leading;
                 enabled: !root.ble-busy;
                 clicked => { root.connect-open = false; root.connect-clicked(); }
             }
 
             M3Button {
-                label: @tr("Bluetooth");
+                label: root.ble-busy ? @tr("Connecting…") : @tr("Bluetooth");
                 icon: Icon.bluetooth;
                 control-height: 56px;
-                horizontal-stretch: 1;
                 fill: true;
-                shape: ButtonShape.trailing;
                 variant: ButtonVariant.tonal;
                 enabled: !root.ble-busy;
                 clicked => { root.connect-open = false; root.ble-connect-clicked(); }
@@ -1774,7 +1801,7 @@ export component AppWindow inherits LogHost {
         label: @tr("Calibrate sticks");
         open: root.calibrate-open;
         back-progress: root.back-progress;
-        back-active: root.back-active;
+        back-active: root.back-active && !root.dialog-open;
         closed => { root.calibrate-open = false; }
 
         Text {
@@ -1833,18 +1860,22 @@ export component AppWindow inherits LogHost {
             }
         }
 
-        HorizontalLayout {
-            spacing: 8px;
+        // Label above the action: side by side, «Сбросить
+        // калибровку» left the explanation a narrow wrapped column.
+        VerticalLayout {
+            spacing: 4px;
             M3Body {
                 text: @tr("Back to the factory center and range");
                 wrap: word-wrap;
-                vertical-alignment: center;
             }
-            M3Button {
-                label: @tr("Reset calibration");
-                variant: ButtonVariant.text;
-                enabled: root.ready && !root.range-active;
-                clicked => { root.unsaved = true; root.reset-calibration-clicked(); }
+            HorizontalLayout {
+                alignment: end;
+                M3Button {
+                    label: @tr("Reset calibration");
+                    variant: ButtonVariant.text;
+                    enabled: root.ready && !root.range-active;
+                    clicked => { root.unsaved = true; root.reset-calibration-clicked(); }
+                }
             }
         }
 
@@ -1859,11 +1890,12 @@ export component AppWindow inherits LogHost {
         }
     }
 
-    // ───────────────────────── Confirmations ─────────────────────────
+    // ─────────────────── Confirmation sheets ───────────────────
     M3Dialog {
         open: root.reset-armed;
         width: root.width;
         height: root.height;
+        insets: root.system-insets;
         heading: @tr("Factory reset?");
         detail: @tr("This clears saved controller settings. This cannot be undone");
         confirm-label: @tr("Reset");
@@ -1879,6 +1911,7 @@ export component AppWindow inherits LogHost {
         open: root.reset-defaults-armed;
         width: root.width;
         height: root.height;
+        insets: root.system-insets;
         heading: @tr("Reset to defaults?");
         detail: @tr("Sticks, triggers, vibration and button remapping of this profile return to firmware defaults. Press Save to keep them");
         confirm-label: @tr("Reset");
@@ -1893,6 +1926,7 @@ export component AppWindow inherits LogHost {
         open: root.sdp-armed;
         width: root.width;
         height: root.height;
+        insets: root.system-insets;
         heading: @tr("Reboot to update mode?");
         detail: root.battery-percent >= 0 && root.battery-percent < 10
             ? @tr("Battery is below 10%: charge the controller before flashing")

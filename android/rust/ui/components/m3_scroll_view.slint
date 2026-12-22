@@ -1,23 +1,36 @@
 // Vertical scroll view with Android/Compose motion instead of Flickable:
 //  - content follows the finger 1:1 after the 8px touch slop;
-//  - pulling past an edge stretches the content from that edge
-//    (Android 12+ overscroll) with resistance, then springs back;
+//  - at an edge the content simply stops: no overscroll stretch, no
+//    scale, no gap (the jelly effect was removed on user feedback);
 //  - release flings along the Android OverScroller spline: distance and
 //    duration from its logarithmic deceleration law, position along the
 //    spline, which is exactly cubic-bezier(0.175, 0.5, 0.35, 1);
-//  - a fling that reaches an edge hands its remaining velocity to the
-//    stretch (absorb), like EdgeEffect.onAbsorb;
-//  - wheel/trackpad scrolling eases over 180ms and pulses the stretch
-//    when it pushes against an edge.
+//  - a fling that reaches an edge stops there (truncated spline, the
+//    remaining velocity is absorbed silently, nothing deforms);
+//  - wheel/trackpad scrolling eases over 180ms and clamps at the edges.
+//
+// Nested pull-down (bottom sheet): with pull-down-enabled, dragging
+// past the top edge hands the excess to the parent instead of
+// stretching: pull-down-moved reports how far past the top the finger
+// is, so the sheet can follow it, and pull-down-released reports the
+// finger velocity (px/s, positive down) for the settle decision. The
+// handoff is seamless in one gesture: content scrolled away from the
+// top scrolls back first, only the excess beyond the top moves the
+// sheet, and reversing back past the top scrolls the content again.
+// The gesture also stays enabled when the content fits the viewport,
+// so a short sheet can be dragged by its body. Predictive-back
+// preview does not depend on any of this; it drives the sheet's own
+// dismiss offset.
 //
 // Arbitration with children goes through SwipeGestureHandler, the only
 // .slint-level intercept: presses are forwarded to children (with the
 // same 100ms delay Flickable applies, so a tap still ripples and a
 // scroll cancels the child's press instead of clicking on release),
 // and crossing the slop in a mostly-vertical direction captures the
-// gesture. Horizontal drags (sliders) never capture. When the content
-// fits the viewport the handler is disabled entirely, so presses in a
-// short sheet are instant and nothing stretches.
+// gesture. Horizontal drags (sliders) never capture: recognition
+// needs dy past the slop and dy > |dx| / 2. When the content fits the
+// viewport and pull-down is off, the handler is disabled entirely, so
+// presses in a short sheet are instant.
 //
 // The public surface mirrors the ScrollView this replaced (content-x/y,
 // content-width/height, visible-width/height, page-scroll) so call
@@ -30,6 +43,11 @@ export component M3ScrollView inherits Rectangle {
     out property <length> visible-width: root.width;
     out property <length> visible-height: root.height;
     in property <bool> interactive: true;
+    // Nested pull-down handoff for a parent sheet; see header comment.
+    in property <bool> pull-down-enabled: false;
+    callback pull-down-moved(length);
+    callback pull-down-released(float);
+    callback pull-down-cancelled();
     // Accepted for ScrollView parity; there is never a scrollbar.
     in property <ScrollBarPolicy> horizontal-scrollbar-policy: always-off;
     in property <ScrollBarPolicy> vertical-scrollbar-policy: always-off;
@@ -51,25 +69,14 @@ export component M3ScrollView inherits Rectangle {
         easing: root.anim-easing;
     }
 
-    // Signed pull past an edge in px: positive beyond the top,
-    // negative beyond the bottom. Displayed as stretch, never as a gap.
-    private property <length> overscroll: 0px;
-    private property <duration> stretch-duration: 0ms;
-    private property <easing> stretch-easing: linear;
-    animate overscroll {
-        duration: root.stretch-duration;
-        easing: root.stretch-easing;
-    }
-    // Stretch amount: saturating resistance, at most +12% scale-y.
-    // Pulling 0.35 viewport heights reaches half of that.
-    private property <float> stretch: root.height > 0px
-        ? 0.12 * (abs(root.overscroll) / root.height)
-            / (abs(root.overscroll) / root.height + 0.35)
-        : 0;
+    // Excess pull past the top edge handed to the parent sheet.
+    // pull-down-active from the first excess until release/cancel, so
+    // returning to the top still reports moved(0).
+    private property <length> pull-down-offset: 0px;
+    private property <bool> pull-down-active: false;
 
-    // Drag bookkeeping. drag-base is the virtual raw position
-    // (content-y + overscroll) when the swipe was recognized, so
-    // grabbing mid-stretch or mid-fling does not jump.
+    // Drag bookkeeping: the content position when the swipe was
+    // recognized, so grabbing mid-fling does not jump.
     private property <length> drag-base: 0px;
     private property <float> drag-sign: 1;
     // Velocity samples (finger y, tick), newest first.
@@ -87,10 +94,6 @@ export component M3ScrollView inherits Rectangle {
 
     // Wheel target accumulates while the ease is still running.
     private property <length> wheel-target: 0px;
-
-    // Pending absorb/spring-back stages.
-    private property <length> pending-peak: 0px;
-    private property <int> pending-stage: 0; // 1 = absorb peak, 2 = spring back
 
     function push-sample(y: length) {
         root.sample-y-4 = root.sample-y-3;
@@ -128,12 +131,6 @@ export component M3ScrollView inherits Rectangle {
         return clamp((root.sample-y-0 - y) / 1px / dt * 1000, -8000, 8000);
     }
 
-    function stop-pending() {
-        root.pending-stage = 0;
-        stage-timer.running = false;
-        finish-timer.running = false;
-    }
-
     // When a fling/wheel ease ends, return to idle with zero animation
     // duration so a later external content-y assignment jumps instead
     // of animating with the stale fling parameters.
@@ -155,47 +152,17 @@ export component M3ScrollView inherits Rectangle {
         }
     }
 
-    // Freeze any running motion where it is displayed.
+    // Freeze any running motion where it is displayed. A pull-down
+    // left dangling by a lost gesture is cancelled to the parent.
     function freeze() {
-        root.stop-pending();
+        finish-timer.running = false;
         root.anim-duration = 0ms;
         root.content-y = root.content-y;
-        root.stretch-duration = 0ms;
-        root.overscroll = root.overscroll;
         root.mode = 0;
-    }
-
-    function spring-back() {
-        root.stretch-duration = 350ms;
-        // Slight overshoot, like EdgeEffect's near-critically-damped
-        // spring (natural frequency 24.657, damping ratio 0.98).
-        root.stretch-easing = cubic-bezier(0.22, 1.25, 0.36, 1);
-        root.overscroll = 0px;
-    }
-
-    // Stretch to a peak pull, then spring back (absorb / wheel pulse).
-    function absorb(peak: length) {
-        root.pending-peak = peak;
-        root.pending-stage = 1;
-        stage-timer.interval = 1ms;
-        stage-timer.running = true;
-    }
-
-    stage-timer := Timer {
-        interval: 1ms;
-        running: false;
-        triggered => {
-            if (root.pending-stage == 1) {
-                root.pending-stage = 2;
-                root.stretch-duration = 80ms;
-                root.stretch-easing = ease-out;
-                root.overscroll = root.pending-peak;
-                self.interval = 80ms;
-            } else {
-                root.pending-stage = 0;
-                self.running = false;
-                root.spring-back();
-            }
+        if (root.pull-down-active) {
+            root.pull-down-active = false;
+            root.pull-down-offset = 0px;
+            root.pull-down-cancelled();
         }
     }
 
@@ -220,8 +187,9 @@ export component M3ScrollView inherits Rectangle {
             // The spline is truncated at the edge: keep the time and
             // the entry/exit velocities of the truncated segment
             // (position fraction p of the full spline, approximated
-            // by 1-(1-t)^2.86) instead of compressing the whole curve,
-            // then hand the remaining velocity to the stretch.
+            // by 1-(1-t)^2.86) instead of compressing the whole curve.
+            // The remaining velocity is absorbed at the edge; the
+            // content just stops, with no stretch.
             let travel = abs(clamped - root.content-y) / 1px;
             let p = clamp(travel / distance, 0, 1);
             let t = 1 - pow(1 - p, 0.3497);
@@ -238,14 +206,6 @@ export component M3ScrollView inherits Rectangle {
                 root.anim-easing = cubic-bezier(0.2, 0.2, 0.55, 0.57);
             }
             root.content-y = clamped;
-            let v-edge = abs(v) * pow(1 - p, 0.65);
-            if (v-edge > 120) {
-                let peak = min(v-edge * 0.04, root.height * 0.22 / 1px) * 1px;
-                root.pending-peak = v > 0 ? peak : -peak;
-                root.pending-stage = 1;
-                stage-timer.interval = root.anim-duration;
-                stage-timer.running = true;
-            }
         }
         root.arm-finish();
         root.flicked();
@@ -254,21 +214,18 @@ export component M3ScrollView inherits Rectangle {
     function end-drag() {
         let v = root.release-velocity();
         root.mode = 0;
-        if (abs(root.overscroll) > 0.01px) {
-            let into-edge = (root.overscroll > 0px && v > 50)
-                || (root.overscroll < 0px && v < -50);
-            let away = (root.overscroll > 0px && v < -50)
-                || (root.overscroll < 0px && v > 50);
-            if (into-edge) {
-                // Flinging during a stretch enhances it, then recedes.
-                let peak = clamp(root.overscroll + v * 0.025px,
-                    -root.height * 0.28, root.height * 0.28);
-                root.absorb(peak);
-            } else {
-                root.spring-back();
-                if (away) { root.fling(v); }
-            }
-        } else if (abs(v) >= 50) {
+        let pulled = root.pull-down-offset;
+        if (root.pull-down-active) {
+            root.pull-down-active = false;
+            root.pull-down-offset = 0px;
+            root.pull-down-released(v);
+        }
+        // Released while pulled past the top: the sheet owns the
+        // settle, the content does not fling. Released back at the
+        // top after a pull (or without one): fling if there is room.
+        if (pulled <= 0.5px && abs(v) >= 50
+            && ((v > 0 && root.content-y < -0.5px)
+                || (v < 0 && root.content-y > root.min-y + 0.5px))) {
             root.fling(v);
         }
     }
@@ -303,23 +260,13 @@ export component M3ScrollView inherits Rectangle {
             let delta = event.modifiers.shift ? event.delta-x : event.delta-y;
             if (delta == 0px) { return reject; }
             if (root.mode == 1) { return accept; }
-            root.stop-pending();
             let base = root.mode == 3 ? root.wheel-target : root.content-y;
-            let raw = base + delta;
-            let clamped = clamp(raw, root.min-y, 0px);
+            let clamped = clamp(base + delta, root.min-y, 0px);
             root.wheel-target = clamped;
             root.mode = 3;
             root.anim-duration = 180ms;
             root.anim-easing = ease-out;
             root.content-y = clamped;
-            if (abs(raw - clamped) > 0.01px) {
-                // Pushing against the edge pulses the stretch.
-                let excess = clamp((raw - clamped) * 0.35,
-                    -root.height * 0.16, root.height * 0.16);
-                root.absorb(excess);
-            } else if (abs(root.overscroll) > 0.01px) {
-                root.spring-back();
-            }
             root.arm-finish();
             root.flicked();
             return accept;
@@ -328,10 +275,10 @@ export component M3ScrollView inherits Rectangle {
         gesture := SwipeGestureHandler {
             handle-swipe-up: true;
             handle-swipe-down: true;
-            enabled: root.interactive && root.scrollable;
+            enabled: root.interactive && (root.scrollable || root.pull-down-enabled);
 
             // A new press grabs the content wherever it currently is:
-            // stop fling/wheel/stretch motion at the displayed value.
+            // stop fling/wheel motion at the displayed value.
             // (A press at the exact same coordinates as the previous
             // one does not retrigger this; the swipe recognition below
             // still captures the content where it then is.)
@@ -346,20 +293,23 @@ export component M3ScrollView inherits Rectangle {
                 if (!self.swiping) { return; }
                 if (root.mode != 1) {
                     root.mode = 1;
-                    root.stop-pending();
                     root.anim-duration = 0ms;
-                    root.stretch-duration = 0ms;
-                    root.drag-base = root.content-y + root.overscroll;
+                    root.drag-base = root.content-y;
                     root.drag-sign = self.current-position.y
                         >= self.pressed-position.y ? 1 : -1;
                 }
                 // 1:1 with the finger, minus the consumed touch slop.
+                // Past either edge the content stops; excess past the
+                // top is handed to the parent sheet when enabled.
                 let raw = root.drag-base
                     + (self.current-position.y - self.pressed-position.y)
                     - root.drag-sign * 8px;
-                let clamped = clamp(raw, root.min-y, 0px);
-                root.content-y = clamped;
-                root.overscroll = abs(raw - clamped) < 0.01px ? 0px : raw - clamped;
+                root.content-y = clamp(raw, root.min-y, 0px);
+                if (root.pull-down-enabled && (raw > 0px || root.pull-down-active)) {
+                    root.pull-down-active = true;
+                    root.pull-down-offset = max(raw, 0px);
+                    root.pull-down-moved(root.pull-down-offset);
+                }
                 root.flicked();
             }
             swiped => {
@@ -368,24 +318,17 @@ export component M3ScrollView inherits Rectangle {
             }
             cancelled => {
                 root.mode = 0;
-                root.spring-back();
+                if (root.pull-down-active) {
+                    root.pull-down-active = false;
+                    root.pull-down-offset = 0px;
+                    root.pull-down-cancelled();
+                }
             }
 
             content := Rectangle {
                 y: clamp(root.content-y, root.min-y, 0px);
                 width: root.width;
                 height: root.content-height;
-                // Stretch from the edge being pulled: the edge stays
-                // anchored, the rest of the content scales away from
-                // it and squeezes slightly horizontally.
-                transform-scale-y: 1 + root.stretch;
-                transform-scale-x: 1 - root.stretch * 0.4;
-                transform-origin: {
-                    x: root.width / 2,
-                    y: root.overscroll >= 0px
-                        ? -clamp(root.content-y, root.min-y, 0px)
-                        : -clamp(root.content-y, root.min-y, 0px) + root.height,
-                };
                 @children
             }
         }
