@@ -8,9 +8,11 @@ crate-type = ["cdylib"]
 
 [profile.release]
 opt-level = "z"
-lto = "thin"
+lto = true
 codegen-units = 1
 strip = "symbols"
+# Transport work runs under catch_unwind; abort would crash the app
+# instead of surfacing the error as a toast.
 panic = "unwind"
 
 [dependencies]
