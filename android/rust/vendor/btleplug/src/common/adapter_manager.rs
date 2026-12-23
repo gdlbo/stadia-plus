@@ -15,10 +15,12 @@ use crate::api::{CentralEvent, Peripheral};
 use crate::platform::PeripheralId;
 use dashmap::{DashMap, mapref::one::RefMut};
 use futures::stream::{Stream, StreamExt};
-use log::trace;
+use log::{trace, warn};
 use std::pin::Pin;
 use tokio::sync::broadcast;
-use tokio_stream::wrappers::BroadcastStream;
+use tokio_stream::wrappers::{BroadcastStream, errors::BroadcastStreamRecvError};
+
+const EVENTS_CHANNEL_CAPACITY: usize = 1024;
 
 #[derive(Debug)]
 pub struct AdapterManager<PeripheralType>
@@ -31,7 +33,7 @@ where
 
 impl<PeripheralType: Peripheral + 'static> Default for AdapterManager<PeripheralType> {
     fn default() -> Self {
-        let (broadcast_sender, _) = broadcast::channel(16);
+        let (broadcast_sender, _) = broadcast::channel(EVENTS_CHANNEL_CAPACITY);
         AdapterManager {
             peripherals: DashMap::new(),
             events_channel: broadcast_sender,
@@ -55,7 +57,15 @@ where
 
     pub fn event_stream(&self) -> Pin<Box<dyn Stream<Item = CentralEvent> + Send>> {
         let receiver = self.events_channel.subscribe();
-        Box::pin(BroadcastStream::new(receiver).filter_map(|x| async move { x.ok() }))
+        Box::pin(BroadcastStream::new(receiver).filter_map(|x| async move {
+            match x {
+                Ok(event) => Some(event),
+                Err(BroadcastStreamRecvError::Lagged(skipped)) => {
+                    warn!("Central event stream lagged, skipped {skipped} events");
+                    None
+                }
+            }
+        }))
     }
 
     /// Inserts a peripheral if absent and returns the retained instance,

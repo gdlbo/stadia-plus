@@ -80,6 +80,16 @@ impl<'local> JPeripheral<'local> {
         env.cast_local::<JFuture>(raw)
     }
 
+    pub fn cancel_connect(&self, env: &mut Env<'local>, future: &JObject<'local>) -> Result<()> {
+        env.call_method(
+            self,
+            jni_str!("cancelConnect"),
+            jni_sig!("(Lio/github/gedgygedgy/rust/future/Future;)V"),
+            &[future.into()],
+        )?;
+        Ok(())
+    }
+
     pub fn disconnect(&self, env: &mut Env<'local>) -> Result<JFuture<'local>> {
         let raw = env
             .call_method(
@@ -104,13 +114,20 @@ impl<'local> JPeripheral<'local> {
         env.cast_local::<JFuture>(raw)
     }
 
-    pub fn read(&self, env: &mut Env<'local>, uuid: &JUuid<'local>) -> Result<JFuture<'local>> {
+    pub fn read(
+        &self,
+        env: &mut Env<'local>,
+        service: &JUuid<'local>,
+        uuid: &JUuid<'local>,
+    ) -> Result<JFuture<'local>> {
         let raw = env
             .call_method(
                 self,
                 jni_str!("read"),
-                jni_sig!("(Ljava/util/UUID;)Lio/github/gedgygedgy/rust/future/Future;"),
-                &[uuid.into()],
+                jni_sig!(
+                    "(Ljava/util/UUID;Ljava/util/UUID;)Lio/github/gedgygedgy/rust/future/Future;"
+                ),
+                &[service.into(), uuid.into()],
             )?
             .l()?;
         env.cast_local::<JFuture>(raw)
@@ -119,6 +136,7 @@ impl<'local> JPeripheral<'local> {
     pub fn write(
         &self,
         env: &mut Env<'local>,
+        service: &JUuid<'local>,
         uuid: &JUuid<'local>,
         data: &JObject<'local>,
         write_type: jint,
@@ -127,8 +145,10 @@ impl<'local> JPeripheral<'local> {
             .call_method(
                 self,
                 jni_str!("write"),
-                jni_sig!("(Ljava/util/UUID;[BI)Lio/github/gedgygedgy/rust/future/Future;"),
-                &[uuid.into(), data.into(), write_type.into()],
+                jni_sig!(
+                    "(Ljava/util/UUID;Ljava/util/UUID;[BI)Lio/github/gedgygedgy/rust/future/Future;"
+                ),
+                &[service.into(), uuid.into(), data.into(), write_type.into()],
             )?
             .l()?;
         env.cast_local::<JFuture>(raw)
@@ -137,6 +157,7 @@ impl<'local> JPeripheral<'local> {
     pub fn set_characteristic_notification(
         &self,
         env: &mut Env<'local>,
+        service: &JUuid<'local>,
         uuid: &JUuid<'local>,
         enable: bool,
     ) -> Result<JFuture<'local>> {
@@ -144,8 +165,10 @@ impl<'local> JPeripheral<'local> {
             .call_method(
                 self,
                 jni_str!("setCharacteristicNotification"),
-                jni_sig!("(Ljava/util/UUID;Z)Lio/github/gedgygedgy/rust/future/Future;"),
-                &[uuid.into(), enable.into()],
+                jni_sig!(
+                    "(Ljava/util/UUID;Ljava/util/UUID;Z)Lio/github/gedgygedgy/rust/future/Future;"
+                ),
+                &[service.into(), uuid.into(), enable.into()],
             )?
             .l()?;
         env.cast_local::<JFuture>(raw)
@@ -166,6 +189,7 @@ impl<'local> JPeripheral<'local> {
     pub fn read_descriptor(
         &self,
         env: &mut Env<'local>,
+        service: &JUuid<'local>,
         characteristic: &JUuid<'local>,
         uuid: &JUuid<'local>,
     ) -> Result<JFuture<'local>> {
@@ -174,9 +198,9 @@ impl<'local> JPeripheral<'local> {
                 self,
                 jni_str!("readDescriptor"),
                 jni_sig!(
-                    "(Ljava/util/UUID;Ljava/util/UUID;)Lio/github/gedgygedgy/rust/future/Future;"
+                    "(Ljava/util/UUID;Ljava/util/UUID;Ljava/util/UUID;)Lio/github/gedgygedgy/rust/future/Future;"
                 ),
-                &[characteristic.into(), uuid.into()],
+                &[service.into(), characteristic.into(), uuid.into()],
             )?
             .l()?;
         env.cast_local::<JFuture>(raw)
@@ -185,6 +209,7 @@ impl<'local> JPeripheral<'local> {
     pub fn write_descriptor(
         &self,
         env: &mut Env<'local>,
+        service: &JUuid<'local>,
         characteristic: &JUuid<'local>,
         uuid: &JUuid<'local>,
         data: &JObject<'local>,
@@ -194,9 +219,14 @@ impl<'local> JPeripheral<'local> {
                 self,
                 jni_str!("writeDescriptor"),
                 jni_sig!(
-                    "(Ljava/util/UUID;Ljava/util/UUID;[B)Lio/github/gedgygedgy/rust/future/Future;"
+                    "(Ljava/util/UUID;Ljava/util/UUID;Ljava/util/UUID;[B)Lio/github/gedgygedgy/rust/future/Future;"
                 ),
-                &[characteristic.into(), uuid.into(), data.into()],
+                &[
+                    service.into(),
+                    characteristic.into(),
+                    uuid.into(),
+                    data.into(),
+                ],
             )?
             .l()?;
         env.cast_local::<JFuture>(raw)
@@ -299,34 +329,14 @@ impl<'local> JBluetoothGattService<'local> {
         uuid_obj.as_uuid(env)
     }
 
-    pub fn get_characteristics(
-        &self,
-        env: &mut Env<'local>,
-    ) -> Result<Vec<JBluetoothGattCharacteristic<'local>>> {
-        let obj = env
-            .call_method(
-                self,
-                jni_str!("getCharacteristics"),
-                jni_sig!("()Ljava/util/List;"),
-                &[],
-            )?
-            .l()?;
-        let size = env
-            .call_method(&obj, jni_str!("size"), jni_sig!("()I"), &[])?
-            .i()?;
-        let mut chr_vec = Vec::with_capacity(size as usize);
-        for i in 0..size {
-            let chr = env
-                .call_method(
-                    &obj,
-                    jni_str!("get"),
-                    jni_sig!("(I)Ljava/lang/Object;"),
-                    &[jni::objects::JValue::from(i)],
-                )?
-                .l()?;
-            chr_vec.push(env.cast_local::<JBluetoothGattCharacteristic>(chr)?);
-        }
-        Ok(chr_vec)
+    pub fn get_characteristics(&self, env: &mut Env<'local>) -> Result<JObject<'local>> {
+        env.call_method(
+            self,
+            jni_str!("getCharacteristics"),
+            jni_sig!("()Ljava/util/List;"),
+            &[],
+        )?
+        .l()
     }
 }
 
@@ -351,6 +361,25 @@ impl<'local> JBluetoothGattCharacteristic<'local> {
         uuid_obj.as_uuid(env)
     }
 
+    pub fn get_service(
+        &self,
+        env: &mut Env<'local>,
+    ) -> Result<Option<JBluetoothGattService<'local>>> {
+        let obj = env
+            .call_method(
+                self,
+                jni_str!("getService"),
+                jni_sig!("()Landroid/bluetooth/BluetoothGattService;"),
+                &[],
+            )?
+            .l()?;
+        if obj.is_null() {
+            Ok(None)
+        } else {
+            Ok(Some(env.cast_local::<JBluetoothGattService>(obj)?))
+        }
+    }
+
     pub fn get_properties(&self, env: &mut Env<'local>) -> Result<CharPropFlags> {
         let flags = self.get_properties_raw(env)?;
         Ok(CharPropFlags::from_bits_truncate(flags as u8))
@@ -364,34 +393,14 @@ impl<'local> JBluetoothGattCharacteristic<'local> {
         crate::droidplug::jni_utils::arrays::byte_array_to_vec(env, &value_arr)
     }
 
-    pub fn get_descriptors(
-        &self,
-        env: &mut Env<'local>,
-    ) -> Result<Vec<JBluetoothGattDescriptor<'local>>> {
-        let obj = env
-            .call_method(
-                self,
-                jni_str!("getDescriptors"),
-                jni_sig!("()Ljava/util/List;"),
-                &[],
-            )?
-            .l()?;
-        let size = env
-            .call_method(&obj, jni_str!("size"), jni_sig!("()I"), &[])?
-            .i()?;
-        let mut desc_vec = Vec::with_capacity(size as usize);
-        for i in 0..size {
-            let desc = env
-                .call_method(
-                    &obj,
-                    jni_str!("get"),
-                    jni_sig!("(I)Ljava/lang/Object;"),
-                    &[jni::objects::JValue::from(i)],
-                )?
-                .l()?;
-            desc_vec.push(env.cast_local::<JBluetoothGattDescriptor>(desc)?);
-        }
-        Ok(desc_vec)
+    pub fn get_descriptors(&self, env: &mut Env<'local>) -> Result<JObject<'local>> {
+        env.call_method(
+            self,
+            jni_str!("getDescriptors"),
+            jni_sig!("()Ljava/util/List;"),
+            &[],
+        )?
+        .l()
     }
 }
 
@@ -453,14 +462,34 @@ impl<'a> From<JScanFilter<'a>> for JObject<'a> {
 }
 
 bind_java_type! {
+    pub JBuildVersion => android.os.Build::VERSION,
+    fields {
+        static sdk_int {
+            sig = jint,
+            name = "SDK_INT",
+            get = sdk_int,
+        },
+    },
+}
+
+bind_java_type! {
     pub JScanResult => android.bluetooth.le.ScanResult,
     methods {
-        fn get_tx_power() -> jint,
         fn get_rssi() -> jint,
     },
 }
 
+/// `ScanResult.TX_POWER_NOT_PRESENT`
+const TX_POWER_NOT_PRESENT: jint = 127;
+
 impl<'local> JScanResult<'local> {
+    pub fn get_tx_power(&self, env: &mut Env<'local>) -> Result<jint> {
+        if JBuildVersion::sdk_int(env)? < 26 {
+            return Ok(TX_POWER_NOT_PRESENT);
+        }
+        env.call_method(self, jni_str!("getTxPower"), jni_sig!("()I"), &[])?
+            .i()
+    }
     pub fn get_device(&self, env: &mut Env<'local>) -> Result<JBluetoothDevice<'local>> {
         let obj = env
             .call_method(
@@ -514,10 +543,9 @@ impl<'local> JScanResult<'local> {
             };
 
             let tx_power_level = self.get_tx_power(env)?;
-            const TX_POWER_NOT_PRESENT: jint = 127;
             let tx_power_level = if tx_power_level == TX_POWER_NOT_PRESENT {
                 match record.get_tx_power_level(env)? {
-                    TX_POWER_NOT_PRESENT => None,
+                    TX_POWER_NOT_PRESENT | i32::MIN => None,
                     tx_power_level => Some(tx_power_level as i16),
                 }
             } else {
@@ -538,8 +566,7 @@ impl<'local> JScanResult<'local> {
                 for i in 0..size {
                     let key = sparse_arr.key_at(env, i)?;
                     let value = sparse_arr.value_at(env, i)?;
-                    let value_arr =
-                        unsafe { jni::objects::JByteArray::from_raw(env, value.into_raw()) };
+                    let value_arr = env.cast_local::<jni::objects::JByteArray>(value)?;
                     let data =
                         crate::droidplug::jni_utils::arrays::byte_array_to_vec(env, &value_arr)?;
                     manufacturer_data.insert(key as u16, data);
@@ -596,8 +623,7 @@ impl<'local> JScanResult<'local> {
                     let parcel_uuid = env.cast_local::<JParcelUuid>(key)?;
                     let juuid = parcel_uuid.get_uuid(env)?;
                     let uuid = juuid.as_uuid(env)?;
-                    let value_arr =
-                        unsafe { jni::objects::JByteArray::from_raw(env, value.into_raw()) };
+                    let value_arr = env.cast_local::<jni::objects::JByteArray>(value)?;
                     let data =
                         crate::droidplug::jni_utils::arrays::byte_array_to_vec(env, &value_arr)?;
                     service_data.insert(uuid, data);

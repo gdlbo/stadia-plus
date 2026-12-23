@@ -2,7 +2,7 @@ use super::internal::{
     CoreBluetoothEvent, CoreBluetoothMessage, CoreBluetoothReply, CoreBluetoothReplyFuture,
     run_corebluetooth_thread,
 };
-use super::peripheral::{Peripheral, PeripheralId};
+use super::peripheral::{Peripheral, PeripheralId, WeakPeripheral};
 use crate::api::{
     BDAddr, Central, CentralEvent, CentralState, Peripheral as PeripheralTrait,
     RetrievePeripheralsOptions, ScanFilter,
@@ -28,6 +28,7 @@ pub struct Adapter {
     manager: Arc<AdapterManager<Peripheral>>,
     sender: Sender<CoreBluetoothMessage>,
     keep_alive: KeepAlive,
+    scan_keep_alive: Arc<ScanKeepAlive>,
 }
 
 /// Keeps an adapter's CoreBluetooth thread running. The adapter, every
@@ -37,11 +38,39 @@ pub struct Adapter {
 /// hold one, since it lives as long as the thread does.
 pub(crate) type KeepAlive = Arc<oneshot::Sender<()>>;
 
-/// Wraps a stream handed to the application so that it holds a `KeepAlive`,
+/// Stops scanning once every `Adapter` clone and `events()` stream has been
+/// dropped, even if held `Peripheral`s or notification streams keep the
+/// CoreBluetooth thread alive.
+#[derive(Debug)]
+struct ScanKeepAlive {
+    sender: Sender<CoreBluetoothMessage>,
+}
+
+impl ScanKeepAlive {
+    fn new(sender: Sender<CoreBluetoothMessage>) -> Arc<Self> {
+        Arc::new(Self { sender })
+    }
+}
+
+impl Drop for ScanKeepAlive {
+    fn drop(&mut self) {
+        if let Err(err) = self.sender.try_send(CoreBluetoothMessage::StopScanning)
+            && err.is_full()
+            && let Ok(handle) = tokio::runtime::Handle::try_current()
+        {
+            let mut sender = self.sender.clone();
+            handle.spawn(async move {
+                let _ = sender.send(CoreBluetoothMessage::StopScanning).await;
+            });
+        }
+    }
+}
+
+/// Wraps a stream handed to the application so that it holds a keep-alive guard,
 /// and keeps delivering items after the adapter it came from is dropped.
-pub(crate) fn keep_alive_stream<T: 'static>(
+pub(crate) fn keep_alive_stream<T: 'static, G: Send + Unpin + 'static>(
     stream: Pin<Box<dyn Stream<Item = T> + Send>>,
-    keep_alive: Option<KeepAlive>,
+    keep_alive: G,
 ) -> Pin<Box<dyn Stream<Item = T> + Send>> {
     Box::pin(KeepAliveStream {
         stream,
@@ -49,12 +78,12 @@ pub(crate) fn keep_alive_stream<T: 'static>(
     })
 }
 
-struct KeepAliveStream<T> {
+struct KeepAliveStream<T, G> {
     stream: Pin<Box<dyn Stream<Item = T> + Send>>,
-    _keep_alive: Option<KeepAlive>,
+    _keep_alive: G,
 }
 
-impl<T> Stream for KeepAliveStream<T> {
+impl<T, G: Unpin> Stream for KeepAliveStream<T, G> {
     type Item = T;
 
     fn poll_next(mut self: Pin<&mut Self>, cx: &mut Context<'_>) -> Poll<Option<T>> {
@@ -72,6 +101,17 @@ fn get_central_state(state: CBManagerState) -> CentralState {
         CBManagerState::PoweredOff => CentralState::PoweredOff,
         _ => CentralState::Unknown,
     }
+}
+
+fn insert_detached(
+    detached: &mut HashMap<PeripheralId, WeakPeripheral>,
+    id: PeripheralId,
+    peripheral: WeakPeripheral,
+) {
+    if detached.len() == detached.capacity() {
+        detached.retain(|_, p| p.is_alive());
+    }
+    detached.insert(id, peripheral);
 }
 
 impl Adapter {
@@ -98,6 +138,7 @@ impl Adapter {
         let adapter_sender_clone = adapter_sender.clone();
         task::spawn(async move {
             let mut handles = HashMap::new();
+            let mut detached: HashMap<PeripheralId, WeakPeripheral> = HashMap::new();
             while let Some(msg) = receiver.next().await {
                 match msg {
                     CoreBluetoothEvent::DeviceDiscovered {
@@ -106,18 +147,29 @@ impl Adapter {
                         advertisement_name,
                         event_receiver,
                     } => {
-                        if manager_clone.peripheral(&uuid.into()).is_none() {
-                            let peripheral = Peripheral::new(
-                                uuid,
-                                local_name,
-                                advertisement_name,
-                                Arc::downgrade(&manager_clone),
-                                event_receiver,
-                                adapter_sender_clone.clone(),
-                            );
+                        let id: PeripheralId = uuid.into();
+                        if manager_clone.peripheral(&id).is_none() {
+                            let peripheral = match detached.remove(&id).and_then(|p| p.upgrade()) {
+                                Some(peripheral) => {
+                                    peripheral.reattach(
+                                        local_name,
+                                        advertisement_name,
+                                        event_receiver,
+                                    );
+                                    peripheral
+                                }
+                                None => Peripheral::new(
+                                    uuid,
+                                    local_name,
+                                    advertisement_name,
+                                    Arc::downgrade(&manager_clone),
+                                    event_receiver,
+                                    adapter_sender_clone.clone(),
+                                ),
+                            };
                             let peripheral = manager_clone.add_peripheral(peripheral);
                             handles.insert(peripheral.id(), peripheral);
-                            manager_clone.emit(CentralEvent::DeviceDiscovered(uuid.into()));
+                            manager_clone.emit(CentralEvent::DeviceDiscovered(id));
                         }
                     }
                     CoreBluetoothEvent::RetrievedPeripherals {
@@ -134,14 +186,25 @@ impl Adapter {
                                 );
                                 peripheral
                             } else if let Some(event_receiver) = retrieved.event_receiver {
-                                let peripheral = Peripheral::new(
-                                    retrieved.uuid,
-                                    retrieved.local_name,
-                                    retrieved.advertisement_name,
-                                    Arc::downgrade(&manager_clone),
-                                    event_receiver,
-                                    adapter_sender_clone.clone(),
-                                );
+                                let peripheral =
+                                    match detached.remove(&id).and_then(|p| p.upgrade()) {
+                                        Some(peripheral) => {
+                                            peripheral.reattach(
+                                                retrieved.local_name,
+                                                retrieved.advertisement_name,
+                                                event_receiver,
+                                            );
+                                            peripheral
+                                        }
+                                        None => Peripheral::new(
+                                            retrieved.uuid,
+                                            retrieved.local_name,
+                                            retrieved.advertisement_name,
+                                            Arc::downgrade(&manager_clone),
+                                            event_receiver,
+                                            adapter_sender_clone.clone(),
+                                        ),
+                                    };
                                 handles.insert(id.clone(), peripheral.clone());
                                 peripheral
                             } else {
@@ -173,13 +236,21 @@ impl Adapter {
                             manager_clone.emit(CentralEvent::DeviceUpdated(id));
                         }
                     }
+                    CoreBluetoothEvent::DeviceConnected { uuid } => {
+                        manager_clone.emit(CentralEvent::DeviceConnected(uuid.into()));
+                    }
                     CoreBluetoothEvent::DeviceDisconnected { uuid } => {
-                        handles.remove(&uuid.into());
-                        manager_clone.emit(CentralEvent::DeviceDisconnected(uuid.into()));
+                        let id: PeripheralId = uuid.into();
+                        if let Some(peripheral) = handles.remove(&id) {
+                            insert_detached(&mut detached, id.clone(), peripheral.downgrade());
+                        }
+                        manager_clone.emit(CentralEvent::DeviceDisconnected(id));
                     }
                     CoreBluetoothEvent::PeripheralsCleared { future } => {
                         manager_clone.clear_peripherals();
-                        handles.clear();
+                        for (id, peripheral) in handles.drain() {
+                            insert_detached(&mut detached, id, peripheral.downgrade());
+                        }
                         future.lock().unwrap().set_reply(CoreBluetoothReply::Ok);
                     }
                     CoreBluetoothEvent::DidUpdateState { state } => {
@@ -190,10 +261,12 @@ impl Adapter {
             }
         });
 
+        let scan_keep_alive = ScanKeepAlive::new(adapter_sender.clone());
         Ok(Adapter {
             manager,
             sender: adapter_sender,
             keep_alive: Arc::new(shutdown_sender),
+            scan_keep_alive,
         })
     }
 }
@@ -205,7 +278,7 @@ impl Central for Adapter {
     async fn events(&self) -> Result<Pin<Box<dyn Stream<Item = CentralEvent> + Send>>> {
         Ok(keep_alive_stream(
             self.manager.event_stream(),
-            Some(self.keep_alive.clone()),
+            (self.keep_alive.clone(), self.scan_keep_alive.clone()),
         ))
     }
 
@@ -325,3 +398,4 @@ impl Central for Adapter {
         }
     }
 }
+

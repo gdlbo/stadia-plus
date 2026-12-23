@@ -168,7 +168,9 @@ impl BDAddr {
         let mut address = [0; 6];
         let mut cur = s;
         for byte in address.iter_mut() {
-            let (part, rest) = cur.split_at(2);
+            let (part, rest) = cur
+                .split_at_checked(2)
+                .ok_or(ParseBDAddrError::IncorrectByteCount)?;
             *byte = u8::from_str_radix(part, 16)?;
             cur = rest;
         }

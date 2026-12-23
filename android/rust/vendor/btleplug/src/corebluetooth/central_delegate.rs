@@ -533,11 +533,9 @@ define_class!(
             if error.is_none() {
                 let services = unsafe { peripheral.services() }.unwrap_or_default();
                 for s in services {
-                    // go ahead and ask for characteristics and other services
-                    unsafe {
-                        peripheral.discoverCharacteristics_forService(None, &s);
-                        peripheral.discoverIncludedServices_forService(None, &s);
-                    }
+                    // Primary services are already enumerated here and secondary
+                    // services are not exposed, so skip included-service discovery.
+                    unsafe { peripheral.discoverCharacteristics_forService(None, &s) };
 
                     // Create the map entry we'll need to export.
                     let raw_uuid = unsafe { s.UUID() };
@@ -552,27 +550,6 @@ define_class!(
                 services: service_map,
                 error: error.map(|e| e.localizedDescription().to_string()),
             });
-        }
-
-        #[unsafe(method(peripheral:didDiscoverIncludedServicesForService:error:))]
-        fn delegate_peripheral_diddiscoverincludedservicesforservice_error(
-            &self,
-            peripheral: &CBPeripheral,
-            service: &CBService,
-            error: Option<&NSError>,
-        ) {
-            trace!(
-                "delegate_peripheral_diddiscoverincludedservicesforservice_error {} {} {}",
-                peripheral_debug(peripheral),
-                service_debug(service),
-                localized_description(error)
-            );
-            if error.is_none() {
-                let includes = unsafe { service.includedServices() }.unwrap_or_default();
-                for s in includes {
-                    unsafe { peripheral.discoverCharacteristics_forService(None, &s) };
-                }
-            }
         }
 
         #[unsafe(method(peripheral:didDiscoverCharacteristicsForService:error:))]
@@ -719,29 +696,25 @@ define_class!(
                 characteristic_debug(characteristic),
                 localized_description(error)
             );
-            if error.is_some() {
-                let Some(service) = (unsafe { characteristic.service() }) else { return };
-                self.send_event(CentralDelegateEvent::CharacteristicWritten {
-                    peripheral_uuid: nsuuid_to_uuid(&*unsafe { peripheral.identifier() }),
-                    service_uuid: cbuuid_to_uuid(&*unsafe { service.UUID() }),
-                    characteristic_uuid: cbuuid_to_uuid(&*unsafe { characteristic.UUID() }),
-                    error: error.map(|e| e.localizedDescription().to_string()),
-                });
-            } else {
-                let service = unsafe { characteristic.service() }.unwrap();
-                let id = unsafe { peripheral.identifier() };
-                let peripheral_uuid = nsuuid_to_uuid(&id);
-                let raw_service_uuid = unsafe { service.UUID() };
-                let service_uuid = cbuuid_to_uuid(&raw_service_uuid);
-                let raw_char_uuid = unsafe { characteristic.UUID() };
-                let characteristic_uuid = cbuuid_to_uuid(&raw_char_uuid);
-                self.send_event(CentralDelegateEvent::CharacteristicWritten {
-                    peripheral_uuid,
-                    service_uuid,
-                    characteristic_uuid,
-                    error: error.map(|e| e.localizedDescription().to_string()),
-                });
-            }
+            let Some(service) = (unsafe { characteristic.service() }) else {
+                warn!(
+                    "Characteristic write for {} has no associated service",
+                    characteristic_debug(characteristic)
+                );
+                return;
+            };
+            let id = unsafe { peripheral.identifier() };
+            let peripheral_uuid = nsuuid_to_uuid(&id);
+            let raw_service_uuid = unsafe { service.UUID() };
+            let service_uuid = cbuuid_to_uuid(&raw_service_uuid);
+            let raw_char_uuid = unsafe { characteristic.UUID() };
+            let characteristic_uuid = cbuuid_to_uuid(&raw_char_uuid);
+            self.send_event(CentralDelegateEvent::CharacteristicWritten {
+                peripheral_uuid,
+                service_uuid,
+                characteristic_uuid,
+                error: error.map(|e| e.localizedDescription().to_string()),
+            });
         }
 
         #[unsafe(method(peripheral:didUpdateNotificationStateForCharacteristic:error:))]
@@ -811,37 +784,41 @@ define_class!(
                 descriptor_debug(descriptor),
                 localized_description(error)
             );
-            if let Some(error) = error {
-                let Some(characteristic) = (unsafe { descriptor.characteristic() }) else { return };
-                let Some(service) = (unsafe { characteristic.service() }) else { return };
-                self.send_event(CentralDelegateEvent::DescriptorNotified {
-                    peripheral_uuid: nsuuid_to_uuid(&*unsafe { peripheral.identifier() }),
-                    service_uuid: cbuuid_to_uuid(&*unsafe { service.UUID() }),
-                    characteristic_uuid: cbuuid_to_uuid(&*unsafe { characteristic.UUID() }),
-                    descriptor_uuid: cbuuid_to_uuid(&*unsafe { descriptor.UUID() }),
-                    data: Vec::new(), error: Some(error.localizedDescription().to_string()),
-                });
+            let Some(characteristic) = (unsafe { descriptor.characteristic() }) else {
+                warn!(
+                    "Descriptor value update for {} has no associated characteristic",
+                    descriptor_debug(descriptor)
+                );
+                return;
+            };
+            let Some(service) = (unsafe { characteristic.service() }) else {
+                warn!(
+                    "Descriptor value update for {} has no associated service",
+                    descriptor_debug(descriptor)
+                );
+                return;
+            };
+            let id = unsafe { peripheral.identifier() };
+            let peripheral_uuid = nsuuid_to_uuid(&id);
+            let raw_service_uuid = unsafe { service.UUID() };
+            let service_uuid = cbuuid_to_uuid(&raw_service_uuid);
+            let raw_char_uuid = unsafe { characteristic.UUID() };
+            let characteristic_uuid = cbuuid_to_uuid(&raw_char_uuid);
+            let raw_desc_uuid = unsafe { descriptor.UUID() };
+            let descriptor_uuid = cbuuid_to_uuid(&raw_desc_uuid);
+            let data = if error.is_some() {
+                Vec::new()
             } else {
-                let characteristic = unsafe { descriptor.characteristic() }.unwrap();
-                let service = unsafe { characteristic.service() }.unwrap();
-                let id = unsafe { peripheral.identifier() };
-                let peripheral_uuid = nsuuid_to_uuid(&id);
-                let raw_service_uuid = unsafe { service.UUID() };
-                let service_uuid = cbuuid_to_uuid(&raw_service_uuid);
-                let raw_char_uuid = unsafe { characteristic.UUID() };
-                let characteristic_uuid = cbuuid_to_uuid(&raw_char_uuid);
-                let raw_desc_uuid = unsafe { descriptor.UUID() };
-                let descriptor_uuid = cbuuid_to_uuid(&raw_desc_uuid);
-                self.send_event(CentralDelegateEvent::DescriptorNotified {
-                    peripheral_uuid,
-                    service_uuid,
-                    characteristic_uuid,
-                    descriptor_uuid,
-                    data: get_descriptor_value(descriptor),
-                    error: error.map(|e| e.localizedDescription().to_string()),
-                });
-                // Notify BluetoothGATTCharacteristic::read_value that read was successful.
-            }
+                get_descriptor_value(descriptor)
+            };
+            self.send_event(CentralDelegateEvent::DescriptorNotified {
+                peripheral_uuid,
+                service_uuid,
+                characteristic_uuid,
+                descriptor_uuid,
+                data,
+                error: error.map(|e| e.localizedDescription().to_string()),
+            });
         }
 
         #[unsafe(method(peripheral:didWriteValueForDescriptor:error:))]
@@ -857,35 +834,35 @@ define_class!(
                 descriptor_debug(descriptor),
                 localized_description(error)
             );
-            if let Some(error) = error {
-                let Some(characteristic) = (unsafe { descriptor.characteristic() }) else { return };
-                let Some(service) = (unsafe { characteristic.service() }) else { return };
-                self.send_event(CentralDelegateEvent::DescriptorWritten {
-                    peripheral_uuid: nsuuid_to_uuid(&*unsafe { peripheral.identifier() }),
-                    service_uuid: cbuuid_to_uuid(&*unsafe { service.UUID() }),
-                    characteristic_uuid: cbuuid_to_uuid(&*unsafe { characteristic.UUID() }),
-                    descriptor_uuid: cbuuid_to_uuid(&*unsafe { descriptor.UUID() }),
-                    error: Some(error.localizedDescription().to_string()),
-                });
-            } else {
-                let characteristic = unsafe { descriptor.characteristic() }.unwrap();
-                let service = unsafe { characteristic.service() }.unwrap();
-                let id = unsafe { peripheral.identifier() };
-                let peripheral_uuid = nsuuid_to_uuid(&id);
-                let raw_service_uuid = unsafe { service.UUID() };
-                let service_uuid = cbuuid_to_uuid(&raw_service_uuid);
-                let raw_char_uuid = unsafe { characteristic.UUID() };
-                let characteristic_uuid = cbuuid_to_uuid(&raw_char_uuid);
-                let raw_desc_uuid = unsafe { descriptor.UUID() };
-                let descriptor_uuid = cbuuid_to_uuid(&raw_desc_uuid);
-                self.send_event(CentralDelegateEvent::DescriptorWritten {
-                    peripheral_uuid,
-                    service_uuid,
-                    characteristic_uuid,
-                    descriptor_uuid,
-                    error: error.map(|e| e.localizedDescription().to_string()),
-                });
-            }
+            let Some(characteristic) = (unsafe { descriptor.characteristic() }) else {
+                warn!(
+                    "Descriptor write for {} has no associated characteristic",
+                    descriptor_debug(descriptor)
+                );
+                return;
+            };
+            let Some(service) = (unsafe { characteristic.service() }) else {
+                warn!(
+                    "Descriptor write for {} has no associated service",
+                    descriptor_debug(descriptor)
+                );
+                return;
+            };
+            let id = unsafe { peripheral.identifier() };
+            let peripheral_uuid = nsuuid_to_uuid(&id);
+            let raw_service_uuid = unsafe { service.UUID() };
+            let service_uuid = cbuuid_to_uuid(&raw_service_uuid);
+            let raw_char_uuid = unsafe { characteristic.UUID() };
+            let characteristic_uuid = cbuuid_to_uuid(&raw_char_uuid);
+            let raw_desc_uuid = unsafe { descriptor.UUID() };
+            let descriptor_uuid = cbuuid_to_uuid(&raw_desc_uuid);
+            self.send_event(CentralDelegateEvent::DescriptorWritten {
+                peripheral_uuid,
+                service_uuid,
+                characteristic_uuid,
+                descriptor_uuid,
+                error: error.map(|e| e.localizedDescription().to_string()),
+            });
         }
 
         #[unsafe(method(peripheral:didModifyServices:))]
@@ -1005,7 +982,7 @@ fn peripheral_debug(peripheral: &CBPeripheral) -> String {
     let uuid = unsafe { peripheral.identifier() }.UUIDString();
     match unsafe { peripheral.name() } {
         Some(name) => {
-            format!("CBPeripheral({}, {})", name, uuid)
+            format!("CBPeripheral({:?}, {})", name.to_string(), uuid)
         }
         _ => {
             format!("CBPeripheral({})", uuid)
