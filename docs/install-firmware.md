@@ -35,7 +35,8 @@ stock, skip to [Install](#2-install-the-firmware).
 Checking whether a controller is locked works everywhere — desktop,
 Android and web all show it. The unlock itself is a **desktop-only
 step**, and no Stadia+ app does it itself yet: the desktop app runs
-the checks and guides you, and a third-party tool on a Windows or
+the checks and guides you, and the bundled `nxp-sdp-overrun` tool
+([tools/nxp-sdp-overrun](../tools/nxp-sdp-overrun)) on a Windows or
 Linux computer does the actual unlock. Android and web only check the
 state and point you to a computer.
 
@@ -45,12 +46,15 @@ irreversible step, and the result check is how you know the unlock
 actually took:
 
 1. **Check** — in any Stadia+ app, the checks below must pass first
-2. **Unlock** — on a desktop computer, with a third-party tool (below)
+2. **Unlock** — on a desktop computer, with the bundled tool (below)
 3. **Check the result** — in any Stadia+ app, only `FR Blank` in
    update mode confirms it worked
 
-The tools in step 2 are third-party projects, not part of Stadia+;
-use them at your own risk, the same as everything else on this page.
+The unlock tool in step 2 is
+[nxp-sdp-overrun](https://codeberg.org/tchebb/nxp-sdp-overrun) by
+Thomas Hebb (tchebb), bundled in this repository under GPL-3.0-only;
+the fallback tools are third-party projects. Use all of them at your
+own risk, the same as everything else on this page.
 
 ### Step 1 — check in the app
 
@@ -65,8 +69,8 @@ checks under **Bootloader status**.
 ### Step 2 — unlock on a desktop computer
 
 Once the checks pass, keep the same controller in update mode and do
-the unlock on a Windows or Linux computer with one of the third-party
-tools below. If you checked the state on Android or in the web
+the unlock on a Windows or Linux computer with the bundled tool
+below. If you checked the state on Android or in the web
 version, move the controller to the computer now.
 
 On Windows, use WSL. It is much simpler than a virtual machine: no
@@ -98,17 +102,15 @@ unlock tool there.
    usbipd bind --busid <busid>
    usbipd attach --wsl --busid <busid>
    ```
-4. In Ubuntu, download the unlock tool and its dependencies. The tool
-   is the `nxp-sdp-overrun` script from the third-party
-   [Stadia-Xbox-Firmware](https://github.com/TommyLiu06/Stadia-Xbox-Firmware)
-   project by TommyLiu06 — you only download it, no GitHub account or
-   fork is needed:
+4. In Ubuntu, get this repository — the unlock tool is bundled in
+   [tools/nxp-sdp-overrun](../tools/nxp-sdp-overrun), so there is no
+   separate download — and install its dependencies:
 
    ```bash
    sudo apt update
    sudo apt install -y curl python3 python3-venv libusb-1.0-0
-   curl -L https://github.com/TommyLiu06/Stadia-Xbox-Firmware/archive/refs/heads/master.tar.gz | tar xz
-   cd Stadia-Xbox-Firmware-master/nxp-sdp-overrun
+   curl -L https://github.com/gdlbo/stadia-plus/archive/refs/heads/main.tar.gz | tar xz
+   cd stadia-plus-main/tools/nxp-sdp-overrun
    python3 -m venv .venv
    .venv/bin/pip install hidapi keystone-engine
    lsusb | grep 1fc9
@@ -132,10 +134,10 @@ unlock tool there.
    usbipd detach --busid <busid>
    ```
 
-On a Linux computer, skip WSL and usbipd: download the same
-[Stadia-Xbox-Firmware](https://github.com/TommyLiu06/Stadia-Xbox-Firmware)
-archive and run the same `nxp-sdp-overrun` commands natively, with
-sudo. No driver install is needed.
+On a Linux computer, skip WSL and usbipd: download this repository's
+archive the same way and run the same `nxp-sdp-overrun` commands from
+`tools/nxp-sdp-overrun` natively, with sudo. No driver install is
+needed.
 
 If WSL is not an option on your Windows machine, there are two
 fallbacks. [stadia-fuse-tool](https://github.com/wxl0055/stadia-fuse-tool)

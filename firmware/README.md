@@ -43,9 +43,9 @@ is installed and which `.bin` file you are about to install.
 Use the desktop or web app's Firmware tab. Flashing needs no extra
 driver (on Linux, install the udev rule from
 `desktop/packaging/linux/` first). The one-time unlock before it is a
-desktop-only step (Windows or Linux) done by a third-party tool — no
-Stadia+ app does the unlock itself yet. On Windows, run the Linux
-unlock tool in WSL and pass the controller through with usbipd; that
+desktop-only step (Windows or Linux) done with the bundled
+`nxp-sdp-overrun` tool — no Stadia+ app does the unlock itself yet.
+On Windows, run the Linux unlock tool in WSL and pass the controller through with usbipd; that
 is much simpler than setting up a virtual machine. Desktop, Android and
 web can all check the lock status. Custom firmware needs that unlock
 first; official stock firmware works on a locked controller.
