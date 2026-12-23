@@ -1,8 +1,9 @@
 // Node tests: protocol vectors + the flasher against a fake transport,
 // mirroring desktop/tests/unit/flasher.rs. Run: node tests/run.mjs
 import assert from 'node:assert';
+import { readFileSync } from 'node:fs';
 import {
-  OP, CAP, KEY, OPTION, frame, requestFrame, parseResponse, responseMatches, parseInfo,
+  OP, CAP, KEY, frame, requestFrame, parseResponse, responseMatches, parseInfo,
   parseRecord, recordWrite, recordValid, exportRecord, importRecord, DEFAULT_RECORD, statusName,
   validateImage, IMAGE_SIZE,
   HOST_LOG_CLEAR, parseHostLogPage, formatHostLog, formatHostLogEntry,
@@ -54,51 +55,19 @@ import { Flashloader, loadFlashloader, sdpUnlocked, sdpUnlockState, WebHidTransp
 }
 // record write/parse + export/import
 {
-  assert.equal(DEFAULT_RECORD.length, 50);
-  assert.equal(OP.GET_PROFILE_RECORD_V2, 0x2D);
-  assert.equal(OP.SET_PROFILE_RECORD_V2, 0x2E);
+  assert.equal(DEFAULT_RECORD.length, 36);
   assert.equal(OP.GET_MACRO, 0x2F);
   assert.equal(OP.SET_MACRO, 0x30);
-  assert.equal(CAP.TUNING_V2, 1 << 10);
   assert.equal(CAP.MACROS, 1 << 11);
   assert.equal(CAP.AUDIO_RUMBLE, 1 << 12);
-  assert.equal(OPTION.TOURNAMENT_LOCK, 4);
-  assert.match(statusName(8), /Tournament lock/);
   const payload = recordWrite(2, 0, DEFAULT_RECORD);
-  assert.deepEqual([...payload.slice(0, 3)], [2, 0, 50]);
-  const reply = new Uint8Array([2, 50, ...DEFAULT_RECORD]);
+  assert.deepEqual([...payload.slice(0, 3)], [2, 0, 36]);
+  const reply = new Uint8Array([2, 36, ...DEFAULT_RECORD]);
   assert.deepEqual(parseRecord(reply).record, DEFAULT_RECORD);
   const text = exportRecord(DEFAULT_RECORD);
   assert.ok(text.startsWith('STADIA1-'));
   assert.deepEqual(importRecord(text), DEFAULT_RECORD);
   assert.equal(importRecord(text.slice(0, -2) + '00'), null);
-
-  // A v1 record migrates with the shared values copied to the right side,
-  // so updating firmware does not change the feel.
-  const legacy = new Uint8Array(DEFAULT_RECORD.slice(0, 36));
-  legacy[KEY.OUTER_DEADZONE] = 12;
-  legacy[KEY.ANTI_DEADZONE] = 9;
-  legacy[KEY.DEADZONE_SHAPE] = 1;
-  legacy[KEY.TRIGGER_LOW] = 7;
-  legacy[KEY.TRIGGER_HIGH] = 88;
-  legacy[KEY.TRIGGER_DIGITAL] = 44;
-  const migrated = parseRecord(new Uint8Array([1, 36, ...legacy])).record;
-  assert.equal(migrated[KEY.RIGHT_OUTER_DEADZONE], 12);
-  assert.equal(migrated[KEY.RIGHT_ANTI_DEADZONE], 9);
-  assert.equal(migrated[KEY.RIGHT_DEADZONE_SHAPE], 1);
-  assert.equal(migrated[KEY.RIGHT_TRIGGER_LOW], 7);
-  assert.equal(migrated[KEY.RIGHT_TRIGGER_HIGH], 88);
-  assert.equal(migrated[KEY.RIGHT_TRIGGER_DIGITAL], 44);
-  assert.equal(migrated[KEY.LEFT_EXPONENT], 16);
-  assert.equal(migrated[KEY.SOCD], 0);
-  assert.deepEqual(importRecord(exportRecord(legacy)), migrated);
-
-  const invalid = new Uint8Array(DEFAULT_RECORD);
-  invalid[KEY.LEFT_EXPONENT] = 7;
-  assert.equal(recordValid(invalid), false);
-  invalid[KEY.LEFT_EXPONENT] = 16;
-  invalid[KEY.RIGHT_TRIGGER_LOW] = 100;
-  assert.equal(recordValid(invalid), false);
 }
 // host packet log page parse/format
 {
@@ -320,6 +289,32 @@ for (const flashId of [0x17EF, 0x17C8]) {
   await assert.rejects(() => loadFlashloader(transport, new Uint8Array(0)), /empty/);
   const badFcb = new Flashloader(new Fake(0x17C8), new Uint8Array(3), new Uint8Array(512));
   await assert.rejects(() => badFcb.flash(sampleImage(), () => {}), /512/);
+}
+
+// i18n: every language carries the same keys. app.js needs a DOM, so the
+// STRINGS literal is read from source and evaluated on its own.
+{
+  const src = readFileSync(new URL('../app.js', import.meta.url), 'utf8');
+  const start = src.indexOf('const STRINGS =');
+  const end = src.indexOf('\n};', start);
+  assert.ok(start >= 0 && end > start, 'STRINGS literal found');
+  const strings = eval(`(${src.slice(start + 'const STRINGS ='.length, end + 2)})`);
+  assert.deepEqual(Object.keys(strings).sort(), ['en', 'ru', 'zh']);
+  const keys = Object.keys(strings.en).sort();
+  const placeholders = v => [...String(v).matchAll(/\{(\w+)\}/g)].map(m => m[1]).sort();
+  for (const [name, table] of Object.entries(strings)) {
+    assert.deepEqual(Object.keys(table).sort(), keys, `${name} key parity`);
+    for (const [key, value] of Object.entries(table)) {
+      if (Array.isArray(value)) {
+        assert.equal(value.length, strings.en[key].length, `${name}.${key} length`);
+        assert.ok(value.every(v => typeof v === 'string' && v), `${name}.${key} entries`);
+      } else {
+        assert.ok(typeof value === 'string' && value, `${name}.${key} non-empty`);
+      }
+      assert.deepEqual(placeholders(value), placeholders(strings.en[key]),
+        `${name}.${key} placeholders`);
+    }
+  }
 }
 
 console.log('all tests passed');

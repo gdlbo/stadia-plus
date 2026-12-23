@@ -26,7 +26,7 @@ export component SettingsView inherits M3ScrollView {
     in property <[string]> profiles;
     in property <[string]> profile-details;
     in property <int> current-profile;
-    // 0 = English, 1 = Русский (endonyms below are intentionally not @tr).
+    // 0 = English, 1 = Русский, 2 = 简体中文 (endonyms below are intentionally not @tr).
     in property <int> language-index;
     // Global option bits (1 low-battery alert, 2 debug console); -1 unknown.
     in property <int> options: -1;
@@ -171,16 +171,6 @@ export component SettingsView inherits M3ScrollView {
                 checked: Math.mod(root.options, 2) == 1;
                 enabled: root.active && root.device-ready;
                 toggled(on) => { root.set-option(1, on); }
-            }
-
-            if Math.mod(floor(root.options-supported / 4), 2) == 1: M3Switch {
-                label: @tr("Tournament lock");
-                description: Math.mod(floor(root.options / 4), 2) == 1 ?
-                    @tr("Profile, tuning and turbo are locked. Hold Capture + Options + Menu on the controller for 2 s to unlock") :
-                    @tr("Locks profile switching, tuning and turbo. Unlock with Capture + Options + Menu held 2 s on the controller");
-                checked: Math.mod(floor(root.options / 4), 2) == 1;
-                enabled: root.active && root.device-ready;
-                toggled(on) => { root.set-option(4, on); }
             }
 
             if Math.mod(floor(root.options-supported / 2), 2) == 1: M3Switch {
@@ -343,7 +333,7 @@ export component SettingsView inherits M3ScrollView {
             }
 
             M3Segmented {
-                options: ["English", "Русский"];
+                options: ["English", "Русский", "简体中文"];
                 selected: root.language-index;
                 enabled: root.active;
                 chosen(index) => { root.language-chosen(index); }

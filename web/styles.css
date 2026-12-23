@@ -25,7 +25,7 @@ html { scrollbar-gutter:stable; }
 body {
   margin:0; min-height:100vh; display:flex; flex-direction:column;
   background:var(--surface); color:var(--on-surface);
-  font:400 15px/1.5 Inter,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+  font:400 15px/1.5 Inter,system-ui,-apple-system,"Segoe UI",Roboto,"PingFang SC","Hiragino Sans GB","Microsoft YaHei","Noto Sans CJK SC",sans-serif;
   -webkit-font-smoothing:antialiased;
 }
 .mono, code { font-family:"JetBrains Mono",Consolas,ui-monospace,monospace; font-variant-numeric:tabular-nums; }
@@ -57,7 +57,7 @@ button { font:inherit; color:inherit; background:none; border:0; cursor:pointer;
 .landing-nav { position:absolute; left:50%; transform:translateX(-50%); display:flex; gap:4px; }
 .landing-nav button { height:40px; padding:0 16px; border-radius:999px; font-size:14.5px; font-weight:550; color:var(--on-surface-variant); white-space:nowrap; }
 .landing-nav button:hover { background:var(--surface-container); color:var(--on-surface); }
-.lang-toggle { width:36px; height:36px; border-radius:50%; font-size:13px; font-weight:700; color:var(--on-surface-variant); flex:none; }
+.lang-toggle { width:36px; height:36px; border-radius:50%; font-size:13px; font-weight:700; color:var(--on-surface-variant); flex:none; white-space:nowrap; }
 .lang-toggle:hover { background:var(--surface-container); color:var(--on-surface); }
 .log-btn { position:relative; }
 .status-pill { display:flex; align-items:center; gap:8px; height:32px; padding:0 14px; border:0; border-radius:999px; background:var(--surface-container); font-size:13px; font-weight:550; color:var(--on-surface); white-space:nowrap; }

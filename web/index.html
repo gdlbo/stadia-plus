@@ -20,14 +20,15 @@
 <meta name="twitter:description" content="Switch emulation modes, tune sticks and triggers, and update Stadia+ firmware in the browser over USB">
 <meta name="twitter:image" content="https://gdlbo.github.io/stadia-plus/assets/og.png">
 <link rel="icon" href="assets/logo.svg" type="image/svg+xml">
-<link rel="stylesheet" href="styles.css?v=20261222q">
+<link rel="stylesheet" href="styles.css?v=20261223a">
 <script>
   try {
     var t = localStorage.getItem('stadia-theme');
     if (t === 'light' || t === 'dark') document.documentElement.dataset.theme = t;
     else if (matchMedia('(prefers-color-scheme: light)').matches) document.documentElement.dataset.theme = 'light';
     var l = localStorage.getItem('stadia-lang');
-    if (l === 'ru' || l === 'en') document.documentElement.lang = l;
+    if (l === 'ru' || l === 'en' || l === 'zh')
+      document.documentElement.lang = l === 'zh' ? 'zh-CN' : l;
   } catch (e) {}
 </script>
 </head>
@@ -425,8 +426,6 @@
                 <input type="checkbox" id="opt-battery" class="switch"></label>
               <label class="option-row"><span><span data-i18n="optDebug"></span><small data-i18n="optDebugHint"></small></span>
                 <input type="checkbox" id="opt-debug" class="switch"></label>
-              <label class="option-row" id="opt-tournament-row" hidden><span><span data-i18n="optTournament"></span><small data-i18n="optTournamentHint"></small></span>
-                <input type="checkbox" id="opt-tournament" class="switch"></label>
               <label class="option-row" id="opt-audio-row" hidden><span><span data-i18n="optAudio"></span><small data-i18n="optAudioHint"></small></span>
                 <input type="checkbox" id="opt-audio" class="switch"></label>
             </div>
@@ -730,6 +729,6 @@
 
 <div class="toasts" id="toasts" aria-live="polite"></div>
 
-<script type="module" src="app.js?v=20261222q"></script>
+<script type="module" src="app.js?v=20261223a"></script>
 </body>
 </html>
