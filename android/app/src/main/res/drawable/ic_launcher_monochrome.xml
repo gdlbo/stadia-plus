@@ -3,12 +3,12 @@
     android:width="108dp" android:height="108dp"
     android:viewportWidth="512" android:viewportHeight="512">
     <group>
-        <clip-path android:pathData="M0,0 H512 V512 H0 Z M293,270 V293 H270 A31,31 0 0,0 270,355 H293 V378 A31,31 0 0,0 355,378 V355 H378 A31,31 0 0,0 378,293 H355 V270 A31,31 0 0,0 293,270 Z"/>
+        <clip-path android:pathData="M0,0 H512 V512 H0 Z M290,270 V290 H270 A34,34 0 0,0 270,358 H290 V378 A34,34 0 0,0 358,378 V358 H378 A34,34 0 0,0 378,290 H358 V270 A34,34 0 0,0 290,270 Z"/>
         <path android:pathData="M312,141 H189 A54,54 0 0,0 189,249 H244 A59,59 0 0,1 244,367 H138"
-            android:strokeColor="#000000" android:strokeWidth="46"
+            android:strokeColor="#000000" android:strokeWidth="52"
             android:strokeLineCap="round" android:strokeLineJoin="round"/>
     </group>
     <path android:pathData="M270,324 H378 M324,270 V378"
-        android:strokeColor="#000000" android:strokeWidth="40"
+        android:strokeColor="#000000" android:strokeWidth="44"
         android:strokeLineCap="round"/>
 </vector>

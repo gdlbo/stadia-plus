@@ -5,7 +5,7 @@
     d="M 312 141 H 189 A 54 54 0 0 0 189 249 H 244 A 59 59 0 0 1 244 367 H 138"
     fill="none"
     stroke="#1A1A1E"
-    stroke-width="46"
+    stroke-width="52"
     stroke-linecap="round"
     stroke-linejoin="round"
   />
@@ -14,7 +14,7 @@
     d="M 270 324 H 378 M 324 270 V 378"
     fill="none"
     stroke="#F5F5F7"
-    stroke-width="62"
+    stroke-width="68"
     stroke-linecap="round"
   />
 
@@ -22,7 +22,7 @@
     d="M 270 324 H 378 M 324 270 V 378"
     fill="none"
     stroke="#FF4500"
-    stroke-width="40"
+    stroke-width="44"
     stroke-linecap="round"
   />
 </svg>
