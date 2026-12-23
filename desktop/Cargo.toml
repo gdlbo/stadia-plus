@@ -26,7 +26,7 @@ ble = ["dep:btleplug", "dep:futures", "dep:uuid", "dep:windows"]
 
 [dependencies]
 stadia-core = { path = "../shared/core" }
-rfd = { version = "0.15", optional = true }
+rfd = { version = "0.18", optional = true }
 hidapi = { version = "2", optional = true }
 slint = { version = "1.8", optional = true, features = ["renderer-skia"] }
 btleplug = { version = "0.11", optional = true }
