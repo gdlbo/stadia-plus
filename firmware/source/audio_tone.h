@@ -2,16 +2,8 @@
 #include <stdint.h>
 #include <stddef.h>
 
-/* A2: explicitly requested LOCAL test only, not Bluetooth media playback.
- * 48 kHz, 16-bit stereo, 1 kHz left then right; -18 dBFS PCM peak and a
- * fixed -24 dB headphone setting. No user-controlled gain in this experiment.
- * Hardware turn-on transients remain UNVALIDATED: test with headphones OFF ears.
- */
-#define AUDIO_TONE_RATE 48000u
-#define AUDIO_TONE_WARM 2400u
-#define AUDIO_TONE_CHANNEL_FRAMES 12000u
-#define AUDIO_TONE_GAP 4800u
-#define AUDIO_TONE_TOTAL (AUDIO_TONE_WARM * 2u + AUDIO_TONE_CHANNEL_FRAMES * 2u + AUDIO_TONE_GAP)
+/* WM8904 codec bring-up shared by Bluetooth and USB headset audio:
+ * fixed -24 dB headphone setting, no user-controlled gain. */
 #define AUDIO_TONE_HP 0x21u /* WM8904: code 33 - 57 = -24 dB */
 #define AUDIO_TONE_HP_MUTED (0x180u | AUDIO_TONE_HP)
 #define AUDIO_TONE_HP_OPEN (0x80u | AUDIO_TONE_HP)
@@ -130,37 +122,4 @@ static int audio_tone_codec_stop(const audio_tone_codec_io_t *io) {
             rc = -1;
     }
     return rc;
-}
-
-static int16_t audio_tone_sample(uint32_t n) {
-    static const int16_t wave[48] = {
-        0,     535,   1060,  1567,  2048,  2493,  2896,  3250,  3547,  3784,  3956,  4061,
-        4096,  4061,  3956,  3784,  3547,  3250,  2896,  2493,  2048,  1567,  1060,  535,
-        0,     -535,  -1060, -1567, -2048, -2493, -2896, -3250, -3547, -3784, -3956, -4061,
-        -4096, -4061, -3956, -3784, -3547, -3250, -2896, -2493, -2048, -1567, -1060, -535};
-    if (n >= AUDIO_TONE_CHANNEL_FRAMES)
-        return 0;
-    uint32_t envelope = n;
-    if (envelope > AUDIO_TONE_CHANNEL_FRAMES - 1u - n)
-        envelope = AUDIO_TONE_CHANNEL_FRAMES - 1u - n;
-    if (envelope > 240u)
-        envelope = 240u; /* 5 ms fade in/out */
-    return (int16_t)((int32_t)wave[n % 48u] * (int32_t)envelope / 240);
-}
-
-static __attribute__((unused)) void audio_tone_frame(uint32_t n, int16_t *l, int16_t *r) {
-    *l = *r = 0;
-    if (n < AUDIO_TONE_WARM)
-        return;
-    n -= AUDIO_TONE_WARM;
-    if (n < AUDIO_TONE_CHANNEL_FRAMES) {
-        *l = audio_tone_sample(n);
-        return;
-    }
-    n -= AUDIO_TONE_CHANNEL_FRAMES;
-    if (n < AUDIO_TONE_GAP)
-        return;
-    n -= AUDIO_TONE_GAP;
-    if (n < AUDIO_TONE_CHANNEL_FRAMES)
-        *r = audio_tone_sample(n);
 }

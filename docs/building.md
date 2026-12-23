@@ -6,9 +6,9 @@ artifacts before building locally. The commands below match CI.
 
 ## Desktop app
 
-Rust + Slint, Windows and Linux. Two binaries: the GUI
-(`stadia-hid-config`, feature `gui`) and the CLI
-(`stadia-hid-config-cli`, feature `cli`, the default).
+Windows and Linux. Two binaries: the GUI (`stadia-hid-config`,
+feature `gui`) and the CLI (`stadia-hid-config-cli`, feature `cli`,
+the default).
 
 Linux needs these system packages first:
 
@@ -27,12 +27,12 @@ cargo test  --locked --no-default-features --features cli
 ```
 
 On Linux, install the udev rules from `desktop/packaging/linux/` so the
-app can open the controller without root. macOS is not built in CI and
-is untested.
+app can open the controller without root. There is no build for other
+desktop systems.
 
 ## Android app
 
-Kotlin + Rust + Slint. You need JDK 21, Android SDK platform 36,
+You need JDK 21, Android SDK platform 36,
 build-tools 36.0.0, NDK 29.0.14206865, `cargo-ndk`, and the Rust
 targets `aarch64-linux-android` and `armv7-linux-androideabi`.
 
@@ -51,9 +51,10 @@ The release build is unsigned unless you provide your own signing.
 
 ## Firmware
 
-C firmware for the NXP i.MX RT1061. You need the ARM GNU toolchain
+Firmware for the NXP i.MX RT1061. You need the ARM GNU toolchain
 (`arm-none-eabi-gcc`, CI uses 16.2.Rel1) and Python 3. The production
-image is assembled by a PowerShell script; CI runs it on Windows.
+image is assembled by a PowerShell script; CI runs it with `pwsh` on
+Linux, and the same script works in Windows PowerShell.
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File firmware/tools/build.ps1
@@ -71,8 +72,13 @@ powershell -ExecutionPolicy Bypass -File firmware/tools/build.ps1 -StartReconnec
 The image lands in `firmware/out/`. Host-side unit tests live in
 `firmware/source/` and run on Linux in CI.
 
-Install the result with the desktop app's Firmware tab — see
+Install the result from the desktop or web app's Firmware tab — see
 [Installing firmware](install-firmware.md).
+
+## Web version
+
+Serve `web/` over HTTPS or localhost and open it in Chromium; tests
+run with `node tests/run.mjs` from `web/`. Details: [web/README.md](../web/README.md).
 
 ## Python tools
 

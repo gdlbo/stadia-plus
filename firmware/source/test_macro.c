@@ -24,7 +24,7 @@ static macro_slot_t make_slot(void) {
     macro_slot_t s;
     macro_slot_clear(&s);
     s.flags = MACRO_FLAG_ENABLED;
-    macro_store_mask24(s.trigger, 1u << 15); /* Capture */
+    macro_store_mask24(s.trigger, 1u << 15);
     s.step_count = 2;
     /* Step 0: A + full LT, left stick right, 100 ms. */
     macro_store_mask24(s.steps[0], 1u << 0);
@@ -58,7 +58,7 @@ int main(void) {
     macro_slot_seal(&bad);
     assert(!macro_slot_valid(&bad));
     bad = slots[0];
-    macro_store_mask24(bad.trigger, 1u << 16); /* Assistant */
+    macro_store_mask24(bad.trigger, 1u << 16);
     macro_slot_seal(&bad);
     assert(!macro_slot_valid(&bad));
     bad = slots[0];
@@ -66,7 +66,7 @@ int main(void) {
     macro_slot_seal(&bad);
     assert(!macro_slot_valid(&bad));
     bad = slots[0];
-    bad.steps[0][9] = 0; /* zero duration */
+    bad.steps[0][9] = 0;
     macro_slot_seal(&bad);
     assert(!macro_slot_valid(&bad));
 
@@ -78,8 +78,8 @@ int main(void) {
     press_capture(&phys);
     out = neutral();
     assert(macro_apply(&st, slots, &phys, &out, 1000, 0, 0));
-    assert(out.btn_right & 8u);          /* A */
-    assert(out.btn_left & 0x80u);        /* LT digital */
+    assert(out.btn_right & 8u);
+    assert(out.btn_left & 0x80u);
     assert(out.lt == 1023 && out.lx > 3000);
     /* Holding the trigger does not restart or cancel. */
     out = neutral();
@@ -92,7 +92,7 @@ int main(void) {
     /* Step 1 after 100 ms. */
     out = neutral();
     assert(macro_apply(&st, slots, &phys, &out, 101000, 0, 0));
-    assert(out.btn_right & 4u); /* B */
+    assert(out.btn_right & 4u);
     assert(!(out.btn_right & 8u));
     /* Finished after the second step. */
     out = neutral();
@@ -154,7 +154,7 @@ int main(void) {
     press_capture(&phys);
     out = neutral();
     assert(macro_apply(&st, slots, &phys, &out, 0, 0, 0));
-    phys.btn_shared |= 16u; /* Stadia/Home */
+    phys.btn_shared |= 16u;
     out = neutral();
     assert(!macro_apply(&st, slots, &phys, &out, 10000, 0, 0));
 
@@ -172,7 +172,7 @@ int main(void) {
      * slot replaced by an A trigger; in Switch the caller reports the
      * printed A at the B position bit, and it must still fire. */
     slots[0] = make_slot();
-    macro_store_mask24(slots[0].trigger, 1u << 0); /* A */
+    macro_store_mask24(slots[0].trigger, 1u << 0);
     macro_slot_seal(&slots[0]);
     macro_state_init(&st);
     phys = neutral();

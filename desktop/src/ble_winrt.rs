@@ -28,9 +28,7 @@ use crate::protocol::{
 /// Why opening a paired controller failed. Callers match on the variant
 /// instead of the message text, so localization cannot break the logic.
 pub enum OpenPairedError {
-    /// No paired Xbox/Stadia controller exists.
     NotFound(String),
-    /// A paired controller exists, but its settings link is unavailable.
     Unavailable(String),
     #[cfg(feature = "gui")]
     AccessDenied(&'static str),

@@ -10,12 +10,6 @@ msgstr " · питание по USB"
 msgid " · charging"
 msgstr " · зарядка"
 
-msgid "1. Release both sticks so they rest in the centre"
-msgstr "1. Отпустите оба стика, чтобы они встали в центр"
-
-msgid "2. Tap Start and keep them still until calibration completes"
-msgstr "2. Нажмите «Начать» и не трогайте стики, пока калибровка не завершится"
-
 msgid "Activity log"
 msgstr "Журнал событий"
 
@@ -69,9 +63,6 @@ msgstr "Выберите режим эмуляции"
 
 msgid "Clear"
 msgstr "Очистить"
-
-msgid "Connect to read tuning for the selected profile"
-msgstr "Подключите контроллер, чтобы загрузить настройки выбранного профиля"
 
 msgid "Connect to view controller health, battery, and firmware capabilities"
 msgstr "Подключитесь, чтобы увидеть состояние контроллера, батарею и возможности прошивки"
@@ -175,9 +166,6 @@ msgstr "Не подключён"
 msgid "Not saved to flash"
 msgstr "Есть несохранённые изменения"
 
-msgid "Nothing yet. Actions and results will appear here"
-msgstr "Пока пусто. Здесь появятся действия и результаты"
-
 msgid "Output {}"
 msgstr "Значение {}"
 
@@ -250,9 +238,6 @@ msgstr "Настройки"
 msgid "Stadia Controller"
 msgstr "Контроллер Stadia"
 
-msgid "Stadia Plus {} · github.com/gdlbo/stadia-plus"
-msgstr "Stadia Plus {} · github.com/gdlbo/stadia-plus"
-
 msgid "Stadia controller not found over BLE"
 msgstr "Контроллер Stadia не найден по BLE"
 
@@ -276,12 +261,6 @@ msgstr "Телеметрия недоступна"
 
 msgid "Test"
 msgstr "Тест"
-
-msgid "Test left"
-msgstr "Проверить левую вибрацию"
-
-msgid "Test right"
-msgstr "Проверить правую вибрацию"
 
 msgid "The controller disconnects and enters Serial Download Protocol mode"
 msgstr "Контроллер отключится и перейдёт в режим Serial Download Protocol"
@@ -307,9 +286,6 @@ msgstr "Настройка"
 msgid "Tuning unavailable · {}"
 msgstr "Настройка недоступна · {}"
 
-msgid "Tuning unavailable: {}"
-msgstr "Настройка недоступна: {}"
-
 msgid "USB"
 msgstr "USB"
 
@@ -333,9 +309,6 @@ msgstr "подключён ({})"
 
 msgid "empty"
 msgstr "пусто"
-
-msgid "error: {}"
-msgstr "ошибка: {}"
 
 msgid "firmware INFO unavailable"
 msgstr "INFO прошивки недоступен"
@@ -397,15 +370,6 @@ msgstr "Записей: {}"
 msgid "{} tuning · deadzone {}% · curve {}"
 msgstr "Настройки {} · мёртвая зона {}% · кривая {}"
 
-msgid "{} · button {} -> target {} · use Save to persist"
-msgstr "{} · кнопка {} -> значение {} · нажмите «Сохранить», чтобы закрепить"
-
-msgid "{} · deadzone {}% · curve {} · trigger range {}–{}"
-msgstr "{} · мёртвая зона {}% · кривая {} · диапазон триггеров {}–{}"
-
-msgid "{} · use Save to persist"
-msgstr "{} · нажмите «Сохранить», чтобы закрепить"
-
 msgid "Reset to defaults"
 msgstr "Сбросить"
 
@@ -414,9 +378,6 @@ msgstr "тест вибрации отправлен"
 
 msgid "Connect"
 msgstr "Подключить"
-
-msgid "Accent colors"
-msgstr "Цвет акцента"
 
 msgid "Stadia"
 msgstr "Stadia"
@@ -483,9 +444,6 @@ msgstr "Стики, триггеры, вибрация и переназначе
 
 msgid "Changes undone"
 msgstr "Изменения отменены"
-
-msgid "Log copied"
-msgstr "Журнал скопирован"
 
 msgid "Error"
 msgstr "Ошибка"
@@ -653,8 +611,8 @@ msgstr "Журнал пакетов к хосту: записей {} · out {} �
 msgid "Host packet log cleared"
 msgstr "Журнал пакетов к хосту очищен"
 
-msgid "This firmware does not support the host packet log. Update the controller firmware"
-msgstr "Эта прошивка не поддерживает журнал пакетов к хосту. Обновите прошивку контроллера"
+msgid "The host packet log is not available on this controller yet. Update the firmware from the Firmware tab"
+msgstr "Журнал пакетов к хосту пока недоступен на этом контроллере. Обновите прошивку на вкладке «Прошивка»"
 
 msgid "Invalid host packet log response from the controller"
 msgstr "Некорректный ответ контроллера с журналом пакетов к хосту"

@@ -21,8 +21,7 @@ export component M3ModeItem inherits M3Control {
     }
     background: root.selected ? M3Theme.secondary-container : M3Theme.surface-container-low;
     hover-layer: root.selected ? root.ink.with-alpha(0.08) : M3Theme.surface-container;
-    ink: !root.enabled ? M3Theme.disabled-label :
-        root.selected ? M3Theme.on-secondary-container : M3Theme.on-surface;
+    ink: !root.enabled ? M3Theme.disabled-label : root.selected ? M3Theme.on-secondary-container : M3Theme.on-surface;
     accessible-role: radio-button;
     accessible-label: root.label;
     accessible-checkable: true;
@@ -45,9 +44,13 @@ export component M3ModeItem inherits M3Control {
                 border-radius: M3Shape.radius-full;
                 background: M3Theme.primary;
                 opacity: root.selected ? 1 : 0;
-                animate opacity { duration: M3Motion.standard; easing: ease-out; }
+                animate opacity {
+                    duration: M3Motion.standard;
+                    easing: ease-out;
+                }
             }
         }
+
         VerticalLayout {
             alignment: center;
             spacing: 1px;

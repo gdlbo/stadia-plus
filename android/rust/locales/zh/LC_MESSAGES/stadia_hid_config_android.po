@@ -10,12 +10,6 @@ msgstr " · USB 供电"
 msgid " · charging"
 msgstr " · 充电中"
 
-msgid "1. Release both sticks so they rest in the centre"
-msgstr "1. 松开两个摇杆，让它们回到中心"
-
-msgid "2. Tap Start and keep them still until calibration completes"
-msgstr "2. 点击“开始”，保持不动直至校准完成"
-
 msgid "Activity log"
 msgstr "活动日志"
 
@@ -69,9 +63,6 @@ msgstr "选择模拟模式"
 
 msgid "Clear"
 msgstr "清除"
-
-msgid "Connect to read tuning for the selected profile"
-msgstr "连接手柄以读取所选配置的调校设置"
 
 msgid "Connect to view controller health, battery, and firmware capabilities"
 msgstr "连接后查看手柄状态、电池和固件功能"
@@ -175,9 +166,6 @@ msgstr "未连接"
 msgid "Not saved to flash"
 msgstr "尚未保存到闪存"
 
-msgid "Nothing yet. Actions and results will appear here"
-msgstr "暂无内容。操作和结果将显示在此处"
-
 msgid "Output {}"
 msgstr "值 {}"
 
@@ -250,9 +238,6 @@ msgstr "设置"
 msgid "Stadia Controller"
 msgstr "Stadia 手柄"
 
-msgid "Stadia Plus {} · github.com/gdlbo/stadia-plus"
-msgstr "Stadia Plus {} · github.com/gdlbo/stadia-plus"
-
 msgid "Stadia controller not found over BLE"
 msgstr "未通过 BLE 找到 Stadia 手柄"
 
@@ -276,12 +261,6 @@ msgstr "遥测数据不可用"
 
 msgid "Test"
 msgstr "测试"
-
-msgid "Test left"
-msgstr "测试左侧震动"
-
-msgid "Test right"
-msgstr "测试右侧震动"
 
 msgid "The controller disconnects and enters Serial Download Protocol mode"
 msgstr "手柄将断开连接并进入 Serial Download Protocol 模式"
@@ -307,9 +286,6 @@ msgstr "调校"
 msgid "Tuning unavailable · {}"
 msgstr "调校不可用 · {}"
 
-msgid "Tuning unavailable: {}"
-msgstr "调校不可用：{}"
-
 msgid "USB"
 msgstr "USB"
 
@@ -333,9 +309,6 @@ msgstr "已连接 ({})"
 
 msgid "empty"
 msgstr "空"
-
-msgid "error: {}"
-msgstr "错误：{}"
 
 msgid "firmware INFO unavailable"
 msgstr "固件 INFO 不可用"
@@ -397,15 +370,6 @@ msgstr "{} 条记录"
 msgid "{} tuning · deadzone {}% · curve {}"
 msgstr "{} 调校 · 死区 {}% · 曲线 {}"
 
-msgid "{} · button {} -> target {} · use Save to persist"
-msgstr "{} · 按键 {} -> 目标 {} · 点击“保存”以保留"
-
-msgid "{} · deadzone {}% · curve {} · trigger range {}–{}"
-msgstr "{} · 死区 {}% · 曲线 {} · 扳机范围 {}–{}"
-
-msgid "{} · use Save to persist"
-msgstr "{} · 点击“保存”以保留"
-
 msgid "Reset to defaults"
 msgstr "恢复默认"
 
@@ -414,9 +378,6 @@ msgstr "已发送震动测试"
 
 msgid "Connect"
 msgstr "连接"
-
-msgid "Accent colors"
-msgstr "强调色"
 
 msgid "Stadia"
 msgstr "Stadia"
@@ -483,9 +444,6 @@ msgstr "此配置的摇杆、扳机、震动和按键映射将恢复为固件默
 
 msgid "Changes undone"
 msgstr "已撤销更改"
-
-msgid "Log copied"
-msgstr "日志已复制"
 
 msgid "Error"
 msgstr "错误"
@@ -652,8 +610,8 @@ msgstr "主机数据包日志：{} 条 · out {} · bad {}"
 msgid "Host packet log cleared"
 msgstr "主机数据包日志已清除"
 
-msgid "This firmware does not support the host packet log. Update the controller firmware"
-msgstr "此固件不支持主机数据包日志。请更新手柄固件"
+msgid "The host packet log is not available on this controller yet. Update the firmware from the Firmware tab"
+msgstr "此手柄尚不支持主机数据包日志。请从“固件”选项卡更新固件"
 
 msgid "Invalid host packet log response from the controller"
 msgstr "手柄返回的主机数据包日志回复无效"

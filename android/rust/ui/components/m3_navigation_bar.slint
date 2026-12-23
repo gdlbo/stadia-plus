@@ -26,8 +26,14 @@ export component M3NavItem inherits M3Control {
         border-width: root.keyboard-focus ? 2px : 0px;
         border-color: M3Theme.focus-indicator;
         background: root.selected ? M3Theme.secondary-container : transparent;
-        animate width { duration: M3Motion.spatial-fast; easing: M3Motion.spring; }
-        animate background { duration: M3Motion.effects; easing: M3Motion.standard-ease; }
+        animate width {
+            duration: M3Motion.spatial-fast;
+            easing: M3Motion.spring;
+        }
+        animate background {
+            duration: M3Motion.effects;
+            easing: M3Motion.standard-ease;
+        }
         M3Icon {
             x: (parent.width - self.width) / 2;
             y: 4px;
@@ -37,6 +43,7 @@ export component M3NavItem inherits M3Control {
             ink: root.selected ? M3Theme.on-secondary-container : M3Theme.on-surface-variant;
         }
     }
+
     Text {
         y: 6px + 32px + 3px;
         width: parent.width;
@@ -69,12 +76,14 @@ export component M3NavigationBar inherits Rectangle {
             { label: @tr("Controller"), icon: Icon.gamepad },
             { label: @tr("Tuning"), icon: Icon.tune },
             { label: @tr("Test"), icon: Icon.sticks },
-        ] : M3NavItem {
+        ]: M3NavItem {
             label: item.label;
             icon: item.icon;
             selected: i == root.selected;
             clicked => {
-                if (i != root.selected) { M3Haptics.perform(0); }
+                if (i != root.selected) {
+                    M3Haptics.perform(0);
+                }
                 root.selected = i;
                 root.chosen(i);
             }
@@ -102,13 +111,15 @@ export component M3NavigationRail inherits Rectangle {
             { label: @tr("Controller"), icon: Icon.gamepad },
             { label: @tr("Tuning"), icon: Icon.tune },
             { label: @tr("Test"), icon: Icon.sticks },
-        ] : M3NavItem {
+        ]: M3NavItem {
             height: 64px;
             label: item.label;
             icon: item.icon;
             selected: i == root.selected;
             clicked => {
-                if (i != root.selected) { M3Haptics.perform(0); }
+                if (i != root.selected) {
+                    M3Haptics.perform(0);
+                }
                 root.selected = i;
                 root.chosen(i);
             }

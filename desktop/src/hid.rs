@@ -1,5 +1,3 @@
-//! HID transport for the vendor configuration interface (usage page 0xFF00).
-
 use crate::i18n::{t, tf};
 use crate::protocol::*;
 use hidapi::{DeviceInfo, HidApi, HidDevice};
@@ -24,7 +22,6 @@ fn is_configuration_interface(info: &DeviceInfo) -> bool {
         (0x18D1, 0x9400)
             | (0x057E, 0x2009)
             | (0x054C, 0x0CE6)
-            | (0x054C, 0x05C4)
             | (0x045E, 0x028E)
             | (0x045E, 0x5D10)
             | (0x045E, 0x0B13)
@@ -224,7 +221,6 @@ impl Controller {
         Ok(self.command(OP_RESET, &[])?.status)
     }
 
-    /// Reboot into the ROM serial-download (SDP) mode for a firmware update.
     pub fn enter_sdp(&self) -> Result<u8, String> {
         match self.command(OP_SDP, &[]) {
             Ok(r) => Ok(r.status),

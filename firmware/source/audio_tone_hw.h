@@ -28,11 +28,9 @@
 #define TONE_MCLK 12288000u
 #define TONE_BCLK 1536000u
 
-static const uint32_t k_tone_pin_regs[] = {
-    0x401f8120u, 0x401f8134u, 0x401f8130u, 0x401f8138u, /* mux MCLK/BCLK/DATA/SYNC */
-    0x401f8310u, 0x401f8324u, 0x401f8320u, 0x401f8328u, /* pads */
-    0x401f858cu, 0x401f85a8u, 0x401f85acu               /* daisy selections */
-};
+static const uint32_t k_tone_pin_regs[] = {0x401f8120u, 0x401f8134u, 0x401f8130u, 0x401f8138u,
+                                           0x401f8310u, 0x401f8324u, 0x401f8320u, 0x401f8328u,
+                                           0x401f858cu, 0x401f85a8u, 0x401f85acu};
 typedef struct {
     uint32_t pll, num, den, misc2, cscmr1, cs1cdr, gpr1, gate;
     uint32_t pins[sizeof(k_tone_pin_regs) / sizeof(k_tone_pin_regs[0])];

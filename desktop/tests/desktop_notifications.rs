@@ -72,7 +72,10 @@ fn error_snackbar_has_its_own_colour_and_normal_style_returns() {
     ui.invoke_show_error_notification("Save failed".into());
     let error = dominant(&ui);
     assert_ne!(error, idle, "error snackbar appears");
-    assert_ne!(error, normal, "error snackbar uses the error container colour");
+    assert_ne!(
+        error, normal,
+        "error snackbar uses the error container colour"
+    );
     ui.invoke_show_notification("Saved".into());
     assert_eq!(dominant(&ui), normal, "normal style returns after an error");
 }

@@ -1,23 +1,18 @@
-//! Native firmware installer: NXP SDP boot ROM → flashloader → NOR write.
-//!
-//! Everything runs over plain USB HID through `hidapi`, so no Python, WSL,
-//! usbipd or WinUSB/libusb driver replacement is needed: the boot ROM
-//! (`1fc9:0135`) and the flashloader (`15a2:0073`) both enumerate as HID
-//! devices bound to the operating system's own HID driver. The protocol is a
-//! port of `firmware/tools/stadiatool` (SDP + flashloader command set).
+//! Native firmware installer: NXP SDP boot ROM (`1fc9:0135`) →
+//! flashloader (`15a2:0073`) → NOR write, over plain USB HID. The protocol
+//! is a port of `firmware/tools/stadiatool` (SDP + flashloader commands).
 
 use std::time::{Duration, Instant};
 
 use hidapi::{HidApi, HidDevice};
 
 use stadia_core::fuse_checks::{
-    unlock_state_from_product, ObservedDevice, UnlockState,
-    BOOTLOADER_ID, FLASHLOADER_ID, SDP_ID, STOCK_ID,
+    unlock_state_from_product, ObservedDevice, UnlockState, BOOTLOADER_ID, FLASHLOADER_ID, SDP_ID,
+    STOCK_ID,
 };
 
 use crate::i18n::{t, tf};
 
-/// Installer progress, rendered in the UI language by [`Progress::text`].
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Progress {
     WaitingForUpdateMode,
@@ -62,7 +57,6 @@ impl Progress {
     }
 }
 
-
 const FLASHLOADER_IMAGE: &[u8] =
     include_bytes!("../../firmware/tools/stadiatool/data/restricted_ivt_flashloader.bin");
 const FCB_VENDOR_ID: &[u8] =
@@ -70,9 +64,8 @@ const FCB_VENDOR_ID: &[u8] =
 const FCB_W25Q128JW: &[u8] =
     include_bytes!("../../firmware/tools/stadiatool/data/flashloader_fcb_w25q128jw.bin");
 
-/// What one HID enumeration says about the controller, for the UI mode key
-/// and the FIELD_RETURN unlock checks (`stadia_core::fuse_checks`). This
-/// only reads enumeration data; it never opens the SDP device.
+/// One HID enumeration, for the UI mode key and the FIELD_RETURN unlock
+/// checks. Reads enumeration data only; never opens the SDP device.
 pub struct Probe {
     pub mode: &'static str,
     pub device: Option<ObservedDevice>,
@@ -114,12 +107,7 @@ pub fn probe() -> Probe {
     };
     let mut serials: Vec<String> = api
         .device_list()
-        .filter(|d| {
-            matches!(
-                (d.vendor_id(), d.product_id()),
-                STOCK_ID | BOOTLOADER_ID
-            )
-        })
+        .filter(|d| matches!((d.vendor_id(), d.product_id()), STOCK_ID | BOOTLOADER_ID))
         .filter_map(|d| d.serial_number())
         .filter(|serial| !serial.is_empty())
         .map(str::to_owned)
@@ -158,7 +146,6 @@ pub fn probe() -> Probe {
     }
 }
 
-/// Where the controller is in the update sequence, as the UI keys it.
 pub fn probe_mode() -> &'static str {
     probe().mode
 }
@@ -285,8 +272,6 @@ fn sdp_product() -> Option<String> {
     product
 }
 
-// ---- SDP (boot ROM) -------------------------------------------------------
-
 fn sdp_command(
     transport: &mut dyn Transport,
     kind: u16,
@@ -330,8 +315,6 @@ fn load_flashloader(transport: &mut dyn Transport, image: &[u8]) -> Result<(), S
     }
     sdp_command(transport, 0x0B0B, 0x2000_0400, 0)
 }
-
-// ---- Flashloader ----------------------------------------------------------
 
 pub struct Flashloader<'a> {
     transport: &'a mut dyn Transport,
@@ -493,7 +476,6 @@ impl<'a> Flashloader<'a> {
         self.fill_memory(address, 4, value)
     }
 
-    /// Erase and write an application image, then reset the controller.
     pub fn flash(
         &mut self,
         image: &[u8],
@@ -569,8 +551,6 @@ impl<'a> Flashloader<'a> {
     }
 }
 
-/// Run the whole sequence for a validated application image.
-///
 /// `official` marks a known Google-signed stock image, the only kind a locked
 /// (SP/SE Blank) controller accepts without the one-time FIELD_RETURN unlock.
 pub fn install(

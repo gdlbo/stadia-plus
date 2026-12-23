@@ -2,7 +2,6 @@ import { M3Theme, M3Shape, M3Type, M3Motion } from "../theme.slint";
 import { M3Control } from "m3_control.slint";
 import { Icon, M3Icon } from "../../../shared/ui/m3_icon.slint";
 
-// M3 filter chip: outlined when off, tonal with a check mark when on.
 export component M3FilterChip inherits M3Control {
     in property <string> label;
     in property <bool> checked;
@@ -18,11 +17,11 @@ export component M3FilterChip inherits M3Control {
     horizontal-stretch: 0;
     border-radius: 8px;
     outlined: !root.checked;
-    background: !root.enabled ? M3Theme.disabled-container :
-        root.checked ? M3Theme.secondary-container : transparent;
-    ink: !root.enabled ? M3Theme.disabled-label :
-        root.checked ? M3Theme.on-secondary-container : M3Theme.on-surface-variant;
-    clicked => { root.toggled(!root.checked); }
+    background: !root.enabled ? M3Theme.disabled-container : root.checked ? M3Theme.secondary-container : transparent;
+    ink: !root.enabled ? M3Theme.disabled-label : root.checked ? M3Theme.on-secondary-container : M3Theme.on-surface-variant;
+    clicked => {
+        root.toggled(!root.checked);
+    }
 
     row := HorizontalLayout {
         x: 12px;
@@ -32,9 +31,19 @@ export component M3FilterChip inherits M3Control {
         Rectangle {
             width: root.checked ? 16px : 0px;
             clip: true;
-            animate width { duration: M3Motion.spatial-fast; easing: M3Motion.spring; }
-            M3Icon { x: 0; width: 16px; height: 16px; icon: Icon.check; ink: root.ink; }
+            animate width {
+                duration: M3Motion.spatial-fast;
+                easing: M3Motion.spring;
+            }
+            M3Icon {
+                x: 0;
+                width: 16px;
+                height: 16px;
+                icon: Icon.check;
+                ink: root.ink;
+            }
         }
+
         Text {
             text: root.label;
             color: root.ink;

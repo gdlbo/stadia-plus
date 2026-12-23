@@ -23,13 +23,11 @@ fn show_startup_error(error: &str) {
         ) -> i32;
     }
 
-    let text: Vec<u16> = stadia_hid_config::i18n::tf(
-        "Stadia Controller could not start.\n\n{}",
-        &[&error],
-    )
-        .encode_utf16()
-        .chain([0])
-        .collect();
+    let text: Vec<u16> =
+        stadia_hid_config::i18n::tf("Stadia Controller could not start.\n\n{}", &[&error])
+            .encode_utf16()
+            .chain([0])
+            .collect();
     let title: Vec<u16> = "Stadia Controller".encode_utf16().chain([0]).collect();
     // Both buffers remain valid and NUL-terminated for the duration of the call.
     unsafe { MessageBoxW(std::ptr::null_mut(), text.as_ptr(), title.as_ptr(), 0x10) };

@@ -91,7 +91,7 @@ static void extended_tests(void) {
     assert(a20_set(A20_K_STICK_FLAGS, 2u | 16u));
     in = (pro_input_t){.lx = 2048 + 100, .ly = 2048 + 40, .rx = 2048 - 300, .ry = 2048 + 200};
     a20_sticks(&in, span);
-    assert(near(in.lx, 2048 - 300, 1) && near(in.ly, 2048 - 200, 1)); /* swapped, LY inverted */
+    assert(near(in.lx, 2048 - 300, 1) && near(in.ly, 2048 - 200, 1));
     assert(near(in.rx, 2048 + 100, 1) && near(in.ry, 2048 + 40, 1));
     assert(a20_set(A20_K_STICK_FLAGS, 0));
 
@@ -107,10 +107,10 @@ static void extended_tests(void) {
     assert(a20_set(A20_K_TURBO_RATE, 10));
     pro_input_t b = {.btn_right = 8 | 4};
     a20_turbo(&b, 10000, PROFILE_STADIA);
-    assert(b.btn_right == (8 | 4)); /* first half: pressed */
+    assert(b.btn_right == (8 | 4));
     b = (pro_input_t){.btn_right = 8 | 4};
     a20_turbo(&b, 60000, PROFILE_STADIA);
-    assert(b.btn_right == 4); /* second half: released */
+    assert(b.btn_right == 4);
     assert(a20_set(A20_K_TURBO, 0));
 
     /* Range calibration. */
@@ -134,7 +134,7 @@ static void extended_tests(void) {
     assert(a20_range_scale(&uncalibrated, 2, 0, span) == 0);
     a20_range_capture_start(&cap);
     a20_range_capture_sample(&cap, 0, -1000);
-    assert(!a20_range_capture_finish(&cap, &range)); /* other axes never moved */
+    assert(!a20_range_capture_finish(&cap, &range));
     a20_range_record_t rec;
     a20_range_store(&rec, &range);
     rec.crc = 77;
@@ -144,9 +144,8 @@ static void extended_tests(void) {
     /* Recentering shifts extents: centre moves -79, so a 1290/1132 range
      * becomes symmetric 1211/1211 instead of leaving the left side short. */
     {
-        a20_range_t shifted = {.neg = {1290, 1000, 1000, 1000},
-                               .pos = {1132, 1000, 1000, 1000},
-                               .valid = 1};
+        a20_range_t shifted = {
+            .neg = {1290, 1000, 1000, 1000}, .pos = {1132, 1000, 1000, 1000}, .valid = 1};
         const uint16_t old_c[4] = {2048, 2048, 2048, 2048};
         const uint16_t new_c[4] = {1969, 2048, 2048, 2048};
         a20_range_recenter(&shifted, old_c, new_c);
@@ -197,9 +196,9 @@ static void schema_v2_tests(void) {
     /* Exponent shape: exact ends, known midpoints, monotonic. */
     assert(a20_pow_shape(0, span, 8) == 0 && a20_pow_shape(span, span, 8) == span);
     assert(a20_pow_shape(0, span, 48) == 0 && a20_pow_shape(span, span, 48) == span);
-    assert(near((int)a20_pow_shape(span / 4, span, 8), (int)span / 2, 2));  /* sqrt */
-    assert(near((int)a20_pow_shape(span / 2, span, 32), (int)span / 4, 2)); /* square */
-    assert(near((int)a20_pow_shape(span / 2, span, 48), (int)span / 8, 2)); /* cube */
+    assert(near((int)a20_pow_shape(span / 4, span, 8), (int)span / 2, 2));
+    assert(near((int)a20_pow_shape(span / 2, span, 32), (int)span / 4, 2));
+    assert(near((int)a20_pow_shape(span / 2, span, 48), (int)span / 8, 2));
     assert(a20_pow_shape(span / 2, span, 16) == span / 2);
     for (unsigned e = 8; e <= 48; e += 5) {
         uint32_t prev = 0;
@@ -220,11 +219,12 @@ static void schema_v2_tests(void) {
                       .rx = 2048 + (int)(span * 70 / 100),
                       .ry = 2048};
     a20_sticks(&in, span);
-    assert(in.lx - 2048 < (int)span - 100);          /* left: no outer zone */
-    assert(near(in.rx - 2048, (int)span, 3));        /* right: saturated */
+    assert(in.lx - 2048 < (int)span - 100);
+    assert(near(in.rx - 2048, (int)span, 3));
     a20_reset();
     assert(a20_set(A20_K_R_EXPONENT, 32));
-    in = (pro_input_t){.lx = 2048 + (int)span / 2, .ly = 2048, .rx = 2048 + (int)span / 2, .ry = 2048};
+    in = (pro_input_t){
+        .lx = 2048 + (int)span / 2, .ly = 2048, .rx = 2048 + (int)span / 2, .ry = 2048};
     a20_sticks(&in, span);
     assert(near(in.lx - 2048, (int)span / 2, 1));
     assert(near(in.rx - 2048, (int)span / 4, 2));
@@ -233,17 +233,17 @@ static void schema_v2_tests(void) {
     assert(a20_set(A20_K_R_DEADZONE, 10));
     in = (pro_input_t){.lx = 2048, .ly = 2048, .rx = 2048 + 200, .ry = 2048 + 50};
     a20_sticks(&in, span);
-    assert(in.rx > 2048 && in.ry == 2048); /* right square, left radial */
+    assert(in.rx > 2048 && in.ry == 2048);
     a20_reset();
 
     /* Per-trigger deadzone, software stop and curve. */
     assert(a20_trigger_ex(0, 10, 50, 16) == 0);
-    assert(a20_trigger_ex(102, 10, 50, 16) == 0);       /* at the deadzone */
-    assert(a20_trigger_ex(511, 10, 50, 16) == 1023);    /* at the stop */
+    assert(a20_trigger_ex(102, 10, 50, 16) == 0);
+    assert(a20_trigger_ex(511, 10, 50, 16) == 1023);
     assert(a20_trigger_ex(1023, 10, 50, 16) == 1023);
     assert(near(a20_trigger_ex(306, 10, 50, 16), 511, 3));
-    assert(a20_trigger_ex(306, 10, 50, 32) < 300);      /* exponent bends down */
-    assert(a20_trigger_ex(306, 10, 50, 8) > 700);       /* and up */
+    assert(a20_trigger_ex(306, 10, 50, 32) < 300);
+    assert(a20_trigger_ex(306, 10, 50, 8) > 700);
     /* Hair trigger snaps at the press point, releases at two thirds. */
     uint8_t latched = 0;
     assert(a20_hair_trigger(200, 30, &latched) == 0 && !latched);
@@ -256,18 +256,18 @@ static void schema_v2_tests(void) {
     pro_input_t d = {.btn_left = 1 | 2 | 64};
     assert(a20_set(A20_K_SOCD, 0));
     a20_socd(&d, &socd);
-    assert(d.btn_left == (1 | 2 | 64)); /* off: both pass, L untouched */
+    assert(d.btn_left == (1 | 2 | 64));
     assert(a20_set(A20_K_SOCD, 1));
     d = (pro_input_t){.btn_left = 1 | 2 | 4 | 8};
     a20_socd(&d, &socd);
-    assert(d.btn_left == 0); /* neutral */
+    assert(d.btn_left == 0);
     d = (pro_input_t){.btn_left = 2 | 4};
     a20_socd(&d, &socd);
-    assert(d.btn_left == (2 | 4)); /* no conflict, no change */
+    assert(d.btn_left == (2 | 4));
     assert(a20_set(A20_K_SOCD, 3));
     d = (pro_input_t){.btn_left = 1 | 2 | 4 | 8};
     a20_socd(&d, &socd);
-    assert(d.btn_left == 2); /* up wins, horizontal neutral */
+    assert(d.btn_left == 2);
     /* Last input: press order decides, release falls back. */
     assert(a20_set(A20_K_SOCD, 2));
     socd = (a20_socd_t){0};
@@ -276,13 +276,13 @@ static void schema_v2_tests(void) {
     assert(d.btn_left == 8);
     d = (pro_input_t){.btn_left = 8 | 4};
     a20_socd(&d, &socd);
-    assert(d.btn_left == 4); /* Right pressed last */
+    assert(d.btn_left == 4);
     d = (pro_input_t){.btn_left = 8 | 4};
     a20_socd(&d, &socd);
-    assert(d.btn_left == 4); /* held: winner sticks */
+    assert(d.btn_left == 4);
     d = (pro_input_t){.btn_left = 8};
     a20_socd(&d, &socd);
-    assert(d.btn_left == 8); /* Right released: Left again */
+    assert(d.btn_left == 8);
     d = (pro_input_t){.btn_left = 1};
     a20_socd(&d, &socd);
     assert(d.btn_left == 1);

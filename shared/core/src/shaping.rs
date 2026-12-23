@@ -117,7 +117,6 @@ pub fn sticks(axes: [f32; 4], record: &[u8; RECORD_LEN]) -> [f32; 4] {
     [lx, ly, rx, ry]
 }
 
-/// Analog trigger travel window (LT).
 pub fn trigger(value: f32, record: &[u8; RECORD_LEN]) -> f32 {
     trigger_side(value, record, false)
 }
@@ -154,11 +153,13 @@ pub fn trigger_side(value: f32, record: &[u8; RECORD_LEN], right: bool) -> f32 {
     let t = ((value - low) / (high - low)).clamp(0.0, 1.0);
     let shaped = t.powf(f32::from(record[exponent_key]) / 16.0);
     if record[key::TRIGGER_HAIR] & hair_bit != 0 {
-        let press = f32::from(record[if right {
-            key::RIGHT_TRIGGER_DIGITAL
-        } else {
-            key::TRIGGER_DIGITAL
-        }]) / 100.0;
+        let press = f32::from(
+            record[if right {
+                key::RIGHT_TRIGGER_DIGITAL
+            } else {
+                key::TRIGGER_DIGITAL
+            }],
+        ) / 100.0;
         return if shaped >= press { 1.0 } else { 0.0 };
     }
     shaped
@@ -170,7 +171,6 @@ pub fn trigger_digital(value: f32, was_pressed: bool, record: &[u8; RECORD_LEN])
     trigger_digital_side(value, was_pressed, record, false)
 }
 
-/// [`trigger_digital`] for one side, with its own press point.
 pub fn trigger_digital_side(
     value: f32,
     was_pressed: bool,
@@ -190,12 +190,10 @@ pub fn trigger_digital_side(
     }
 }
 
-/// Whether turbo is enabled for output button `index` (0..17).
 pub fn turbo_enabled(record: &[u8; RECORD_LEN], index: usize) -> bool {
     index < 17 && record[key::TURBO + index / 8] & (1 << (index % 8)) != 0
 }
 
-/// Record with turbo for output button `index` switched on or off.
 pub fn with_turbo(mut record: [u8; RECORD_LEN], index: usize, on: bool) -> [u8; RECORD_LEN] {
     if index < 17 {
         let byte = &mut record[key::TURBO + index / 8];
@@ -213,12 +211,7 @@ pub fn with_turbo(mut record: [u8; RECORD_LEN], index: usize, on: bool) -> [u8; 
 /// neutral; the firmware tracks the real order.
 pub fn socd(up: bool, down: bool, left: bool, right: bool, mode: u8) -> (bool, bool, bool, bool) {
     match mode {
-        1 | 2 => (
-            up && !down,
-            down && !up,
-            left && !right,
-            right && !left,
-        ),
+        1 | 2 => (up && !down, down && !up, left && !right, right && !left),
         3 => (up, down && !up, left && !right, right && !left),
         _ => (up, down, left, right),
     }

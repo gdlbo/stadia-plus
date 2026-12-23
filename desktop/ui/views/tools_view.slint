@@ -62,21 +62,12 @@ export component ToolsView inherits M3ScrollView {
     // The guide stays up while locked/unknown, and after a result check
     // that did not confirm the unlock (so the retry button survives the
     // controller leaving SDP); a confirmed result needs no guide.
-    private property <bool> unlock-guide-visible: root.mode-locked || root.mode-unknown
-        || (root.unlock-post-check != "" && root.unlock-post-verdict != "confirmed_unlocked");
+    private property <bool> unlock-guide-visible: root.mode-locked || root.mode-unknown || (root.unlock-post-check != "" && root.unlock-post-verdict != "confirmed_unlocked");
     // No URL opener in the desktop app: the guide shows the link as text
     // and offers to copy it, like the log/settings-code clipboard.
     private property <string> unlock-guide-url: "https://github.com/gdlbo/stadia-plus/blob/main/docs/install-firmware.md";
     private property <string> mode-label:
-        root.firmware-mode == "custom_usb" ? @tr("Custom firmware · USB connected") :
-        root.firmware-mode == "custom_ble" ? @tr("Custom firmware · Bluetooth (use USB to flash)") :
-        root.firmware-mode == "sdp_unlocked" ? @tr("SDP mode · FR Blank — permanently unlocked") :
-        root.firmware-mode == "sdp_locked" ? @tr("SDP mode · SP/SE Blank — locked (secure boot)") :
-        root.firmware-mode == "sdp_unknown" ? @tr("SDP mode · lock state unknown") :
-        root.firmware-mode == "flashloader" ? @tr("Flashloader ready (15A2:0073)") :
-        root.firmware-mode == "bootloader" ? @tr("Bootloader mode (18D1:946B)") :
-        root.firmware-mode == "stock" ? @tr("Stock or other firmware · update from SDP") :
-        @tr("No controller detected");
+        root.firmware-mode == "custom_usb" ? @tr("Custom firmware · USB connected") : root.firmware-mode == "custom_ble" ? @tr("Custom firmware · Bluetooth (use USB to flash)") : root.firmware-mode == "sdp_unlocked" ? @tr("SDP mode · FR Blank — permanently unlocked") : root.firmware-mode == "sdp_locked" ? @tr("SDP mode · SP/SE Blank — locked (secure boot)") : root.firmware-mode == "sdp_unknown" ? @tr("SDP mode · lock state unknown") : root.firmware-mode == "flashloader" ? @tr("Flashloader ready (15A2:0073)") : root.firmware-mode == "bootloader" ? @tr("Bootloader mode (18D1:946B)") : root.firmware-mode == "stock" ? @tr("Stock or other firmware · update from SDP") : @tr("No controller detected");
 
     in property <bool> connected;
     callback refresh();
@@ -120,7 +111,9 @@ export component ToolsView inherits M3ScrollView {
 
                     TextAction {
                         label: @tr("Refresh");
-                        clicked => { root.refresh(); }
+                        clicked => {
+                            root.refresh();
+                        }
                     }
                 }
 
@@ -192,7 +185,9 @@ export component ToolsView inherits M3ScrollView {
                         variant: ButtonVariant.outlined;
                         control-height: 32px;
                         enabled: root.connected;
-                        clicked => { root.host-log(); }
+                        clicked => {
+                            root.host-log();
+                        }
                     }
 
                     M3Button {
@@ -200,7 +195,9 @@ export component ToolsView inherits M3ScrollView {
                         variant: ButtonVariant.text;
                         control-height: 32px;
                         enabled: root.connected;
-                        clicked => { root.clear-host-log(); }
+                        clicked => {
+                            root.clear-host-log();
+                        }
                     }
 
                     Rectangle {
@@ -228,7 +225,11 @@ export component ToolsView inherits M3ScrollView {
                     TextAction {
                         label: root.checking-file ? @tr("Checking…") : @tr("Choose .bin file");
                         enabled: !root.checking-file && !root.flash-busy;
-                        clicked => { if !root.checking-file && !root.flash-busy { root.check-file(); } }
+                        clicked => {
+                            if !root.checking-file && !root.flash-busy {
+                                root.check-file();
+                            }
+                        }
                     }
                 }
 
@@ -252,7 +253,9 @@ export component ToolsView inherits M3ScrollView {
                         label: root.flash-busy ? @tr("Installing firmware…") : @tr("Install firmware");
                         variant: ButtonVariant.filled;
                         enabled: root.image-ready && root.can-flash && !root.flash-busy && !root.checking-file;
-                        clicked => { root.install-firmware(); }
+                        clicked => {
+                            root.install-firmware();
+                        }
                     }
                 }
 
@@ -345,7 +348,9 @@ export component ToolsView inherits M3ScrollView {
                     M3FilterChip {
                         label: @tr("I understand: the unlock is one-time and irreversible");
                         checked: root.unlock-acknowledged;
-                        toggled(acknowledged) => { root.unlock-acknowledged-changed(acknowledged); }
+                        toggled(acknowledged) => {
+                            root.unlock-acknowledged-changed(acknowledged);
+                        }
                     }
                 }
 
@@ -360,9 +365,7 @@ export component ToolsView inherits M3ScrollView {
                     }
 
                     M3Body {
-                        text: root.unlock-verdict == "ready" ?
-                            @tr("1. Checks passed above. Keep this controller in update mode (SDP) and do not swap it for another one") :
-                            @tr("1. Checks are not passed yet: fix the failed checks above first. Do not burn the fuse until every check passes");
+                        text: root.unlock-verdict == "ready" ? @tr("1. Checks passed above. Keep this controller in update mode (SDP) and do not swap it for another one") : @tr("1. Checks are not passed yet: fix the failed checks above first. Do not burn the fuse until every check passes");
                         font-size: 12px;
                         wrap: word-wrap;
                     }
@@ -405,7 +408,9 @@ export component ToolsView inherits M3ScrollView {
                             label: @tr("Check the result");
                             variant: ButtonVariant.tonal;
                             control-height: 32px;
-                            clicked => { root.check-unlock-result(); }
+                            clicked => {
+                                root.check-unlock-result();
+                            }
                         }
                     }
                 }
@@ -421,9 +426,7 @@ export component ToolsView inherits M3ScrollView {
 
                     DetailNote {
                         text: root.unlock-post-check;
-                        color: root.unlock-post-verdict == "confirmed_unlocked" ? M3Theme.primary :
-                            root.unlock-post-verdict == "still_locked" || root.unlock-post-verdict == "different_controller" ? M3Theme.error :
-                            M3Theme.on-surface-variant;
+                        color: root.unlock-post-verdict == "confirmed_unlocked" ? M3Theme.primary : root.unlock-post-verdict == "still_locked" || root.unlock-post-verdict == "different_controller" ? M3Theme.error : M3Theme.on-surface-variant;
                     }
                 }
 
@@ -432,9 +435,7 @@ export component ToolsView inherits M3ScrollView {
                     color: M3Theme.error;
                 }
                 if !(root.mode-locked && root.image-ready && !root.image-official): DetailNote {
-                    text: root.image-ready && root.image-official ?
-                        @tr("Official Google-signed stock image: no eFuse unlock is needed, even when the controller reports SP/SE Blank") :
-                        @tr("Only needed to boot unsigned/custom firmware on a locked (SP/SE Blank) controller. The burn is permanent and is done only from the desktop app; Android and web only check the state. FR Blank (FIELD_RETURN) controllers are already unlocked. Google-signed stock images do not require it");
+                    text: root.image-ready && root.image-official ? @tr("Official Google-signed stock image: no eFuse unlock is needed, even when the controller reports SP/SE Blank") : @tr("Only needed to boot unsigned/custom firmware on a locked (SP/SE Blank) controller. The burn is permanent and is done only from the desktop app; Android and web only check the state. FR Blank (FIELD_RETURN) controllers are already unlocked. Google-signed stock images do not require it");
                 }
                 DetailNote {
                     text: root.mode-custom ? @tr("Custom firmware is connected: Install firmware reboots directly into SDP automatically. This guide is only needed when the app cannot enter update mode") : @tr("When you click Install firmware, the app waits up to 120 seconds for the controller in SDP (or a running flashloader) mode. Do not unplug USB during writing");
@@ -468,7 +469,9 @@ export component ToolsView inherits M3ScrollView {
                             model: root.input-sources;
                             current-index: root.input-index;
                             enabled: root.input-sources.length > 0;
-                            chosen(index) => { root.input-chosen(index); }
+                            chosen(index) => {
+                                root.input-chosen(index);
+                            }
                         }
 
                         if root.input-details != "": DetailNote {
@@ -490,7 +493,9 @@ export component ToolsView inherits M3ScrollView {
                             model: root.config-sources;
                             current-index: root.config-index;
                             enabled: root.config-sources.length > 0;
-                            chosen(index) => { root.config-chosen(index); }
+                            chosen(index) => {
+                                root.config-chosen(index);
+                            }
                         }
                     }
                 }
@@ -507,7 +512,9 @@ export component ToolsView inherits M3ScrollView {
                         model: root.images;
                         current-index: root.image-index;
                         enabled: root.images.length > 0;
-                        chosen(index) => { root.image-chosen(index); }
+                        chosen(index) => {
+                            root.image-chosen(index);
+                        }
                     }
                 }
             }

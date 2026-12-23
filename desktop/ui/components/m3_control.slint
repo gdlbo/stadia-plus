@@ -1,6 +1,5 @@
 import { M3Theme, M3Motion } from "../theme.slint";
 
-// Shared pointer, keyboard, accessibility and state-layer behavior.
 export component M3Control inherits Rectangle {
     in property <bool> enabled: true;
     in property <color> ink: M3Theme.on-surface;
@@ -19,10 +18,17 @@ export component M3Control inherits Rectangle {
     forward-focus: focus-target;
     accessible-role: button;
     accessible-enabled: root.enabled;
-    accessible-action-default => { if (root.enabled) { root.clicked(); } }
+    accessible-action-default => {
+        if (root.enabled) {
+            root.clicked();
+        }
+    }
     border-width: root.keyboard-focus ? 2px : root.outlined && root.enabled ? 1px : 0px;
     border-color: root.keyboard-focus ? M3Theme.focus-indicator : M3Theme.outline-variant;
-    animate background { duration: M3Motion.standard; easing: ease-out; }
+    animate background {
+        duration: M3Motion.standard;
+        easing: ease-out;
+    }
 
     Rectangle {
         width: parent.width;
@@ -31,9 +37,11 @@ export component M3Control inherits Rectangle {
         border-top-right-radius: root.border-top-right-radius;
         border-bottom-left-radius: root.border-bottom-left-radius;
         border-bottom-right-radius: root.border-bottom-right-radius;
-        background: !root.enabled ? transparent : root.is-pressed ?
-            root.ink.with-alpha(0.12) : root.is-hovered ? root.hover-layer : transparent;
-        animate background { duration: M3Motion.standard; easing: ease-out; }
+        background: !root.enabled ? transparent : root.is-pressed ? root.ink.with-alpha(0.12) : root.is-hovered ? root.hover-layer : transparent;
+        animate background {
+            duration: M3Motion.standard;
+            easing: ease-out;
+        }
     }
 
     @children

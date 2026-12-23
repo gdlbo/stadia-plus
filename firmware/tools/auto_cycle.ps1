@@ -15,7 +15,7 @@
     Windows path to the NOR image to write.
 
 .PARAMETER Distro
-    WSL distribution name.
+    WSL distribution name (required; see `wsl -l -q`).
 
 .PARAMETER ToolDir
     Windows path to the stadiatool directory (contains stadiatool.py).
@@ -25,10 +25,11 @@ param(
     [string]$LogWin = '',
     [int]$SdpWait = 120,
     [switch]$NoS,
-    [string]$Distro = 'OpenClawGateway',
+    [string]$Distro = '',
     [string]$ToolDir = ''
 )
 
+if (-not $Distro) { throw 'pass -Distro <name> (see: wsl -l -q)' }
 $ErrorActionPreference = 'Continue'
 $tools = $PSScriptRoot
 if (-not $LogWin) {
@@ -84,7 +85,7 @@ Log "distro=$Distro stadiatool=$toolDirWsl"
 
 $sdp = Get-Devs | Where-Object { $_.VidPid -eq '1fc9:0135' } | Select-Object -First 1
 if (-not $sdp -and -not $NoS) {
-    # Optional COM path used by the original bench setup; harmless if absent.
+    # Optional COM path: ask a diagnostic-console build to enter SDP.
     $port = [System.IO.Ports.SerialPort]::GetPortNames() | Select-Object -First 1
     if ($port) {
         try {

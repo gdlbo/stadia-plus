@@ -9,9 +9,8 @@ sticks, **Stadia** is the center button.
 
 Stadia+ firmware only
 
-1. Double-tap **Assistant** — exactly two quick taps, one right after the
-   other. The LED blinks amber and input to the game is muted while
-   you choose
+1. Tap **Assistant**, then press and hold it for 3 seconds. The LED
+   blinks amber and input to the game is muted while you choose
 2. Press one button:
 
    | Button | Profile |
@@ -28,8 +27,8 @@ known host instead of switching. The choice is stored on the
 controller and survives power-off, and each profile keeps its own
 tuning and pairing.
 
-Hold **Assistant** for 1 second — a single press and hold, no
-double-tap — to see the current profile as LED blinks:
+Hold **Assistant** for 1 second — a single press and hold, with no
+tap before it — to see the current profile as LED blinks:
 
 | Profile | LED |
 |---|---|
@@ -60,26 +59,28 @@ double-tap — to see the current profile as LED blinks:
 Watch the two look-alikes: **Stadia + Y** forgets the pairing on
 Stadia+ but only starts pairing on stock, and there is no
 factory-reset hotkey on Stadia+ — resetting is done from the apps.
-Remap and turbo are app-only too, and the Assistant and Stadia
-gestures keep working even if you remap those buttons.
+Remap and turbo are app-only too. Remap covers 16 buttons; Assistant
+is not remappable, and the Assistant and Stadia gestures keep working
+even if you remap Stadia.
 
 ## Macros and audio vibration
 
 Stadia+ firmware only, set up in the desktop or web app under Tuning.
+Both are new and have not been verified on hardware yet.
 
 Four macro slots hold up to 32 steps each: buttons, stick and trigger
 positions, and a duration per step. Pressing the slot's trigger buttons
 together plays the macro; the light blinks purple while it runs. Any
 other button, stick or trigger input cancels playback at once. Stadia
-and Assistant cannot be part of a macro, because their chords belong to
-the gestures above. Macros are stored on the controller and survive
-power-off; Save macro writes it to the controller at once, apart from
-the tuning Save.
+and Assistant cannot be part of a macro. Each slot is saved with its
+own **Save macro** button, separately from the tuning Save. Macros
+are new and not yet verified on hardware, including whether they
+survive power-off.
 
-Audio vibration (Tuning, off by default) drives the motors from the
-bass of the USB headphone audio while the game sends no vibration of
-its own. It does not run in DualSense mode, where the audio stream
-already carries haptics, and host vibration always takes over.
+Audio vibration (Tuning, off by default) vibrates along with the bass
+of the USB headphone audio while the game sends no vibration of its
+own; game vibration always takes over. It does not run in DualSense
+mode. Not yet verified on hardware.
 
 ## Update mode (flashing and recovery)
 
@@ -97,20 +98,19 @@ The controller appears as `SP Blank RT Family` (locked) or
 
 ## Host slots
 
-Each profile keeps four host slots, switched with **Assistant + D-pad
-Left/Right**. The LED blinks white as many times as the slot number,
-then stays amber for a moment if the slot already has a host. Switching
-disconnects Bluetooth and reconnects to that slot's host; USB is not
-affected.
+New and not yet verified on hardware. If a slot misbehaves, slot 1 is
+the pairing you already have.
 
-Slot 1 is the pairing you already have: same Bluetooth address, same
-behaviour as before host slots existed. Slots 2–4 are separate
-Bluetooth identities, so pair each host once while its slot is
-selected and it will reconnect to that slot on its own. An occupied
-slot does not accept a new pairing — hold **Stadia + Y** in that slot
-to forget its host first, then pair the new one.
+Each profile keeps up to four Bluetooth hosts, one per slot. Switch
+slots with **Assistant + D-pad Left/Right**: the LED blinks white as
+many times as the slot number, then stays amber for a moment if the
+slot already has a host. Switching reconnects Bluetooth to that slot's
+host; USB is not affected.
+
+To add a host, select an empty slot and pair as usual — after that it
+reconnects to that slot on its own. A slot that already has a host
+does not accept a new pairing: hold **Stadia + Y** while that slot is
+selected to forget its host first, then pair the new one.
 
 Slots are per profile: Switch slot 2 and Xbox slot 2 are different
-hosts. A host paired before host slots existed may show up as an
-occupied slot 2–4; it still works in slot 1, and resetting that slot
-only frees the slot, not the slot-1 pairing.
+hosts.

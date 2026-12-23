@@ -3,9 +3,26 @@
 
 # Android / Gradle
 **/.gradle/
+**/.kotlin/
 **/build/
 **/local.properties
 **/src/main/jniLibs/
+*.apk
+*.aab
+*.apks
+
+# Secrets and signing material
+.env
+.env.*
+!.env.example
+*.keystore
+*.jks
+*.p12
+*.pfx
+*.pem
+*.key
+keystore.properties
+signing.properties
 
 # Python
 __pycache__/
@@ -18,6 +35,21 @@ venv/
 # Firmware build outputs
 /firmware/source/build/
 /firmware/out/
+*.elf
+*.hex
+*.map
+*.lst
+
+# Device dumps, captures and logs (may contain serials / pairing data)
+*.dump
+*.log
+*.pcap
+*.pcapng
+*.btsnoop
+*.hci.log
+
+# Web / Node
+node_modules/
 
 # Editors and operating systems
 .vscode/

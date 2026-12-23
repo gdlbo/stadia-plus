@@ -51,7 +51,6 @@ typedef struct {
     uint8_t l2cap_cfg_tx[BT_CHANNELS];
     uint8_t l2cap_sig_id;
 
-    /* HCI ACL L2CAP reassembly state */
     uint16_t reasm_expect;
     uint16_t reasm_len;
     uint16_t reasm_cid;
@@ -394,10 +393,10 @@ static uint16_t sdp_build_hid_record(uint8_t *dst) {
      * native Stadia profile reports the stock 1.00
      * (STADIA_REPORTED_FW_BCD). */
     {
-        uint16_t rel = (g_controller_profile == PROFILE_STADIA ||
-                        g_controller_profile == PROFILE_STADIA_BLE)
-                           ? STADIA_REPORTED_FW_BCD
-                           : PROFILE_REPORTED_FW_BCD;
+        uint16_t rel =
+            (g_controller_profile == PROFILE_STADIA || g_controller_profile == PROFILE_STADIA_BLE)
+                ? STADIA_REPORTED_FW_BCD
+                : PROFILE_REPORTED_FW_BCD;
         dst[p++] = 0x09u;
         dst[p++] = 0x02u;
         dst[p++] = 0x00u;
@@ -631,10 +630,10 @@ static uint16_t sdp_build_pnp_record(uint8_t *dst) {
 
     /* 0x0203: Version, same split as HIDDeviceReleaseNumber above. */
     {
-        uint16_t rel = (g_controller_profile == PROFILE_STADIA ||
-                        g_controller_profile == PROFILE_STADIA_BLE)
-                           ? STADIA_REPORTED_FW_BCD
-                           : PROFILE_REPORTED_FW_BCD;
+        uint16_t rel =
+            (g_controller_profile == PROFILE_STADIA || g_controller_profile == PROFILE_STADIA_BLE)
+                ? STADIA_REPORTED_FW_BCD
+                : PROFILE_REPORTED_FW_BCD;
         dst[p++] = 0x09u;
         dst[p++] = 0x02u;
         dst[p++] = 0x03u;
@@ -848,7 +847,7 @@ static void sdp_handle_pdu(const uint8_t *pdu, uint16_t plen) {
                        buf_contains_u16_be(&pdu[5], (uint16_t)(plen - 5u), 0x0100u);
         uint16_t olen = 0u;
         full_list[olen++] = 0x36u;
-        olen += 2u; /* reserve 16-bit len */
+        olen += 2u;
 #if STADIA_XBOX_A2DP
         int want_audio = profile_has_audio(g_controller_profile) && pat_len > 0u &&
                          pat_len <= plen - 5u &&
@@ -898,8 +897,8 @@ static void hid_send_input_report(const pro_input_t *in) {
          * means USB is attached for the connect-state byte. Previously
          * this always reported discharging with no USB. */
         int charging = (g_bt.battery_byte & 0x10u) != 0u;
-        ds_input_full(in, p + 1, ds_battery_status(ble_battery(), charging),
-                      charging ? 0x08u : 0u, ble_clock());
+        ds_input_full(in, p + 1, ds_battery_status(ble_battery(), charging), charging ? 0x08u : 0u,
+                      ble_clock());
         hci_send_acl(hcid, p, 79);
         return;
     }
@@ -1022,8 +1021,7 @@ static void hid_send_subcmd_reply(uint8_t subcmd, uint8_t ack, const uint8_t *da
 #if STADIA_A16
     /* Wired replies carry the USB connection-info nibble, like the
      * wired 0x30 report; Bluetooth keeps it zero. */
-    pkt[3] = wired_switch_dispatch ? switch_usb_battery_byte(g_bt.battery_byte)
-                                   : g_bt.battery_byte;
+    pkt[3] = wired_switch_dispatch ? switch_usb_battery_byte(g_bt.battery_byte) : g_bt.battery_byte;
 #else
     pkt[3] = g_bt.battery_byte;
 #endif

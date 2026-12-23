@@ -18,10 +18,10 @@
     SDP (1fc9:0135), then rerun this script.
 
 .PARAMETER Fw
-    NOR image to flash.  Defaults to the packaged startfix2 build.
+    NOR image to flash (required), e.g. firmware\out\stadia-plus-firmware-<version>-<commit>.bin.
 
 .PARAMETER Distro
-    WSL distribution name used for usbipd attach and stadiatool.
+    WSL distribution name used for usbipd attach and stadiatool (required).
 
 .PARAMETER ToolDir
     Path to stadiatool inside Windows.  Defaults to firmware\tools\stadiatool.
@@ -30,7 +30,7 @@ param(
     [string]$Fw = '',
     [string]$Log = '',
     [int]$SdpWait = 60,
-    [string]$Distro = 'OpenClawGateway',
+    [string]$Distro = '',
     [string]$ToolDir = ''
 )
 
@@ -40,9 +40,8 @@ $package = Join-Path $tools '..\..'
 $outDir = Join-Path $tools '..\out'
 New-Item -ItemType Directory -Force -Path $outDir | Out-Null
 
-if (-not $Fw) {
-    $Fw = Join-Path $package 'builds\firmware\stadia_profiles_a20_hidcfg_ble_prod_startfix2.bin'
-}
+if (-not $Fw) { throw 'pass -Fw <image.bin> (build one with tools\build.ps1)' }
+if (-not $Distro) { throw 'pass -Distro <name> (see: wsl -l -q)' }
 if (-not $Log) {
     $Log = Join-Path $outDir 'flash.log'
 }

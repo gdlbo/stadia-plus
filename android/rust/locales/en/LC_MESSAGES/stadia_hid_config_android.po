@@ -9,12 +9,6 @@ msgstr " · USB power"
 msgid " · charging"
 msgstr " · charging"
 
-msgid "1. Release both sticks so they rest in the centre"
-msgstr "1. Release both sticks so they rest in the centre"
-
-msgid "2. Tap Start and keep them still until calibration completes"
-msgstr "2. Tap Start and keep them still until calibration completes"
-
 msgid "Activity log"
 msgstr "Activity log"
 
@@ -68,9 +62,6 @@ msgstr "Choose the emulation mode"
 
 msgid "Clear"
 msgstr "Clear"
-
-msgid "Connect to read tuning for the selected profile"
-msgstr "Connect to read tuning for the selected profile"
 
 msgid "Connect to view controller health, battery, and firmware capabilities"
 msgstr "Connect to view controller health, battery, and firmware capabilities"
@@ -174,9 +165,6 @@ msgstr "Not connected"
 msgid "Not saved to flash"
 msgstr "Not saved to flash"
 
-msgid "Nothing yet. Actions and results will appear here"
-msgstr "Nothing yet. Actions and results will appear here"
-
 msgid "Output {}"
 msgstr "Output {}"
 
@@ -249,9 +237,6 @@ msgstr "Settings"
 msgid "Stadia Controller"
 msgstr "Stadia Controller"
 
-msgid "Stadia Plus {} · github.com/gdlbo/stadia-plus"
-msgstr "Stadia Plus {} · github.com/gdlbo/stadia-plus"
-
 msgid "Stadia controller not found over BLE"
 msgstr "Stadia controller not found over BLE"
 
@@ -275,12 +260,6 @@ msgstr "Telemetry unavailable"
 
 msgid "Test"
 msgstr "Test"
-
-msgid "Test left"
-msgstr "Test left"
-
-msgid "Test right"
-msgstr "Test right"
 
 msgid "The controller disconnects and enters Serial Download Protocol mode"
 msgstr "The controller disconnects and enters Serial Download Protocol mode"
@@ -306,9 +285,6 @@ msgstr "Tuning"
 msgid "Tuning unavailable · {}"
 msgstr "Tuning unavailable · {}"
 
-msgid "Tuning unavailable: {}"
-msgstr "Tuning unavailable: {}"
-
 msgid "USB"
 msgstr "USB"
 
@@ -332,9 +308,6 @@ msgstr "connected ({})"
 
 msgid "empty"
 msgstr "empty"
-
-msgid "error: {}"
-msgstr "error: {}"
 
 msgid "firmware INFO unavailable"
 msgstr "firmware INFO unavailable"
@@ -396,15 +369,6 @@ msgstr "{} entries"
 msgid "{} tuning · deadzone {}% · curve {}"
 msgstr "{} tuning · deadzone {}% · curve {}"
 
-msgid "{} · button {} -> target {} · use Save to persist"
-msgstr "{} · button {} -> target {} · use Save to persist"
-
-msgid "{} · deadzone {}% · curve {} · trigger range {}–{}"
-msgstr "{} · deadzone {}% · curve {} · trigger range {}–{}"
-
-msgid "{} · use Save to persist"
-msgstr "{} · use Save to persist"
-
 msgid "Reset to defaults"
 msgstr "Reset to defaults"
 
@@ -413,9 +377,6 @@ msgstr "rumble test sent"
 
 msgid "Connect"
 msgstr "Connect"
-
-msgid "Accent colors"
-msgstr "Accent colors"
 
 msgid "Stadia"
 msgstr "Stadia"
@@ -482,9 +443,6 @@ msgstr "Sticks, triggers, vibration and button remapping of this profile return 
 
 msgid "Changes undone"
 msgstr "Changes undone"
-
-msgid "Log copied"
-msgstr "Log copied"
 
 msgid "Error"
 msgstr "Error"
@@ -652,8 +610,8 @@ msgstr "Host packet log: {} entries · out {} · bad {}"
 msgid "Host packet log cleared"
 msgstr "Host packet log cleared"
 
-msgid "This firmware does not support the host packet log. Update the controller firmware"
-msgstr "This firmware does not support the host packet log. Update the controller firmware"
+msgid "The host packet log is not available on this controller yet. Update the firmware from the Firmware tab"
+msgstr "The host packet log is not available on this controller yet. Update the firmware from the Firmware tab"
 
 msgid "Invalid host packet log response from the controller"
 msgstr "Invalid host packet log response from the controller"

@@ -35,7 +35,7 @@ def main() -> int:
     # The payload owns vectors/code/BuildInfo/IVT. Copy only the standard
     # Bruce CSF tail, then normalize the four IVT fields that matter here.
     out = linked[:CSF_OFF] + template[CSF_OFF:]
-    struct.pack_into("<I", out, IVT_OFF + 0x04, SLOT_BASE)       # entry
+    struct.pack_into("<I", out, IVT_OFF + 0x04, SLOT_BASE)
     struct.pack_into("<I", out, IVT_OFF + 0x10, SLOT_BASE + IVT_OFF + 0x20)
     struct.pack_into("<I", out, IVT_OFF + 0x14, SLOT_BASE + IVT_OFF)
     struct.pack_into("<I", out, IVT_OFF + 0x18, SLOT_BASE + CSF_OFF)

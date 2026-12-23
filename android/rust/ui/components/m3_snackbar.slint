@@ -28,7 +28,10 @@ export component M3Snackbar inherits Rectangle {
     visible: root.opacity > 0.01;
     clip: true;
     opacity: root.showing ? max(0, 1 - abs(root.drag) / 160px) : 0;
-    animate opacity { duration: M3Motion.effects; easing: M3Motion.standard-ease; }
+    animate opacity {
+        duration: M3Motion.effects;
+        easing: M3Motion.standard-ease;
+    }
     animate drag {
         duration: touch.pressed ? 0ms : 280ms;
         easing: M3Motion.spring-soft;
@@ -57,7 +60,9 @@ export component M3Snackbar inherits Rectangle {
                 root.drag = 0px;
             }
         }
-        moved => { root.drag = self.mouse-x - self.start; }
+        moved => {
+            root.drag = self.mouse-x - self.start;
+        }
     }
 
     container := Rectangle {
@@ -67,8 +72,14 @@ export component M3Snackbar inherits Rectangle {
         height: parent.height;
         border-radius: M3Shape.radius-lg;
         background: root.error ? M3Theme.error-container : M3Theme.inverse-surface;
-        animate y { duration: M3Motion.spatial-fast; easing: M3Motion.emphasized; }
-        animate background { duration: M3Motion.effects; easing: M3Motion.standard-ease; }
+        animate y {
+            duration: M3Motion.spatial-fast;
+            easing: M3Motion.emphasized;
+        }
+        animate background {
+            duration: M3Motion.effects;
+            easing: M3Motion.standard-ease;
+        }
     }
 
     content := HorizontalLayout {
@@ -88,6 +99,7 @@ export component M3Snackbar inherits Rectangle {
                 ink: root.error ? M3Theme.on-error-container : M3Theme.inverse-on-surface;
             }
         }
+
         Text {
             horizontal-stretch: 1;
             text: root.message;
@@ -96,14 +108,14 @@ export component M3Snackbar inherits Rectangle {
             vertical-alignment: center;
             wrap: word-wrap;
         }
-        if root.action-label != "" : VerticalLayout {
+
+        if root.action-label != "": VerticalLayout {
             alignment: center;
             Rectangle {
                 height: 48px;
                 width: action-text.preferred-width + 24px;
                 border-radius: 18px;
-                background: action-touch.has-hover ?
-                    (root.error ? M3Theme.on-error-container : M3Theme.inverse-primary).with-alpha(0.12) : transparent;
+                background: action-touch.has-hover ? (root.error ? M3Theme.on-error-container : M3Theme.inverse-primary).with-alpha(0.12) : transparent;
                 action-text := Text {
                     text: root.action-label;
                     color: root.error ? M3Theme.on-error-container : M3Theme.inverse-primary;
@@ -112,8 +124,13 @@ export component M3Snackbar inherits Rectangle {
                     horizontal-alignment: center;
                     vertical-alignment: center;
                 }
+
                 action-touch := TouchArea {
-                    clicked => { expiry.running = false; root.showing = false; root.action(); }
+                    clicked => {
+                        expiry.running = false;
+                        root.showing = false;
+                        root.action();
+                    }
                 }
             }
         }

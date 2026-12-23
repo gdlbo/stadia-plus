@@ -133,8 +133,6 @@ internal object NativeBridge {
     @JvmStatic
     fun timestamp(): String = LocalTime.now().format(timestampFormat)
 
-    // Back pressed with an in-app destination; Rust closes the
-    // topmost layer.
     @JvmStatic
     external fun backPressed()
 

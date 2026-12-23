@@ -12,6 +12,7 @@ python stadia_gui.py
 ```
 
 `stadia_hid.py` works as a library and a CLI: `info`, `get`,
-`set-profile`, `save`, `reset`, reboot into update mode. The GUI
-covers profile switching, save, reset and refresh — no tuning.
+`set-profile`, `save`, `reset`, `sdp` (reboot into update mode). The
+GUI covers profile switching, save, reset, reboot into update mode
+and refresh — no tuning.
 

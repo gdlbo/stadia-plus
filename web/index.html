@@ -1,729 +1,1515 @@
 <!doctype html>
 <html lang="ru" data-theme="dark">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="color-scheme" content="light dark">
-<title>Stadia+ Web</title>
-<meta name="description" content="Switch emulation modes, tune sticks and triggers, and update Stadia+ firmware in the browser over USB">
-<meta property="og:type" content="website">
-<meta property="og:site_name" content="Stadia+ Web">
-<meta property="og:title" content="Stadia+ for Google Stadia Controller">
-<meta property="og:description" content="Switch emulation modes, tune sticks and triggers, and update Stadia+ firmware in the browser over USB">
-<meta property="og:url" content="https://gdlbo.github.io/stadia-plus/">
-<meta property="og:image" content="https://gdlbo.github.io/stadia-plus/assets/og.png?v=20261223d">
-<meta property="og:image:width" content="1200">
-<meta property="og:image:height" content="630">
-<meta property="og:image:alt" content="Stadia+ Web — Google Stadia Controller">
-<meta name="twitter:card" content="summary_large_image">
-<meta name="twitter:title" content="Stadia+ for Google Stadia Controller">
-<meta name="twitter:description" content="Switch emulation modes, tune sticks and triggers, and update Stadia+ firmware in the browser over USB">
-<meta name="twitter:image" content="https://gdlbo.github.io/stadia-plus/assets/og.png?v=20261223d">
-<link rel="icon" href="assets/logo.svg?v=20261223d" type="image/svg+xml">
-<link rel="stylesheet" href="styles.css?v=20261223d">
-<script>
-  try {
-    var t = localStorage.getItem('stadia-theme');
-    if (t === 'light' || t === 'dark') document.documentElement.dataset.theme = t;
-    else if (matchMedia('(prefers-color-scheme: light)').matches) document.documentElement.dataset.theme = 'light';
-    var l = localStorage.getItem('stadia-lang');
-    if (l === 'ru' || l === 'en' || l === 'zh')
-      document.documentElement.lang = l === 'zh' ? 'zh-CN' : l;
-  } catch (e) {}
-</script>
-</head>
-<body>
-
-<header class="topbar">
-  <div class="topbar-inner">
-    <a class="brand" href="#" id="brand" aria-label="Stadia+">
-      <img class="brand-mark" src="assets/logo.svg?v=20261223d" alt="" aria-hidden="true">
-      <span>Stadia<em>+</em></span>
-    </a>
-    <button class="status-pill" id="status-pill" type="button" hidden>
-      <span class="status-dot" id="status-dot"></span>
-      <span id="status-text"></span>
-    </button>
-    <nav class="landing-nav" id="landing-nav">
-      <button type="button" data-scroll="features" data-i18n="navFeatures"></button>
-      <button type="button" data-scroll="apps" data-i18n="navApps"></button>
-      <button type="button" id="nav-test" data-i18n="navTest"></button>
-    </nav>
-    <nav class="tabs" id="tabs" role="tablist" hidden>
-      <button role="tab" data-tab="overview" data-i18n="tabOverview"></button>
-      <button role="tab" data-tab="flash" data-i18n="tabFlash"></button>
-      <button role="tab" data-tab="tuning" data-i18n="tabTuning"></button>
-      <button role="tab" data-tab="profiles" data-i18n="tabProfiles"></button>
-      <button role="tab" data-tab="test" data-i18n="tabTest"></button>
-    </nav>
-    <div class="topbar-actions">
-      <button class="icon-btn log-btn" id="log-open" type="button" hidden>
-        <span data-icon="terminal"></span><span class="log-badge" id="log-badge" hidden></span>
-      </button>
-      <button class="lang-toggle" id="lang-toggle" type="button" aria-label="Language">RU</button>
-      <button class="icon-btn" id="theme-toggle" type="button" aria-label="Theme"></button>
-    </div>
-  </div>
-</header>
-
-<main class="container">
-
-  <!-- Mobile block -->
-  <section id="mobile-block" class="mobile-block" hidden>
-    <div class="mobile-card">
-      <div class="mobile-art"><img src="assets/controller-clean.svg" alt=""></div>
-      <h1 data-i18n="mobileTitle"></h1>
-      <p class="muted" id="mobile-body"></p>
-      <a class="btn filled mobile-cta" href="https://github.com/gdlbo/stadia-plus/releases" target="_blank" rel="noopener noreferrer" data-i18n="mobileCta"></a>
-    </div>
-  </section>
-
-  <!-- Unsupported browser -->
-  <section id="unsupported" class="unsupported" hidden>
-    <div class="unsupported-card">
-      <div class="unsupported-art"><img src="assets/controller-clean.svg" alt=""></div>
-      <h1 data-i18n="unsupportedTitle"></h1>
-      <p class="muted" data-i18n="unsupportedBody"></p>
-      <div class="unsupported-actions">
-        <button class="btn tonal" id="unsupported-test" type="button" data-i18n="openInputTest" hidden></button>
-        <p class="muted small" data-i18n="unsupportedApps"></p>
-        <div class="row">
-          <a class="btn outlined" href="https://github.com/gdlbo/stadia-plus/releases" target="_blank" rel="noopener" data-i18n="unlockApp"></a>
-          <a class="btn text" href="https://github.com/gdlbo/stadia-plus/blob/main/docs/install-firmware.md" target="_blank" rel="noopener" data-i18n="unlockGuide"></a>
-        </div>
-      </div>
-    </div>
-    <div id="unsupported-test-host"></div>
-  </section>
-
-  <div id="app" hidden>
-
-    <!-- Not connected -->
-    <section id="view-home">
-      <div class="hero">
-        <div class="hero-copy">
-          <h1 data-i18n="heroTitle"></h1>
-          <p class="muted" data-i18n="heroBody"></p>
-          <div class="connected-group hero-group" role="group">
-            <button class="btn filled" id="connect-btn" type="button" data-i18n="connectBtn"></button>
-            <button class="btn tonal" id="connect-sdp-btn" type="button" data-i18n="connectSdpBtn"></button>
-          </div>
-        </div>
-        <div class="hero-art"><img src="assets/controller-clean.svg" alt="Google Stadia Controller"></div>
-      </div>
-
-      <section class="landing-section" id="features" aria-labelledby="features-title">
-        <h2 class="section-title" id="features-title" data-i18n="featuresTitle"></h2>
-        <div class="feature-grid">
-          <article class="feature-card">
-            <span class="hint-icon" data-icon="layers"></span>
-            <strong data-i18n="featureModesTitle"></strong>
-            <small data-i18n="featureModesBody"></small>
-          </article>
-          <article class="feature-card">
-            <span class="hint-icon" data-icon="tune"></span>
-            <strong data-i18n="featureTuningTitle"></strong>
-            <small data-i18n="featureTuningBody"></small>
-          </article>
-          <article class="feature-card">
-            <span class="hint-icon" data-icon="flash"></span>
-            <strong data-i18n="featureFlashTitle"></strong>
-            <small data-i18n="featureFlashBody"></small>
-          </article>
-          <button class="feature-card feature-card-action" id="feature-test" type="button">
-            <span class="hint-icon" data-icon="gamepad"></span>
-            <strong data-i18n="featureTestTitle"></strong>
-            <small data-i18n="featureTestBody"></small>
-            <span class="feature-arrow" data-icon="arrow-outward" aria-hidden="true"></span>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="color-scheme" content="light dark" />
+    <title>Stadia+ Web</title>
+    <meta
+      name="description"
+      content="Switch emulation modes, tune sticks and triggers, and update Stadia+ firmware in the browser over USB"
+    />
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="Stadia+ Web" />
+    <meta property="og:title" content="Stadia+ for Google Stadia Controller" />
+    <meta
+      property="og:description"
+      content="Switch emulation modes, tune sticks and triggers, and update Stadia+ firmware in the browser over USB"
+    />
+    <meta property="og:url" content="https://gdlbo.github.io/stadia-plus/" />
+    <meta
+      property="og:image"
+      content="https://gdlbo.github.io/stadia-plus/assets/og.png?v=20261223e"
+    />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta
+      property="og:image:alt"
+      content="Stadia+ Web — Google Stadia Controller"
+    />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="Stadia+ for Google Stadia Controller" />
+    <meta
+      name="twitter:description"
+      content="Switch emulation modes, tune sticks and triggers, and update Stadia+ firmware in the browser over USB"
+    />
+    <meta
+      name="twitter:image"
+      content="https://gdlbo.github.io/stadia-plus/assets/og.png?v=20261223e"
+    />
+    <link rel="icon" href="assets/logo.svg?v=20261223e" type="image/svg+xml" />
+    <link rel="stylesheet" href="styles.css?v=20261223e" />
+    <script>
+      try {
+        var t = localStorage.getItem("stadia-theme");
+        if (t === "light" || t === "dark")
+          document.documentElement.dataset.theme = t;
+        else if (matchMedia("(prefers-color-scheme: light)").matches)
+          document.documentElement.dataset.theme = "light";
+        var l = localStorage.getItem("stadia-lang");
+        if (l === "ru" || l === "en" || l === "zh")
+          document.documentElement.lang = l === "zh" ? "zh-CN" : l;
+      } catch (e) {}
+    </script>
+  </head>
+  <body>
+    <header class="topbar">
+      <div class="topbar-inner">
+        <a class="brand" href="#" id="brand" aria-label="Stadia+">
+          <img
+            class="brand-mark"
+            src="assets/logo.svg?v=20261223e"
+            alt=""
+            aria-hidden="true"
+          />
+          <span>Stadia<em>+</em></span>
+        </a>
+        <button class="status-pill" id="status-pill" type="button" hidden>
+          <span class="status-dot" id="status-dot"></span>
+          <span id="status-text"></span>
+        </button>
+        <nav class="landing-nav" id="landing-nav">
+          <button
+            type="button"
+            data-scroll="features"
+            data-i18n="navFeatures"
+          ></button>
+          <button type="button" data-scroll="apps" data-i18n="navApps"></button>
+          <button type="button" id="nav-test" data-i18n="navTest"></button>
+        </nav>
+        <nav class="tabs" id="tabs" role="tablist" hidden>
+          <button
+            role="tab"
+            data-tab="overview"
+            data-i18n="tabOverview"
+          ></button>
+          <button role="tab" data-tab="flash" data-i18n="tabFlash"></button>
+          <button role="tab" data-tab="tuning" data-i18n="tabTuning"></button>
+          <button
+            role="tab"
+            data-tab="profiles"
+            data-i18n="tabProfiles"
+          ></button>
+          <button role="tab" data-tab="test" data-i18n="tabTest"></button>
+        </nav>
+        <div class="topbar-actions">
+          <button class="icon-btn log-btn" id="log-open" type="button" hidden>
+            <span data-icon="terminal"></span
+            ><span class="log-badge" id="log-badge" hidden></span>
           </button>
+          <button
+            class="lang-toggle"
+            id="lang-toggle"
+            type="button"
+            aria-label="Language"
+          >
+            RU
+          </button>
+          <button
+            class="icon-btn"
+            id="theme-toggle"
+            type="button"
+            aria-label="Theme"
+          ></button>
+        </div>
+      </div>
+    </header>
+
+    <main class="container">
+      <!-- Mobile block -->
+      <section id="mobile-block" class="mobile-block" hidden>
+        <div class="mobile-card">
+          <div class="mobile-art">
+            <img src="assets/controller-clean.svg" alt="" />
+          </div>
+          <h1 data-i18n="mobileTitle"></h1>
+          <p class="muted" id="mobile-body"></p>
+          <a
+            class="btn filled mobile-cta"
+            href="https://github.com/gdlbo/stadia-plus/releases"
+            target="_blank"
+            rel="noopener noreferrer"
+            data-i18n="mobileCta"
+          ></a>
         </div>
       </section>
 
-      <section class="landing-section" id="apps" aria-labelledby="apps-title">
-        <div class="apps-showcase">
-          <h2 class="section-title" id="apps-title" data-i18n="appsTitle"></h2>
-          <p class="muted apps-subtitle" data-i18n="appsSubtitle"></p>
-          <div class="apps-grid">
-            <article class="apps-reason">
-              <span class="hint-icon" data-icon="bluetooth"></span>
-              <div><strong data-i18n="appReason1Title"></strong><p data-i18n="appReason1Body"></p></div>
-            </article>
-            <article class="apps-reason">
-              <span class="hint-icon" data-icon="offline"></span>
-              <div><strong data-i18n="appReason2Title"></strong><p data-i18n="appReason2Body"></p></div>
-            </article>
-            <article class="apps-reason">
-              <span class="hint-icon" data-icon="unlock"></span>
-              <div><strong data-i18n="appReason3Title"></strong><p data-i18n="appReason3Body"></p></div>
-            </article>
-            <article class="apps-reason">
-              <span class="hint-icon" data-icon="devices"></span>
-              <div><strong data-i18n="appReason4Title"></strong><p data-i18n="appReason4Body"></p></div>
-            </article>
+      <!-- Unsupported browser -->
+      <section id="unsupported" class="unsupported" hidden>
+        <div class="unsupported-card">
+          <div class="unsupported-art">
+            <img src="assets/controller-clean.svg" alt="" />
           </div>
-          <div class="apps-footer">
-            <a class="btn filled apps-download" href="https://github.com/gdlbo/stadia-plus/releases" target="_blank" rel="noopener" data-i18n="downloadGithub"></a>
-          </div>
-        </div>
-      </section>
-    </section>
-
-    <!-- Overview -->
-    <section id="tab-overview" class="tab-panel" hidden>
-      <div class="overview-grid">
-        <div class="card overview-card">
-          <div class="overview-main">
-            <div class="overview-left">
-              <div class="overview-art"><img src="assets/controller-clean.svg" alt=""></div>
-              <strong id="cc-name">Stadia Controller</strong>
-              <span class="badge ok" id="cc-badge"></span>
+          <h1 data-i18n="unsupportedTitle"></h1>
+          <p class="muted" data-i18n="unsupportedBody"></p>
+          <div class="unsupported-actions">
+            <button
+              class="btn tonal"
+              id="unsupported-test"
+              type="button"
+              data-i18n="openInputTest"
+              hidden
+            ></button>
+            <p class="muted small" data-i18n="unsupportedApps"></p>
+            <div class="row">
+              <a
+                class="btn outlined"
+                href="https://github.com/gdlbo/stadia-plus/releases"
+                target="_blank"
+                rel="noopener"
+                data-i18n="unlockApp"
+              ></a>
+              <a
+                class="btn text"
+                href="https://github.com/gdlbo/stadia-plus/blob/main/docs/install-firmware.md"
+                target="_blank"
+                rel="noopener"
+                data-i18n="unlockGuide"
+              ></a>
             </div>
-            <dl class="meta-table">
-              <div><dt data-i18n="ccProfile"></dt><dd><span id="cc-profile">—</span><small class="meta-sub" id="cc-profile-sub"></small></dd></div>
-              <div><dt data-i18n="ccFirmware"></dt><dd><span id="cc-firmware">—</span><small class="meta-sub mono" id="cc-firmware-sub"></small></dd></div>
-              <div><dt data-i18n="ccBattery"></dt><dd id="cc-battery">—</dd></div>
-              <div id="cc-connection-row" hidden><dt data-i18n="ccConnection">Connection</dt><dd class="mono" id="cc-connection">—</dd></div>
-              <div id="cc-power-row" hidden><dt data-i18n="ccPower">Power</dt><dd id="cc-power">—</dd></div>
-              <div id="cc-settings-row" hidden><dt data-i18n="ccSettings">Settings</dt><dd id="cc-settings">—</dd></div>
-              <div id="cc-calibration-row" hidden><dt data-i18n="ccCalibration">Calibration</dt><dd id="cc-calibration">—</dd></div>
-            </dl>
-          </div>
-          <div class="row overview-actions">
-            <button class="btn outlined" id="cc-reconnect" type="button" data-i18n="reconnect"></button>
-            <button class="btn text" id="cc-disconnect" type="button" data-i18n="disconnect"></button>
           </div>
         </div>
+        <div id="unsupported-test-host"></div>
+      </section>
 
-        <div class="card fuse-card">
-          <h2 data-i18n="unlockCheckTitle"></h2>
-          <p class="muted" data-i18n="unlockCheckBody"></p>
-          <details class="hint-details unlock-details">
-            <summary data-i18n="moreDetails"></summary>
-            <p class="muted small" data-i18n="unlockCheckDetails"></p>
-            <p class="note" data-i18n="unlockCheckNote"></p>
-          </details>
-          <div class="unlock-result" id="unlock-result" hidden></div>
-          <div class="row fuse-actions">
-            <button class="btn tonal" id="check-unlock-btn" type="button"></button>
+      <div id="app" hidden>
+        <!-- Not connected -->
+        <section id="view-home">
+          <div class="hero">
+            <div class="hero-copy">
+              <h1 data-i18n="heroTitle"></h1>
+              <p class="muted" data-i18n="heroBody"></p>
+              <div class="connected-group hero-group" role="group">
+                <button
+                  class="btn filled"
+                  id="connect-btn"
+                  type="button"
+                  data-i18n="connectBtn"
+                ></button>
+                <button
+                  class="btn tonal"
+                  id="connect-sdp-btn"
+                  type="button"
+                  data-i18n="connectSdpBtn"
+                ></button>
+              </div>
+            </div>
+            <div class="hero-art">
+              <img
+                src="assets/controller-clean.svg"
+                alt="Google Stadia Controller"
+              />
+            </div>
           </div>
-        </div>
-      </div>
-    </section>
 
-    <!-- Flash -->
-    <section id="tab-flash" class="tab-panel" hidden>
-      <div class="banner warning">
-        <span class="banner-icon" data-icon="warning"></span>
-        <p data-i18n="flashWarn"></p>
-      </div>
-      <div class="unlock-result" id="flash-unlock-result" hidden></div>
-      <div class="flash-grid">
-        <div class="card">
-          <h2 data-i18n="flashPrep"></h2>
+          <section
+            class="landing-section"
+            id="features"
+            aria-labelledby="features-title"
+          >
+            <h2
+              class="section-title"
+              id="features-title"
+              data-i18n="featuresTitle"
+            ></h2>
+            <div class="feature-grid">
+              <article class="feature-card">
+                <span class="hint-icon" data-icon="layers"></span>
+                <strong data-i18n="featureModesTitle"></strong>
+                <small data-i18n="featureModesBody"></small>
+              </article>
+              <article class="feature-card">
+                <span class="hint-icon" data-icon="tune"></span>
+                <strong data-i18n="featureTuningTitle"></strong>
+                <small data-i18n="featureTuningBody"></small>
+              </article>
+              <article class="feature-card">
+                <span class="hint-icon" data-icon="flash"></span>
+                <strong data-i18n="featureFlashTitle"></strong>
+                <small data-i18n="featureFlashBody"></small>
+              </article>
+              <button
+                class="feature-card feature-card-action"
+                id="feature-test"
+                type="button"
+              >
+                <span class="hint-icon" data-icon="gamepad"></span>
+                <strong data-i18n="featureTestTitle"></strong>
+                <small data-i18n="featureTestBody"></small>
+                <span
+                  class="feature-arrow"
+                  data-icon="arrow-outward"
+                  aria-hidden="true"
+                ></span>
+              </button>
+            </div>
+          </section>
 
-          <h3 data-i18n="flashImage"></h3>
-          <div class="dropzone" id="image-drop" tabindex="0" role="button">
-            <span class="drop-icon" data-icon="upload"></span>
-            <strong data-i18n="dropImageTitle"></strong>
-            <small data-i18n="dropImageBody"></small>
-          </div>
-          <input type="file" id="flash-file" accept=".bin" hidden>
-          <div class="image-card" id="flash-report" hidden></div>
-
-          <h3 data-i18n="flashAdvanced"></h3>
-          <div class="flashloader-summary" id="flashloader-summary" hidden>
-            <span class="summary-check" data-icon="check"></span>
-            <strong data-i18n="flashloaderReady"></strong>
-            <button class="btn text" type="button" id="flashloader-edit" data-i18n="editFiles"></button>
-          </div>
-          <div class="dropzone compact" id="flashloader-drop" tabindex="0" role="button">
-            <span class="drop-icon" data-icon="upload"></span>
-            <strong data-i18n="dropFlashloaderTitle"></strong>
-            <small data-i18n="dropFlashloaderBody"></small>
-          </div>
-          <input type="file" id="flashloader-multi" accept=".bin" multiple hidden>
-          <ul class="file-checklist" id="file-checklist"></ul>
-          <details class="hint-details">
-            <summary data-i18n="flashloaderHintTitle"></summary>
-            <p class="muted small" data-i18n="flashAdvancedBody"></p>
-          </details>
-
-          <label class="risk-check">
-            <input type="checkbox" id="flash-risk">
-            <span class="checkbox" aria-hidden="true"></span>
-            <span data-i18n="flashRisk"></span>
-          </label>
-          <p class="muted small" id="flash-missing"></p>
-        </div>
-
-        <div class="card">
-          <h2 data-i18n="flashProcess"></h2>
-          <ol class="stage-list" id="flash-stages">
-            <li data-stage="update">
-              <span class="stage-marker"><span class="stage-num">1</span></span>
-              <div class="stage-body">
-                <strong data-i18n="stageUpdate"></strong>
-                <small data-i18n="stageUpdateBody"></small>
-              </div>
-              <button class="btn tonal" type="button" id="stage-update-btn" disabled data-i18n="stageUpdateBtn"></button>
-            </li>
-            <li data-stage="sdp">
-              <span class="stage-marker"><span class="stage-num">2</span></span>
-              <div class="stage-body">
-                <strong data-i18n="stageSdp"></strong>
-                <small data-i18n="stageSdpBody"></small>
-              </div>
-              <button class="btn tonal" type="button" id="stage-sdp-btn" disabled data-i18n="stageSdpBtn"></button>
-            </li>
-            <li data-stage="flashloader">
-              <span class="stage-marker"><span class="stage-num">3</span></span>
-              <div class="stage-body">
-                <strong data-i18n="stageFlashloader"></strong>
-                <small data-i18n="stageFlashloaderBody"></small>
-              </div>
-              <button class="btn tonal" type="button" id="stage-flashloader-btn" disabled data-i18n="stageFlashloaderBtn"></button>
-            </li>
-            <li data-stage="write">
-              <span class="stage-marker"><span class="stage-num">4</span></span>
-              <div class="stage-body">
-                <strong data-i18n="stageWrite"></strong>
-                <div class="progress-head">
-                  <span id="flash-percent">0%</span>
-                  <span id="flash-phase"></span>
-                </div>
-                <div class="progress" id="flash-progress"><div id="flash-progress-bar"></div></div>
-                <small class="mono" id="flash-bytes"></small>
-              </div>
-            </li>
-          </ol>
-          <p class="flash-status" id="flash-status" role="status"></p>
-        </div>
-      </div>
-    </section>
-
-    <!-- Tuning -->
-    <section id="tab-tuning" class="tab-panel" hidden>
-      <div class="tuning-toolbar">
-        <div class="row">
-          <div class="dropdown" id="tuning-profile-dd">
-            <button class="dropdown-btn" type="button" aria-haspopup="listbox" aria-expanded="false">
-              <span class="dropdown-label" data-i18n="tuningProfile"></span>
-              <span class="dropdown-value"></span>
-              <span class="dropdown-chevron" data-icon="chevron-down"></span>
-            </button>
-            <ul class="dropdown-menu" role="listbox" hidden></ul>
-          </div>
-          <span class="tuning-dirty" id="tuning-dirty" hidden><i></i><span data-i18n="tuningDirty"></span></span>
-        </div>
-        <div class="row tuning-actions">
-          <button class="btn outlined" type="button" id="tuning-code-open" data-i18n="tuningCode"></button>
-          <button class="btn outlined" type="button" id="tuning-load" data-i18n="tuningLoadShort" data-i18n-title="tuningLoad"></button>
-          <button class="btn text" type="button" id="tuning-defaults" data-i18n="tuningDefaults"></button>
-        </div>
-      </div>
-
-      <nav class="tuning-subtabs" role="tablist">
-        <button type="button" role="tab" data-subtab="sticks" aria-selected="true" data-i18n="subSticks"></button>
-        <button type="button" role="tab" data-subtab="triggers" aria-selected="false" data-i18n="subTriggers"></button>
-        <button type="button" role="tab" data-subtab="buttons" aria-selected="false" data-i18n="subButtons"></button>
-        <button type="button" role="tab" data-subtab="power" aria-selected="false" data-i18n="subPower"></button>
-        <button type="button" role="tab" data-subtab="macros" aria-selected="false" data-i18n="subMacros"></button>
-      </nav>
-
-      <div class="tuning-subpanel" data-subpanel="sticks">
-        <div class="tuning-grid">
-          <div class="tuning-main" id="tuning-sticks"></div>
-          <div class="tuning-side">
-            <aside class="preview-card">
-              <h2 data-i18n="previewSticks"></h2>
-              <div class="preview-sticks">
-                <figure><svg id="preview-l" viewBox="0 0 120 120" aria-hidden="true"></svg><figcaption>L</figcaption></figure>
-                <figure><svg id="preview-r" viewBox="0 0 120 120" aria-hidden="true"></svg><figcaption>R</figcaption></figure>
-              </div>
-              <h3 data-i18n="previewCurve"></h3>
-              <svg id="preview-curve" viewBox="0 0 260 150" aria-hidden="true"></svg>
-              <div class="preview-legend">
-                <span><i class="legend-l"></i><span data-i18n="curveLeft"></span></span>
-                <span><i class="legend-r"></i><span data-i18n="curveRight"></span></span>
-              </div>
-            </aside>
-            <div class="card calibration-card">
-              <h2 data-i18n="calibrationTitle"></h2>
-              <div class="calib-section">
-                <h3 data-i18n="calibCenterTitle"></h3>
-                <p class="muted small" data-i18n="calibCenterHint"></p>
-                <button class="btn tonal calib-wide" type="button" id="calibrate-btn" data-i18n="calibrate"></button>
-              </div>
-              <div class="calib-section">
-                <h3 data-i18n="calibRangeTitle"></h3>
-                <div id="calibration-idle">
-                  <p class="muted small" data-i18n="calibRangeHint"></p>
-                  <button class="btn tonal calib-wide" type="button" id="range-start" data-i18n="rangeStart"></button>
-                </div>
-                <div id="calibration-active" hidden>
-                  <p class="muted small" data-i18n="rangeHint"></p>
-                  <div class="row wrap">
-                    <button class="btn filled" type="button" id="range-finish" data-i18n="rangeFinish"></button>
-                    <button class="btn text" type="button" id="range-cancel" data-i18n="rangeCancel"></button>
+          <section
+            class="landing-section"
+            id="apps"
+            aria-labelledby="apps-title"
+          >
+            <div class="apps-showcase">
+              <h2
+                class="section-title"
+                id="apps-title"
+                data-i18n="appsTitle"
+              ></h2>
+              <p class="muted apps-subtitle" data-i18n="appsSubtitle"></p>
+              <div class="apps-grid">
+                <article class="apps-reason">
+                  <span class="hint-icon" data-icon="bluetooth"></span>
+                  <div>
+                    <strong data-i18n="appReason1Title"></strong>
+                    <p data-i18n="appReason1Body"></p>
                   </div>
+                </article>
+                <article class="apps-reason">
+                  <span class="hint-icon" data-icon="offline"></span>
+                  <div>
+                    <strong data-i18n="appReason2Title"></strong>
+                    <p data-i18n="appReason2Body"></p>
+                  </div>
+                </article>
+                <article class="apps-reason">
+                  <span class="hint-icon" data-icon="unlock"></span>
+                  <div>
+                    <strong data-i18n="appReason3Title"></strong>
+                    <p data-i18n="appReason3Body"></p>
+                  </div>
+                </article>
+                <article class="apps-reason">
+                  <span class="hint-icon" data-icon="devices"></span>
+                  <div>
+                    <strong data-i18n="appReason4Title"></strong>
+                    <p data-i18n="appReason4Body"></p>
+                  </div>
+                </article>
+              </div>
+              <div class="apps-footer">
+                <a
+                  class="btn filled apps-download"
+                  href="https://github.com/gdlbo/stadia-plus/releases"
+                  target="_blank"
+                  rel="noopener"
+                  data-i18n="downloadGithub"
+                ></a>
+              </div>
+            </div>
+          </section>
+        </section>
+
+        <!-- Overview -->
+        <section id="tab-overview" class="tab-panel" hidden>
+          <div class="overview-grid">
+            <div class="card overview-card">
+              <div class="overview-main">
+                <div class="overview-left">
+                  <div class="overview-art">
+                    <img src="assets/controller-clean.svg" alt="" />
+                  </div>
+                  <strong id="cc-name">Stadia Controller</strong>
+                  <span class="badge ok" id="cc-badge"></span>
+                </div>
+                <dl class="meta-table">
+                  <div>
+                    <dt data-i18n="ccProfile"></dt>
+                    <dd>
+                      <span id="cc-profile">—</span
+                      ><small class="meta-sub" id="cc-profile-sub"></small>
+                    </dd>
+                  </div>
+                  <div>
+                    <dt data-i18n="ccFirmware"></dt>
+                    <dd>
+                      <span id="cc-firmware">—</span
+                      ><small
+                        class="meta-sub mono"
+                        id="cc-firmware-sub"
+                      ></small>
+                    </dd>
+                  </div>
+                  <div>
+                    <dt data-i18n="ccBattery"></dt>
+                    <dd id="cc-battery">—</dd>
+                  </div>
+                  <div id="cc-connection-row" hidden>
+                    <dt data-i18n="ccConnection"></dt>
+                    <dd class="mono" id="cc-connection">—</dd>
+                  </div>
+                  <div id="cc-power-row" hidden>
+                    <dt data-i18n="ccPower"></dt>
+                    <dd id="cc-power">—</dd>
+                  </div>
+                  <div id="cc-settings-row" hidden>
+                    <dt data-i18n="ccSettings"></dt>
+                    <dd id="cc-settings">—</dd>
+                  </div>
+                  <div id="cc-calibration-row" hidden>
+                    <dt data-i18n="ccCalibration"></dt>
+                    <dd id="cc-calibration">—</dd>
+                  </div>
+                </dl>
+              </div>
+              <div class="row overview-actions">
+                <button
+                  class="btn outlined"
+                  id="cc-reconnect"
+                  type="button"
+                  data-i18n="reconnect"
+                ></button>
+                <button
+                  class="btn text"
+                  id="cc-disconnect"
+                  type="button"
+                  data-i18n="disconnect"
+                ></button>
+              </div>
+            </div>
+
+            <div class="card fuse-card">
+              <h2 data-i18n="unlockCheckTitle"></h2>
+              <p class="muted" data-i18n="unlockCheckBody"></p>
+              <details class="hint-details unlock-details">
+                <summary data-i18n="moreDetails"></summary>
+                <p class="muted small" data-i18n="unlockCheckDetails"></p>
+                <p class="note" data-i18n="unlockCheckNote"></p>
+              </details>
+              <div class="unlock-result" id="unlock-result" hidden></div>
+              <div class="row fuse-actions">
+                <button
+                  class="btn tonal"
+                  id="check-unlock-btn"
+                  type="button"
+                ></button>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- Flash -->
+        <section id="tab-flash" class="tab-panel" hidden>
+          <div class="banner warning">
+            <span class="banner-icon" data-icon="warning"></span>
+            <p data-i18n="flashWarn"></p>
+          </div>
+          <div class="unlock-result" id="flash-unlock-result" hidden></div>
+          <div class="flash-grid">
+            <div class="card">
+              <h2 data-i18n="flashPrep"></h2>
+
+              <h3 data-i18n="flashImage"></h3>
+              <div class="dropzone" id="image-drop" tabindex="0" role="button">
+                <span class="drop-icon" data-icon="upload"></span>
+                <strong data-i18n="dropImageTitle"></strong>
+                <small data-i18n="dropImageBody"></small>
+              </div>
+              <input type="file" id="flash-file" accept=".bin" hidden />
+              <div class="image-card" id="flash-report" hidden></div>
+
+              <h3 data-i18n="flashAdvanced"></h3>
+              <div class="flashloader-summary" id="flashloader-summary" hidden>
+                <span class="summary-check" data-icon="check"></span>
+                <strong data-i18n="flashloaderReady"></strong>
+                <button
+                  class="btn text"
+                  type="button"
+                  id="flashloader-edit"
+                  data-i18n="editFiles"
+                ></button>
+              </div>
+              <div
+                class="dropzone compact"
+                id="flashloader-drop"
+                tabindex="0"
+                role="button"
+              >
+                <span class="drop-icon" data-icon="upload"></span>
+                <strong data-i18n="dropFlashloaderTitle"></strong>
+                <small data-i18n="dropFlashloaderBody"></small>
+              </div>
+              <input
+                type="file"
+                id="flashloader-multi"
+                accept=".bin"
+                multiple
+                hidden
+              />
+              <ul class="file-checklist" id="file-checklist"></ul>
+              <details class="hint-details">
+                <summary data-i18n="flashloaderHintTitle"></summary>
+                <p class="muted small" data-i18n="flashAdvancedBody"></p>
+              </details>
+
+              <label class="risk-check">
+                <input type="checkbox" id="flash-risk" />
+                <span class="checkbox" aria-hidden="true"></span>
+                <span data-i18n="flashRisk"></span>
+              </label>
+              <p class="muted small" id="flash-missing"></p>
+            </div>
+
+            <div class="card">
+              <h2 data-i18n="flashProcess"></h2>
+              <ol class="stage-list" id="flash-stages">
+                <li data-stage="update">
+                  <span class="stage-marker"
+                    ><span class="stage-num">1</span></span
+                  >
+                  <div class="stage-body">
+                    <strong data-i18n="stageUpdate"></strong>
+                    <small data-i18n="stageUpdateBody"></small>
+                  </div>
+                  <button
+                    class="btn tonal"
+                    type="button"
+                    id="stage-update-btn"
+                    disabled
+                    data-i18n="stageUpdateBtn"
+                  ></button>
+                </li>
+                <li data-stage="sdp">
+                  <span class="stage-marker"
+                    ><span class="stage-num">2</span></span
+                  >
+                  <div class="stage-body">
+                    <strong data-i18n="stageSdp"></strong>
+                    <small data-i18n="stageSdpBody"></small>
+                  </div>
+                  <button
+                    class="btn tonal"
+                    type="button"
+                    id="stage-sdp-btn"
+                    disabled
+                    data-i18n="stageSdpBtn"
+                  ></button>
+                </li>
+                <li data-stage="flashloader">
+                  <span class="stage-marker"
+                    ><span class="stage-num">3</span></span
+                  >
+                  <div class="stage-body">
+                    <strong data-i18n="stageFlashloader"></strong>
+                    <small data-i18n="stageFlashloaderBody"></small>
+                  </div>
+                  <button
+                    class="btn tonal"
+                    type="button"
+                    id="stage-flashloader-btn"
+                    disabled
+                    data-i18n="stageFlashloaderBtn"
+                  ></button>
+                </li>
+                <li data-stage="write">
+                  <span class="stage-marker"
+                    ><span class="stage-num">4</span></span
+                  >
+                  <div class="stage-body">
+                    <strong data-i18n="stageWrite"></strong>
+                    <div class="progress-head">
+                      <span id="flash-percent">0%</span>
+                      <span id="flash-phase"></span>
+                    </div>
+                    <div class="progress" id="flash-progress">
+                      <div id="flash-progress-bar"></div>
+                    </div>
+                    <small class="mono" id="flash-bytes"></small>
+                  </div>
+                </li>
+              </ol>
+              <p class="flash-status" id="flash-status" role="status"></p>
+            </div>
+          </div>
+        </section>
+
+        <!-- Tuning -->
+        <section id="tab-tuning" class="tab-panel" hidden>
+          <div class="tuning-toolbar">
+            <div class="row">
+              <div class="dropdown" id="tuning-profile-dd">
+                <button
+                  class="dropdown-btn"
+                  type="button"
+                  aria-haspopup="listbox"
+                  aria-expanded="false"
+                >
+                  <span class="dropdown-label" data-i18n="tuningProfile"></span>
+                  <span class="dropdown-value"></span>
+                  <span
+                    class="dropdown-chevron"
+                    data-icon="chevron-down"
+                  ></span>
+                </button>
+                <ul class="dropdown-menu" role="listbox" hidden></ul>
+              </div>
+              <span class="tuning-dirty" id="tuning-dirty" hidden
+                ><i></i><span data-i18n="tuningDirty"></span
+              ></span>
+            </div>
+            <div class="row tuning-actions">
+              <button
+                class="btn outlined"
+                type="button"
+                id="tuning-code-open"
+                data-i18n="tuningCode"
+              ></button>
+              <button
+                class="btn outlined"
+                type="button"
+                id="tuning-load"
+                data-i18n="tuningLoadShort"
+                data-i18n-title="tuningLoad"
+              ></button>
+              <button
+                class="btn text"
+                type="button"
+                id="tuning-defaults"
+                data-i18n="tuningDefaults"
+              ></button>
+            </div>
+          </div>
+
+          <nav class="tuning-subtabs" role="tablist">
+            <button
+              type="button"
+              role="tab"
+              data-subtab="sticks"
+              aria-selected="true"
+              data-i18n="subSticks"
+            ></button>
+            <button
+              type="button"
+              role="tab"
+              data-subtab="triggers"
+              aria-selected="false"
+              data-i18n="subTriggers"
+            ></button>
+            <button
+              type="button"
+              role="tab"
+              data-subtab="buttons"
+              aria-selected="false"
+              data-i18n="subButtons"
+            ></button>
+            <button
+              type="button"
+              role="tab"
+              data-subtab="power"
+              aria-selected="false"
+              data-i18n="subPower"
+            ></button>
+            <button
+              type="button"
+              role="tab"
+              data-subtab="macros"
+              aria-selected="false"
+              data-i18n="subMacros"
+            ></button>
+          </nav>
+
+          <div class="tuning-subpanel" data-subpanel="sticks">
+            <div class="tuning-grid">
+              <div class="tuning-main" id="tuning-sticks"></div>
+              <div class="tuning-side">
+                <aside class="preview-card">
+                  <h2 data-i18n="previewSticks"></h2>
+                  <div class="preview-sticks">
+                    <figure>
+                      <svg
+                        id="preview-l"
+                        viewBox="0 0 120 120"
+                        aria-hidden="true"
+                      ></svg>
+                      <figcaption>L</figcaption>
+                    </figure>
+                    <figure>
+                      <svg
+                        id="preview-r"
+                        viewBox="0 0 120 120"
+                        aria-hidden="true"
+                      ></svg>
+                      <figcaption>R</figcaption>
+                    </figure>
+                  </div>
+                  <h3 data-i18n="previewCurve"></h3>
+                  <svg
+                    id="preview-curve"
+                    viewBox="0 0 260 150"
+                    aria-hidden="true"
+                  ></svg>
+                  <div class="preview-legend">
+                    <span
+                      ><i class="legend-l"></i
+                      ><span data-i18n="curveLeft"></span
+                    ></span>
+                    <span
+                      ><i class="legend-r"></i
+                      ><span data-i18n="curveRight"></span
+                    ></span>
+                  </div>
+                </aside>
+                <div class="card calibration-card">
+                  <h2 data-i18n="calibrationTitle"></h2>
+                  <div class="calib-section">
+                    <h3 data-i18n="calibCenterTitle"></h3>
+                    <p class="muted small" data-i18n="calibCenterHint"></p>
+                    <button
+                      class="btn tonal calib-wide"
+                      type="button"
+                      id="calibrate-btn"
+                      data-i18n="calibrate"
+                    ></button>
+                  </div>
+                  <div class="calib-section">
+                    <h3 data-i18n="calibRangeTitle"></h3>
+                    <div id="calibration-idle">
+                      <p class="muted small" data-i18n="calibRangeHint"></p>
+                      <button
+                        class="btn tonal calib-wide"
+                        type="button"
+                        id="range-start"
+                        data-i18n="rangeStart"
+                      ></button>
+                    </div>
+                    <div id="calibration-active" hidden>
+                      <p class="muted small" data-i18n="rangeHint"></p>
+                      <div class="row wrap">
+                        <button
+                          class="btn filled"
+                          type="button"
+                          id="range-finish"
+                          data-i18n="rangeFinish"
+                        ></button>
+                        <button
+                          class="btn text"
+                          type="button"
+                          id="range-cancel"
+                          data-i18n="rangeCancel"
+                        ></button>
+                      </div>
+                    </div>
+                  </div>
+                  <div class="calib-reset">
+                    <p class="muted small" data-i18n="calibResetHint"></p>
+                    <button
+                      class="btn text"
+                      type="button"
+                      id="calibration-reset"
+                      data-i18n="calibReset"
+                    ></button>
+                  </div>
+                  <p
+                    class="muted small calib-status"
+                    id="calib-status"
+                    role="status"
+                  ></p>
                 </div>
               </div>
-              <div class="calib-reset">
-                <p class="muted small" data-i18n="calibResetHint"></p>
-                <button class="btn text" type="button" id="calibration-reset" data-i18n="calibReset"></button>
+            </div>
+          </div>
+
+          <div class="tuning-subpanel" data-subpanel="triggers" hidden>
+            <div class="tuning-grid">
+              <div class="tuning-main" id="tuning-triggers"></div>
+              <aside class="preview-card">
+                <h2 data-i18n="previewTrigger"></h2>
+                <div class="trigger-preview big" id="preview-trigger">
+                  <div class="trigger-range"></div>
+                  <div class="trigger-digital"></div>
+                  <div class="trigger-live" id="trigger-live-l" hidden></div>
+                  <div class="trigger-live rt" id="trigger-live-r" hidden></div>
+                </div>
+                <div class="trigger-scale mono">
+                  <span>0%</span><span id="preview-trigger-label"></span
+                  ><span>100%</span>
+                </div>
+                <div class="trigger-legend">
+                  <span
+                    ><i class="legend-range"></i
+                    ><span data-i18n="trigLegendRange"></span
+                  ></span>
+                  <span
+                    ><i class="legend-digital"></i
+                    ><span data-i18n="trigLegendDigital"></span
+                  ></span>
+                </div>
+                <p
+                  class="muted small trigger-live-note"
+                  data-i18n="triggerLiveNote"
+                ></p>
+              </aside>
+            </div>
+          </div>
+
+          <div class="tuning-subpanel" data-subpanel="buttons" hidden>
+            <div class="tuning-main" id="tuning-buttons"></div>
+          </div>
+
+          <div class="tuning-subpanel" data-subpanel="macros" hidden>
+            <div class="tuning-main" id="tuning-macros"></div>
+          </div>
+
+          <div class="tuning-subpanel" data-subpanel="power" hidden>
+            <div class="tuning-power-grid">
+              <div class="tuning-main" id="tuning-power"></div>
+              <div class="card">
+                <h2 data-i18n="cardPowerOptions"></h2>
+                <div id="tuning-power-sliders"></div>
+                <div id="options-row" hidden>
+                  <div class="option-divider"></div>
+                  <label class="option-row"
+                    ><span
+                      ><span data-i18n="optBattery"></span
+                      ><small data-i18n="optBatteryHint"></small
+                    ></span>
+                    <input type="checkbox" id="opt-battery" class="switch"
+                  /></label>
+                  <label class="option-row"
+                    ><span
+                      ><span data-i18n="optDebug"></span
+                      ><small data-i18n="optDebugHint"></small
+                    ></span>
+                    <input type="checkbox" id="opt-debug" class="switch"
+                  /></label>
+                  <label class="option-row" id="opt-audio-row" hidden
+                    ><span
+                      ><span data-i18n="optAudio"></span
+                      ><small data-i18n="optAudioHint"></small
+                    ></span>
+                    <input type="checkbox" id="opt-audio" class="switch"
+                  /></label>
+                  <label class="option-row" id="opt-lock-row" hidden
+                    ><span
+                      ><span data-i18n="optLock"></span
+                      ><small id="opt-lock-hint" data-i18n="optLockHint"></small
+                    ></span>
+                    <input type="checkbox" id="opt-lock" class="switch"
+                  /></label>
+                </div>
               </div>
-              <p class="muted small calib-status" id="calib-status" role="status"></p>
             </div>
           </div>
-        </div>
-      </div>
 
-      <div class="tuning-subpanel" data-subpanel="triggers" hidden>
-        <div class="tuning-grid">
-          <div class="tuning-main" id="tuning-triggers"></div>
-          <aside class="preview-card">
-            <h2 data-i18n="previewTrigger"></h2>
-            <div class="trigger-preview big" id="preview-trigger">
-              <div class="trigger-range"></div>
-              <div class="trigger-digital"></div>
-              <div class="trigger-live" id="trigger-live-l" hidden></div>
-              <div class="trigger-live rt" id="trigger-live-r" hidden></div>
+          <div class="save-bar" id="save-bar" hidden>
+            <span data-i18n="unsavedChanges"></span>
+            <button
+              class="btn text"
+              type="button"
+              id="tuning-revert"
+              data-i18n="revert"
+            ></button>
+            <button
+              class="btn tonal"
+              type="button"
+              id="tuning-apply"
+              data-i18n="tuningApply"
+            ></button>
+            <button
+              class="btn filled"
+              type="button"
+              id="tuning-save"
+              data-i18n="tuningSave"
+            ></button>
+          </div>
+        </section>
+
+        <!-- Profiles -->
+        <section id="tab-profiles" class="tab-panel" hidden>
+          <div class="banner info">
+            <span class="banner-icon" data-icon="info"></span>
+            <p data-i18n="profilesBody"></p>
+          </div>
+          <div class="segmented-list" id="profile-list"></div>
+          <div class="card reset-card">
+            <h2 data-i18n="resetTitle"></h2>
+            <p class="muted" data-i18n="resetBody"></p>
+            <button
+              class="btn danger-tonal"
+              type="button"
+              id="factory-reset"
+              data-i18n="factoryReset"
+            ></button>
+          </div>
+        </section>
+
+        <!-- Input test -->
+        <section id="tab-test" class="tab-panel" hidden>
+          <p class="test-head" id="gamepad-name"></p>
+          <div class="test-grid">
+            <div class="card test-pad-card">
+              <div class="test-pad" id="test-pad">
+                <svg
+                  xmlns="http://www.w3.org/2000/svg"
+                  viewBox="0 0 480 336"
+                  class="pad-svg"
+                  role="img"
+                  aria-label="Stadia Controller"
+                  fill="none"
+                >
+                  <defs>
+                    <linearGradient
+                      id="shellGrad"
+                      x1="240"
+                      y1="60"
+                      x2="240"
+                      y2="322"
+                      gradientUnits="userSpaceOnUse"
+                    >
+                      <stop offset="0%" stop-color="#F5F6F8" />
+                      <stop offset="72%" stop-color="#ECEEF2" />
+                      <stop offset="100%" stop-color="#E1E4EA" />
+                    </linearGradient>
+                    <radialGradient
+                      id="stickWellGrad"
+                      cx="50%"
+                      cy="48%"
+                      r="50%"
+                    >
+                      <stop offset="55%" stop-color="#DCDFE6" />
+                      <stop
+                        offset="100%"
+                        stop-color="#F0F2F6"
+                        stop-opacity="0"
+                      />
+                    </radialGradient>
+                    <linearGradient id="capGrad" x1="0" y1="0" x2="0" y2="1">
+                      <stop offset="0%" stop-color="#6B6D73" />
+                      <stop offset="100%" stop-color="#52545A" />
+                    </linearGradient>
+                    <linearGradient
+                      id="thumbCapGrad"
+                      x1="0"
+                      y1="0"
+                      x2="0"
+                      y2="1"
+                    >
+                      <stop offset="0%" stop-color="#55575D" />
+                      <stop offset="100%" stop-color="#3E4046" />
+                    </linearGradient>
+                  </defs>
+
+                  <g id="triggers">
+                    <rect
+                      id="lt-track"
+                      x="108"
+                      y="28"
+                      width="52"
+                      height="10"
+                      rx="5"
+                      fill="#3A404D"
+                    />
+                    <rect
+                      id="lt-fill"
+                      x="108"
+                      y="28"
+                      width="0"
+                      height="10"
+                      rx="5"
+                      fill="#F05A38"
+                    />
+                    <rect
+                      id="rt-track"
+                      x="320"
+                      y="28"
+                      width="52"
+                      height="10"
+                      rx="5"
+                      fill="#3A404D"
+                    />
+                    <rect
+                      id="rt-fill"
+                      x="320"
+                      y="28"
+                      width="0"
+                      height="10"
+                      rx="5"
+                      fill="#F05A38"
+                    />
+                  </g>
+
+                  <g id="bumpers">
+                    <path
+                      id="btn-lb"
+                      d="M 157 62 C 136 62, 112 65, 94 78 C 91.5 79.5, 90 77.5, 91 74 C 97 60, 122 53, 155 53 C 159 53, 160 55, 160 58 C 160 60.5, 159 62, 157 62 Z"
+                      fill="#4A4D54"
+                      stroke="#2D3036"
+                      stroke-width="1"
+                    />
+                    <path
+                      id="btn-rb"
+                      d="M 323 62 C 344 62, 368 65, 386 78 C 388.5 79.5, 390 77.5, 389 74 C 383 60, 358 53, 325 53 C 321 53, 320 55, 320 58 C 320 60.5, 321 62, 323 62 Z"
+                      fill="#4A4D54"
+                      stroke="#2D3036"
+                      stroke-width="1"
+                    />
+                  </g>
+
+                  <g id="shell">
+                    <path
+                      d="M 240.0 61.0 C 285.0 61.0, 325.0 61.0, 350.0 63.0 C 387.5 66.0, 404.0 96.0, 416.0 144.0 C 426.0 184.0, 442.0 248.0, 435.0 290.0 C 430.0 320.0, 386.0 323.0, 366.0 303.0 C 352.0 289.0, 346.0 272.0, 340.0 255.0 C 331.6 231.2, 304.0 228.0, 240.0 228.0 C 176.0 228.0, 148.4 231.2, 140.0 255.0 C 134.0 272.0, 128.0 289.0, 114.0 303.0 C 94.0 323.0, 50.0 320.0, 45.0 290.0 C 38.0 248.0, 54.0 184.0, 64.0 144.0 C 76.0 96.0, 92.5 66.0, 130.0 63.0 C 155.0 61.0, 195.0 61.0, 240.0 61.0 Z"
+                      fill="url(#shellGrad)"
+                      stroke="#CBD0DA"
+                      stroke-width="1.5"
+                    />
+                  </g>
+
+                  <circle
+                    cx="176"
+                    cy="182.5"
+                    r="30"
+                    fill="url(#stickWellGrad)"
+                  />
+                  <circle
+                    cx="304"
+                    cy="182.5"
+                    r="30"
+                    fill="url(#stickWellGrad)"
+                  />
+
+                  <g id="dpad">
+                    <rect
+                      x="113"
+                      y="94"
+                      width="24"
+                      height="68"
+                      rx="8.5"
+                      fill="#272A30"
+                    />
+                    <rect
+                      x="91"
+                      y="116"
+                      width="68"
+                      height="24"
+                      rx="8.5"
+                      fill="#272A30"
+                    />
+
+                    <rect
+                      x="115"
+                      y="118"
+                      width="20"
+                      height="20"
+                      fill="#5B5D63"
+                    />
+
+                    <rect
+                      id="btn-up"
+                      x="115"
+                      y="96"
+                      width="20"
+                      height="24"
+                      rx="7"
+                      fill="url(#capGrad)"
+                    />
+                    <rect
+                      id="btn-down"
+                      x="115"
+                      y="136"
+                      width="20"
+                      height="24"
+                      rx="7"
+                      fill="url(#capGrad)"
+                    />
+                    <rect
+                      id="btn-left"
+                      x="93"
+                      y="118"
+                      width="24"
+                      height="20"
+                      rx="7"
+                      fill="url(#capGrad)"
+                    />
+                    <rect
+                      id="btn-right"
+                      x="133"
+                      y="118"
+                      width="24"
+                      height="20"
+                      rx="7"
+                      fill="url(#capGrad)"
+                    />
+                    <circle cx="125" cy="128" r="4.5" fill="#505258" />
+                  </g>
+
+                  <g id="abxy">
+                    <g id="btn-y">
+                      <circle cx="355" cy="101.5" r="14.5" fill="#272A30" />
+                      <circle
+                        cx="355"
+                        cy="101.5"
+                        r="12.8"
+                        fill="url(#capGrad)"
+                      />
+                      <path
+                        d="M 351.2 97.2 L 355 102.2 L 358.8 97.2 M 355 102.2 L 355 106.2"
+                        stroke="#F4F5F7"
+                        stroke-width="1.8"
+                        stroke-linecap="round"
+                        stroke-linejoin="round"
+                      />
+                    </g>
+                    <g id="btn-x">
+                      <circle cx="328.5" cy="128" r="14.5" fill="#272A30" />
+                      <circle
+                        cx="328.5"
+                        cy="128"
+                        r="12.8"
+                        fill="url(#capGrad)"
+                      />
+                      <path
+                        d="M 325 124.2 L 332 131.8 M 332 124.2 L 325 131.8"
+                        stroke="#F4F5F7"
+                        stroke-width="1.8"
+                        stroke-linecap="round"
+                      />
+                    </g>
+                    <g id="btn-b">
+                      <circle cx="381.5" cy="128" r="14.5" fill="#272A30" />
+                      <circle
+                        cx="381.5"
+                        cy="128"
+                        r="12.8"
+                        fill="url(#capGrad)"
+                      />
+                      <path
+                        d="M 378.4 123.9 L 381.8 123.9 C 383.5 123.9, 384.4 124.7, 384.4 125.9 C 384.4 127.0, 383.5 127.8, 381.8 127.8 L 378.4 127.8 Z M 378.4 127.8 L 382.2 127.8 C 384.0 127.8, 385.0 128.7, 385.0 130.0 C 385.0 131.3, 384.0 132.1, 382.2 132.1 L 378.4 132.1 Z"
+                        stroke="#F4F5F7"
+                        stroke-width="1.6"
+                        stroke-linejoin="round"
+                      />
+                    </g>
+                    <g id="btn-a">
+                      <circle cx="355" cy="154.5" r="14.5" fill="#272A30" />
+                      <circle
+                        cx="355"
+                        cy="154.5"
+                        r="12.8"
+                        fill="url(#capGrad)"
+                      />
+                      <path
+                        d="M 351.6 158.6 L 355 150.4 L 358.4 158.6 M 352.8 156.0 L 357.2 156.0"
+                        stroke="#F4F5F7"
+                        stroke-width="1.8"
+                        stroke-linecap="round"
+                        stroke-linejoin="round"
+                      />
+                    </g>
+                  </g>
+
+                  <g id="btn-back">
+                    <rect
+                      x="181"
+                      y="92"
+                      width="24"
+                      height="13"
+                      rx="6.5"
+                      fill="#272A30"
+                    />
+                    <rect
+                      x="182.3"
+                      y="93.3"
+                      width="21.4"
+                      height="10.4"
+                      rx="5.2"
+                      fill="url(#capGrad)"
+                    />
+                    <circle cx="188.5" cy="98.5" r="1.25" fill="#F4F5F7" />
+                    <circle cx="193.0" cy="98.5" r="1.25" fill="#F4F5F7" />
+                    <circle cx="197.5" cy="98.5" r="1.25" fill="#F4F5F7" />
+                  </g>
+                  <g id="btn-start">
+                    <rect
+                      x="275"
+                      y="92"
+                      width="24"
+                      height="13"
+                      rx="6.5"
+                      fill="#272A30"
+                    />
+                    <rect
+                      x="276.3"
+                      y="93.3"
+                      width="21.4"
+                      height="10.4"
+                      rx="5.2"
+                      fill="url(#capGrad)"
+                    />
+                    <rect
+                      x="282"
+                      y="95.7"
+                      width="10"
+                      height="1.2"
+                      rx="0.6"
+                      fill="#F4F5F7"
+                    />
+                    <rect
+                      x="282"
+                      y="97.9"
+                      width="10"
+                      height="1.2"
+                      rx="0.6"
+                      fill="#F4F5F7"
+                    />
+                    <rect
+                      x="282"
+                      y="100.1"
+                      width="10"
+                      height="1.2"
+                      rx="0.6"
+                      fill="#F4F5F7"
+                    />
+                  </g>
+
+                  <g id="btn-assistant">
+                    <circle cx="210.5" cy="128" r="8.5" fill="#272A30" />
+                    <circle cx="210.5" cy="128" r="7.2" fill="url(#capGrad)" />
+                    <circle cx="208.5" cy="127.2" r="1.8" fill="#F4F5F7" />
+                    <circle cx="211.7" cy="126.2" r="0.95" fill="#F4F5F7" />
+                    <circle cx="211.9" cy="129.2" r="1.15" fill="#F4F5F7" />
+                    <circle cx="213.6" cy="127.6" r="0.65" fill="#F4F5F7" />
+                  </g>
+                  <g id="btn-capture">
+                    <circle cx="269.5" cy="128" r="8.5" fill="#272A30" />
+                    <circle cx="269.5" cy="128" r="7.2" fill="url(#capGrad)" />
+                    <g transform="translate(261.5, 120)">
+                      <path
+                        d="M 4.5 6.8 L 4.5 5.2 L 6.2 5.2 M 9.8 5.2 L 11.5 5.2 L 11.5 6.8 M 11.5 9.2 L 11.5 10.8 L 9.8 10.8 M 6.2 10.8 L 4.5 10.8 L 4.5 9.2"
+                        stroke="#F4F5F7"
+                        stroke-width="1.15"
+                        stroke-linecap="round"
+                        stroke-linejoin="round"
+                      />
+                      <circle cx="8" cy="8" r="1.2" fill="#F4F5F7" />
+                    </g>
+                  </g>
+
+                  <g id="btn-guide">
+                    <circle cx="240" cy="182.5" r="14.5" fill="#52565E" />
+                    <circle cx="240" cy="182.5" r="13.4" fill="#F2F3F6" />
+                    <g transform="translate(230.4, 172.9) scale(0.8)">
+                      <path
+                        d="M 3.2 10.6 C 7.4 5.8, 16.0 5.4, 21.0 9.0 L 19.6 11.4 C 15.6 8.6, 9.2 8.9, 5.4 12.6 Z M 6.2 14.8 C 9.8 11.6, 15.8 11.5, 18.2 14.4 C 16.8 16.8, 13.6 18.4, 10.2 18.9 L 9.4 16.7 C 11.8 16.3, 14.0 15.5, 14.8 14.5 C 13.1 13.6, 10.0 13.9, 7.8 16.3 Z"
+                        fill="#5C5F66"
+                      />
+                    </g>
+                  </g>
+
+                  <g id="stick-left">
+                    <circle cx="176" cy="182.5" r="24" fill="#F05A38" />
+                    <circle
+                      cx="176"
+                      cy="182.5"
+                      r="21"
+                      fill="url(#thumbCapGrad)"
+                      stroke="#2A2C31"
+                      stroke-width="1"
+                    />
+                    <circle
+                      cx="176"
+                      cy="182.5"
+                      r="14.5"
+                      fill="#585A61"
+                      stroke="#36383E"
+                      stroke-width="1.2"
+                    />
+                  </g>
+                  <g id="stick-right">
+                    <circle cx="304" cy="182.5" r="24" fill="#F05A38" />
+                    <circle
+                      cx="304"
+                      cy="182.5"
+                      r="21"
+                      fill="url(#thumbCapGrad)"
+                      stroke="#2A2C31"
+                      stroke-width="1"
+                    />
+                    <circle
+                      cx="304"
+                      cy="182.5"
+                      r="14.5"
+                      fill="#585A61"
+                      stroke="#36383E"
+                      stroke-width="1.2"
+                    />
+                  </g>
+                </svg>
+              </div>
+              <div class="digital-head">
+                <h3 data-i18n="digitalButtons"></h3>
+                <span class="check-progress"
+                  ><span id="diag-checklist-count">0 / 19</span
+                  ><span class="mini-progress"
+                    ><i id="diag-checklist-bar"></i></span
+                ></span>
+                <button
+                  class="btn text small-btn"
+                  type="button"
+                  id="diag-reset"
+                  data-i18n="diagResetShort"
+                ></button>
+              </div>
+              <div class="buttons-grid" id="buttons-grid"></div>
             </div>
-            <div class="trigger-scale mono"><span>0%</span><span id="preview-trigger-label"></span><span>100%</span></div>
-            <div class="trigger-legend">
-              <span><i class="legend-range"></i><span data-i18n="trigLegendRange"></span></span>
-              <span><i class="legend-digital"></i><span data-i18n="trigLegendDigital"></span></span>
-            </div>
-            <p class="muted small trigger-live-note" data-i18n="triggerLiveNote"></p>
-          </aside>
-        </div>
-      </div>
-
-      <div class="tuning-subpanel" data-subpanel="buttons" hidden>
-        <div class="tuning-main" id="tuning-buttons"></div>
-      </div>
-
-      <div class="tuning-subpanel" data-subpanel="macros" hidden>
-        <div class="tuning-main" id="tuning-macros"></div>
-      </div>
-
-      <div class="tuning-subpanel" data-subpanel="power" hidden>
-        <div class="tuning-power-grid">
-          <div class="tuning-main" id="tuning-power"></div>
-          <div class="card">
-            <h2 data-i18n="cardPowerOptions"></h2>
-            <div id="tuning-power-sliders"></div>
-            <div id="options-row" hidden>
-              <div class="option-divider"></div>
-              <label class="option-row"><span><span data-i18n="optBattery"></span><small data-i18n="optBatteryHint"></small></span>
-                <input type="checkbox" id="opt-battery" class="switch"></label>
-              <label class="option-row"><span><span data-i18n="optDebug"></span><small data-i18n="optDebugHint"></small></span>
-                <input type="checkbox" id="opt-debug" class="switch"></label>
-              <label class="option-row" id="opt-audio-row" hidden><span><span data-i18n="optAudio"></span><small data-i18n="optAudioHint"></small></span>
-                <input type="checkbox" id="opt-audio" class="switch"></label>
-              <label class="option-row" id="opt-lock-row" hidden><span><span data-i18n="optLock"></span><small id="opt-lock-hint" data-i18n="optLockHint"></small></span>
-                <input type="checkbox" id="opt-lock" class="switch"></label>
-            </div>
-          </div>
-        </div>
-      </div>
-
-      <div class="save-bar" id="save-bar" hidden>
-        <span data-i18n="unsavedChanges"></span>
-        <button class="btn text" type="button" id="tuning-revert" data-i18n="revert"></button>
-        <button class="btn tonal" type="button" id="tuning-apply" data-i18n="tuningApply"></button>
-        <button class="btn filled" type="button" id="tuning-save" data-i18n="tuningSave"></button>
-      </div>
-    </section>
-
-    <!-- Profiles -->
-    <section id="tab-profiles" class="tab-panel" hidden>
-      <div class="banner info">
-        <span class="banner-icon" data-icon="info"></span>
-        <p data-i18n="profilesBody"></p>
-      </div>
-      <div class="segmented-list" id="profile-list"></div>
-      <div class="card reset-card">
-        <h2 data-i18n="resetTitle"></h2>
-        <p class="muted" data-i18n="resetBody"></p>
-        <button class="btn danger-tonal" type="button" id="factory-reset" data-i18n="factoryReset"></button>
-      </div>
-    </section>
-
-    <!-- Input test -->
-    <section id="tab-test" class="tab-panel" hidden>
-      <p class="test-head" id="gamepad-name"></p>
-      <div class="test-grid">
-        <div class="card test-pad-card">
-          <div class="test-pad" id="test-pad"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 480 336" class="pad-svg" role="img" aria-label="Stadia Controller" fill="none">
-  <defs>
-    <linearGradient id="shellGrad" x1="240" y1="60" x2="240" y2="322" gradientUnits="userSpaceOnUse">
-      <stop offset="0%" stop-color="#F5F6F8"/>
-      <stop offset="72%" stop-color="#ECEEF2"/>
-      <stop offset="100%" stop-color="#E1E4EA"/>
-    </linearGradient>
-    <radialGradient id="stickWellGrad" cx="50%" cy="48%" r="50%">
-      <stop offset="55%" stop-color="#DCDFE6"/>
-      <stop offset="100%" stop-color="#F0F2F6" stop-opacity="0"/>
-    </radialGradient>
-    <linearGradient id="capGrad" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0%" stop-color="#6B6D73"/>
-      <stop offset="100%" stop-color="#52545A"/>
-    </linearGradient>
-    <linearGradient id="thumbCapGrad" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0%" stop-color="#55575D"/>
-      <stop offset="100%" stop-color="#3E4046"/>
-    </linearGradient>
-  </defs>
-
-  
-  <g id="triggers">
-    <rect id="lt-track" x="108" y="28" width="52" height="10" rx="5" fill="#3A404D"/>
-    <rect id="lt-fill" x="108" y="28" width="0" height="10" rx="5" fill="#F05A38"/>
-    <rect id="rt-track" x="320" y="28" width="52" height="10" rx="5" fill="#3A404D"/>
-    <rect id="rt-fill" x="320" y="28" width="0" height="10" rx="5" fill="#F05A38"/>
-  </g>
-
-  
-  <g id="bumpers">
-    <path id="btn-lb" d="M 157 62 C 136 62, 112 65, 94 78 C 91.5 79.5, 90 77.5, 91 74 C 97 60, 122 53, 155 53 C 159 53, 160 55, 160 58 C 160 60.5, 159 62, 157 62 Z" fill="#4A4D54" stroke="#2D3036" stroke-width="1"/>
-    <path id="btn-rb" d="M 323 62 C 344 62, 368 65, 386 78 C 388.5 79.5, 390 77.5, 389 74 C 383 60, 358 53, 325 53 C 321 53, 320 55, 320 58 C 320 60.5, 321 62, 323 62 Z" fill="#4A4D54" stroke="#2D3036" stroke-width="1"/>
-  </g>
-
-  
-  <g id="shell">
-    <path d="M 240.0 61.0 C 285.0 61.0, 325.0 61.0, 350.0 63.0 C 387.5 66.0, 404.0 96.0, 416.0 144.0 C 426.0 184.0, 442.0 248.0, 435.0 290.0 C 430.0 320.0, 386.0 323.0, 366.0 303.0 C 352.0 289.0, 346.0 272.0, 340.0 255.0 C 331.6 231.2, 304.0 228.0, 240.0 228.0 C 176.0 228.0, 148.4 231.2, 140.0 255.0 C 134.0 272.0, 128.0 289.0, 114.0 303.0 C 94.0 323.0, 50.0 320.0, 45.0 290.0 C 38.0 248.0, 54.0 184.0, 64.0 144.0 C 76.0 96.0, 92.5 66.0, 130.0 63.0 C 155.0 61.0, 195.0 61.0, 240.0 61.0 Z" fill="url(#shellGrad)" stroke="#CBD0DA" stroke-width="1.5"/>
-  </g>
-
-  
-  <circle cx="176" cy="182.5" r="30" fill="url(#stickWellGrad)"/>
-  <circle cx="304" cy="182.5" r="30" fill="url(#stickWellGrad)"/>
-
-  
-  <g id="dpad">
-    
-    <rect x="113" y="94" width="24" height="68" rx="8.5" fill="#272A30"/>
-    <rect x="91" y="116" width="68" height="24" rx="8.5" fill="#272A30"/>
-    
-    <rect x="115" y="118" width="20" height="20" fill="#5B5D63"/>
-    
-    <rect id="btn-up" x="115" y="96" width="20" height="24" rx="7" fill="url(#capGrad)"/>
-    <rect id="btn-down" x="115" y="136" width="20" height="24" rx="7" fill="url(#capGrad)"/>
-    <rect id="btn-left" x="93" y="118" width="24" height="20" rx="7" fill="url(#capGrad)"/>
-    <rect id="btn-right" x="133" y="118" width="24" height="20" rx="7" fill="url(#capGrad)"/>
-    <circle cx="125" cy="128" r="4.5" fill="#505258"/>
-  </g>
-
-  
-  <g id="abxy">
-    <g id="btn-y">
-      <circle cx="355" cy="101.5" r="14.5" fill="#272A30"/>
-      <circle cx="355" cy="101.5" r="12.8" fill="url(#capGrad)"/>
-      <path d="M 351.2 97.2 L 355 102.2 L 358.8 97.2 M 355 102.2 L 355 106.2" stroke="#F4F5F7" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
-    </g>
-    <g id="btn-x">
-      <circle cx="328.5" cy="128" r="14.5" fill="#272A30"/>
-      <circle cx="328.5" cy="128" r="12.8" fill="url(#capGrad)"/>
-      <path d="M 325 124.2 L 332 131.8 M 332 124.2 L 325 131.8" stroke="#F4F5F7" stroke-width="1.8" stroke-linecap="round"/>
-    </g>
-    <g id="btn-b">
-      <circle cx="381.5" cy="128" r="14.5" fill="#272A30"/>
-      <circle cx="381.5" cy="128" r="12.8" fill="url(#capGrad)"/>
-      <path d="M 378.4 123.9 L 381.8 123.9 C 383.5 123.9, 384.4 124.7, 384.4 125.9 C 384.4 127.0, 383.5 127.8, 381.8 127.8 L 378.4 127.8 Z M 378.4 127.8 L 382.2 127.8 C 384.0 127.8, 385.0 128.7, 385.0 130.0 C 385.0 131.3, 384.0 132.1, 382.2 132.1 L 378.4 132.1 Z" stroke="#F4F5F7" stroke-width="1.6" stroke-linejoin="round"/>
-    </g>
-    <g id="btn-a">
-      <circle cx="355" cy="154.5" r="14.5" fill="#272A30"/>
-      <circle cx="355" cy="154.5" r="12.8" fill="url(#capGrad)"/>
-      <path d="M 351.6 158.6 L 355 150.4 L 358.4 158.6 M 352.8 156.0 L 357.2 156.0" stroke="#F4F5F7" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
-    </g>
-  </g>
-
-  
-  <g id="btn-back">
-    <rect x="181" y="92" width="24" height="13" rx="6.5" fill="#272A30"/>
-    <rect x="182.3" y="93.3" width="21.4" height="10.4" rx="5.2" fill="url(#capGrad)"/>
-    <circle cx="188.5" cy="98.5" r="1.25" fill="#F4F5F7"/>
-    <circle cx="193.0" cy="98.5" r="1.25" fill="#F4F5F7"/>
-    <circle cx="197.5" cy="98.5" r="1.25" fill="#F4F5F7"/>
-  </g>
-  <g id="btn-start">
-    <rect x="275" y="92" width="24" height="13" rx="6.5" fill="#272A30"/>
-    <rect x="276.3" y="93.3" width="21.4" height="10.4" rx="5.2" fill="url(#capGrad)"/>
-    <rect x="282" y="95.7" width="10" height="1.2" rx="0.6" fill="#F4F5F7"/>
-    <rect x="282" y="97.9" width="10" height="1.2" rx="0.6" fill="#F4F5F7"/>
-    <rect x="282" y="100.1" width="10" height="1.2" rx="0.6" fill="#F4F5F7"/>
-  </g>
-
-  
-  <g id="btn-assistant">
-    <circle cx="210.5" cy="128" r="8.5" fill="#272A30"/>
-    <circle cx="210.5" cy="128" r="7.2" fill="url(#capGrad)"/>
-    <circle cx="208.5" cy="127.2" r="1.8" fill="#F4F5F7"/>
-    <circle cx="211.7" cy="126.2" r="0.95" fill="#F4F5F7"/>
-    <circle cx="211.9" cy="129.2" r="1.15" fill="#F4F5F7"/>
-    <circle cx="213.6" cy="127.6" r="0.65" fill="#F4F5F7"/>
-  </g>
-  <g id="btn-capture">
-    <circle cx="269.5" cy="128" r="8.5" fill="#272A30"/>
-    <circle cx="269.5" cy="128" r="7.2" fill="url(#capGrad)"/>
-    <g transform="translate(261.5, 120)">
-      <path d="M 4.5 6.8 L 4.5 5.2 L 6.2 5.2 M 9.8 5.2 L 11.5 5.2 L 11.5 6.8 M 11.5 9.2 L 11.5 10.8 L 9.8 10.8 M 6.2 10.8 L 4.5 10.8 L 4.5 9.2" stroke="#F4F5F7" stroke-width="1.15" stroke-linecap="round" stroke-linejoin="round"/>
-      <circle cx="8" cy="8" r="1.2" fill="#F4F5F7"/>
-    </g>
-  </g>
-
-  
-  <g id="btn-guide">
-    <circle cx="240" cy="182.5" r="14.5" fill="#52565E"/>
-    <circle cx="240" cy="182.5" r="13.4" fill="#F2F3F6"/>
-    <g transform="translate(230.4, 172.9) scale(0.8)">
-      <path d="M 3.2 10.6 C 7.4 5.8, 16.0 5.4, 21.0 9.0 L 19.6 11.4 C 15.6 8.6, 9.2 8.9, 5.4 12.6 Z M 6.2 14.8 C 9.8 11.6, 15.8 11.5, 18.2 14.4 C 16.8 16.8, 13.6 18.4, 10.2 18.9 L 9.4 16.7 C 11.8 16.3, 14.0 15.5, 14.8 14.5 C 13.1 13.6, 10.0 13.9, 7.8 16.3 Z" fill="#5C5F66"/>
-    </g>
-  </g>
-
-  
-  <g id="stick-left">
-    <circle cx="176" cy="182.5" r="24" fill="#F05A38"/>
-    <circle cx="176" cy="182.5" r="21" fill="url(#thumbCapGrad)" stroke="#2A2C31" stroke-width="1"/>
-    <circle cx="176" cy="182.5" r="14.5" fill="#585A61" stroke="#36383E" stroke-width="1.2"/>
-  </g>
-  <g id="stick-right">
-    <circle cx="304" cy="182.5" r="24" fill="#F05A38"/>
-    <circle cx="304" cy="182.5" r="21" fill="url(#thumbCapGrad)" stroke="#2A2C31" stroke-width="1"/>
-    <circle cx="304" cy="182.5" r="14.5" fill="#585A61" stroke="#36383E" stroke-width="1.2"/>
-  </g>
-</svg>
-</div>
-          <div class="digital-head">
-            <h3 data-i18n="digitalButtons"></h3>
-            <span class="check-progress"><span id="diag-checklist-count">0 / 19</span><span class="mini-progress"><i id="diag-checklist-bar"></i></span></span>
-            <button class="btn text small-btn" type="button" id="diag-reset" data-i18n="diagResetShort"></button>
-          </div>
-          <div class="buttons-grid" id="buttons-grid"></div>
-        </div>
-        <div class="card test-side-card">
-          <div class="radars">
-            <figure>
-              <div class="radar" id="radar-l"><span class="radar-dot"></span></div>
-              <figcaption><span data-i18n="leftStick"></span> <span class="mono" id="coords-l">X +0.00 · Y +0.00</span></figcaption>
-            </figure>
-            <figure>
-              <div class="radar" id="radar-r"><span class="radar-dot"></span></div>
-              <figcaption><span data-i18n="rightStick"></span> <span class="mono" id="coords-r">X +0.00 · Y +0.00</span></figcaption>
-            </figure>
-          </div>
-          <div class="trigger-bars">
-            <div class="trigger-bar-row"><span class="trigger-label">LT<i class="checked-dot" id="lt-checked" hidden></i></span>
-              <span class="bar"><i id="bar-lt"></i></span><output id="pct-lt">0%</output></div>
-            <div class="trigger-bar-row"><span class="trigger-label">RT<i class="checked-dot" id="rt-checked" hidden></i></span>
-              <span class="bar"><i id="bar-rt"></i></span><output id="pct-rt">0%</output></div>
-          </div>
-          <div class="test-state">
-            <h3 data-i18n="testStateTitle"></h3>
-            <div class="active-presses" id="active-presses"></div>
-            <p class="mono test-summary" id="test-summary"></p>
-          </div>
-        </div>
-      </div>
-      <div class="diag-grid">
-        <div class="diag-stack">
-          <div class="card diag-card">
-            <h2 data-i18n="diagRumbleTitle"></h2>
-            <p class="muted small" data-i18n="diagRumbleHint"></p>
-            <div class="connected-group rumble-group" role="group">
-              <button class="btn tonal" type="button" id="diag-rumble-weak" data-i18n="diagWeak"></button>
-              <button class="btn tonal" type="button" id="diag-rumble-strong" data-i18n="diagStrong"></button>
-              <button class="btn tonal" type="button" id="diag-rumble-stop" data-i18n="diagStop" disabled></button>
-            </div>
-            <p class="mono diag-result" id="diag-rumble-status"></p>
-          </div>
-          <div class="card diag-card">
-            <h2 data-i18n="diagHostLogTitle"></h2>
-            <p class="muted small" data-i18n="diagHostLogHint"></p>
-            <div class="row wrap">
-              <button class="btn tonal" type="button" id="diag-hostlog-read" data-i18n="diagHostLogRead"></button>
-              <button class="btn outlined" type="button" id="diag-hostlog-clear" data-i18n="logClear"></button>
-            </div>
-            <pre class="mono diag-result" id="diag-hostlog-output" style="white-space:pre-wrap;word-break:break-all" hidden></pre>
-          </div>
-          <div class="card diag-card">
-            <h2 data-i18n="diagDriftTitle"></h2>
-            <p class="muted small" data-i18n="diagDriftHint"></p>
-            <div class="drift-progress" id="diag-drift-progress" hidden><i></i></div>
-            <div class="row wrap drift-row">
-              <p class="mono diag-result drift-result" id="diag-drift-result"></p>
-              <button class="btn tonal" type="button" id="diag-drift-start" data-i18n="diagDriftStart"></button>
+            <div class="card test-side-card">
+              <div class="radars">
+                <figure>
+                  <div class="radar" id="radar-l">
+                    <span class="radar-dot"></span>
+                  </div>
+                  <figcaption>
+                    <span data-i18n="leftStick"></span>
+                    <span class="mono" id="coords-l">X +0.00 · Y +0.00</span>
+                  </figcaption>
+                </figure>
+                <figure>
+                  <div class="radar" id="radar-r">
+                    <span class="radar-dot"></span>
+                  </div>
+                  <figcaption>
+                    <span data-i18n="rightStick"></span>
+                    <span class="mono" id="coords-r">X +0.00 · Y +0.00</span>
+                  </figcaption>
+                </figure>
+              </div>
+              <div class="trigger-bars">
+                <div class="trigger-bar-row">
+                  <span class="trigger-label"
+                    >LT<i class="checked-dot" id="lt-checked" hidden></i
+                  ></span>
+                  <span class="bar"><i id="bar-lt"></i></span
+                  ><output id="pct-lt">0%</output>
+                </div>
+                <div class="trigger-bar-row">
+                  <span class="trigger-label"
+                    >RT<i class="checked-dot" id="rt-checked" hidden></i
+                  ></span>
+                  <span class="bar"><i id="bar-rt"></i></span
+                  ><output id="pct-rt">0%</output>
+                </div>
+              </div>
+              <div class="test-state">
+                <h3 data-i18n="testStateTitle"></h3>
+                <div class="active-presses" id="active-presses"></div>
+                <p class="mono test-summary" id="test-summary"></p>
+              </div>
             </div>
           </div>
-        </div>
-        <div class="card diag-card diag-info-card">
-          <h2 data-i18n="diagInfoTitle"></h2>
-          <p class="muted small diag-usb-note" id="diag-usb-note" data-i18n="diagUsbNote" hidden></p>
-          <dl class="diag-info mono" id="diag-info"></dl>
-          <p class="muted small" data-i18n="diagLatencyHint"></p>
-          <div class="row wrap diag-actions">
-            <button class="btn tonal" type="button" id="diag-copy" data-i18n="diagCopy"></button>
-            <button class="btn outlined" type="button" id="diag-download" data-i18n="diagDownload"></button>
+          <div class="diag-grid">
+            <div class="diag-stack">
+              <div class="card diag-card">
+                <h2 data-i18n="diagRumbleTitle"></h2>
+                <p class="muted small" data-i18n="diagRumbleHint"></p>
+                <div class="connected-group rumble-group" role="group">
+                  <button
+                    class="btn tonal"
+                    type="button"
+                    id="diag-rumble-weak"
+                    data-i18n="diagWeak"
+                  ></button>
+                  <button
+                    class="btn tonal"
+                    type="button"
+                    id="diag-rumble-strong"
+                    data-i18n="diagStrong"
+                  ></button>
+                  <button
+                    class="btn tonal"
+                    type="button"
+                    id="diag-rumble-stop"
+                    data-i18n="diagStop"
+                    disabled
+                  ></button>
+                </div>
+                <p class="mono diag-result" id="diag-rumble-status"></p>
+              </div>
+              <div class="card diag-card">
+                <h2 data-i18n="diagHostLogTitle"></h2>
+                <p class="muted small" data-i18n="diagHostLogHint"></p>
+                <div class="row wrap">
+                  <button
+                    class="btn tonal"
+                    type="button"
+                    id="diag-hostlog-read"
+                    data-i18n="diagHostLogRead"
+                  ></button>
+                  <button
+                    class="btn outlined"
+                    type="button"
+                    id="diag-hostlog-clear"
+                    data-i18n="logClear"
+                  ></button>
+                </div>
+                <pre
+                  class="mono diag-result"
+                  id="diag-hostlog-output"
+                  style="white-space: pre-wrap; word-break: break-all"
+                  hidden
+                ></pre>
+              </div>
+              <div class="card diag-card">
+                <h2 data-i18n="diagDriftTitle"></h2>
+                <p class="muted small" data-i18n="diagDriftHint"></p>
+                <div class="drift-progress" id="diag-drift-progress" hidden>
+                  <i></i>
+                </div>
+                <div class="row wrap drift-row">
+                  <p
+                    class="mono diag-result drift-result"
+                    id="diag-drift-result"
+                  ></p>
+                  <button
+                    class="btn tonal"
+                    type="button"
+                    id="diag-drift-start"
+                    data-i18n="diagDriftStart"
+                  ></button>
+                </div>
+              </div>
+            </div>
+            <div class="card diag-card diag-info-card">
+              <h2 data-i18n="diagInfoTitle"></h2>
+              <p
+                class="muted small diag-usb-note"
+                id="diag-usb-note"
+                data-i18n="diagUsbNote"
+                hidden
+              ></p>
+              <dl class="diag-info mono" id="diag-info"></dl>
+              <p class="muted small" data-i18n="diagLatencyHint"></p>
+              <div class="row wrap diag-actions">
+                <button
+                  class="btn tonal"
+                  type="button"
+                  id="diag-copy"
+                  data-i18n="diagCopy"
+                ></button>
+                <button
+                  class="btn outlined"
+                  type="button"
+                  id="diag-download"
+                  data-i18n="diagDownload"
+                ></button>
+              </div>
+            </div>
           </div>
+        </section>
+      </div>
+    </main>
+
+    <footer class="site-footer">
+      <div class="footer-inner">
+        <p data-i18n="footerDisclaimer"></p>
+        <a
+          href="https://github.com/gdlbo/stadia-plus"
+          target="_blank"
+          rel="noopener"
+          >GitHub</a
+        >
+      </div>
+    </footer>
+
+    <div class="drawer-scrim" id="drawer-scrim" hidden></div>
+    <aside class="log-drawer" id="log-drawer" aria-hidden="true">
+      <div class="drawer-head">
+        <h2 data-i18n="logTitle"></h2>
+        <div class="row">
+          <button
+            class="btn text"
+            type="button"
+            id="log-copy"
+            data-i18n="logCopy"
+          ></button>
+          <button
+            class="btn text"
+            type="button"
+            id="log-clear"
+            data-i18n="logClear"
+          ></button>
+          <button
+            class="icon-btn"
+            type="button"
+            id="log-close"
+            aria-label="Close"
+          ></button>
         </div>
       </div>
-    </section>
-  </div>
+      <div id="log" aria-live="polite"></div>
+    </aside>
 
-</main>
-
-<footer class="site-footer">
-  <div class="footer-inner">
-    <p data-i18n="footerDisclaimer"></p>
-    <a href="https://github.com/gdlbo/stadia-plus" target="_blank" rel="noopener">GitHub</a>
-  </div>
-</footer>
-
-<div class="drawer-scrim" id="drawer-scrim" hidden></div>
-<aside class="log-drawer" id="log-drawer" aria-hidden="true">
-  <div class="drawer-head">
-    <h2 data-i18n="logTitle"></h2>
-    <div class="row">
-      <button class="btn text" type="button" id="log-copy" data-i18n="logCopy"></button>
-      <button class="btn text" type="button" id="log-clear" data-i18n="logClear"></button>
-      <button class="icon-btn" type="button" id="log-close" aria-label="Close"></button>
+    <div class="dialog-scrim" id="code-dialog" hidden>
+      <div
+        class="dialog"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="code-dialog-title"
+      >
+        <h2 id="code-dialog-title" data-i18n="tuningCode"></h2>
+        <p class="muted small" data-i18n="tuningCodeHint"></p>
+        <label class="code-label" data-i18n="tuningCodeExport"></label>
+        <div class="row">
+          <input
+            class="text-field mono"
+            type="text"
+            id="tuning-share-out"
+            readonly
+            spellcheck="false"
+          />
+          <button
+            class="btn tonal"
+            type="button"
+            id="tuning-export"
+            data-i18n="tuningCopy"
+          ></button>
+        </div>
+        <label class="code-label" data-i18n="tuningCodeImport"></label>
+        <div class="row">
+          <input
+            class="text-field mono"
+            type="text"
+            id="tuning-share"
+            spellcheck="false"
+            placeholder="STADIA1-…"
+          />
+          <button
+            class="btn tonal"
+            type="button"
+            id="tuning-import"
+            data-i18n="tuningImport"
+          ></button>
+        </div>
+        <div class="dialog-actions">
+          <button
+            class="btn text"
+            type="button"
+            id="code-dialog-close"
+            data-i18n="close"
+          ></button>
+        </div>
+      </div>
     </div>
-  </div>
-  <div id="log" aria-live="polite"></div>
-</aside>
+    <div class="dialog-scrim" id="dialog-scrim" hidden>
+      <div
+        class="dialog"
+        role="alertdialog"
+        aria-modal="true"
+        aria-labelledby="dialog-title"
+      >
+        <h2 id="dialog-title"></h2>
+        <p class="muted" id="dialog-body"></p>
+        <div class="dialog-actions">
+          <button class="btn text" type="button" id="dialog-cancel"></button>
+          <button
+            class="btn danger-filled"
+            type="button"
+            id="dialog-confirm"
+          ></button>
+        </div>
+      </div>
+    </div>
 
-<div class="dialog-scrim" id="code-dialog" hidden>
-  <div class="dialog" role="dialog" aria-modal="true" aria-labelledby="code-dialog-title">
-    <h2 id="code-dialog-title" data-i18n="tuningCode"></h2>
-    <p class="muted small" data-i18n="tuningCodeHint"></p>
-    <label class="code-label" data-i18n="tuningCodeExport"></label>
-    <div class="row">
-      <input class="text-field mono" type="text" id="tuning-share-out" readonly spellcheck="false">
-      <button class="btn tonal" type="button" id="tuning-export" data-i18n="tuningCopy"></button>
-    </div>
-    <label class="code-label" data-i18n="tuningCodeImport"></label>
-    <div class="row">
-      <input class="text-field mono" type="text" id="tuning-share" spellcheck="false" placeholder="STADIA1-…">
-      <button class="btn tonal" type="button" id="tuning-import" data-i18n="tuningImport"></button>
-    </div>
-    <div class="dialog-actions">
-      <button class="btn text" type="button" id="code-dialog-close" data-i18n="close"></button>
-    </div>
-  </div>
-</div>
-<div class="dialog-scrim" id="dialog-scrim" hidden>
-  <div class="dialog" role="alertdialog" aria-modal="true" aria-labelledby="dialog-title">
-    <h2 id="dialog-title"></h2>
-    <p class="muted" id="dialog-body"></p>
-    <div class="dialog-actions">
-      <button class="btn text" type="button" id="dialog-cancel"></button>
-      <button class="btn danger-filled" type="button" id="dialog-confirm"></button>
-    </div>
-  </div>
-</div>
+    <div class="toasts" id="toasts" aria-live="polite"></div>
 
-<div class="toasts" id="toasts" aria-live="polite"></div>
-
-<script type="module" src="app.js?v=20261223d"></script>
-</body>
+    <script type="module" src="app.js?v=20261223e"></script>
+  </body>
 </html>

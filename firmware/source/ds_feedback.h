@@ -32,10 +32,8 @@ static uint8_t ds_battery_status(uint8_t percent, int charging) {
 /* Lightbar + player-indicator half of a DualSense output common block,
  * shared by the Bluetooth (0x31) and USB (0x02) paths. valid_flag1
  * (c[1]): bit2 lightbar RGB at c[44..46], bit3 release LEDs, bit4
- * player indicator at c[43]. The player byte was previously ignored
- * entirely, so a host-assigned slot (SDL/Steam set it on open) never
- * showed anywhere and the pad looked like whatever slot the host's
- * enumeration order happened to give it. */
+ * player indicator at c[43]. SDL/Steam assign the slot on open, so
+ * the player byte must reach the LEDs. */
 static void ds_apply_lights(const uint8_t *c) {
     if (c[1] & 8) {
         ds_fb.light = 0;
@@ -56,7 +54,6 @@ static void ds_apply_lights(const uint8_t *c) {
         profile_player_set(player);
     }
 }
-/* Returns a HOST_LOG_* result. */
 static int ds_output(const uint8_t *r, unsigned n) {
     /* Two BT framings carry the same 47-byte common block: SDL sends
      * [0x31][seq<<4|0x02][common], Linux hid-playstation sends
@@ -119,7 +116,6 @@ static void ds_input_full(const pro_input_t *in, uint8_t r[78], uint8_t battery,
         c[27 + i] = (uint8_t)(t >> (8 * i));
     ds_sign(0xa1, r, 78);
 }
-/* Synthetic identity and nominal calibration values. */
 static unsigned ds_feature(uint8_t id, const uint8_t addr[6], uint8_t r[64]) {
     unsigned n = id == 5 ? 41 : id == 9 ? 20 : id == 0x20 ? 64 : 0;
     if (!n)

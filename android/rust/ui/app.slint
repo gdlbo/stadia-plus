@@ -138,8 +138,6 @@ component LogHost inherits Window {
     in property <int> entry-count;
     in-out property <string> query;
     in-out property <LogFilter> filter;
-    // Predictive-back gesture state from the platform bridge
-    // (OnBackAnimationCallback): progress 0..1, edge 0/1/2 = left/right/button.
     // True while Back has an in-app destination (overlay open or
     // non-root tab). The bridge registers its callback only then, so at
     // the root Back exits the app.
@@ -194,11 +192,21 @@ component LogHost inherits Window {
             entries: root.entries;
             query <=> root.query;
             filter <=> root.filter;
-            close => { root.log-open = false; }
-            copy-entry(entry) => { root.copy-entry(entry); }
-            copy-results => { root.copy-results(); }
-            share-results => { root.share-results(); }
-            clear => { root.clear(); }
+            close => {
+                root.log-open = false;
+            }
+            copy-entry(entry) => {
+                root.copy-entry(entry);
+            }
+            copy-results => {
+                root.copy-results();
+            }
+            share-results => {
+                root.share-results();
+            }
+            clear => {
+                root.clear();
+            }
         }
     }
 }
@@ -208,7 +216,9 @@ export component AppWindow inherits LogHost {
     full-screen: true;
     background: M3Theme.surface;
     default-font-size: M3Type.body-medium;
-    init => { Palette.color-scheme = M3Theme.is-dark ? ColorScheme.dark : ColorScheme.light; }
+    init => {
+        Palette.color-scheme = M3Theme.is-dark ? ColorScheme.dark : ColorScheme.light;
+    }
 
     in property <Edges> system-insets: root.safe-area-insets;
     in property <[LogEntry]> log-entries;
@@ -225,12 +235,24 @@ export component AppWindow inherits LogHost {
     callback copy-log-entry(LogEntry);
     callback share-log();
     callback log-filter-changed();
-    changed log-query => { root.log-filter-changed(); }
-    changed log-filter => { root.log-filter-changed(); }
-    clear => { root.clear-log-clicked(); }
-    copy-results => { root.copy-log(); }
-    copy-entry(entry) => { root.copy-log-entry(entry); }
-    share-results => { root.share-log(); }
+    changed log-query => {
+        root.log-filter-changed();
+    }
+    changed log-filter => {
+        root.log-filter-changed();
+    }
+    clear => {
+        root.clear-log-clicked();
+    }
+    copy-results => {
+        root.copy-log();
+    }
+    copy-entry(entry) => {
+        root.copy-log-entry(entry);
+    }
+    share-results => {
+        root.share-log();
+    }
 
     public function log-feedback(message: string, is-error: bool) {
         root.show-log-feedback(message, is-error);
@@ -241,13 +263,12 @@ export component AppWindow inherits LogHost {
 
     // Nested back layers, in handle-back order: dialog over sheet over
     // log over tab.
-    private property <bool> dialog-open: root.reset-armed || root.reset-defaults-armed
-        || root.sdp-armed;
-    private property <bool> sheet-open: root.settings-open || root.connect-open
-        || root.calibrate-open;
-    private property <bool> overlay-open: root.dialog-open || root.sheet-open
-        || root.log-open;
-    back-requested => { return root.handle-back(); }
+    private property <bool> dialog-open: root.reset-armed || root.reset-defaults-armed || root.sdp-armed;
+    private property <bool> sheet-open: root.settings-open || root.connect-open || root.calibrate-open;
+    private property <bool> overlay-open: root.dialog-open || root.sheet-open || root.log-open;
+    back-requested => {
+        return root.handle-back();
+    }
 
     // Close the topmost layer, or return to the root tab. Returns false at
     // the root, where Back belongs to the system (exit).
@@ -255,20 +276,45 @@ export component AppWindow inherits LogHost {
     public function handle-back() -> bool {
         // One gesture can arrive twice (bridge callback and the
         // Key.Back shim); close one layer per gesture.
-        if (animation-tick() - root.last-back < 300ms) { return true; }
+        if (animation-tick() - root.last-back < 300ms) {
+            return true;
+        }
         root.last-back = animation-tick();
-        if (root.reset-armed) { root.reset-armed = false; return true; }
-        if (root.reset-defaults-armed) { root.reset-defaults-armed = false; return true; }
-        if (root.sdp-armed) { root.sdp-armed = false; return true; }
-        if (root.settings-open) { root.settings-open = false; return true; }
-        if (root.connect-open) { root.connect-open = false; return true; }
-        if (root.calibrate-open) { root.calibrate-open = false; return true; }
-        if (root.log-open) { root.log-go-back(); return true; }
-        if (root.page != 0) { root.page = 0; return true; }
+        if (root.reset-armed) {
+            root.reset-armed = false;
+            return true;
+        }
+        if (root.reset-defaults-armed) {
+            root.reset-defaults-armed = false;
+            return true;
+        }
+        if (root.sdp-armed) {
+            root.sdp-armed = false;
+            return true;
+        }
+        if (root.settings-open) {
+            root.settings-open = false;
+            return true;
+        }
+        if (root.connect-open) {
+            root.connect-open = false;
+            return true;
+        }
+        if (root.calibrate-open) {
+            root.calibrate-open = false;
+            return true;
+        }
+        if (root.log-open) {
+            root.log-go-back();
+            return true;
+        }
+        if (root.page != 0) {
+            root.page = 0;
+            return true;
+        }
         return false;
     }
 
-    in-out property <string> status-text: @tr("Not connected");
     in-out property <bool> connected: false;
     in-out property <string> info-text: "";
     in-out property <[string]> profiles;
@@ -277,7 +323,6 @@ export component AppWindow inherits LogHost {
     in-out property <string> diagnostics-text: @tr("Connect to view controller health, battery, and firmware capabilities");
     in-out property <string> host-log-text: "";
     in-out property <bool> host-log-open: false;
-    in-out property <string> tuning-text: @tr("Connect to read tuning for the selected profile");
     in-out property <[int]> tuning-values;
     in-out property <int> remap-button: 0;
     in-out property <int> remap-target: 0;
@@ -306,7 +351,6 @@ export component AppWindow inherits LogHost {
     in-out property <bool> pad-left: false;
     in-out property <bool> pad-right: false;
     in-out property <bool> pad-capture: false;
-    in-out property <bool> pad-assistant: false;
     in-out property <bool> reset-armed: false;
     in-out property <bool> sdp-armed: false;
     in-out property <int> language-index: 0;
@@ -352,7 +396,9 @@ export component AppWindow inherits LogHost {
     callback remap-changed(int, int);
     callback language-chosen(int);
 
-    changed connected => { root.unsaved = false; }
+    changed connected => {
+        root.unsaved = false;
+    }
 
     private property <length> safe-width: root.width - root.system-insets.left - root.system-insets.right;
     // M3 window size class: medium starts at 600dp and gets the rail.
@@ -362,7 +408,8 @@ export component AppWindow inherits LogHost {
     private property <length> content-x: root.system-insets.left + root.rail + (root.safe-width - root.rail - root.content-width) / 2;
     private property <length> bottom-edge: root.wide ? root.height - root.inset-bottom : dock.y;
     private property <bool> ready: root.connected && !root.ble-busy;
-    private property <bool> has-tuning: root.tuning-values.length == 25;
+    // Full record, or the legacy 25 keys without the extension.
+    private property <bool> has-tuning: root.tuning-values.length == 25 || root.tuning-values.length >= 27;
     private property <bool> tuned-view: false;
     private property <length> inset-top: root.system-insets.top;
     private property <length> inset-bottom: root.system-insets.bottom;
@@ -375,24 +422,34 @@ export component AppWindow inherits LogHost {
     }
 
     function tuning-value(key: int) -> int {
-        return root.has-tuning ? root.tuning-values[key] : 0;
+        if !root.has-tuning { return 0; }
+        // Legacy 25-key model: the right stick (25/26) inherits the
+        // single deadzone and curve (1/2).
+        if key >= root.tuning-values.length {
+            return key == 25 ? root.tuning-values[1] : key == 26 ? root.tuning-values[2] : 0;
+        }
+        return root.tuning-values[key];
     }
 
     function preview-axis(value: float) -> float {
-        if !root.has-tuning { return value; }
-        let deadzone = min(root.tuning-values[1], 40) / 100;
-        let magnitude = clamp((abs(value) - deadzone) / (1 - deadzone), 0, 1);
-        let shaped = root.tuning-values[2] == 1 ? magnitude * magnitude :
-            root.tuning-values[2] == 2 ? 1 - (1 - magnitude) * (1 - magnitude) : magnitude;
-        return value < 0 ? -shaped : shaped;
+        if !root.has-tuning {
+            return value;
+        }
+        let
+        deadzone = min(root
+        .tuning-values[1], 40) / 100;
+        let magnitude = clamp((abs(value) - deadzone) / (1 - deadzone)
+        , 0, 1);
+        let shaped = root.tuning-values[2] == 1 ? magnitude * magnitude: root.tuning-values[2] == 2 ? 1 - (1 - magnitude) * (1 - magnitude) : magnitude;
+        return value < 0 ? -shaped: shaped;
     }
 
     function preview-axis-right(value: float) -> float {
         if !root.has-tuning { return value; }
-        let deadzone = min(root.tuning-values[25], 40) / 100;
+        let deadzone = min(root.tuning-value(25), 40) / 100;
         let magnitude = clamp((abs(value) - deadzone) / (1 - deadzone), 0, 1);
-        let shaped = root.tuning-values[26] == 1 ? magnitude * magnitude :
-            root.tuning-values[26] == 2 ? 1 - (1 - magnitude) * (1 - magnitude) : magnitude;
+        let shaped = root.tuning-value(26) == 1 ? magnitude * magnitude :
+            root.tuning-value(26) == 2 ? 1 - (1 - magnitude) * (1 - magnitude) : magnitude;
         return value < 0 ? -shaped : shaped;
     }
 
@@ -432,7 +489,6 @@ export component AppWindow inherits LogHost {
         focus-on-click: false;
         focus-on-tab-navigation: false;
 
-        // ───────────────────────── App bar ─────────────────────────
         header := VerticalLayout {
             x: root.content-x;
             y: 0px;
@@ -498,7 +554,6 @@ export component AppWindow inherits LogHost {
             active: root.ble-busy;
         }
 
-        // ───────────────────────── Pages ─────────────────────────
         pages := Rectangle {
             x: root.content-x;
             y: header.preferred-height + 4px;
@@ -506,7 +561,6 @@ export component AppWindow inherits LogHost {
             height: root.height - header.preferred-height - 4px - (root.wide ? 0px : 64px) - root.inset-bottom;
             clip: true;
 
-            // ── Controller ──
             Page {
                 index: 0;
                 current: root.page;
@@ -968,7 +1022,6 @@ export component AppWindow inherits LogHost {
                 }
             }
 
-            // ── Tuning ──
             Page {
                 index: 1;
                 current: root.page;
@@ -1351,7 +1404,6 @@ export component AppWindow inherits LogHost {
                 }
             }
 
-            // ── Test ──
             Page {
                 index: 2;
                 current: root.page;
@@ -1521,7 +1573,6 @@ export component AppWindow inherits LogHost {
             }
         }
 
-        // ───────────────────────── Save bar & navigation ─────────────────────────
         save-bar := Rectangle {
             x: root.content-x + 16px;
             width: root.content-width - 32px;
@@ -1619,7 +1670,6 @@ export component AppWindow inherits LogHost {
         anchor-hovered: settings-button.is-hovered;
     }
 
-    // ───────────────────────── Sheets ─────────────────────────
     M3Sheet {
         width: root.width;
         height: root.height;
@@ -1821,7 +1871,6 @@ export component AppWindow inherits LogHost {
         }
     }
 
-    // ─────────────────── Confirmation sheets ───────────────────
     M3Dialog {
         open: root.reset-armed;
         width: root.width;

@@ -263,7 +263,6 @@ static void usb_cdc_init(void) {
     for (volatile uint32_t d = 0u; d < 500000u; ++d) {
     }
 
-    /* Disconnect and reset USB1 controller cleanly */
     USB_PORTSC1 &= ~(1u << 23); /* Ensure PHCD is clear */
     USB_USBCMD &= ~1u;
     for (volatile uint32_t d = 0u; d < 2000000u; ++d) {
@@ -313,17 +312,18 @@ static void usb_cdc_init(void) {
 
 #if STADIA_A16
 /* Stall EP0, recording the refusal when it was addressed to the gamepad
- * interface. Those stalls used to be a blind spot: a host whose
- * SET_REPORT/GET_REPORT we refuse (wrong length, undeclared report)
- * looked exactly like a host that never sent anything. The record is
+ * interface, so a refused SET_REPORT/GET_REPORT (wrong length,
+ * undeclared report) is distinguishable from a host that sent nothing.
+ * The record is
  * the setup packet fields: bmRequestType, bRequest, wValue, wIndex,
  * wLength, little-endian. */
 static void usb_ep0_stall_gamepad(uint8_t bmReq, uint8_t bReq, uint16_t wVal, uint16_t wIndex,
                                   uint16_t wLen) {
     if (!wired_xbox() && wIndex == wired_hid_ifnum()) {
-        uint8_t pkt[8] = {bmReq,        bReq,          (uint8_t)wVal,   (uint8_t)(wVal >> 8),
-                          (uint8_t)wIndex, (uint8_t)(wIndex >> 8), (uint8_t)wLen,
-                          (uint8_t)(wLen >> 8)};
+        uint8_t pkt[8] = {bmReq,           bReq,
+                          (uint8_t)wVal,   (uint8_t)(wVal >> 8),
+                          (uint8_t)wIndex, (uint8_t)(wIndex >> 8),
+                          (uint8_t)wLen,   (uint8_t)(wLen >> 8)};
         host_log_add(HOST_LOG_USB_EP0, g_controller_profile, HOST_LOG_REJECTED, pkt, sizeof(pkt));
         wired_bad++;
     }
@@ -427,7 +427,7 @@ static void usb_handle_setup(void) {
                                       : "A16B"; /* reuse enumerated Windows instance */
 #endif
             if (usb_no_cdc() && (wVal & 255) == 3)
-                s = "A16P"; /* new identity: interfaces moved after CDC removal */
+                s = "A16P"; /* no-CDC layout: own Windows instance */
             if (!usb_no_cdc() && STADIA_PRODUCTION_NO_CDC && (wVal & 255) == 3)
                 s = "A16G"; /* debug mode: own Windows instance */
             if ((wVal & 255) == 3) {
@@ -542,7 +542,6 @@ static void usb_handle_setup(void) {
     }
 #endif
 
-    /* Vendor HID configuration interface (feature report 0x10). */
     if (wIndex == wired_cfg_ifnum()) {
         if (bmReq == 0x21u && bReq == 0x09u &&
             ((wVal >> 8) != 3u || (wVal & 255u) != HID_CFG_REPORT)) {
@@ -550,8 +549,8 @@ static void usb_handle_setup(void) {
              * rumble output report 0x10) to this collection instead of
              * the gamepad interface: both share the profile VID/PID, so
              * a host that picks the wrong HID collection sends its
-             * packets here, where they used to vanish silently. Log
-             * report id + type so the host log can tell that apart
+             * packets here. Log report id + type so the host log can
+             * tell that apart
              * from a host that never sends rumble at all. */
             uint8_t pkt[2] = {(uint8_t)wVal, (uint8_t)(wVal >> 8)};
             host_log_add(HOST_LOG_USB_EP0, g_controller_profile, HOST_LOG_REJECTED, pkt,
@@ -594,7 +593,6 @@ static void usb_handle_setup(void) {
     }
 
     if ((bmReq & 0x60u) == 0x00u) {
-        /* Standard requests */
         if (bReq == 0x05u) {
             /* SET_ADDRESS (USBADRA bit 24 auto-advances after status IN) */
             USB_DEVICEADDR = ((uint32_t)(wVal & 0x7Fu) << 25) | (1u << 24);
@@ -750,7 +748,6 @@ static void usb_handle_setup(void) {
             usb_ep0_ack();
         }
     } else if ((bmReq & 0x60u) == 0x20u && wIndex == 0u) {
-        /* CDC Class requests */
         if (bReq == 0x20u) {
             /* SET_LINE_CODING (7 bytes OUT) */
             if (wLen != 7u || (bmReq & 0x80u)) {
@@ -876,8 +873,7 @@ static void usb_cdc_poll(void) {
                  * our magic: a host speaking the gamepad protocol to
                  * the wrong collection (Steam/SDL rumble is also
                  * report 0x10, and both collections share the profile
-                 * VID/PID). This used to vanish into the config error
-                 * reply; log it as rejected so the host log can tell
+                 * VID/PID). Log it as rejected so the host log can tell
                  * "sent to the wrong collection" from "never sent".
                  * The packet still reaches the config handler, which
                  * answers with its usual error frame. */
@@ -896,8 +892,7 @@ static void usb_cdc_poll(void) {
             int ok;
             if ((token & 0x7fff0068) || USB_OCRAM->ctrl_rx[0] != wired_set_id) {
                 /* wired_output() never sees these; log the refusal here. */
-                host_log_add(HOST_LOG_USB_EP0,
-                             wired_xbox() ? PROFILE_XBOX : g_controller_profile,
+                host_log_add(HOST_LOG_USB_EP0, wired_xbox() ? PROFILE_XBOX : g_controller_profile,
                              HOST_LOG_REJECTED, USB_OCRAM->ctrl_rx, set_len);
                 ok = 0;
             } else
@@ -945,8 +940,7 @@ static void usb_cdc_poll(void) {
 #endif
             if (rem > posted || (token & 0x68)) {
                 /* Transfer error: wired_output() never sees the packet. */
-                host_log_add(HOST_LOG_USB_OUT,
-                             wired_xbox() ? PROFILE_XBOX : g_controller_profile,
+                host_log_add(HOST_LOG_USB_OUT, wired_xbox() ? PROFILE_XBOX : g_controller_profile,
                              HOST_LOG_REJECTED, USB_OCRAM->xbox_rx,
                              rem <= posted ? posted - rem : posted);
                 wired_bad++;
@@ -957,16 +951,15 @@ static void usb_cdc_poll(void) {
 #else
             uint32_t got = rem <= 32u ? 32u - rem : 0u;
             uint8_t left, right;
-            int ok = !(token & 0x68u) &&
-                     profile_xusb_rumble(USB_OCRAM->xbox_rx, got, &left, &right);
+            int ok =
+                !(token & 0x68u) && profile_xusb_rumble(USB_OCRAM->xbox_rx, got, &left, &right);
             if (ok) {
                 bt_set_rumble(left, right);
                 wired_out_count++;
             } else
                 wired_bad++;
             host_log_add(HOST_LOG_USB_OUT, g_controller_profile,
-                         ok ? host_log_result_motor() : HOST_LOG_REJECTED, USB_OCRAM->xbox_rx,
-                         got);
+                         ok ? host_log_result_motor() : HOST_LOG_REJECTED, USB_OCRAM->xbox_rx, got);
 #endif
             usb_start_dtd(6u, USB_OCRAM->xbox_rx,
 #if STADIA_A17

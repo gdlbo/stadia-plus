@@ -25,7 +25,12 @@ export component LogView inherits Rectangle {
         spacing: 12px;
         HorizontalLayout {
             spacing: 8px;
-            M3Label { text: @tr("Activity log"); horizontal-stretch: 1; vertical-alignment: center; }
+            M3Label {
+                text: @tr("Activity log");
+                horizontal-stretch: 1;
+                vertical-alignment: center;
+            }
+
             M3Button {
                 width: 96px;
                 label: @tr("Copy");
@@ -38,13 +43,16 @@ export component LogView inherits Rectangle {
                     root.copied();
                 }
             }
+
             M3Button {
                 width: 64px;
                 label: @tr("Clear");
                 icon: Icon.trash;
                 variant: ButtonVariant.text;
                 enabled: root.active && root.lines.length > 0;
-                clicked => { root.clear(); }
+                clicked => {
+                    root.clear();
+                }
             }
         }
 
@@ -53,9 +61,12 @@ export component LogView inherits Rectangle {
             border-radius: M3Shape.radius-lg;
             background: M3Theme.surface-container-low;
             clip: true;
-            animate background { duration: M3Motion.standard; easing: ease-out; }
+            animate background {
+                duration: M3Motion.standard;
+                easing: ease-out;
+            }
 
-            if root.lines.length != 0 : ListView {
+            if root.lines.length != 0: ListView {
                 x: 12px;
                 y: 12px;
                 width: parent.width - 24px;
@@ -63,7 +74,7 @@ export component LogView inherits Rectangle {
                 horizontal-scrollbar-policy: always-off;
                 enabled: root.active;
 
-                for line[i] in root.lines : Rectangle {
+                for line[i] in root.lines: Rectangle {
                     width: parent.width;
                     height: max(28px, entry.preferred-height + 12px);
                     background: mod(i, 2) == 0 ? transparent : M3Theme.surface-container;
@@ -76,7 +87,7 @@ export component LogView inherits Rectangle {
                 }
             }
 
-            if root.lines.length == 0 : M3Body {
+            if root.lines.length == 0: M3Body {
                 text: @tr("No log entries yet");
                 horizontal-alignment: center;
                 vertical-alignment: center;

@@ -10,7 +10,9 @@ export global M3Theme {
         self.mode = value;
         self.is-dark = value == 2 || (value == 0 && self.system-dark);
     }
-    changed is-dark => { Palette.color-scheme = self.is-dark ? ColorScheme.dark : ColorScheme.light; }
+    changed is-dark => {
+        Palette.color-scheme = self.is-dark ? ColorScheme.dark : ColorScheme.light;
+    }
 
     out property <color> surface: is-dark ? #111318 : #F5F6FA;
     out property <color> surface-container-lowest: is-dark ? #0C0E12 : #FFFFFF;

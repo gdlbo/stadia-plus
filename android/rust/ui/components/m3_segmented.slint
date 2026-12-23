@@ -21,10 +21,8 @@ component M3Segment inherits M3Control {
         duration: M3Motion.spatial-fast;
         easing: M3Motion.spring;
     }
-    background: !root.enabled ? M3Theme.disabled-container :
-        root.selected ? M3Theme.secondary-container : M3Theme.surface-container-high;
-    ink: !root.enabled ? M3Theme.disabled-label :
-        root.selected ? M3Theme.on-secondary-container : M3Theme.on-surface;
+    background: !root.enabled ? M3Theme.disabled-container : root.selected ? M3Theme.secondary-container : M3Theme.surface-container-high;
+    ink: !root.enabled ? M3Theme.disabled-label : root.selected ? M3Theme.on-secondary-container : M3Theme.on-surface;
     accessible-role: radio-button;
     accessible-label: root.label;
     accessible-checkable: true;
@@ -35,7 +33,10 @@ component M3Segment inherits M3Control {
         spacing: 6px;
         Rectangle {
             width: root.selected ? 18px : 0px;
-            animate width { duration: M3Motion.spatial-fast; easing: M3Motion.spring; }
+            animate width {
+                duration: M3Motion.spatial-fast;
+                easing: M3Motion.spring;
+            }
             clip: true;
             M3Icon {
                 x: 0px;
@@ -46,6 +47,7 @@ component M3Segment inherits M3Control {
                 ink: root.ink;
             }
         }
+
         Text {
             text: root.label;
             color: root.ink;
@@ -69,14 +71,16 @@ export component M3Segmented inherits Rectangle {
 
     HorizontalLayout {
         spacing: 3px;
-        for option[i] in root.options : M3Segment {
+        for option[i] in root.options: M3Segment {
             label: option;
             selected: i == root.selected;
             first: i == 0;
             last: i == root.options.length - 1;
             enabled: root.enabled;
             clicked => {
-                if (i != root.selected) { M3Haptics.perform(2); }
+                if (i != root.selected) {
+                    M3Haptics.perform(2);
+                }
                 root.chosen(i);
             }
         }

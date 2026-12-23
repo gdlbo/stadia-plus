@@ -116,7 +116,7 @@ static int led_charge_indication(uint8_t reg08, uint16_t soc, uint32_t now, int 
     uint8_t chg_stat = (uint8_t)((reg08 >> 3) & 3u);
     int vbus = (reg08 & 4u) != 0u;
     if (vbus && (chg_stat == 3u || soc >= 100u)) {
-        *white = 180u; /* full: steady */
+        *white = 180u;
         return 1;
     }
     if (chg_stat == 1u || chg_stat == 2u) {
@@ -149,8 +149,7 @@ typedef struct {
 } led_phase_t;
 
 static uint8_t led_phase(led_phase_t *s, uint32_t now, uint32_t half_us) {
-    if (!s->primed || s->half_us != half_us ||
-        (int32_t)(now - s->deadline) > (int32_t)half_us) {
+    if (!s->primed || s->half_us != half_us || (int32_t)(now - s->deadline) > (int32_t)half_us) {
         s->half_us = half_us;
         s->phase = (uint8_t)((now / half_us) & 1u);
         s->deadline = now - (now % half_us) + half_us;

@@ -12,13 +12,22 @@ export component M3ScrollView inherits ScrollView {
     }
 
     public function page-scroll(key: string) -> EventResult {
-        if (key == Key.Home) { root.content-y = 0px; return accept; }
-        if (key == Key.End) { root.content-y = root.min-scroll-y; return accept; }
+        if (key == Key.Home) {
+            root.content-y = 0px;
+            return accept;
+        }
+        if (key == Key.End) {
+            root.content-y = root.min-scroll-y;
+            return accept;
+        }
         if (key == Key.PageUp || key == Key.PageDown) {
-            let direction = key == Key.PageUp ? 1 : -1;
+            let
+            direction = key == Key.PageUp ? 1 : -1;
             root.content-y = clamp(root.content-y + direction * root.visible-height, root.min-scroll-y, 0px);
             return accept;
         }
         return reject;
+    
     }
-}
+
+    }
