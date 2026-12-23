@@ -42,15 +42,19 @@ internal object AppLanguage {
     @Volatile
     private var pendingUntilMs = 0L
 
+    @Synchronized
     fun noteInAppChoice(choice: Int) {
         if (choice !in ENGLISH..CHINESE) return
-        pendingChoice = choice
+        // Deadline first: a concurrent resolve must never see the new
+        // choice paired with a stale expired deadline.
         pendingUntilMs = SystemClock.uptimeMillis() + PENDING_WINDOW_MS
+        pendingChoice = choice
     }
 
     // Effective choice for the native UI. An explicit system-picker
     // language wins; an empty or unsupported system list never
     // overrides the stored choice, it is rewritten from it.
+    @Synchronized
     fun resolve(
         context: Context,
         preferences: UiPreferences,
@@ -115,7 +119,7 @@ internal object AppLanguage {
         noteInAppChoice(choice)
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return
         try {
-            if (LocaleManagerBridge.applicationLanguageTag(context) != tagForChoice(choice)) {
+            if (choiceForTag(LocaleManagerBridge.applicationLanguageTag(context) ?: "") != choice) {
                 LocaleManagerBridge.setApplicationLanguage(context, tagForChoice(choice))
             }
         } catch (error: RuntimeException) {
