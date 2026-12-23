@@ -1,6 +1,6 @@
 //! Native firmware installer: NXP SDP boot ROM (`1fc9:0135`) →
-//! flashloader (`15a2:0073`) → NOR write, over plain USB HID. The protocol
-//! is a port of `firmware/tools/stadiatool` (SDP + flashloader commands).
+//! flashloader (`15a2:0073`) → NOR write, over plain USB HID. Protocol and
+//! flashloader blobs live in `stadia_core::flasher`.
 
 use std::time::{Duration, Instant};
 
@@ -11,58 +11,9 @@ use stadia_core::fuse_checks::{
     STOCK_ID,
 };
 
-use crate::i18n::{t, tf};
-
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub enum Progress {
-    WaitingForUpdateMode,
-    UnlockedController,
-    LockedOfficialImage,
-    UnknownStateOfficialImage,
-    LoadingFlashloader,
-    FlashloaderReady,
-    Target(&'static str, u32, usize),
-    DetectingMcu,
-    DetectingFlash,
-    WritingBootloader,
-    Erasing(u32, u32),
-    Writing(u32, u32),
-    Restarting,
-}
-
-impl Progress {
-    pub fn text(&self) -> String {
-        match self {
-            Self::WaitingForUpdateMode => t("Waiting for the controller in update mode…"),
-            Self::UnlockedController => t("Update mode: unlocked controller (FR Blank)"),
-            Self::LockedOfficialImage => {
-                t("Update mode: locked controller, official image · no unlock needed")
-            }
-            Self::UnknownStateOfficialImage => {
-                t("Update mode: lock state unknown, official image · no unlock needed")
-            }
-            Self::LoadingFlashloader => t("Loading the flashloader…"),
-            Self::FlashloaderReady => t("Flashloader ready"),
-            Self::Target(partition, offset, bytes) => tf(
-                "Target {} at {} · {} bytes",
-                &[partition, &format!("0x{offset:08x}"), bytes],
-            ),
-            Self::DetectingMcu => t("Detecting the processor…"),
-            Self::DetectingFlash => t("Detecting the flash chip…"),
-            Self::WritingBootloader => t("Writing the bootloader region…"),
-            Self::Erasing(done, total) => tf("Erased {} of {} bytes", &[done, total]),
-            Self::Writing(done, total) => tf("Wrote {} of {} bytes", &[done, total]),
-            Self::Restarting => t("Restarting the controller…"),
-        }
-    }
-}
-
-const FLASHLOADER_IMAGE: &[u8] =
-    include_bytes!("../../firmware/tools/stadiatool/data/restricted_ivt_flashloader.bin");
-const FCB_VENDOR_ID: &[u8] =
-    include_bytes!("../../firmware/tools/stadiatool/data/flashloader_fcb_get_vendor_id.bin");
-const FCB_W25Q128JW: &[u8] =
-    include_bytes!("../../firmware/tools/stadiatool/data/flashloader_fcb_w25q128jw.bin");
+pub use stadia_core::flasher::{
+    load_flashloader, Flashloader, Progress, Transport, FLASHLOADER_IMAGE,
+};
 
 /// One HID enumeration, for the UI mode key and the FIELD_RETURN unlock
 /// checks. Reads enumeration data only; never opens the SDP device.
@@ -92,46 +43,45 @@ pub fn probe() -> Probe {
             serial: None,
         };
     };
-    let observed = |id: (u16, u16)| {
-        api.device_list()
-            .find(|d| d.vendor_id() == id.0 && d.product_id() == id.1)
-            .map(|d| ObservedDevice {
-                vendor_id: d.vendor_id(),
-                product_id: d.product_id(),
-                product_string: d.product_string().map(str::to_owned),
-                serial_number: d
-                    .serial_number()
-                    .filter(|serial| !serial.is_empty())
-                    .map(str::to_owned),
-            })
-    };
-    let mut serials: Vec<String> = api
-        .device_list()
-        .filter(|d| matches!((d.vendor_id(), d.product_id()), STOCK_ID | BOOTLOADER_ID))
-        .filter_map(|d| d.serial_number())
-        .filter(|serial| !serial.is_empty())
-        .map(str::to_owned)
-        .collect();
-    serials.sort();
-    serials.dedup();
-    let fallback_serial = match serials.as_slice() {
-        [only] => Some(only.clone()),
-        _ => None,
-    };
-
-    let (mode, device) = if let Some(device) = observed(FLASHLOADER_ID) {
-        ("flashloader", Some(device))
-    } else if let Some(device) = observed(SDP_ID) {
-        let mode = match device.unlock_state() {
+    let (mut flashloader, mut sdp, mut stock, mut bootloader) = (None, None, None, None);
+    let mut fallback_serials = Vec::new();
+    for info in api.device_list() {
+        let id = (info.vendor_id(), info.product_id());
+        let observed = ObservedDevice {
+            vendor_id: id.0,
+            product_id: id.1,
+            product_string: info.product_string().map(str::to_owned),
+            serial_number: info.serial_number().map(str::to_owned),
+        };
+        if id == STOCK_ID || id == BOOTLOADER_ID {
+            if let Some(serial) = observed.serial_number.as_deref() {
+                if !serial.is_empty() && !fallback_serials.iter().any(|s| s == serial) {
+                    fallback_serials.push(serial.to_owned());
+                }
+            }
+        }
+        match id {
+            FLASHLOADER_ID if flashloader.is_none() => flashloader = Some(observed),
+            SDP_ID if sdp.is_none() => sdp = Some(observed),
+            STOCK_ID if stock.is_none() => stock = Some(observed),
+            BOOTLOADER_ID if bootloader.is_none() => bootloader = Some(observed),
+            _ => {}
+        }
+    }
+    let fallback_serial = (fallback_serials.len() == 1).then(|| fallback_serials.remove(0));
+    let (mode, device) = if let Some(d) = flashloader {
+        ("flashloader", Some(d))
+    } else if let Some(d) = sdp {
+        let mode = match unlock_state_from_product(d.product_string.as_deref()) {
             UnlockState::Unlocked => "sdp_unlocked",
             UnlockState::Locked => "sdp_locked",
             UnlockState::Unknown => "sdp_unknown",
         };
-        (mode, Some(device))
-    } else if let Some(device) = observed(STOCK_ID) {
-        ("stock", Some(device))
-    } else if let Some(device) = observed(BOOTLOADER_ID) {
-        ("bootloader", Some(device))
+        (mode, Some(d))
+    } else if let Some(d) = stock {
+        ("stock", Some(d))
+    } else if let Some(d) = bootloader {
+        ("bootloader", Some(d))
     } else {
         ("none", None)
     };
@@ -148,13 +98,6 @@ pub fn probe() -> Probe {
 
 pub fn probe_mode() -> &'static str {
     probe().mode
-}
-
-/// A byte pipe carrying whole HID reports (report id first).
-pub trait Transport {
-    fn write(&mut self, report: &[u8]) -> Result<(), String>;
-    /// One report, or `None` on timeout.
-    fn read(&mut self, timeout: Duration) -> Result<Option<Vec<u8>>, String>;
 }
 
 struct HidTransport {
@@ -272,285 +215,6 @@ fn sdp_product() -> Option<String> {
     product
 }
 
-fn sdp_command(
-    transport: &mut dyn Transport,
-    kind: u16,
-    address: u32,
-    count: u32,
-) -> Result<(), String> {
-    let mut report = Vec::with_capacity(17);
-    report.push(1);
-    report.extend_from_slice(&kind.to_be_bytes());
-    report.extend_from_slice(&address.to_be_bytes());
-    report.push(0);
-    report.extend_from_slice(&count.to_be_bytes());
-    report.extend_from_slice(&count.to_be_bytes());
-    report.push(0);
-    transport.write(&report)
-}
-
-/// Upload the flashloader into OCRAM and jump to it.
-fn load_flashloader(transport: &mut dyn Transport, image: &[u8]) -> Result<(), String> {
-    sdp_command(transport, 0x0404, 0x2000_0000, image.len() as u32)?;
-    for chunk in image.chunks(1024) {
-        let mut report = vec![0u8; 1025];
-        report[0] = 2;
-        report[1..1 + chunk.len()].copy_from_slice(chunk);
-        transport.write(&report)?;
-    }
-    let result = loop {
-        let report = transport
-            .read(Duration::from_secs(1))?
-            .ok_or("SDP write_file: no response")?;
-        match report.first() {
-            Some(3) => continue,
-            Some(4) if report.len() >= 5 => {
-                break u32::from_be_bytes(report[1..5].try_into().unwrap())
-            }
-            other => return Err(format!("SDP unexpected report id {other:?}")),
-        }
-    };
-    if result != 0x8888_8888 {
-        return Err(format!("SDP write failed with result 0x{result:08x}"));
-    }
-    sdp_command(transport, 0x0B0B, 0x2000_0400, 0)
-}
-
-pub struct Flashloader<'a> {
-    transport: &'a mut dyn Transport,
-}
-
-impl<'a> Flashloader<'a> {
-    pub fn new(transport: &'a mut dyn Transport) -> Self {
-        Self { transport }
-    }
-
-    fn send_frame(&mut self, report_id: u8, data: &[u8]) -> Result<(), String> {
-        let mut report = Vec::with_capacity(4 + data.len());
-        report.push(report_id);
-        report.push(0);
-        report.extend_from_slice(&(data.len() as u16).to_le_bytes());
-        report.extend_from_slice(data);
-        self.transport.write(&report)
-    }
-
-    fn receive_frame(&mut self) -> Result<(u8, Vec<u8>), String> {
-        let report = self
-            .transport
-            .read(Duration::from_secs(15))?
-            .ok_or("flashloader: timed out waiting for a report")?;
-        if report.len() < 4 {
-            return Err("flashloader: short report".into());
-        }
-        let size = u16::from_le_bytes([report[2], report[3]]) as usize;
-        let end = (4 + size).min(report.len());
-        Ok((report[0], report[4..end].to_vec()))
-    }
-
-    /// Returns whether another response frame follows.
-    fn handle_response(response: &[u8]) -> Result<bool, String> {
-        if response.len() < 4 {
-            return Err("flashloader: short response".into());
-        }
-        let (tag, flags, count) = (response[0], response[1], response[3] as usize);
-        let parameters: Vec<u32> = (0..count)
-            .filter_map(|i| {
-                response
-                    .get(4 + i * 4..8 + i * 4)
-                    .map(|b| u32::from_le_bytes(b.try_into().unwrap()))
-            })
-            .collect();
-        let status = parameters.first().copied().unwrap_or(0);
-        if tag == 0xA0 && status != 0 {
-            return Err(format!(
-                "Command 0x{:02x} failed with status 0x{status:x}",
-                parameters.get(1).copied().unwrap_or(0)
-            ));
-        }
-        if tag == 0xA3 && status != 0 {
-            return Err(format!("ReadMemory failed with status 0x{status:x}"));
-        }
-        Ok(flags & 1 != 0)
-    }
-
-    fn receive_response(&mut self) -> Result<Vec<u8>, String> {
-        let mut data = Vec::new();
-        loop {
-            let (id, payload) = self.receive_frame()?;
-            match id {
-                3 => {
-                    if !Self::handle_response(&payload)? {
-                        return Ok(data);
-                    }
-                }
-                4 => data.extend_from_slice(&payload),
-                other => return Err(format!("flashloader: unexpected report id {other:#x}")),
-            }
-        }
-    }
-
-    fn send_command(&mut self, tag: u8, flags: u8, parameters: &[u32]) -> Result<(), String> {
-        let mut command = vec![tag, flags, 0, parameters.len() as u8];
-        for parameter in parameters {
-            command.extend_from_slice(&parameter.to_le_bytes());
-        }
-        self.send_frame(1, &command)
-    }
-
-    fn erase_region(
-        &mut self,
-        mut address: u32,
-        size: u32,
-        progress: &mut dyn FnMut(Progress),
-    ) -> Result<(), String> {
-        let (mut remaining, mut done) = (size, 0u32);
-        while remaining > 0 {
-            let step = remaining.min(0x4000);
-            self.send_command(0x02, 0, &[address, step, 0])?;
-            self.receive_response()?;
-            address += step;
-            remaining -= step;
-            done += step;
-            if done == step || done >= size || done % (256 * 1024) == 0 {
-                progress(Progress::Erasing(done, size));
-            }
-        }
-        Ok(())
-    }
-
-    fn read_memory(&mut self, address: u32, size: u32) -> Result<Vec<u8>, String> {
-        self.send_command(0x03, 0, &[address, size, 0])?;
-        self.receive_response()
-    }
-
-    fn write_memory(
-        &mut self,
-        address: u32,
-        data: &[u8],
-        progress: &mut dyn FnMut(Progress),
-    ) -> Result<(), String> {
-        self.send_command(0x04, 1, &[address, data.len() as u32, 0])?;
-        self.receive_response()?;
-        let mut sent = 0usize;
-        for chunk in data.chunks(512) {
-            self.send_frame(2, chunk)?;
-            sent += chunk.len();
-            if sent % (64 * 1024) < 512 || sent >= data.len() {
-                if data.len() > 4096 {
-                    progress(Progress::Writing(sent as u32, data.len() as u32));
-                }
-            }
-        }
-        self.receive_response()?;
-        Ok(())
-    }
-
-    fn fill_memory(&mut self, address: u32, size: u32, pattern: u32) -> Result<(), String> {
-        self.send_command(0x05, 0, &[address, size, pattern])?;
-        self.receive_response()?;
-        Ok(())
-    }
-
-    fn reset(&mut self) -> Result<(), String> {
-        self.send_command(0x0B, 0, &[])?;
-        self.receive_response()?;
-        Ok(())
-    }
-
-    fn configure_memory(&mut self, kind: u32, address: u32) -> Result<(), String> {
-        self.send_command(0x11, 0, &[kind, address])?;
-        self.receive_response()?;
-        Ok(())
-    }
-
-    fn read32(&mut self, address: u32) -> Result<u32, String> {
-        let data = self.read_memory(address, 4)?;
-        let bytes: [u8; 4] = data
-            .get(..4)
-            .and_then(|b| b.try_into().ok())
-            .ok_or("flashloader: short memory read")?;
-        Ok(u32::from_le_bytes(bytes))
-    }
-
-    fn set32(&mut self, address: u32, value: u32) -> Result<(), String> {
-        self.fill_memory(address, 4, value)
-    }
-
-    pub fn flash(
-        &mut self,
-        image: &[u8],
-        progress: &mut dyn FnMut(Progress),
-    ) -> Result<(), String> {
-        if image.len() < 0x500 {
-            return Err("firmware image is too short".into());
-        }
-        let word =
-            |offset: usize| u32::from_le_bytes(image[offset..offset + 4].try_into().unwrap());
-        let bootable = u32::from_be_bytes(image[0..4].try_into().unwrap()) == 0xD100_2041;
-        let info = 0x400 + if bootable { 0x1000 } else { 0 };
-        if image.len() < info + 0x100 {
-            return Err("firmware image is too short".into());
-        }
-        if word(info) != 0x7473_15A2 || word(info + 0xFC) != 0x4786_CD88 || word(info + 8) != 0x100
-        {
-            return Err("invalid build info block".into());
-        }
-        let reset_handler = word(4 + if bootable { 0x1000 } else { 0 });
-        let (partition, offset, slot) = if (0x6004_0000..=0x6080_0000).contains(&reset_handler) {
-            ("Application A", 0x6004_0000u32, 1u32)
-        } else if (0x6084_0000..=0x6100_0000).contains(&reset_handler) {
-            ("Application B", 0x6084_0000, 2)
-        } else {
-            return Err(format!(
-                "cannot determine partition for reset handler {reset_handler:#x}"
-            ));
-        };
-        progress(Progress::Target(partition, offset, image.len()));
-
-        progress(Progress::DetectingMcu);
-        let mcu = self.read32(0x400D_8260)?;
-        if mcu != 0x6C_0000 && mcu != 0x6C_0001 {
-            return Err(format!("unknown MCU type {mcu:#x}"));
-        }
-
-        progress(Progress::DetectingFlash);
-        self.write_memory(0x2000, FCB_VENDOR_ID, &mut |_| {})?;
-        self.configure_memory(9, 0x2000)?;
-        let value = self.read32(0x402A_8080)?;
-        self.set32(0x402A_8080, 0x8000_0000 | value)?;
-        let value = self.read32(0x402A_8014)?;
-        self.set32(0x402A_8014, 0x1E | value)?;
-        self.set32(0x402A_80A0, 0)?;
-        self.set32(0x402A_80B8, 1)?;
-        self.set32(0x402A_80BC, 1)?;
-        self.set32(0x402A_80A4, 2)?;
-        self.set32(0x402A_80B0, 1)?;
-        let flash_type = self.read32(0x402A_8100)?;
-        match flash_type {
-            0x17C8 => self.set32(0x2000, 0xC000_0206)?,
-            0x17EF => self.write_memory(0x2000, FCB_W25Q128JW, &mut |_| {})?,
-            other => return Err(format!("unknown flash type {other:#x}")),
-        }
-        self.configure_memory(9, 0x2000)?;
-
-        self.set32(0x400F_8030, 0)?;
-        self.set32(0x400F_8034, 0)?;
-        self.set32(0x400F_8038, 0)?;
-
-        if bootable {
-            progress(Progress::WritingBootloader);
-            self.erase_region(0x6000_1000, 0x1000, progress)?;
-            self.write_memory(0x6000_1000, &image[..0x1000], progress)?;
-        }
-
-        self.erase_region(offset, image.len() as u32, progress)?;
-        self.write_memory(offset, image, progress)?;
-        self.set32(0x400F_8038, slot)?;
-        progress(Progress::Restarting);
-        self.reset()
-    }
-}
-
 /// `official` marks a known Google-signed stock image, the only kind a locked
 /// (SP/SE Blank) controller accepts without the one-time FIELD_RETURN unlock.
 pub fn install(
@@ -559,6 +223,8 @@ pub fn install(
     wait: Duration,
     progress: &mut dyn FnMut(Progress),
 ) -> Result<(), String> {
+    use crate::i18n::t;
+
     if !device_present(FLASHLOADER_ID) {
         progress(Progress::WaitingForUpdateMode);
         let deadline = Instant::now() + wait;

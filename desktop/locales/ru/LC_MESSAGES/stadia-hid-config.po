@@ -1815,3 +1815,42 @@ msgstr "Результат разблокировки не подтверждё�
 
 msgid "Unlock result unconfirmed: {}. The controller may already be restarting — press Check the result"
 msgstr "Результат разблокировки не подтверждён: {}. Контроллер уже может перезапускаться — нажмите «Проверить результат»"
+
+msgid "D-pad SOCD"
+msgstr "SOCD крестовины"
+
+msgid "What happens when opposite D-pad directions are held together, as fighting games expect"
+msgstr "Что происходит, когда противоположные направления крестовины нажаты вместе, как ждут файтинги"
+
+msgid "Neutral"
+msgstr "Нейтраль"
+
+msgid "Last input"
+msgstr "Последний ввод"
+
+msgid "Up priority"
+msgstr "Приоритет вверх"
+
+msgid "Both directions are sent as pressed"
+msgstr "Оба направления отправляются как нажатые"
+
+msgid "Opposite directions cancel each other"
+msgstr "Противоположные направления отменяют друг друга"
+
+msgid "The direction pressed last wins; releasing it brings back the other"
+msgstr "Побеждает направление, нажатое последним; при его отпускании возвращается другое"
+
+msgid "Up wins over Down; Left and Right cancel each other"
+msgstr "Вверх побеждает вниз; влево и вправо отменяют друг друга"
+
+msgid "Tournament lock"
+msgstr "Турнирный лок"
+
+msgid "Profile, tuning and auto-repeat are locked. Hold Capture + Options + Menu on the controller for 2 s to unlock"
+msgstr "Профиль, тюнинг и автоповтор заблокированы. Удерживайте Capture + Options + Menu на контроллере 2 с, чтобы снять лок"
+
+msgid "Locks profile switching, tuning and auto-repeat. Unlock with Capture + Options + Menu held 2 s on the controller"
+msgstr "Блокирует смену профиля, тюнинг и автоповтор. Снятие: Capture + Options + Menu, удерживать 2 с на контроллере"
+
+msgid "Tournament lock on · hold Capture + Options + Menu for 2 s on the controller to unlock"
+msgstr "Турнирный лок включён · удерживайте Capture + Options + Menu на контроллере 2 с, чтобы снять"

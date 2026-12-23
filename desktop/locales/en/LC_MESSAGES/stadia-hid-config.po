@@ -1814,3 +1814,42 @@ msgstr "Unlock result unconfirmed: sent {} of {} payload bytes. The controller m
 
 msgid "Unlock result unconfirmed: {}. The controller may already be restarting — press Check the result"
 msgstr "Unlock result unconfirmed: {}. The controller may already be restarting — press Check the result"
+
+msgid "D-pad SOCD"
+msgstr "D-pad SOCD"
+
+msgid "What happens when opposite D-pad directions are held together, as fighting games expect"
+msgstr "What happens when opposite D-pad directions are held together, as fighting games expect"
+
+msgid "Neutral"
+msgstr "Neutral"
+
+msgid "Last input"
+msgstr "Last input"
+
+msgid "Up priority"
+msgstr "Up priority"
+
+msgid "Both directions are sent as pressed"
+msgstr "Both directions are sent as pressed"
+
+msgid "Opposite directions cancel each other"
+msgstr "Opposite directions cancel each other"
+
+msgid "The direction pressed last wins; releasing it brings back the other"
+msgstr "The direction pressed last wins; releasing it brings back the other"
+
+msgid "Up wins over Down; Left and Right cancel each other"
+msgstr "Up wins over Down; Left and Right cancel each other"
+
+msgid "Tournament lock"
+msgstr "Tournament lock"
+
+msgid "Profile, tuning and auto-repeat are locked. Hold Capture + Options + Menu on the controller for 2 s to unlock"
+msgstr "Profile, tuning and auto-repeat are locked. Hold Capture + Options + Menu on the controller for 2 s to unlock"
+
+msgid "Locks profile switching, tuning and auto-repeat. Unlock with Capture + Options + Menu held 2 s on the controller"
+msgstr "Locks profile switching, tuning and auto-repeat. Unlock with Capture + Options + Menu held 2 s on the controller"
+
+msgid "Tournament lock on · hold Capture + Options + Menu for 2 s on the controller to unlock"
+msgstr "Tournament lock on · hold Capture + Options + Menu for 2 s on the controller to unlock"

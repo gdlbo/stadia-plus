@@ -1,0 +1,287 @@
+import {
+    M3Theme,
+    M3Body,
+    M3Label,
+    M3Title,
+} from "../theme.slint";
+import { M3Slider } from "../components/m3_slider.slint";
+import { M3Segmented } from "../components/m3_segmented.slint";
+import { M3FilterChip } from "../components/m3_filter_chip.slint";
+
+// Record keys (shared/core protocol::key).
+export global Keys {
+    out property <int> led: 0;
+    out property <int> deadzone: 1;
+    out property <int> curve: 2;
+    out property <int> trigger-low: 3;
+    out property <int> trigger-high: 4;
+    out property <int> rumble: 5;
+    out property <int> idle: 6;
+    out property <int> idle-linked: 7;
+    out property <int> remap: 8;
+    out property <int> right-deadzone: 25;
+    out property <int> right-curve: 26;
+    out property <int> outer: 27;
+    out property <int> anti: 28;
+    out property <int> stick-flags: 29;
+    out property <int> trigger-digital: 30;
+    out property <int> deadzone-shape: 31;
+    out property <int> turbo: 32;
+    out property <int> turbo-rate: 35;
+    out property <int> socd: 46;
+    out property <[int]> bits: [1, 2, 4, 8, 16, 32, 64, 128];
+
+    pure public function has-bit(value: int, bit: int) -> bool {
+        return Math.mod(floor(value / bit), 2) == 1;
+    }
+    pure public function with-bit(value: int, bit: int, on: bool) -> int {
+        return root.has-bit(value, bit) == on ? value : (on ? value + bit : value - bit);
+    }
+}
+
+export component SectionTitle inherits HorizontalLayout {
+    in property <string> text;
+    in property <string> detail;
+    spacing: 8px;
+
+    M3Title {
+        text: root.text;
+        font-size: 13px;
+        vertical-alignment: center;
+    }
+
+    if root.detail != "": M3Body {
+        text: root.detail;
+        font-size: 11px;
+        vertical-alignment: center;
+        horizontal-alignment: right;
+        horizontal-stretch: 1;
+        overflow: elide;
+    }
+}
+
+export component Hint inherits M3Body {
+    font-size: 11px;
+    wrap: word-wrap;
+}
+
+export component Divider inherits Rectangle {
+    height: 1px;
+    background: M3Theme.outline-variant;
+}
+
+export component ChipGrid inherits Rectangle {
+    in property <[string]> labels;
+    in property <[bool]> checked;
+    in property <bool> enabled: true;
+    in property <int> disabled-index: -1;
+    in property <length> chip-width: 104px;
+    callback toggled(int, bool);
+    private property <int> columns: max(1, floor((root.width + 6px) / (root.chip-width + 6px)));
+    height: ceil(root.labels.length / root.columns) * 38px - 6px;
+    for label[i] in root.labels: M3FilterChip {
+        x: Math.mod(i, root.columns) * (root.chip-width + 6px);
+        y: floor(i / root.columns) * 38px;
+        width: root.chip-width;
+        label: label;
+        checked: i < root.checked.length && root.checked[i];
+        enabled: root.enabled && i != root.disabled-index;
+        toggled(on) => {
+            root.toggled(i, on);
+        }
+    }
+}
+
+component StickCurveSettings inherits VerticalLayout {
+    in property <string> title;
+    in property <[int]> settings;
+    in property <bool> enabled: true;
+    in property <int> curve-key;
+    callback change-setting(int, int);
+    spacing: 6px;
+
+    M3Label {
+        text: root.title;
+    }
+
+    M3Segmented {
+        options: [@tr("Linear"), @tr("Precision"), @tr("Fast")];
+        selected: root.settings[root.curve-key];
+        enabled: root.enabled;
+        chosen(index) => {
+            root.change-setting(root.curve-key, index);
+        }
+    }
+}
+
+// Used by the controller tuning and by the local input preview.
+export component StickSettings inherits VerticalLayout {
+    in property <[int]> settings;
+    in property <bool> enabled: true;
+    callback change-setting(int, int);
+    private property <bool> ready: root.settings.length >= 25;
+    private property <bool> extended: root.settings.length >= 36;
+    spacing: 8px;
+
+    if root.extended: VerticalLayout {
+        spacing: 6px;
+
+        M3Label {
+            text: @tr("Deadzone shape");
+        }
+
+        M3Segmented {
+            options: [@tr("Round"), @tr("Per axis")];
+            selected: root.settings[Keys.deadzone-shape];
+            enabled: root.enabled;
+            chosen(index) => {
+                root.change-setting(Keys.deadzone-shape, index);
+            }
+        }
+
+        Hint {
+            text: root.settings[Keys.deadzone-shape] == 0 ? @tr("Round keeps diagonals smooth; best for most games") : @tr("Per axis makes straight lines easier to hold, at the cost of diagonals");
+        }
+    }
+    M3Slider {
+        label: root.extended ? @tr("Left stick deadzone") : @tr("Stick deadzone");
+        unit: "%";
+        minimum: 0;
+        maximum: 40;
+        value: root.ready ? root.settings[Keys.deadzone] : 0;
+        enabled: root.enabled && root.ready;
+        released(value) => {
+            root.change-setting(Keys.deadzone, value);
+        }
+    }
+
+    if root.extended: M3Slider {
+        label: @tr("Right stick deadzone");
+        unit: "%";
+        minimum: 0;
+        maximum: 40;
+        value: root.settings[Keys.right-deadzone];
+        enabled: root.enabled;
+        released(value) => {
+            root.change-setting(Keys.right-deadzone, value);
+        }
+    }
+    if root.ready: StickCurveSettings {
+        title: root.extended ? @tr("Left stick curve") : @tr("Stick curve");
+        settings: root.settings;
+        enabled: root.enabled;
+        curve-key: Keys.curve;
+        change-setting(key, value) => {
+            root.change-setting(key, value);
+        }
+    }
+    if root.extended: StickCurveSettings {
+        title: @tr("Right stick curve");
+        settings: root.settings;
+        enabled: root.enabled;
+        curve-key: Keys.right-curve;
+        change-setting(key, value) => {
+            root.change-setting(key, value);
+        }
+    }
+    if root.extended: M3Slider {
+        label: @tr("Edge zone");
+        hint: @tr("Full deflection is reached this much before the physical edge");
+        unit: "%";
+        minimum: 0;
+        maximum: 30;
+        value: root.settings[Keys.outer];
+        enabled: root.enabled;
+        released(value) => {
+            root.change-setting(Keys.outer, value);
+        }
+    }
+    if root.extended: M3Slider {
+        label: @tr("Anti-deadzone");
+        hint: @tr("Skips a game's own deadzone so small movements register");
+        unit: "%";
+        minimum: 0;
+        maximum: 40;
+        value: root.settings[Keys.anti];
+        enabled: root.enabled;
+        released(value) => {
+            root.change-setting(Keys.anti, value);
+        }
+    }
+    if root.extended: VerticalLayout {
+        spacing: 6px;
+
+        M3Label {
+            text: @tr("Invert and swap");
+        }
+
+        ChipGrid {
+            labels: [
+                @tr("Left X"),
+                @tr("Left Y"),
+                @tr("Right X"),
+                @tr("Right Y"),
+                @tr("Swap sticks")
+            ];
+            checked: [
+                Keys.has-bit(root.settings[Keys.stick-flags], 1),
+                Keys.has-bit(root.settings[Keys.stick-flags], 2),
+                Keys.has-bit(root.settings[Keys.stick-flags], 4),
+                Keys.has-bit(root.settings[Keys.stick-flags], 8),
+                Keys.has-bit(root.settings[Keys.stick-flags], 16),
+            ];
+            enabled: root.enabled;
+            chip-width: 104px;
+            toggled(i, on) => {
+                root.change-setting(Keys.stick-flags, Keys.with-bit(root.settings[Keys.stick-flags], Keys.bits[i], on));
+            }
+        }
+    }
+}
+
+export component TriggerSettings inherits VerticalLayout {
+    in property <[int]> settings;
+    in property <bool> enabled: true;
+    callback change-setting(int, int);
+    private property <bool> ready: root.settings.length >= 25;
+    spacing: 8px;
+
+    M3Slider {
+        label: @tr("Trigger start");
+        hint: @tr("Pull ignored before the trigger starts to register");
+        unit: "%";
+        minimum: 0;
+        maximum: root.ready ? min(99, root.settings[Keys.trigger-high] - 1) : 99;
+        value: root.ready ? root.settings[Keys.trigger-low] : 0;
+        enabled: root.enabled && root.ready;
+        released(value) => {
+            root.change-setting(Keys.trigger-low, value);
+        }
+    }
+
+    M3Slider {
+        label: @tr("Trigger full press");
+        hint: @tr("Lower it for a hair trigger: full output before the end of travel");
+        unit: "%";
+        minimum: root.ready ? root.settings[Keys.trigger-low] + 1 : 1;
+        maximum: 100;
+        value: root.ready ? root.settings[Keys.trigger-high] : 100;
+        enabled: root.enabled && root.ready;
+        released(value) => {
+            root.change-setting(Keys.trigger-high, value);
+        }
+    }
+
+    if root.settings.length >= 36: M3Slider {
+        label: @tr("Click point");
+        hint: @tr("Where LT and RT count as pressed for games that read them as buttons");
+        unit: "%";
+        minimum: 1;
+        maximum: 100;
+        value: root.settings[Keys.trigger-digital];
+        enabled: root.enabled;
+        released(value) => {
+            root.change-setting(Keys.trigger-digital, value);
+        }
+    }
+}

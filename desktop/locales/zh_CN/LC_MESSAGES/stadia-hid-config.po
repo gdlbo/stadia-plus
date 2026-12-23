@@ -1815,3 +1815,42 @@ msgstr "解锁结果未确认：已发送 {} / {} 字节负载。手柄可能已
 
 msgid "Unlock result unconfirmed: {}. The controller may already be restarting — press Check the result"
 msgstr "解锁结果未确认：{}。手柄可能已经在重启——请按“检查结果”"
+
+msgid "D-pad SOCD"
+msgstr "十字键 SOCD"
+
+msgid "What happens when opposite D-pad directions are held together, as fighting games expect"
+msgstr "当十字键相反方向同时按住时的处理方式，符合格斗游戏的预期"
+
+msgid "Neutral"
+msgstr "中立"
+
+msgid "Last input"
+msgstr "最后输入"
+
+msgid "Up priority"
+msgstr "上优先"
+
+msgid "Both directions are sent as pressed"
+msgstr "两个方向都作为按下发送"
+
+msgid "Opposite directions cancel each other"
+msgstr "相反方向相互抵消"
+
+msgid "The direction pressed last wins; releasing it brings back the other"
+msgstr "最后按下的方向优先；松开后恢复另一个方向"
+
+msgid "Up wins over Down; Left and Right cancel each other"
+msgstr "上优先于下；左右相互抵消"
+
+msgid "Tournament lock"
+msgstr "锦标赛锁"
+
+msgid "Profile, tuning and auto-repeat are locked. Hold Capture + Options + Menu on the controller for 2 s to unlock"
+msgstr "模式、调节和连发已锁定。在手柄上按住 Capture + Options + Menu 2 秒解锁"
+
+msgid "Locks profile switching, tuning and auto-repeat. Unlock with Capture + Options + Menu held 2 s on the controller"
+msgstr "锁定模式切换、调节和连发。在手柄上按住 Capture + Options + Menu 2 秒解锁"
+
+msgid "Tournament lock on · hold Capture + Options + Menu for 2 s on the controller to unlock"
+msgstr "锦标赛锁已开启 · 在手柄上按住 Capture + Options + Menu 2 秒解锁"

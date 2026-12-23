@@ -78,6 +78,7 @@ export component AppWindow inherits Window {
     in property <int> tools-options: -1;
     in property <int> tools-options-supported: 0;
     in property <bool> tools-console-active: false;
+    in property <bool> tools-socd-supported: false;
     in property <bool> tools-macro-supported: false;
     in property <int> tools-macro-slot: 0;
     in property <bool> tools-macro-enabled: false;
@@ -434,6 +435,7 @@ export component AppWindow inherits Window {
                             options: root.tools-options;
                             options-supported: root.tools-options-supported;
                             set-option(bit, on) => { root.tools-set-option(bit, on); }
+                            socd-supported: root.tools-socd-supported;
                             macro-supported: root.tools-macro-supported;
                             macro-slot: root.tools-macro-slot;
                             macro-enabled: root.tools-macro-enabled;
