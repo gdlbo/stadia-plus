@@ -105,6 +105,7 @@ internal object NativeBridge {
         // The picker already applied this in the UI; remember it so
         // the LocaleManager echo is not read as an external change.
         if (key == "lang" && value in AppLanguage.ENGLISH..AppLanguage.CHINESE) {
+            AppLanguage.noteInAppChoice(value)
             languageChoice = value
         }
         actions?.savePreference(key, value)

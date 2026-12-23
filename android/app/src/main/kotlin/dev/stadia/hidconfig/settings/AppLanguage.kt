@@ -71,6 +71,11 @@ internal object AppLanguage {
                     // stored tag does not, e.g. ru-RU for ru).
                     choiceForTag(systemTag ?: "") == pending -> pendingChoice = UNSET
                     SystemClock.uptimeMillis() < pendingUntilMs -> return pending
+                    saved == pending -> {
+                        noteInAppChoice(pending)
+                        LocaleManagerBridge.setApplicationLanguage(context, tagForChoice(pending))
+                        return pending
+                    }
                     else -> pendingChoice = UNSET
                 }
             }
