@@ -40,12 +40,13 @@ is installed and which `.bin` file you are about to install.
 
 ## Installing
 
-Use the desktop or web app's Firmware tab. Flashing needs no WSL and
-no extra driver (on Linux, install the udev rule from
+Use the desktop or web app's Firmware tab. Flashing needs no extra
+driver (on Linux, install the udev rule from
 `desktop/packaging/linux/` first). The one-time unlock before it is a
 desktop-only step (Windows or Linux) done by a third-party tool — no
-Stadia+ app does the unlock itself yet — and may need a driver install
-or VirtualBox on Windows, depending on the tool. Desktop, Android and
+Stadia+ app does the unlock itself yet. On Windows, run the Linux
+unlock tool in WSL and pass the controller through with usbipd; that
+is much simpler than setting up a virtual machine. Desktop, Android and
 web can all check the lock status. Custom firmware needs that unlock
 first; official stock firmware works on a locked controller.
 Installing is at your own risk.

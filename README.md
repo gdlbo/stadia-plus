@@ -160,17 +160,17 @@ unlock itself is a desktop-only step done by a third-party tool (see
 
 ## Installing firmware
 
-Short version:
-
 1. **Unlock once** — permanent, cannot be undone. It is a desktop-only
    step: the Stadia+ desktop app (Windows or Linux) runs the checks
    and guides you, and a third-party tool does the actual unlock. On
-   Windows that may mean a one-time driver install or VirtualBox —
-   WSL is not needed
+   Windows the easy way is WSL: install Ubuntu with `wsl --install`,
+   pass the controller through with usbipd, and run the Linux unlock
+   tool there — no virtual machine and no driver replacement. The
+   step-by-step guide has the exact commands
 2. **Install from the desktop or web app** — Firmware tab, choose an
-   image, press **Install firmware**. Flashing itself needs no WSL
-   and no extra driver; in the web version you also pick the
-   flashloader files from this repository when asked
+   image, press **Install firmware**. Flashing itself needs no extra
+   driver; in the web version you also pick the flashloader files
+   from this repository when asked
 3. **Re-pair Bluetooth** — delete the old pairing on the host and pair
    again, or buttons and rumble may behave like the old profile
 

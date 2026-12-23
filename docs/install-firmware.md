@@ -69,16 +69,85 @@ the unlock on a Windows or Linux computer with one of the third-party
 tools below. If you checked the state on Android or in the web
 version, move the controller to the computer now.
 
-No WSL is needed for any of this. What you need depends on the tool:
+On Windows, use WSL. It is much simpler than a virtual machine: no
+VirtualBox, no disk image, and no driver is replaced. You install
+Ubuntu once, pass the controller into it over USB, and run the Linux
+unlock tool there.
 
-| Your system | Tool | What it needs |
-|---|---|---|
-| Windows | [stadia-fuse-tool](https://github.com/wxl0055/stadia-fuse-tool) | Windows 10/11. One-time install of a WinUSB driver for the controller in update mode — the tool has an **Install USB driver** button (asks for administrator rights; installing it manually with Zadig also works). Windows may warn that the program is unsigned |
-| Windows | [stadia-hab-unlock](https://github.com/nihong2077/stadia-hab-unlock) | VirtualBox 7.x. Unlocks from a small Linux virtual machine, so no driver is replaced |
-| Linux | [Stadia-Xbox-Firmware](https://github.com/TommyLiu06/Stadia-Xbox-Firmware) | Linux scripts, needs sudo. No driver install |
+1. Install WSL with Ubuntu. In PowerShell as administrator:
 
-All of them work the same way: put the controller into update mode
-(below), confirm the warning, and the tool unlocks it. The controller
+   ```powershell
+   wsl --install -d Ubuntu
+   ```
+
+   Restart if Windows asks, open Ubuntu once, and create the Linux
+   user it asks for
+2. Install usbipd-win, which passes USB devices into WSL. In
+   PowerShell:
+
+   ```powershell
+   winget install --interactive --exact dorssel.usbipd-win
+   ```
+3. Put the controller into update mode ([below](#entering-update-mode)),
+   plug it in, and pass it to WSL. In PowerShell as administrator,
+   find the controller (`SP Blank RT Family`) in the list, then bind
+   and attach it by its bus id:
+
+   ```powershell
+   usbipd list
+   usbipd bind --busid <busid>
+   usbipd attach --wsl --busid <busid>
+   ```
+4. In Ubuntu, get the unlock tool and its dependencies:
+
+   ```bash
+   sudo apt update
+   sudo apt install -y git python3 python3-venv libusb-1.0-0
+   git clone https://github.com/TommyLiu06/Stadia-Xbox-Firmware
+   cd Stadia-Xbox-Firmware/nxp-sdp-overrun
+   python3 -m venv .venv
+   .venv/bin/pip install hidapi keystone-engine
+   lsusb | grep 1fc9
+   ```
+
+   `lsusb` must show `1fc9:0135` (`SP Blank RT Family`). If it does
+   not, the controller is not in update mode or not attached to WSL —
+   fix that first, do not run the unlock
+5. Run the unlock and confirm by typing `REOPEN` when it asks:
+
+   ```bash
+   sudo .venv/bin/python main.py --permanent
+   ```
+
+   Success prints that the product string is now
+   `FR Blank RT Family`
+6. Give the controller back to Windows, then check the result in the
+   app (step 3 below):
+
+   ```powershell
+   usbipd detach --busid <busid>
+   ```
+
+On a Linux computer, skip WSL and usbipd: clone the same
+[Stadia-Xbox-Firmware](https://github.com/TommyLiu06/Stadia-Xbox-Firmware)
+repository and run the same `nxp-sdp-overrun` commands natively, with
+sudo. No driver install is needed.
+
+If WSL is not an option on your Windows machine, there are two
+fallbacks. [stadia-fuse-tool](https://github.com/wxl0055/stadia-fuse-tool)
+runs natively on Windows 10/11 but needs a one-time WinUSB driver
+install for the controller in update mode — the tool has an
+**Install USB driver** button (asks for administrator rights;
+installing it manually with Zadig also works), and Windows may warn
+that the program is unsigned. That driver can later hide the
+controller from the Stadia+ app; see the note under
+[installing](#2-install-the-firmware).
+[stadia-hab-unlock](https://github.com/nihong2077/stadia-hab-unlock)
+unlocks from a small Linux virtual machine in VirtualBox 7.x, so no
+driver is replaced — only bother with it if neither WSL nor the
+driver route works for you.
+
+Whichever way you pick, the result is the same: the controller
 restarts into update mode with a new name:
 
 - `SP Blank RT Family` — locked
@@ -148,7 +217,7 @@ the flashloader files are not bundled: you pick them from
 `firmware/tools/stadiatool/data/` in this repository when the page
 asks.
 
-Flashing itself needs no WSL, no Python and no extra driver. On
+Flashing itself needs no Python and no extra driver. On
 Linux, install the udev rule from `desktop/packaging/linux/` first so
 the app (or the browser, for the web version) can open the controller
 without root.
