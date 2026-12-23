@@ -3,7 +3,7 @@
 -keep class dev.stadia.hidconfig.platform.NativeBridge { *; }
 -keep class dev.stadia.hidconfig.UsbHid { *; }
 
-# jni-utils and the Android btleplug backend create these helper objects and
+# btleplug (with its vendored jni-utils helpers) creates these objects and
 # resolve their methods from Rust-side class and method names.
 -keep class io.github.gedgygedgy.rust.** { *; }
 -keep class com.nonpolynomial.btleplug.android.** { *; }

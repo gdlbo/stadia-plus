@@ -11,7 +11,7 @@
 //
 // Copyright (c) 2014 The Rust Project Developers
 
-use crate::{api::CharPropFlags, Error, Result};
+use crate::{Error, Result, api::CharPropFlags};
 use std::str::FromStr;
 use uuid::Uuid;
 use windows::core::GUID;
@@ -42,10 +42,10 @@ pub fn to_descriptor_value(
 ) -> GattClientCharacteristicConfigurationDescriptorValue {
     let notify = GattCharacteristicProperties::Notify;
     let indicate = GattCharacteristicProperties::Indicate;
-    if properties & indicate == indicate {
-        GattClientCharacteristicConfigurationDescriptorValue::Indicate
-    } else if properties & notify == notify {
+    if properties & notify == notify {
         GattClientCharacteristicConfigurationDescriptorValue::Notify
+    } else if properties & indicate == indicate {
+        GattClientCharacteristicConfigurationDescriptorValue::Indicate
     } else {
         GattClientCharacteristicConfigurationDescriptorValue::None
     }
@@ -106,5 +106,50 @@ pub fn to_char_props(props: &GattCharacteristicProperties) -> CharPropFlags {
 }
 
 #[cfg(test)]
-#[path = "../../tests/unit/winrtble/utils.rs"]
-mod tests;
+mod tests {
+    use super::*;
+
+    #[test]
+    fn check_uuid_to_guid_conversion() {
+        let uuid_str = "10B201FF-5B3B-45A1-9508-CF3EFCD7BBAF";
+        let uuid = Uuid::from_str(uuid_str).unwrap();
+
+        let guid_converted = to_guid(&uuid);
+
+        let guid_expected = GUID::try_from(uuid_str).unwrap();
+        assert_eq!(guid_converted, guid_expected);
+    }
+
+    #[test]
+    fn check_guid_to_uuid_conversion() {
+        let uuid_str = "10B201FF-5B3B-45A1-9508-CF3EFCD7BBAF";
+        let guid = GUID::try_from(uuid_str).unwrap();
+
+        let uuid_converted = to_uuid(&guid);
+
+        let uuid_expected = Uuid::from_str(uuid_str).unwrap();
+        assert_eq!(uuid_converted, uuid_expected);
+    }
+
+    #[test]
+    fn prefer_notifications_when_both_modes_are_advertised() {
+        let notify = GattCharacteristicProperties::Notify;
+        let indicate = GattCharacteristicProperties::Indicate;
+        assert_eq!(
+            to_descriptor_value(notify | indicate),
+            GattClientCharacteristicConfigurationDescriptorValue::Notify
+        );
+        assert_eq!(
+            to_descriptor_value(notify),
+            GattClientCharacteristicConfigurationDescriptorValue::Notify
+        );
+        assert_eq!(
+            to_descriptor_value(indicate),
+            GattClientCharacteristicConfigurationDescriptorValue::Indicate
+        );
+        assert_eq!(
+            to_descriptor_value(GattCharacteristicProperties::None),
+            GattClientCharacteristicConfigurationDescriptorValue::None
+        );
+    }
+}

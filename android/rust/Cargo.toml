@@ -16,11 +16,10 @@ panic = "unwind"
 [dependencies]
 stadia-core = { path = "../../shared/core" }
 slint = { version = "1.8", default-features = false, features = ["std", "accessibility", "compat-1-2", "backend-android-activity-06"] }
-btleplug = "0.11"
+btleplug = "0.13"
 futures = "0.3"
 uuid = "1"
-jni = "0.19"
-jni-utils = "0.1"
+jni = "0.22"
 ndk-context = "0.1"
 
 [patch.crates-io]

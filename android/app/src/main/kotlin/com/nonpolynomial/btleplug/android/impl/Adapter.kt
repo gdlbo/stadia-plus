@@ -24,8 +24,7 @@ class Adapter {
     @SuppressLint("MissingPermission")
     fun startScan(filter: ScanFilter) {
         val adapter =
-            BluetoothAdapter.getDefaultAdapter()
-                ?: throw RuntimeException("No bluetooth adapter available")
+            BluetoothAdapter.getDefaultAdapter() ?: throw NoBluetoothAdapterException()
         val uuids = filter.getUuids()
         val filters =
             if (uuids.isEmpty()) {
@@ -42,8 +41,7 @@ class Adapter {
                 .setLegacy(false)
                 .build()
         val scanner =
-            adapter.bluetoothLeScanner
-                ?: throw RuntimeException("No bluetooth scanner available for adapter")
+            adapter.bluetoothLeScanner ?: throw NoBluetoothAdapterException()
         scanner.startScan(filters, settings, callback)
     }
 
