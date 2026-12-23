@@ -236,8 +236,7 @@ The original tool and vulnerability research are by Thomas Hebb (tchebb):
 https://codeberg.org/tchebb/nxp-sdp-overrun
 
 This directory contains a Rust rewrite of that tool. Original work Copyright
-(C) 2026 Thomas Hebb. Licensed under GPL-3.0-only. See `LICENSE` and
-`NOTICE.md`.
+(C) 2026 Thomas Hebb. Licensed under GPL-3.0-only. See `LICENSE`.
 
 References:
 

@@ -60,7 +60,6 @@ jobs:
           path: |
             stadia-unlock/target/release/stadia-unlock.exe
             stadia-unlock/LICENSE
-            stadia-unlock/NOTICE.md
           if-no-files-found: error
 
   linux:
@@ -98,7 +97,7 @@ jobs:
           dir=stadia-unlock-linux-x64
           mkdir "$dir"
           cp target/release/stadia-unlock "$dir/"
-          cp LICENSE NOTICE.md "$dir/"
+          cp LICENSE "$dir/"
           tar -czf "$dir.tar.gz" "$dir"
 
       - name: Upload unlock tool package
