@@ -28,7 +28,7 @@ context). Tests: `node tests/run.mjs`.
   SHA-256, official/catalog hashes, build stamp).
 - `flasher.js` — port of `desktop/src/flasher.rs`: SDP boot ROM →
   flashloader → NOR erase/write over WebHID reports.
-- `assets/logo.svg` — logo v4 without the outline.
+- `assets/logo.svg` — Stadia+ S+ logo, also the favicon and header mark.
 - `assets/controller-clean.svg` — Clearly White controller without the
   LT/RT indicator strips (landing, overview, unsupported screen); the
   input test keeps the strips inline.

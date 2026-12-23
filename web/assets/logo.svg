@@ -1,49 +1,28 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024">
-  <rect x="32" y="32" width="960" height="960" rx="220" fill="#111318"/>
-  <g transform="translate(512 512) scale(1.0) translate(-512 -512)">
-    <g transform="translate(-10.8 80) scale(2.17822)">
-  <!-- bumpers, flat -->
-  <path d="M 157 62 C 136 62, 112 65, 94 78 C 91.5 79.5, 90 77.5, 91 74 C 97 60, 122 53, 155 53 C 159 53, 160 55, 160 58 C 160 60.5, 159 62, 157 62 Z" fill="#33373F"/>
-  <path d="M 323 62 C 344 62, 368 65, 386 78 C 388.5 79.5, 390 77.5, 389 74 C 383 60, 358 53, 325 53 C 321 53, 320 55, 320 58 C 320 60.5, 321 62, 323 62 Z" fill="#33373F"/>
-  <!-- shell, flat -->
-  <path d="M 240.0 61.0 C 285.0 61.0, 325.0 61.0, 350.0 63.0 C 387.5 66.0, 404.0 96.0, 416.0 144.0 C 426.0 184.0, 442.0 248.0, 435.0 290.0 C 430.0 320.0, 386.0 323.0, 366.0 303.0 C 352.0 289.0, 346.0 272.0, 340.0 255.0 C 331.6 231.2, 304.0 228.0, 240.0 228.0 C 176.0 228.0, 148.4 231.2, 140.0 255.0 C 134.0 272.0, 128.0 289.0, 114.0 303.0 C 94.0 323.0, 50.0 320.0, 45.0 290.0 C 38.0 248.0, 54.0 184.0, 64.0 144.0 C 76.0 96.0, 92.5 66.0, 130.0 63.0 C 155.0 61.0, 195.0 61.0, 240.0 61.0 Z" fill="#EEF0F3"/>
-  <!-- dpad: one flat cross -->
-  <g fill="#33373F">
-    <rect x="113" y="94" width="24" height="68" rx="8"/>
-    <rect x="91" y="116" width="68" height="24" rx="8"/>
-  </g>
-  <!-- ABXY: flat circles, no letters -->
-  <g fill="#33373F">
-    <circle cx="355" cy="101.5" r="13.5"/><circle cx="328.5" cy="128" r="13.5"/>
-    <circle cx="381.5" cy="128" r="13.5"/><circle cx="355" cy="154.5" r="13.5"/>
-  </g>
-  <!-- Options (...) -->
-  <rect x="181" y="92" width="24" height="13" rx="6.5" fill="#33373F"/>
-  <g fill="#F4F5F7"><circle cx="188" cy="98.5" r="1.6"/><circle cx="193" cy="98.5" r="1.6"/><circle cx="198" cy="98.5" r="1.6"/></g>
-  <!-- Menu -->
-  <rect x="275" y="92" width="24" height="13" rx="6.5" fill="#33373F"/>
-  <g fill="#F4F5F7"><rect x="282" y="95.4" width="10" height="1.6" rx="0.8"/><rect x="282" y="97.7" width="10" height="1.6" rx="0.8"/><rect x="282" y="100" width="10" height="1.6" rx="0.8"/></g>
-  <!-- Assistant -->
-  <circle cx="210.5" cy="128" r="8.5" fill="#33373F"/>
-  <g fill="#F4F5F7"><circle cx="208.2" cy="127" r="2"/><circle cx="212.4" cy="125.8" r="1.1"/><circle cx="212.6" cy="129.6" r="1.3"/></g>
-  <!-- Capture -->
-  <circle cx="269.5" cy="128" r="8.5" fill="#33373F"/>
-  <g transform="translate(261.5 120)" stroke="#F4F5F7" stroke-width="1.4" stroke-linecap="round" fill="none">
-    <path d="M 4.5 6.8 L 4.5 5.2 L 6.2 5.2 M 9.8 5.2 L 11.5 5.2 L 11.5 6.8 M 11.5 9.2 L 11.5 10.8 L 9.8 10.8 M 6.2 10.8 L 4.5 10.8 L 4.5 9.2"/>
-  </g>
-  <circle cx="269.5" cy="128" r="1.4" fill="#F4F5F7"/>
-  <!-- center button, plain, no logo -->
-  <circle cx="240" cy="182.5" r="14.5" fill="#33373F"/>
-  <circle cx="240" cy="182.5" r="11" fill="#F4F5F7"/>
-  <!-- sticks: flat, orange ring -->
-  <g>
-    <circle cx="176" cy="182.5" r="24" fill="#F05A38"/><circle cx="176" cy="182.5" r="20" fill="#33373F"/><circle cx="176" cy="182.5" r="13" fill="#4A4F59"/>
-    <circle cx="304" cy="182.5" r="24" fill="#F05A38"/><circle cx="304" cy="182.5" r="20" fill="#33373F"/><circle cx="304" cy="182.5" r="13" fill="#4A4F59"/>
-  </g>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <rect width="512" height="512" rx="115" fill="#F5F5F7"/>
 
-    </g>
-    <circle cx="800" cy="798" r="108" fill="#F05A38" stroke="#111318" stroke-width="14"/>
-    <g fill="#FFFFFF"><rect x="782" y="735" width="36" height="126" rx="16"/><rect x="737" y="780" width="126" height="36" rx="16"/></g>
+  <path
+    d="M 312 141 H 189 A 54 54 0 0 0 189 249 H 244 A 59 59 0 0 1 244 367 H 138"
+    fill="none"
+    stroke="#1A1A1E"
+    stroke-width="46"
+    stroke-linecap="round"
+    stroke-linejoin="round"
+  />
 
-  </g>
+  <path
+    d="M 270 324 H 378 M 324 270 V 378"
+    fill="none"
+    stroke="#F5F5F7"
+    stroke-width="62"
+    stroke-linecap="round"
+  />
+
+  <path
+    d="M 270 324 H 378 M 324 270 V 378"
+    fill="none"
+    stroke="#FF4500"
+    stroke-width="40"
+    stroke-linecap="round"
+  />
 </svg>

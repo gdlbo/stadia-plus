@@ -48,12 +48,7 @@ button { font:inherit; color:inherit; background:none; border:0; cursor:pointer;
 .topbar-inner { position:relative; max-width:1120px; min-height:64px; margin:0 auto; padding:0 24px; display:flex; align-items:center; gap:16px; }
 .brand { display:flex; align-items:center; gap:10px; color:var(--on-surface); text-decoration:none; font-weight:700; font-size:17px; letter-spacing:-.01em; white-space:nowrap; }
 .brand em { color:var(--primary); font-style:normal; }
-.brand-mark { width:42px; height:30px; flex:none; }
-.brand-shell { fill:var(--on-surface); }
-.brand-detail { fill:var(--surface); }
-.brand-ring { fill:var(--primary); }
-.brand-plus { fill:var(--primary); }
-.brand-plus-mark { stroke:#fff; stroke-width:13; stroke-linecap:round; fill:none; }
+.brand-mark { width:34px; height:34px; flex:none; border-radius:8px; }
 .landing-nav { position:absolute; left:50%; transform:translateX(-50%); display:flex; gap:4px; }
 .landing-nav button { height:40px; padding:0 16px; border-radius:999px; font-size:14.5px; font-weight:550; color:var(--on-surface-variant); white-space:nowrap; }
 .landing-nav button:hover { background:var(--surface-container); color:var(--on-surface); }
@@ -457,7 +452,7 @@ input[type="range"]::-moz-range-thumb { width:4px; height:24px; border-radius:2p
   .container { padding:24px 16px 32px; }
   .topbar-inner { padding-inline:16px; gap:8px; }
   .brand { font-size:16px; }
-  .brand-mark { width:36px; height:26px; }
+  .brand-mark { width:30px; height:30px; }
   .overview-main { grid-template-columns:1fr; }
   .overview-left { justify-items:center; text-align:center; width:100%; }
   .overview-art { max-width:320px; }
