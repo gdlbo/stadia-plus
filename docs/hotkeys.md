@@ -1,34 +1,25 @@
 # Hotkeys
 
-Button names follow the labels printed on the controller:
-**Options** is the `···` button left of the D-pad, **Menu** is `≡`,
-**Assistant** and **Capture** are the two small buttons below the
-sticks, **Stadia** is the center button.
+Button names match the labels printed on the controller: **Options** is `···` (left of the D-pad), **Menu** is `≡`, **Assistant** and **Capture** are the two small buttons below the sticks, and **Stadia** is the center button.
 
 ## Switching profiles
 
-Stadia+ firmware only
+Stadia+ firmware only.
 
-1. Tap **Assistant**, then press and hold it for 3 seconds. The LED
-   blinks amber and input to the game is muted while you choose
-2. Press one button:
+1. Tap **Assistant**, then press and hold it for 3 seconds. The LED blinks amber and game input is muted while you choose
+2. Within 15 seconds, press one button (**Stadia** or **Capture** cancels):
 
-   | Button | Profile |
-   |---|---|
-   | **X** | Xbox |
-   | **Y** | Switch Pro |
-   | **B** | Stadia Classic |
-   | **A** | Stadia BLE |
-   | **D-pad Right + B** | DualSense |
+| Button | Profile |
+|---|---|
+| **X** | Xbox |
+| **Y** | Switch Pro |
+| **B** | Stadia Classic |
+| **A** | Stadia BLE |
+| **D-pad Right + B** | DualSense |
 
-You have 15 seconds to choose; **Stadia** or **Capture** cancels.
-Choosing the profile you are already in reconnects Bluetooth to the
-known host instead of switching. The choice is stored on the
-controller and survives power-off, and each profile keeps its own
-tuning and pairing.
+Picking the profile you are already in reconnects Bluetooth to the known host instead of switching. Your choice is saved on the controller and survives power-off, with separate tuning and Bluetooth pairings per profile.
 
-Hold **Assistant** for 1 second — a single press and hold, with no
-tap before it — to see the current profile as LED blinks:
+To check the active profile without switching, hold **Assistant** for 1 second (no tap before it):
 
 | Profile | LED |
 |---|---|
@@ -43,74 +34,44 @@ tap before it — to see the current profile as LED blinks:
 | Combination | Action | Firmware |
 |---|---|---|
 | Hold **Stadia** until it vibrates | Power on | Both |
-| Hold **Stadia** 4 seconds | Power off | Both |
+| Hold **Stadia** 4 s | Power off | Both |
 | **Stadia** | Wake from idle sleep | Stadia+ |
-| **Assistant** ×3 (quick taps) | Disconnect Bluetooth, pairing is kept | Stadia+ |
-| **Stadia + Y** | Forget the current profile's pairing, become discoverable for a new host | Stadia+ |
-| **Y + Stadia**, 2 seconds | Bluetooth pairing mode, LED blinks amber | Stock |
-| **Assistant + D-pad Up/Down** | LED brightness, 5 levels | Stadia+ |
-| **Assistant + D-pad Left/Right** | Previous/next host slot (1–4) for the current profile | Stadia+ |
-| **Assistant + Capture + Stadia**, 1 second | Calibrate stick centers | Stadia+ |
-| **Assistant + Capture**, 6 seconds | Factory reset — pairings are erased | Stock |
-| **Assistant + Options + Menu**, 5 seconds | Power off | Stadia+ |
-| **Capture + Options + Menu**, 2 seconds | Toggle tournament lock; profile, tuning and turbo stay locked until the same chord | Stadia+ |
-| Unplug USB, hold **Stadia** 10 seconds | Hard reset of a frozen controller | Stock |
+| **Assistant** ×3 (quick taps) | Disconnect Bluetooth while keeping pairing | Stadia+ |
+| **Stadia + Y** | Forget the current profile's pairing and enter pairing mode | Stadia+ |
+| **Y + Stadia** (2 s) | Bluetooth pairing mode (amber blink) | Stock |
+| **Assistant + D-pad Up/Down** | Adjust LED brightness (5 levels) | Stadia+ |
+| **Assistant + D-pad Left/Right** | Previous/next Bluetooth host slot (1–4) for the current profile | Stadia+ |
+| **Assistant + Capture + Stadia** (1 s) | Calibrate stick centers | Stadia+ |
+| **Assistant + Capture** (6 s) | Factory reset (erases pairings) | Stock |
+| **Assistant + Options + Menu** (5 s) | Power off | Stadia+ |
+| **Capture + Options + Menu** (2 s) | Toggle tournament lock (blocks profile switches, tuning, calibration, turbo, macros, audio vibration, and option changes until toggled off) | Stadia+ |
+| Unplug USB, hold **Stadia** 10 s | Hard reset a frozen controller | Stock |
 
-Watch the two look-alikes: **Stadia + Y** forgets the pairing on
-Stadia+ but only starts pairing on stock, and there is no
-factory-reset hotkey on Stadia+ — resetting is done from the apps.
-Remap and turbo are app-only too. Remap covers 16 buttons; Assistant
-is not remappable, and the Assistant and Stadia gestures keep working
-even if you remap Stadia.
+Notes on look-alikes and app-only settings:
+
+- **Stadia + Y** forgets the pairing on Stadia+, whereas on stock firmware it only starts pairing
+- Stadia+ has no factory-reset hotkey — reset from any companion app
+- Button remapping (16 buttons, Assistant excluded) and turbo are app-only; Assistant and Stadia gestures continue to work even if you remap Stadia
 
 ## Macros and audio vibration
 
-Stadia+ firmware only, set up in the desktop or web app under Tuning.
-Both are new and have not been verified on hardware yet.
+Set up in the desktop or web app under Tuning.
 
-Four macro slots hold up to 32 steps each: buttons, stick and trigger
-positions, and a duration per step. Pressing the slot's trigger buttons
-together plays the macro; the light blinks purple while it runs. Any
-other button, stick or trigger input cancels playback at once. Stadia
-and Assistant cannot be part of a macro. Each slot is saved with its
-own **Save macro** button, separately from the tuning Save. Macros
-are new and not yet verified on hardware, including whether they
-survive power-off.
-
-Audio vibration (Tuning, off by default) vibrates along with the bass
-of the USB headphone audio while the game sends no vibration of its
-own; game vibration always takes over. It does not run in DualSense
-mode. Not yet verified on hardware.
-
-## Update mode (flashing and recovery)
-
-Works with any firmware installed, including stock and broken builds:
-
-1. Unplug USB. If the controller is on, hold **Stadia** about
-   4 seconds to power it off
-2. Hold **Options** (`···`) while plugging USB-C back in, then release.
-   The status light stays off
-3. Press **Options + Assistant + A + Y** together for about a second
-
-The controller appears as `SP Blank RT Family` (locked) or
-`FR Blank RT Family` (unlocked). Full guide:
-[Installing firmware](install-firmware.md).
+- **Macros**: 4 slots of up to 32 steps (buttons, sticks, triggers; up to 30 s per slot). Press the slot's trigger buttons together to play (LED blinks purple while running); any other input cancels playback right away. Stadia and Assistant cannot be used in a trigger or step. Each slot saves with its own **Save macro** button, separately from Tuning **Save**
+- **Audio vibration**: off by default. Uses bass from USB headphone audio to drive vibration while the game sends no vibration of its own; game vibration always takes priority. Disabled in DualSense mode
 
 ## Host slots
 
-New and not yet verified on hardware. If a slot misbehaves, slot 1 is
-the pairing you already have.
+Each profile stores up to four Bluetooth hosts, one per slot. Switch with **Assistant + D-pad Left/Right**: the LED blinks white 1–4 times to show the slot number, then holds amber briefly if that slot already has a saved host. Switching reconnects Bluetooth to that slot's host without affecting USB.
 
-Each profile keeps up to four Bluetooth hosts, one per slot. Switch
-slots with **Assistant + D-pad Left/Right**: the LED blinks white as
-many times as the slot number, then stays amber for a moment if the
-slot already has a host. Switching reconnects Bluetooth to that slot's
-host; USB is not affected.
+To pair a new device, pick an empty slot and pair normally. Occupied slots ignore new pairing attempts until cleared with **Stadia + Y** while that slot is selected. Slots are independent per profile (Switch Pro slot 2 and Xbox slot 2 are separate).
 
-To add a host, select an empty slot and pair as usual — after that it
-reconnects to that slot on its own. A slot that already has a host
-does not accept a new pairing: hold **Stadia + Y** while that slot is
-selected to forget its host first, then pair the new one.
+## Update mode (flashing and recovery)
 
-Slots are per profile: Switch slot 2 and Xbox slot 2 are different
-hosts.
+Works regardless of what firmware is installed, including stock or broken builds:
+
+1. Unplug USB. If the controller is on, hold **Stadia** for ~4 seconds to power it off
+2. Hold **Options** (`···`) while plugging USB-C back in, then release. The status light stays off
+3. Press **Options + Assistant + A + Y** together for about a second
+
+The controller appears as `SP Blank RT Family` (locked) or `FR Blank RT Family` (unlocked). Full flashing guide: [Installing firmware](install-firmware.md).

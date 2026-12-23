@@ -1,55 +1,40 @@
 # Stadia+ Web
 
-Stadia+ in the browser: switch profiles, tune the controller, edit
-macros, test input, check the bootloader status and install firmware.
-No install needed — open it in Chromium (Chrome or Edge) on a computer
-and connect the controller by USB.
+Static vanilla-JS companion app using WebHID, hosted on GitHub Pages at `https://gdlbo.github.io/stadia-plus/`. Nothing to install — open it in Chromium (Chrome or Edge) on Windows or Linux with the controller plugged in over USB. Supports English, Russian, and Simplified Chinese, with a light/dark theme toggle.
 
-Interface in English, Russian and Simplified Chinese.
+> **Use at your own risk.** Flashing firmware can brick your controller, and custom firmware requires a permanent one-time unlock done in the desktop app. Read [docs/install-firmware.md](../docs/install-firmware.md) before flashing.
 
-> Installing firmware is at your own risk — read
-> [Installing firmware](../docs/install-firmware.md) first.
+## Views & capabilities
 
-## What it does
+- **Overview**: USB connect/disconnect, firmware version/build/battery status, quick profile switching, and bootloader lock-state check
+- **Tuning**: full per-profile tuning, 16-button remap (Assistant excluded), turbo, SOCD, calibration, runtime debug console flag, and 4-slot macro editor (full option list in [docs/features.md](../docs/features.md#customization-and-tuning))
+- **Profiles**: export and import profile tuning records as shareable codes
+- **Input test**: live buttons, sticks, and triggers (also accessible as a standalone input test on browsers without WebHID)
+- **Firmware**: USB flashing via `flasher.js` (port of `desktop/src/flasher.rs`) with image validation, ≥ 10% battery gate when readable, and step-by-step progress
+- **Log drawer**: live session activity log and controller host output-report log
 
-- **Overview** — connection and battery status, profile switching,
-  bootloader status check
-- **Tuning** — the full per-profile setting set: per-stick deadzones
-  and curves, trigger range and hair trigger, remap of 16 buttons
-  (Assistant excluded), turbo, LED brightness, rumble strength, audio
-  vibration, idle timers, stick calibration, export/import of
-  settings as a code
-- **Macros** — editor for 4 slots of up to 32 steps
-- **Input test** — live buttons, sticks and triggers
-- **Firmware** — install firmware over USB, with a file check before
-  writing and step-by-step progress
+## Requirements & limitations
 
-Settings apply immediately and are stored on the controller when you
-save; each of the five profiles keeps its own settings (LED brightness
-is shared by all profiles). Macros and audio vibration are new and
-have not been verified on hardware yet.
+- **Desktop Chromium over USB only**: no Bluetooth, Firefox, Safari, or mobile browsers (on a phone, use the [Android app](../android/README.md))
+- **No in-browser unlock**: checks lock state only; burning the `FIELD_RETURN` eFuse is desktop-only (Windows or Linux) via the Stadia+ desktop app. A locked controller can still reinstall official Google stock firmware here
+- **Manual flashloader & device selection**: the third-party flashloader/FCB binaries (`restricted_ivt_flashloader.bin`, `flashloader_fcb_get_vendor_id.bin`, `flashloader_fcb_w25q128jw.bin`) from `firmware/tools/stadiatool/data/` are not bundled with the static site — pick them when prompted, and re-select the WebHID device as it re-enumerates across SDP (`1fc9:0135`) and flashloader (`15a2:0073`)
+- **Linux permissions**: install `desktop/packaging/linux/70-stadia-controller.rules` first so Chromium can open hidraw devices
 
-## Requirements and limits
+## Structure, local dev & tests
 
-- Chromium on a computer only — Firefox, Safari and phones/tablets
-  cannot talk to the controller this way; on a phone use the
-  [Android app](../android/README.md)
-- USB only: no Bluetooth connection, so the controller must be wired
-  while you use the page
-- The one-time bootloader unlock cannot be done in a browser. The page
-  checks whether the controller is locked and, if it is, points you to
-  the Stadia+ desktop app on a Windows or Linux computer — unlocking
-  is a desktop-only step done there with the bundled `stadia-unlock`
-  crate. A locked controller can still reinstall the official Google
-  firmware here
-- When installing firmware, the page asks you to pick the controller
-  again at each stage and to pick the flashloader files from
-  `firmware/tools/stadiatool/data/` in this repository — they are not
-  bundled with the page. Keep the tab open until it finishes
-- On Linux, install the udev rule `70-stadia-controller.rules` from
-  `desktop/packaging/linux/` first, or the browser cannot open the
-  controller
+| File | Role |
+|---|---|
+| `index.html` | Page shell, theme/lang bootstrap, and view markup |
+| `app.js` | App shell, WebHID session handling, navigation, and unlock check |
+| `i18n.js`, `i18n_en.js`, `i18n_ru.js`, `i18n_zh.js` | `en`/`ru`/`zh` string tables and locale formatting helpers |
+| `tuning_ui.js`, `macros_ui.js`, `test_ui.js`, `flash_ui.js` | Tuning, macro editor, input tester/diagnostics, and flashing UI modules |
+| `protocol.js` | JS port of `shared/core` (framing, opcodes, tuning v2, macros, export/import, image checks) |
+| `flasher.js` | WebHID SDP/flashloader transport with declared output-report sizing and collection selection |
+| `styles.css` | Styling and light/dark themes |
+| `tests/run.mjs` | Node test suite mirroring the desktop protocol and flasher tests |
 
-## Building and running locally
+Serve `web/` over `localhost` or HTTPS to test WebHID locally, and run the unit tests from `web/`:
 
-See [Building from source](../docs/building.md#web-version).
+```sh
+node tests/run.mjs
+```

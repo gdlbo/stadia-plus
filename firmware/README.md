@@ -1,57 +1,30 @@
 # Firmware
 
-Custom firmware for the Google Stadia Controller.
+Custom freestanding C firmware for the Google Stadia Controller, targeting the NXP i.MX RT1061 (Cortex-M7) paired with a BCM43458F wireless chip.
 
-## What it does
+The firmware compiles with `arm-none-eabi-gcc` into a 1 MiB raw payload, which `firmware/tools/build.ps1` merges onto `firmware/base/bruce_pvt_a_prod_signed.bin` to produce a bootable NOR image. Each build tracks its version in `firmware/VERSION` and embeds an `@STADIA-BUILD@<version>+<commit>.<UTC>` marker so companion apps can identify both live firmware and `.bin` files before flashing.
 
-- **Five profiles** — Switch Pro, Xbox, Stadia Classic, Stadia BLE and
-  DualSense, switchable from the apps or with
-  [button hotkeys](../docs/hotkeys.md). Each profile has its own tuning
-  and Bluetooth pairing, stored on the controller. The Switch Pro
-  profile is for Nintendo Switch, including OLED, and is tested on
-  Switch OLED — the console sees it as a genuine Pro Controller
-- **Polling** — 1000 Hz over USB (250 Hz in Switch mode); over
-  Bluetooth, input arrives at most every 7.5 ms on BLE, every 8 ms on
-  Classic and every 15 ms in Switch mode
-- **Tuning** — per-stick deadzones and curves, trigger windows and hair
-  trigger, remap of 16 buttons (Assistant excluded), turbo, LED
-  brightness (shared by all profiles), rumble strength, idle timers,
-  stick calibration.
-  Changes apply immediately and are stored on the controller when you
-  save
-- **Macros and audio vibration** — four macro slots of up to 32 steps
-  (buttons, sticks, triggers), started by a button chord and cancelled
-  by any other input; optional vibration driven by USB headphone audio
-  while the game sends none. Edited in the desktop and web apps. Both
-  are new and not yet verified on hardware, including whether macros
-  survive power-off
-- **Host slots** — up to four Bluetooth hosts per profile, switched
-  with Assistant + D-pad Left/Right. New and not yet verified on
-  hardware; see [hotkeys](../docs/hotkeys.md#host-slots)
-- **Audio** — headset audio over USB in every profile except Switch
-  Pro
-- **Wireless** — Switch Pro, Stadia Classic and DualSense use Bluetooth
-  Classic; Xbox and Stadia BLE use Bluetooth LE. Settings can be
-  changed over Bluetooth only in the Xbox and Stadia BLE profiles; in
-  the other three, connect USB to change settings in the apps
+> **Use at your own risk.** Custom firmware requires a permanent, one-time `FIELD_RETURN` eFuse unlock on the controller. Flashing a bad or interrupted image can brick the pad, though SDP update mode remains available for recovery. See [docs/install-firmware.md](../docs/install-firmware.md).
 
-Every build shows its version in the apps, so you can tell which build
-is installed and which `.bin` file you are about to install.
+## Profiles & host compatibility
 
-## Installing
+Each profile owns a separate tuning record and Bluetooth bond store in NOR flash. Switch profiles from any companion app or via the Assistant hotkeys in [docs/hotkeys.md](../docs/hotkeys.md). Fixed polling rates are listed in [docs/features.md](../docs/features.md#polling-rates).
 
-Use the desktop or web app's Firmware tab. Flashing needs no extra
-driver (on Linux, install the udev rule from
-`desktop/packaging/linux/` first). The one-time unlock before it is a
-desktop-only step (Windows or Linux) done in the Stadia+ desktop app
-with the bundled `stadia-unlock` crate. Desktop, Android and web can
-all check the lock status. Custom firmware needs that unlock
-first; official stock firmware works on a locked controller.
-Installing is at your own risk.
+- **Switch Pro**: ships the retail 203-byte Pro Controller USB report descriptor and emulated SPI flash (`0x10` subcommand reads) so hosts validate it properly; runs over BT Classic and USB, tested on Switch OLED and recognized as a genuine Pro Controller; no USB headset audio
+- **Xbox**: enumerates over USB as composite `045E:5D10` with MS OS 1.0 Extended Compat ID `XUSB10`, binding `xusb22` only to the gamepad interface so Windows keeps USB headset audio and the vendor HID config interface accessible alongside XInput; runs over BLE wirelessly with full wireless configuration
+- **Stadia Classic & Stadia BLE**: identical over USB (including headset audio); Classic uses classic Bluetooth HID for older hosts/TVs, while BLE uses HOGP with Secure Connections for lower power and wireless configuration
+- **DualSense**: handles both Bluetooth Classic (`0x31`) and USB (`0x02`) output reports (lightbar RGB, player indicator LEDs, rumble, battery status byte) plus USB headset audio; basic DualSense only — no gyro, touchpad, or adaptive triggers since the hardware lacks them
 
-Full guide, including the unlock, risks and recovery:
-[Installing firmware](../docs/install-firmware.md).
+## Tuning, options & storage
 
-## Building from source
+- **50-key tuning schema (base + v1 + v2)**: stores per-profile stick, trigger, 16-button remap (Assistant excluded), turbo, SOCD, shared LED brightness/pattern, rumble scaling, idle timer, and calibration settings (full user list in [docs/features.md](../docs/features.md#customization-and-tuning))
+- **Global NVM options**: low-battery alert, tournament lock (`Capture + Options + Menu` for 2 s), and a debug flag that re-enables the USB CDC serial console on a production image without reflashing
+- **XIP-safe NOR persistence**: `nvm_flash.h` writes to the unused tail sector of Application slot A (`0x60027000`) using raw FlexSPI IP commands that reuse the boot LUTs, avoiding any reconfiguration of FlexSPI while executing in place
+- **Separate tail records**: macros and multi-host slots live in their own versioned NVM records so a corrupted slot never wipes main settings or bonds
+- **Macros** (`macro.h`): 4 slots of up to 32 steps (up to 30 s per slot), Stadia and Assistant excluded, per-slot CRC32
+- **Multi-host slots** (`host_slots.h`): up to 4 BT pairings per radio identity (`HST1` record); slot 1 keeps the legacy address, slots 2–4 each get a dedicated BD_ADDR and bond entry
+- **Audio vibration** (`audio_rumble.h`): read-only ~120 Hz low-pass tap of USB headphone audio driving the two ERM motors when the host sends no rumble (disabled in DualSense mode)
 
-See [Building from source](../docs/building.md#firmware).
+## Building & flashing
+
+Build commands, variants (`-DiagnosticCdc`, `-StartReconnect`, `-NoPackage`), and host tests: [docs/building.md#firmware](../docs/building.md#firmware). Flashing and unlock: [docs/install-firmware.md](../docs/install-firmware.md). Source module guide: [source/README.md](source/README.md).

@@ -1,111 +1,101 @@
 # Building from source
 
-Everything is built in CI on every push — check the
-[Actions tab](https://github.com/gdlbo/stadia-plus/actions) for ready
-artifacts before building locally. The commands below match CI.
+Prebuilt downloads are generated on every push to `main` and tags in the [Actions tab](https://github.com/gdlbo/stadia-plus/actions). The commands below match CI.
 
 ## Desktop app
 
-Windows and Linux. Two binaries: the GUI (`stadia-hid-config`,
-feature `gui`) and the CLI (`stadia-hid-config-cli`, feature `cli`,
-the default).
+Windows and Linux only. Builds two binaries: the GUI (`stadia-hid-config`, feature `gui`, embeds `../stadia-unlock`) and the CLI (`stadia-hid-config-cli`, feature `cli`, default).
 
-Linux needs these system packages first:
+On Linux, install the system packages first:
 
 ```sh
 sudo apt install pkg-config libudev-dev libdbus-1-dev libfontconfig1-dev \
   libxkbcommon-dev libxkbcommon-x11-dev libxcb1-dev libgl1-mesa-dev
 ```
 
-Then, from `desktop/`:
+From `desktop/`:
 
 ```sh
-cargo build --locked --release --no-default-features --features gui --bin stadia-hid-config
-cargo build --locked --release --no-default-features --features cli --bin stadia-hid-config-cli
-cargo test  --locked --no-default-features --features gui
-cargo test  --locked --no-default-features --features cli
+cargo build --locked --release --no-default-features --features gui,cli
+cargo test  --locked --no-default-features --features gui,cli
 ```
 
-On Linux, install the udev rules from `desktop/packaging/linux/` so the
-app can open the controller without root. There is no build for other
-desktop systems.
+On Linux, `desktop_ui` checks pixel-exact layout rendered with Windows fonts, so run the remaining tests and compile `desktop_ui` with `--no-run`:
 
-The GUI build embeds the `stadia-unlock` crate (`../stadia-unlock`) for
-the FIELD_RETURN fuse burn.
+```sh
+cargo test --locked --no-default-features --features gui,cli --lib --bins --test desktop_notifications --test motion
+cargo test --locked --no-default-features --features gui,cli --test desktop_ui --no-run
+```
+
+Install `desktop/packaging/linux/70-stadia-controller.rules` on Linux so the app can open the controller and update-mode devices without root.
 
 ## Unlock tool
 
-`stadia-unlock` is both the library the desktop GUI embeds and a
-standalone CLI. From `stadia-unlock/`:
+`stadia-unlock` is both the library embedded by the desktop GUI and a standalone CLI (`stadia-unlock-windows-x64` and `stadia-unlock-linux-x64` in CI). On Linux, install `pkg-config` and `libudev-dev`.
+
+From `stadia-unlock/`:
 
 ```sh
 cargo build --locked --release
 cargo test  --locked
 ```
 
-CI (`.github/workflows/unlock.yml`) uploads the standalone binaries as
-`stadia-unlock-windows-x64` and `stadia-unlock-linux-x64` artifacts.
-
 ## Android app
 
-You need JDK 21, Android SDK platform 36,
-build-tools 36.0.0, NDK 29.0.14206865, `cargo-ndk`, and the Rust
-targets `aarch64-linux-android` and `x86_64-linux-android`.
+Requires JDK 21, Android SDK platform 36, build-tools `36.0.0`, NDK `29.0.14206865`, `cargo-ndk`, and the Rust targets `aarch64-linux-android` and `x86_64-linux-android` (add `armv7-linux-androideabi` only if building 32-bit ARM).
 
-From `android/` (on Windows use `gradlew.bat`):
+From `android/` (`gradlew.bat` on Windows):
 
 ```sh
-./gradlew --no-daemon assembleDebug   -PrustProfile=debug
-./gradlew --no-daemon assembleRelease -PrustProfile=release
-./gradlew --no-daemon testDebugUnitTest
-./gradlew --no-daemon lintDebug
-# Explicit x86_64-only build:
-./gradlew assembleDebug -PrustProfile=debug -PandroidAbis=x86_64
+./gradlew --no-daemon testDebugUnitTest lintDebug assembleDebug assembleRelease
+
+# Single-variant / single-ABI examples:
+./gradlew --no-daemon assembleDebug -PrustProfile=debug -PandroidAbis=arm64-v8a
+./gradlew --no-daemon assembleRelease -PrustProfile=release -PandroidAbis=arm64-v8a
 ```
 
-The release build is unsigned unless you provide your own signing.
+`armeabi-v7a` compiles Skia from C++ source (requires `clang`, `libclang-dev`, and `ninja-build` on Linux), so normal CI builds `arm64-v8a` only and builds both `arm64-v8a,armeabi-v7a` on tags and manual runs. Release APKs are unsigned unless you configure your own signing key (or pass `-PsignReleaseWithDebugKey=true`).
 
 ## Firmware
 
-Firmware for the NXP i.MX RT1061. You need the ARM GNU toolchain
-(`arm-none-eabi-gcc`, CI uses 16.2.Rel1) and Python 3. The production
-image is assembled by a PowerShell script; CI runs it with `pwsh` on
-Linux, and the same script works in Windows PowerShell.
+Targets the NXP i.MX RT1061. Requires `arm-none-eabi-gcc`, `arm-none-eabi-objcopy`, Python 3, and PowerShell (`powershell` on Windows or `pwsh` on Linux).
 
 ```powershell
+# Production NOR image -> firmware/out/ (<name>.bin, .bin.sha256, .json)
 powershell -ExecutionPolicy Bypass -File firmware/tools/build.ps1
-```
 
-Variants:
-
-```powershell
-# Diagnostic build with USB serial console
+# Variants
 powershell -ExecutionPolicy Bypass -File firmware/tools/build.ps1 -DiagnosticCdc
-# Menu button reconnects Bluetooth when disconnected
 powershell -ExecutionPolicy Bypass -File firmware/tools/build.ps1 -StartReconnect
+powershell -ExecutionPolicy Bypass -File firmware/tools/build.ps1 -NoPackage
 ```
 
-The image lands in `firmware/out/`. Host-side unit tests live in
-`firmware/source/` and run on Linux in CI.
+- `-DiagnosticCdc` keeps the USB serial console active
+- `-StartReconnect` enables the Menu-to-reconnect wireless gesture (off in production because it can swallow Start during USB play)
+- `-NoPackage` stops after the raw 1 MiB payload without assembling a bootable NOR image
 
-Install the result from the desktop or web app's Firmware tab — see
-[Installing firmware](install-firmware.md).
+Run the host-side C and Python tests with:
+
+```sh
+make -C firmware/source test
+```
+
+Flash the output image from the desktop or web app's Firmware tab — see [Installing firmware](install-firmware.md).
+
+If running the vendored `stadiatool` scripts directly, install their dependencies with `pip install -r firmware/tools/stadiatool/requirements.txt`.
+
+## Shared core
+
+```sh
+cargo test --locked --manifest-path shared/core/Cargo.toml
+```
 
 ## Web version
 
-Serve `web/` over HTTPS or localhost and open it in Chromium; tests
-run with `node tests/run.mjs` from `web/`. Details: [web/README.md](../web/README.md).
-
-## Python tools
+Serve `web/` over `localhost` or HTTPS and open it in desktop Chromium. Run the tests from `web/`:
 
 ```sh
-pip install hidapi
-python python/stadia_gui.py
+node tests/run.mjs
 ```
 
-The vendored `stadiatool` has its own requirements:
-
-```sh
-pip install -r firmware/tools/stadiatool/requirements.txt
-```
-
+Details and limitations: [web/README.md](../web/README.md).
