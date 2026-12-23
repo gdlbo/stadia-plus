@@ -29,16 +29,16 @@ stadia-core = { path = "../shared/core" }
 rfd = { version = "0.15", optional = true }
 hidapi = { version = "2", optional = true }
 slint = { version = "1.8", optional = true, features = ["renderer-skia"] }
-btleplug = { version = "0.11", optional = true }
+btleplug = { version = "0.13", optional = true }
 futures = { version = "0.3", optional = true }
 uuid = { version = "1", optional = true }
-sha2 = { version = "0.10", optional = true }
+sha2 = { version = "0.11", optional = true }
 
 [build-dependencies]
 slint-build = "1.8"
 
 [target.'cfg(windows)'.dependencies]
-windows = { version = "0.62.2", optional = true, features = ["Devices_Bluetooth", "Devices_Bluetooth_GenericAttributeProfile", "Devices_Enumeration", "Storage_Streams"] }
+windows = { version = "0.101", optional = true, features = ["Devices_Bluetooth", "Devices_Bluetooth_GenericAttributeProfile", "Devices_Enumeration", "Storage_Streams"] }
 
 [profile.release]
 opt-level = "z"
