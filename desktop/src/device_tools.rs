@@ -5,8 +5,8 @@ use std::time::{Duration, Instant};
 use stadia_core::fuse_checks::{
     classify_serial, flash_battery_check, post_check, preflight, CheckId, CheckStatus,
     FlashBatteryVerdict, ObservedDevice, PostCheck, PreflightInput, PreflightReport,
-    PreflightVerdict, SerialVerdict, UnlockState, MIN_BATTERY_PERCENT,
-    MIN_FLASH_BATTERY_PERCENT, STOCK_ID,
+    PreflightVerdict, SerialVerdict, UnlockState, MIN_BATTERY_PERCENT, MIN_FLASH_BATTERY_PERCENT,
+    STOCK_ID,
 };
 
 use crate::host_log::{clear_host_log, read_host_log};
@@ -37,13 +37,10 @@ pub enum Request {
     Calibrate,
     /// Calibration step: RANGE_START, RANGE_FINISH, RANGE_CANCEL, CALIBRATION_RESET.
     RangeCalibration(u8),
-    /// Write a whole record (preset or import) to the edited profile.
     ApplyRecord([u8; RECORD_LEN]),
     /// Copy the edited profile's tuning to another profile (UI index).
     CopyToProfile(u8),
-    /// Global option bit on or off.
     SetOption(u8, bool),
-    /// Macro editor: pick a slot, edit the draft, save it to the pad.
     MacroSelect(u8),
     MacroSetEnabled(bool),
     MacroSetTrigger(u32),
@@ -52,11 +49,8 @@ pub enum Request {
     MacroClearSteps,
     MacroSave,
     Rumble(u8),
-    /// Read every page of the firmware's host packet log into the app log.
     HostLog,
-    /// Clear the firmware's host packet log.
     ClearHostLog,
-    /// UI language changed: republish translated models and status.
     LanguageChanged,
     /// The user confirmed (or withdrew) that the FIELD_RETURN unlock is
     /// one-time and irreversible. UI state for the checks; burning the fuse is a
@@ -67,7 +61,6 @@ pub enum Request {
     FuseCheckResult,
 }
 
-/// Connection failure with an optional status to show in the controller view.
 struct ConnectError {
     message: String,
     status: Option<&'static str>,
@@ -163,8 +156,8 @@ impl Transport {
     }
 }
 
-/// Build status for display. The stored status stays the English key so a
-/// language switch can re-render it.
+/// The stored status stays the English key so a language switch can
+/// re-render it.
 fn build_status_text(status: &str) -> String {
     match status {
         "This controller supports profile changes" => t("This controller supports profile changes"),
@@ -180,9 +173,8 @@ struct Session {
     settings: Settings,
     build: Option<BuildInfo>,
     build_status: &'static str,
-    /// The edited profile's record. Without CAP_TUNING_V2 the schema v2
-    /// keys are migrated defaults; without CAP_RECORD only the first
-    /// TUNING_LEN keys are real.
+    /// The edited profile's record. Without CAP_RECORD only the first
+    /// TUNING_LEN keys are real; the rest are the firmware's defaults.
     tuning: Option<[u8; RECORD_LEN]>,
     /// Tuning as last read from the controller (connect or save): the Undo target.
     baseline: Option<[u8; RECORD_LEN]>,
@@ -233,23 +225,12 @@ impl Session {
             .is_some_and(|build| build.supports(capability))
     }
 
-    /// Keys the firmware accepts: schema v2 needs CAP_TUNING_V2, the v1
-    /// extension needs CAP_RECORD.
+    /// Keys the firmware accepts: the extension needs CAP_RECORD.
     fn record_len(&self) -> usize {
-        if self.supports(CAP_TUNING_V2) {
+        if self.supports(CAP_RECORD) {
             RECORD_LEN
-        } else if self.supports(CAP_RECORD) {
-            LEGACY_RECORD_LEN
         } else {
             TUNING_LEN
-        }
-    }
-
-    fn record_ops(&self) -> (u8, u8) {
-        if self.supports(CAP_TUNING_V2) {
-            (OP_GET_PROFILE_RECORD_V2, OP_SET_PROFILE_RECORD_V2)
-        } else {
-            (OP_GET_PROFILE_RECORD, OP_SET_PROFILE_RECORD)
         }
     }
 
@@ -333,7 +314,7 @@ impl Session {
     fn read_record(&self, profile: u8) -> Option<[u8; RECORD_LEN]> {
         let reply = self
             .transport
-            .command(self.record_ops().0, &[profile])
+            .command(OP_GET_PROFILE_RECORD, &[profile])
             .ok()?;
         let (confirmed, record) = parse_record(reply.checked_payload().ok()?)?;
         (confirmed == profile).then_some(record)
@@ -499,7 +480,7 @@ impl Session {
     ) -> Result<[u8; RECORD_LEN], String> {
         let reply = self
             .transport
-            .command(self.record_ops().1, &record_write(profile, first, values))?;
+            .command(OP_SET_PROFILE_RECORD, &record_write(profile, first, values))?;
         let (confirmed, record) =
             parse_record(reply.checked_payload()?).ok_or_else(|| t("Invalid settings readback"))?;
         if confirmed != profile {
@@ -515,7 +496,7 @@ impl Session {
             .iter()
             .any(|&(key, _)| usize::from(key) >= self.record_len())
         {
-            return Err(t("Update the controller firmware to use this setting"));
+            return Err(t("This setting is not available on this controller yet. Update the firmware from the Firmware tab"));
         }
         if self.supports(CAP_RECORD) {
             // One atomic write over the changed span: the firmware validates the
@@ -524,11 +505,10 @@ impl Session {
             for &(key, value) in changes {
                 target[usize::from(key)] = value;
             }
-            let len = self.record_len();
-            let Some(first) = (0..len).find(|&i| target[i] != confirmed[i]) else {
+            let Some(first) = (0..RECORD_LEN).find(|&i| target[i] != confirmed[i]) else {
                 return Ok(());
             };
-            let last = (0..len)
+            let last = (0..RECORD_LEN)
                 .rfind(|&i| target[i] != confirmed[i])
                 .unwrap_or(first);
             let record = self.write_record(profile, first, &target[first..=last])?;
@@ -635,8 +615,7 @@ struct Worker {
     firmware_mode: FirmwareMode,
     /// FIELD_RETURN unlock checks: last observed device and the inputs
     /// SDP itself cannot provide (serial/battery read before update
-    /// mode), plus the irreversibility confirmation. Burning the fuse is a desktop-only
-    /// step guided from this app; Android and web only check.
+    /// mode), plus the irreversibility confirmation.
     fuse_device: Option<ObservedDevice>,
     fuse_serial: Option<String>,
     fuse_battery_percent: Option<u8>,
@@ -660,7 +639,6 @@ struct Worker {
     /// session to republish from). Dynamic texts clear the key.
     status_msgid: Option<&'static str>,
     tools_msgid: Option<&'static str>,
-    /// Macro editor draft for the selected slot.
     macro_slot: u8,
     macro_draft: MacroSlot,
 }
@@ -672,7 +650,7 @@ impl Worker {
         post(&self.weak, move |ui| ui.set_tools_status(text.into()));
     }
 
-    /// Tools status from a static msgid; remembered for language switches.
+    /// Remembered for language switches.
     fn status_key(&mut self, msgid: &'static str) {
         self.tools_msgid = Some(msgid);
         let text = t(msgid);
@@ -804,8 +782,7 @@ impl Worker {
                 .fuse_serial_before
                 .as_deref()
                 .or(self.fuse_serial.as_deref());
-            if post_check(serial_before, self.fuse_device.as_ref())
-                == PostCheck::ConfirmedUnlocked
+            if post_check(serial_before, self.fuse_device.as_ref()) == PostCheck::ConfirmedUnlocked
             {
                 let text = t("Unlock confirmed: the controller now reports FR Blank in update mode. No further unlock is needed");
                 self.log(text.clone());
@@ -891,9 +868,6 @@ impl Worker {
         self.set_flash_state(false, status);
     }
 
-    /// Install the selected image natively: the vendor HID interface enters
-    /// the NXP boot ROM (SDP), then the app loads the flashloader and writes
-    /// the NOR image over plain HID. No Python, WSL or driver replacement.
     fn flash_firmware(&mut self, path: PathBuf) {
         let (image, bytes) = match crate::tools_data::validate_flash_image(&path)
             .and_then(|image| std::fs::read(&path).map(|bytes| (image, bytes)))
@@ -1065,7 +1039,11 @@ impl Worker {
     }
 
     fn sync_macro_draft(&mut self) {
-        if let Some(slots) = self.session.as_ref().and_then(|session| session.macros.as_ref()) {
+        if let Some(slots) = self
+            .session
+            .as_ref()
+            .and_then(|session| session.macros.as_ref())
+        {
             self.macro_draft = slots[usize::from(self.macro_slot)].clone();
         }
     }
@@ -1452,13 +1430,12 @@ impl Worker {
             .ok_or_else(|| t("Connect a controller first"))
             .and_then(|session| {
                 if !session.supports(CAP_RECORD) {
-                    return Err(t("Update the controller firmware to use this setting"));
+                    return Err(t("This setting is not available on this controller yet. Update the firmware from the Firmware tab"));
                 }
                 let record = session
                     .tuning
                     .ok_or_else(|| t("Live settings unavailable"))?;
-                let len = session.record_len();
-                session.write_record(target, 1, &record[1..len])
+                session.write_record(target, 1, &record[1..])
             });
         let name = PROFILES.get(usize::from(target)).copied().unwrap_or("?");
         match result {
@@ -1584,19 +1561,13 @@ impl Worker {
             Err(err) => {
                 self.log(format!("Option: {err}"));
                 self.notify_error(err);
-                if let Some(session) = &mut self.session {
-                    session.read_options();
-                }
-                self.publish(false);
             }
         }
     }
 
-    /// Host packet log diagnostics: read all pages into the app log (one
-    /// `push_log` line per entry), or clear the firmware's log.
     fn host_log(&mut self, clear: bool) {
         let unsupported = || {
-            t("This firmware does not support the host packet log. Update the controller firmware")
+            t("The host packet log is not available on this controller yet. Update the firmware from the Firmware tab")
         };
         let result = self
             .session
@@ -1628,7 +1599,10 @@ impl Worker {
                     &[&count, &log.out, &log.bad],
                 ));
                 // The shared formatter's first line repeats out/bad.
-                for line in format_host_log(&log.entries, log.out, log.bad).lines().skip(1) {
+                for line in format_host_log(&log.entries, log.out, log.bad)
+                    .lines()
+                    .skip(1)
+                {
                     self.log(line);
                 }
                 self.status(tf(
@@ -1943,9 +1917,6 @@ fn drain_tuning(receiver: &Receiver<Request>, first: (u8, u8)) -> (Vec<(u8, u8)>
     (changes, None)
 }
 
-/// The unlock checklist as localized lines: verdict first, then one line
-/// per applicable check. Not-applicable checks (already unlocked) are
-/// omitted instead of shown as noise.
 fn fuse_checks_text(report: &PreflightReport, serial: Option<&str>) -> String {
     let mut lines = vec![match report.verdict {
         PreflightVerdict::Ready => {
@@ -2025,9 +1996,7 @@ fn fuse_checks_text(report: &PreflightReport, serial: Option<&str>) -> String {
     lines.join("\n")
 }
 
-/// The post-check verdict as one localized, actionable line. Only
-/// `FR Blank` in SDP confirms; every other outcome says what to do next
-/// and none of them means the check damaged anything.
+/// Only `FR Blank` in SDP confirms the unlock.
 fn fuse_post_check_text(verdict: PostCheck) -> String {
     match verdict {
         PostCheck::ConfirmedUnlocked => t(
@@ -2048,7 +2017,6 @@ fn fuse_post_check_text(verdict: PostCheck) -> String {
     }
 }
 
-/// Which update mode the controller is in right now (native HID probe).
 fn probe_firmware_mode() -> FirmwareMode {
     FirmwareMode::from_key(crate::flasher::probe_mode())
 }
@@ -2141,8 +2109,23 @@ fn macro_button_name(index: usize) -> String {
         14 => t("D-pad right"),
         15 => t("Capture"),
         _ => [
-            "A", "B", "X", "Y", "L1", "R1", "L3", "R3", "", "", "Stadia", "", "", "", "",
-            "", "Assistant",
+            "A",
+            "B",
+            "X",
+            "Y",
+            "L1",
+            "R1",
+            "L3",
+            "R3",
+            "",
+            "",
+            "Stadia",
+            "",
+            "",
+            "",
+            "",
+            "",
+            "Assistant",
         ][index]
             .to_owned(),
     }
@@ -2168,5 +2151,10 @@ fn macro_step_summary(index: usize, step: &MacroStep) -> String {
     if parts.is_empty() {
         parts.push(t("Wait"));
     }
-    format!("{}. {} · {} ms", index + 1, parts.join(" + "), step.duration_ms)
+    format!(
+        "{}. {} · {} ms",
+        index + 1,
+        parts.join(" + "),
+        step.duration_ms
+    )
 }

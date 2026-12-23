@@ -25,12 +25,16 @@ export component M3Dialog inherits Rectangle {
         running: false;
         triggered => {
             self.running = false;
-            if (root.open) { cancel.focus(); }
+            if (root.open) {
+                cancel.focus();
+            }
         }
     }
 
     changed open => {
-        if (root.open) { focus-cancel.running = true; }
+        if (root.open) {
+            focus-cancel.running = true;
+        }
     }
 
     // Focus trap: Tab/Shift+Tab cycle between the two actions; Escape is
@@ -44,8 +48,11 @@ export component M3Dialog inherits Rectangle {
 
         key-pressed(event) => {
             if (event.text == Key.Tab || event.text == Key.Backtab) {
-                if (cancel.has-focus && root.ready) { confirm.focus(); }
-                else { cancel.focus(); }
+                if (cancel.has-focus && root.ready) {
+                    confirm.focus();
+                } else {
+                    cancel.focus();
+                }
                 return accept;
             }
             return reject;
@@ -57,7 +64,9 @@ export component M3Dialog inherits Rectangle {
             open: root.open;
             insets: root.insets;
             label: root.heading;
-            closed => { root.cancelled(); }
+            closed => {
+                root.cancelled();
+            }
 
             HorizontalLayout {
                 spacing: 12px;
@@ -102,7 +111,9 @@ export component M3Dialog inherits Rectangle {
                     variant: ButtonVariant.text;
                     ink: M3Theme.on-surface-variant;
                     enabled: root.open;
-                    clicked => { root.cancelled(); }
+                    clicked => {
+                        root.cancelled();
+                    }
                 }
 
                 confirm := M3Button {
@@ -111,7 +122,9 @@ export component M3Dialog inherits Rectangle {
                     background: !root.ready ? M3Theme.disabled-container : root.destructive ? M3Theme.error : transparent;
                     ink: !root.ready ? M3Theme.disabled-label : root.destructive ? M3Theme.on-error : M3Theme.primary;
                     enabled: root.ready && root.open;
-                    clicked => { root.confirmed(); }
+                    clicked => {
+                        root.confirmed();
+                    }
                 }
             }
         }

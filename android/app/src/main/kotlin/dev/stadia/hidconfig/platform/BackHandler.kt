@@ -21,7 +21,9 @@ import java.lang.ref.WeakReference
  * would shadow this callback whenever the helper (re)registers
  * after us. OVERLAY wins regardless of registration order.
  */
-internal class BackHandler(activity: Activity) {
+internal class BackHandler(
+    activity: Activity,
+) {
     private val activityRef = WeakReference(activity)
     private val mainHandler = Handler(Looper.getMainLooper())
 
@@ -93,6 +95,5 @@ internal class BackHandler(activity: Activity) {
     // Only called behind apply()'s SDK_INT >= 33 guard; the
     // annotation satisfies lint's NewApi check.
     @TargetApi(Build.VERSION_CODES.TIRAMISU)
-    private fun createCallback(): OnBackInvokedCallback =
-        OnBackInvokedCallback { NativeBridge.backPressed() }
+    private fun createCallback(): OnBackInvokedCallback = OnBackInvokedCallback { NativeBridge.backPressed() }
 }

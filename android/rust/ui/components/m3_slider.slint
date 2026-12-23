@@ -17,8 +17,7 @@ export component M3Slider inherits Rectangle {
     private property <bool> keyboard-focus: focus-target.has-focus && !root.pointer-focus;
     private property <float> drag-ratio;
     private property <float> span: max(1, root.maximum - root.minimum);
-    private property <float> ratio: root.dragging || root.holding ? root.drag-ratio :
-        clamp((root.value - root.minimum) / root.span, 0, 1);
+    private property <float> ratio: root.dragging || root.holding ? root.drag-ratio : clamp((root.value - root.minimum) / root.span, 0, 1);
     private property <int> shown: root.minimum + round(root.ratio * root.span);
     private property <length> usable: track.width - 6px;
     private property <length> handle-center: 3px + root.ratio * root.usable;
@@ -30,11 +29,17 @@ export component M3Slider inherits Rectangle {
     private property <bool> ticks: root.maximum - root.minimum <= 60;
 
     changed shown => {
-        if (root.dragging && root.ticks) { M3Haptics.perform(0); }
+        if (root.dragging && root.ticks) {
+            M3Haptics.perform(0);
+        }
     }
 
-    changed value => { root.holding = false; }
-    changed enabled => { root.holding = false; }
+    changed value => {
+        root.holding = false;
+    }
+    changed enabled => {
+        root.holding = false;
+    }
 
     function ratio-at(x: length) -> float {
         return clamp((x - 3px) / max(1px, root.usable), 0, 1);
@@ -43,12 +48,17 @@ export component M3Slider inherits Rectangle {
     // One keyboard step: emit a single `released`; steps clamped to the
     // current value emit nothing, so a held arrow cannot spam writes.
     function step-by(delta: int) {
-        let target = clamp(root.shown + delta, root.minimum, root.maximum);
-        if (target != root.shown) {
+        let
+        target = clamp(root
+        .shown + delta, root.minimum, root.maximum);
+        if (target != root.shown){
             root.drag-ratio = (target - root.minimum) / root.span;
             root.holding = true;
-            if (root.ticks) { M3Haptics.perform(0); }
-            root.released(target);
+            if (root.ticks){ M3Haptics.perform(0
+        ); 
+    }
+
+    root.released(target);
         }
     }
 
@@ -116,7 +126,6 @@ export component M3Slider inherits Rectangle {
                 background: root.enabled ? M3Theme.secondary-container : M3Theme.disabled-container;
                 animate x { duration: root.dragging ? 0ms : M3Motion.spatial-fast; easing: M3Motion.spring-soft; }
             }
-            // Stop indicators for discrete values; hidden under the handle gap.
             for stop[i] in root.stops : Rectangle {
                 width: 4px;
                 height: 4px;
@@ -127,7 +136,6 @@ export component M3Slider inherits Rectangle {
                 background: !root.enabled ? M3Theme.disabled-content :
                     i <= root.shown - root.minimum ? M3Theme.on-primary.with-alpha(0.7) : M3Theme.on-surface-variant.with-alpha(0.6);
             }
-            // End-stop, inset by the track corner, in the active colour.
             Rectangle {
                 width: 4px;
                 height: 4px;

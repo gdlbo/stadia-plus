@@ -18,11 +18,11 @@ enum {
 };
 
 typedef struct {
-    int32_t low[2];       /* one-pole low-pass state per channel */
-    uint32_t peak[2];     /* window peak of the filtered signal, percent */
-    uint32_t sumsq[2];    /* window sum of squares, percent^2 */
-    uint32_t count;       /* frames in the window */
-    uint8_t env[2];       /* decaying envelope state, percent */
+    int32_t low[2];    /* one-pole low-pass state per channel */
+    uint32_t peak[2];  /* window peak of the filtered signal, percent */
+    uint32_t sumsq[2]; /* window sum of squares, percent^2 */
+    uint32_t count;    /* frames in the window */
+    uint8_t env[2];    /* decaying envelope state, percent */
 } audio_rumble_t;
 
 static void audio_rumble_reset(audio_rumble_t *a) {

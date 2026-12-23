@@ -33,7 +33,6 @@ export component M3ScrollView inherits Rectangle {
     in-out property <length> content-y: 0px;
     in property <length> content-height: content.preferred-height;
     out property <length> visible-width: root.width;
-    // Nested pull-down handoff for a parent sheet; see header comment.
     in property <bool> pull-down-enabled: false;
     callback pull-down-moved(length);
     callback pull-down-released(float);
@@ -41,11 +40,9 @@ export component M3ScrollView inherits Rectangle {
 
     clip: true;
 
-    // ── Geometry ─────────────────────────────────────────────────────
     private property <length> min-y: min(0px, root.height - root.content-height);
     private property <bool> scrollable: root.min-y < -0.5px;
 
-    // ── Motion state ─────────────────────────────────────────────────
     // 0 idle, 1 dragging, 2 flinging, 3 wheel
     private property <int> mode: 0;
     private property <duration> anim-duration: 0ms;
@@ -65,7 +62,6 @@ export component M3ScrollView inherits Rectangle {
     // recognized, so grabbing mid-fling does not jump.
     private property <length> drag-base: 0px;
     private property <float> drag-sign: 1;
-    // Velocity samples (finger y, tick), newest first.
     private property <length> sample-y-0: 0px;
     private property <length> sample-y-1: 0px;
     private property <length> sample-y-2: 0px;
@@ -98,23 +94,20 @@ export component M3ScrollView inherits Rectangle {
     // Finger velocity in px/s over the last ~100ms, like Android's
     // VelocityTracker window. A held-still finger releases at zero.
     function release-velocity() -> float {
-        let now = animation-tick();
-        // Oldest sample still inside the 100ms window.
-        let index = root.sample-count > 4 && now - root.sample-t-4 <= 100ms ? 4
+        let
+        now = animation-tick();
+        let
+        index = root.sample-count > 4 && now - root.sample-t-4 <= 100ms ? 4
             : root.sample-count > 3 && now - root.sample-t-3 <= 100ms ? 3
             : root.sample-count > 2 && now - root.sample-t-2 <= 100ms ? 2
             : root.sample-count > 1 && now - root.sample-t-1 <= 100ms ? 1 : 0;
-        let y = index == 4 ? root.sample-y-4
-            : index == 3 ? root.sample-y-3
-            : index == 2 ? root.sample-y-2
-            : index == 1 ? root.sample-y-1 : root.sample-y-0;
-        let t = index == 4 ? root.sample-t-4
-            : index == 3 ? root.sample-t-3
-            : index == 2 ? root.sample-t-2
-            : index == 1 ? root.sample-t-1 : root.sample-t-0;
+        let y = index == 4 ? root.sample-y-4: index == 3 ? root.sample-y-3 : index == 2 ? root.sample-y-2 : index == 1 ? root.sample-y-1 : root.sample-y-0;
+        let t = index == 4 ? root.sample-t-4: index == 3 ? root.sample-t-3 : index == 2 ? root.sample-t-2 : index == 1 ? root.sample-t-1 : root.sample-t-0;
         let dt = (root.sample-t-0 - t) / 1ms;
-        if (dt < 8 || now - root.sample-t-0 > 40ms) { return 0; }
-        return clamp((root.sample-y-0 - y) / 1px / dt * 1000, -8000, 8000);
+        if (dt < 8 || now - root.sample-t-0 > 40ms){ return 0; 
+    }
+
+    return clamp((root.sample-y-0 - y) / 1px / dt * 1000, -8000, 8000);
     }
 
     // When a fling/wheel ease ends, return to idle with zero animation
@@ -243,7 +236,6 @@ export component M3ScrollView inherits Rectangle {
         }
 
         gesture := SwipeGestureHandler {
-            // Swipe-up only scrolls; swipe-down also pulls the sheet.
             handle-swipe-up: root.scrollable;
             handle-swipe-down: root.scrollable || root.pull-down-enabled;
             enabled: root.scrollable || root.pull-down-enabled;

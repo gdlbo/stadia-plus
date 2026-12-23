@@ -610,8 +610,8 @@ msgstr "Host packet log: {} entries · out {} · bad {}"
 msgid "Host packet log cleared"
 msgstr "Host packet log cleared"
 
-msgid "This firmware does not support the host packet log. Update the controller firmware"
-msgstr "This firmware does not support the host packet log. Update the controller firmware"
+msgid "The host packet log is not available on this controller yet. Update the firmware from the Firmware tab"
+msgstr "The host packet log is not available on this controller yet. Update the firmware from the Firmware tab"
 
 msgid "Invalid host packet log response from the controller"
 msgstr "Invalid host packet log response from the controller"

@@ -12,7 +12,7 @@ from __future__ import annotations
 import sys
 
 try:
-    import hid  # pip install hidapi
+    import hid
 except Exception:  # pragma: no cover - imported for tests without hidapi
     hid = None
 
@@ -117,7 +117,6 @@ class Controller:
             rsp = rsp[1:]
         return parse(rsp)
 
-    # ---- high level -------------------------------------------------
     def info(self):
         op, p, st = self.command(OP_INFO)
         if st:

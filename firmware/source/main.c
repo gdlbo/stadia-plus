@@ -9,7 +9,6 @@
 #include "battery_alert.h"
 #include "rumble_adapt.h"
 static battery_alert_t g_battery_alert;
-/* Wireless report pacing (see report_pacer.h). */
 #define REPORT_CLASSIC_MIN_US 8000u
 #define REPORT_BLE_MIN_US 7500u
 #define REPORT_SWITCH_US 15000u
@@ -25,7 +24,7 @@ static report_pacer_t g_report_pacer;
 #include "audio_rumble.h"
 static macro_slot_t g_macro_slots[MACRO_SLOTS];
 static macro_state_t g_macro_state = {.active = -1};
-static uint8_t g_macro_led; /* a macro is playing: status light shows it */
+static uint8_t g_macro_led;
 /* Tournament lock blocks macro playback and edits (see macro_apply's
  * locked argument and SET_MACRO); reads stay open. */
 static int macro_locked(void) {
@@ -190,17 +189,17 @@ __attribute__((section(".boot_data"), used)) const hab_boot_data_t boot_data = {
 
 /* Diagnostic status block placed at fixed DTCM address 0x2001C000 */
 typedef struct {
-    volatile uint32_t magic;            /* 0x53544144 = "STAD" */
-    volatile uint32_t version;          /* 3 */
-    volatile uint32_t digprog;          /* USB_ANALOG_DIGPROG (0x400D8260) */
-    volatile uint32_t ocotp_cfg5;       /* OCOTP->CFG5 (0x401F4460) */
-    volatile uint32_t ticks;            /* Heartbeat counter */
-    volatile uint32_t gpio_psr[4];      /* Live GPIO1..4 PSR snapshots */
-    volatile uint32_t bt_hci_ok;        /* 1 if BCM43458F returned HCI_Reset CC (04 0E) */
-    volatile uint32_t bt_hci_rx_len;    /* Bytes received on LPUART3 after HCI_Reset */
-    volatile uint32_t bt_hci_rx0;       /* First 4 RX bytes (LE) */
-    volatile uint32_t bt_hci_rx1;       /* Next 4 RX bytes (LE) */
-    volatile uint32_t bt_uart_baud_reg; /* LPUART3_BAUD programmed value */
+    volatile uint32_t magic; /* 0x53544144 = "STAD" */
+    volatile uint32_t version;
+    volatile uint32_t digprog;    /* USB_ANALOG_DIGPROG (0x400D8260) */
+    volatile uint32_t ocotp_cfg5; /* OCOTP->CFG5 (0x401F4460) */
+    volatile uint32_t ticks;
+    volatile uint32_t gpio_psr[4];   /* Live GPIO1..4 PSR snapshots */
+    volatile uint32_t bt_hci_ok;     /* 1 if BCM43458F returned HCI_Reset CC (04 0E) */
+    volatile uint32_t bt_hci_rx_len; /* Bytes received on LPUART3 after HCI_Reset */
+    volatile uint32_t bt_hci_rx0;    /* First 4 RX bytes (LE) */
+    volatile uint32_t bt_hci_rx1;    /* Next 4 RX bytes (LE) */
+    volatile uint32_t bt_uart_baud_reg;
 } diag_status_t;
 
 #define DIAG_STATUS ((diag_status_t *)(STADIA_BLE_PROFILE ? 0x20212000u : 0x2001C000u))
@@ -219,7 +218,6 @@ memcpy(void *dst, const void *src, size_t n) {
     return dst;
 }
 
-/* Watchdogs */
 #define WDOG1_WCR REG16(0x400B8000u)
 #define WDOG1_WSR REG16(0x400B8002u)
 #define WDOG2_WCR REG16(0x400D0000u)
@@ -303,7 +301,6 @@ static void watchdog_stable(void) {
     }
 }
 
-/* CCM clock gating, dividers, and low-power control */
 #define CCM_CCR REG32(0x400FC000u)
 #define CCM_CBCDR REG32(0x400FC014u)
 #define CCM_CBCMR REG32(0x400FC018u)
@@ -364,7 +361,6 @@ static void watchdog_stable(void) {
 /* IOMUXC_GPR GPIO1..4 vs fast GPIO6..9 routing */
 #define IOMUXC_GPR_GPR(idx) REG32(0x400AC068u + ((idx) * 4u))
 
-/* GPIO1..4 bases and register accessors */
 #define GPIO1_BASE 0x401B8000u
 #define GPIO2_BASE 0x401BC000u
 #define GPIO3_BASE 0x401C0000u
@@ -398,7 +394,6 @@ static void watchdog_stable(void) {
 #define ADC_GC(b) REG32((b) + 0x48u)
 #define ADC_GS(b) REG32((b) + 0x4Cu)
 
-/* LPI2C register offsets */
 #define LPI2C_MCR(b) REG32((b) + 0x10u)
 #define LPI2C_MSR(b) REG32((b) + 0x14u)
 #define LPI2C_MCFGR1(b) REG32((b) + 0x24u)
@@ -443,7 +438,7 @@ static assistant_ui_t g_assistant_ui;
  *
  * A session that *booted* on a real host is cable-only: no radio boot, steady
  * LED, and pulling the cable powers the controller down. */
-static uint8_t g_usb_powered_mode = 0u;   /* booted on a real USB host */
+static uint8_t g_usb_powered_mode = 0u;
 static uint8_t g_wired_input = 0u;        /* a host is configuring us now */
 static uint16_t g_usb_input_missing = 0u; /* debounce for input loss */
 static uint8_t g_radio_muted = 0u;        /* USB input owns the controller */
@@ -760,7 +755,6 @@ static void configure_button_gpios(uint32_t idle_psr[4]) {
     }
 }
 
-
 /* Last good sample per channel (ADC1 0..31, ADC2 32..63). A timed-out
  * conversion returns it instead of 0, which reads as a fully deflected
  * stick/trigger; before the first good sample that is mid-scale. */
@@ -883,7 +877,6 @@ static void haptics_pwm_init(void) {
     xbara1_set_conn(0x125u, 0x01u); /* FLEXPWM1..4_FAULT2 -> LOGIC_HIGH */
     xbara1_set_conn(0x126u, 0x01u); /* FLEXPWM1..4_FAULT3 -> LOGIC_HIGH */
 
-    /* Mux FlexPWM4_PWMA02 (GPIO_B1_14) and FlexPWM4_PWMA03 (GPIO_B1_15) */
     REG32(0x401F81B4u) = 1u; /* ALT1: FLEXPWM4_PWMA02 */
     REG32(0x401F849Cu) = 1u; /* FLEXPWM4_PWMA2_SELECT_INPUT */
     REG32(0x401F83A4u) = 0x10B0u;
@@ -1008,7 +1001,6 @@ static void haptics_stop_all(void) {
     g_rumble_haptic[0] = g_rumble_haptic[1] = 0u;
 }
 
-
 /* Fold the two rumble sources, apply the profile curve and user
  * strength, and drive the motors through the ERM envelope. Classic
  * magnitudes are ERM voltages in Xbox/Stadia profiles (linear), but
@@ -1028,8 +1020,7 @@ static void rumble_apply(void) {
 #if STADIA_A20
         target = (uint8_t)((uint32_t)target * g_a20_tuning[5] / 100u);
 #endif
-        out[i] = rumble_env_set(&g_rumble_env[i], target,
-                                g_ux_timer_ready ? ux_now_us() : 0u);
+        out[i] = rumble_env_set(&g_rumble_env[i], target, g_ux_timer_ready ? ux_now_us() : 0u);
     }
     int changed = (out[0] != g_rumble_l) || (out[1] != g_rumble_r);
     if (out[0] != g_rumble_l)
@@ -1215,7 +1206,7 @@ static void battery_apply(const battery_reading_t *rd, int log_now) {
         }
     }
 
-    uint8_t level_nibble = 0x80u; /* Full default */
+    uint8_t level_nibble = 0x80u;
     if (soc_ok) {
         if (soc >= 75u)
             level_nibble = 0x80u;
@@ -1295,8 +1286,8 @@ static int battery_poll_step(void) {
     battery_reading_t *rd = &g_battery_step;
     switch (g_battery_step_idx) {
     case 1:
-        rd->soc_ok =
-            (uint8_t)(lpi2c_read_u16_le(LPI2C1_BASE, 0x55u, 0x1Cu, &rd->soc) == 0 && rd->soc <= 100u);
+        rd->soc_ok = (uint8_t)(lpi2c_read_u16_le(LPI2C1_BASE, 0x55u, 0x1Cu, &rd->soc) == 0 &&
+                               rd->soc <= 100u);
         break;
     case 2:
         rd->mv_ok = (uint8_t)(lpi2c_read_u16_le(LPI2C1_BASE, 0x55u, 0x04u, &rd->mv) == 0 &&
@@ -1403,7 +1394,7 @@ void bt_uart_write(const uint8_t *data, uint32_t len) {
 static int lpuart3_getc_timeout(uint8_t *out, uint32_t max_loops) {
     for (uint32_t i = 0u; i < max_loops; ++i) {
         if ((i & 0xFFFFFu) == 0u)
-            watchdog_kick(); /* HCD download waits here per packet */
+            watchdog_kick();
         usb_cdc_poll();
         lpuart3_drain_rx();
         if (g_rx_tail != g_rx_head) {
@@ -2324,7 +2315,7 @@ static int bt_boot_and_advertise_once(int has_led, uint32_t i2c_base, uint8_t lp
         g_factory_bt_addr_valid = 1u;
     }
     if (!g_bt_base_saved)
-        g_bt_link_dirty = 1u; /* persist the BT base address */
+        g_bt_link_dirty = 1u;
     profile_bt_address(g_factory_bt_addr, g_controller_profile, bd);
     uint8_t same = 1u;
     for (uint32_t i = 0u; i < 6u; ++i)
@@ -2861,8 +2852,7 @@ static void nvm_capture(void) {
     }
     /* The live last-peer fields hold the selected slot's peer; persist
      * the legacy slot-1 values in the legacy fields. */
-    if (g_host_mirror_profile < PROFILE_COUNT &&
-        g_host_mirror_profile < HOST_CLASSIC_CONTEXTS &&
+    if (g_host_mirror_profile < PROFILE_COUNT && g_host_mirror_profile < HOST_CLASSIC_CONTEXTS &&
         g_host_slot_classic[g_host_mirror_profile]) {
         g_nvm.last_valid[g_host_mirror_profile] = g_host_legacy_last_valid;
         for (uint32_t i = 0u; i < 6u; ++i)
@@ -2919,9 +2909,8 @@ static void nvm_capture(void) {
         for (unsigned i = 0; i < A20_V2_SIZE; i++)
             g_nvm.profile_v2[p][i] = g_a20_committed_profiles[p][A20_V1_SIZE + i];
     g_nvm.profile_v2_crc =
-        nvm_crc32(&g_nvm.profile_v2_magic,
-                  (uint32_t)(offsetof(nvm_blob_t, profile_v2_crc) -
-                             offsetof(nvm_blob_t, profile_v2_magic)));
+        nvm_crc32(&g_nvm.profile_v2_magic, (uint32_t)(offsetof(nvm_blob_t, profile_v2_crc) -
+                                                      offsetof(nvm_blob_t, profile_v2_magic)));
     /* Zero the alignment gap so the blob signature is stable and a
      * canonical blob never looks like an unpadded legacy MAC1 (below). */
     for (uint8_t *gap = (uint8_t *)&g_nvm.profile_v2_crc + sizeof(g_nvm.profile_v2_crc);
@@ -2958,7 +2947,7 @@ static void nvm_apply(void) {
                                        offsetof(nvm_blob_t, profile_v2_magic)) +
                             (unsigned)sizeof(g_nvm.profile_v2_crc);
         unsigned macro_bytes = 8u + MACRO_SLOTS * MACRO_SLOT_BYTES;
-        unsigned legacy_off = macro_off; /* == canonical: nothing to move */
+        unsigned legacy_off = macro_off;
         if (tail[0] == 'M' && tail[1] == 'A' && tail[2] == 'C' && tail[3] == '1')
             legacy_off = 0u;
         else if (g_nvm.profile_v2_magic == 0x33505441u && macro_off > v2_bytes &&
@@ -3007,9 +2996,8 @@ static void nvm_apply(void) {
         profile_records_ok && g_nvm.profile_v2_magic == 0x33505441u &&
         g_nvm.profile_v2_version == 1u && g_nvm.profile_v2_size == A20_V2_SIZE &&
         g_nvm.profile_v2_crc ==
-            nvm_crc32(&g_nvm.profile_v2_magic,
-                      (uint32_t)(offsetof(nvm_blob_t, profile_v2_crc) -
-                                 offsetof(nvm_blob_t, profile_v2_magic)));
+            nvm_crc32(&g_nvm.profile_v2_magic, (uint32_t)(offsetof(nvm_blob_t, profile_v2_crc) -
+                                                          offsetof(nvm_blob_t, profile_v2_magic)));
     for (unsigned p = 0; p < PROFILE_COUNT; p++) {
         static const uint8_t defaults[A20_TUNING_SIZE] = {A20_DEFAULT_VALUES};
         uint8_t rec[A20_TUNING_SIZE];
@@ -3677,9 +3665,9 @@ static void hid_cfg_poll(void) {
             break;
         }
         r[0] = g_options;
-        r[1] = (uint8_t)(STADIA_OPT_BATTERY_ALERT | STADIA_OPT_TOURNAMENT_LOCK |
-                         STADIA_OPT_AUDIO_RUMBLE |
-                         (STADIA_PRODUCTION_NO_CDC ? STADIA_OPT_DEBUG : 0u));
+        r[1] =
+            (uint8_t)(STADIA_OPT_BATTERY_ALERT | STADIA_OPT_TOURNAMENT_LOCK |
+                      STADIA_OPT_AUDIO_RUMBLE | (STADIA_PRODUCTION_NO_CDC ? STADIA_OPT_DEBUG : 0u));
         r[2] = usb_no_cdc() ? 0u : 1u; /* CDC console enumerated right now */
         hid_cfg_reply(op, r, 3u, 0u);
         break;
@@ -3847,8 +3835,7 @@ static void hid_cfg_poll(void) {
             stage_slot = c[3];
             stage_len = 0u;
         }
-        if (c[3] != stage_slot || offset != stage_len ||
-            offset + chunk > MACRO_SLOT_BYTES) {
+        if (c[3] != stage_slot || offset != stage_len || offset + chunk > MACRO_SLOT_BYTES) {
             stage_slot = 0xFFu;
             hid_cfg_reply(op, 0, 0u, 4u);
             break;
@@ -3884,7 +3871,7 @@ static void hid_cfg_poll(void) {
         break;
     }
 #endif
-    case 0x01u: /* GET_INFO */
+    case 0x01u:
         r[0] = 1u;
         r[1] = 2u;
         r[2] = 0u;
@@ -3894,13 +3881,13 @@ static void hid_cfg_poll(void) {
                          (STADIA_A20 ? 0x10u : 0u));
         hid_cfg_reply(op, r, 18u, 0u);
         break;
-    case 0x02u: /* GET_SETTINGS */
+    case 0x02u:
         r[0] = g_controller_profile;
         r[1] = (uint8_t)(g_xbox_ble ? 1u : 0u);
         r[9] = (uint8_t)(int8_t)g_nvm_load_rc;
         hid_cfg_reply(op, r, 10u, 0u);
         break;
-    case 0x03u: /* SET_PROFILE */
+    case 0x03u:
         if (tournament_locked()) {
             hid_cfg_reply(op, 0, 0u, HID_CFG_STATUS_LOCKED);
             break;
@@ -4031,12 +4018,11 @@ static void hid_cfg_poll(void) {
         r[21] = g_bt_link_dirty;
         r[22] = g_ble_bond_dirty;
         {
-            const uint32_t counters[8] = {g_bt_uart_overruns, g_bt_ring_drops,
-                                          g_bt_uart_tx_timeouts, g_bt_acl_oversize,
-                                          g_bt_rx_resyncs, g_bt_reconn_timeouts,
-                                          g_bt_acl_stall_resets,
-                                          (uint32_t)g_wdog_faults |
-                                              ((uint32_t)g_wdog_enabled << 8)};
+            const uint32_t counters[8] = {
+                g_bt_uart_overruns,    g_bt_ring_drops,
+                g_bt_uart_tx_timeouts, g_bt_acl_oversize,
+                g_bt_rx_resyncs,       g_bt_reconn_timeouts,
+                g_bt_acl_stall_resets, (uint32_t)g_wdog_faults | ((uint32_t)g_wdog_enabled << 8)};
             for (uint32_t i = 0u; i < 8u; ++i)
                 for (uint32_t j = 0u; j < 4u; ++j)
                     r[23u + i * 4u + j] = (uint8_t)(counters[i] >> (8u * j));
@@ -4339,7 +4325,7 @@ static void nvm_diag_flush(void) {
 }
 
 static void nvm_diag_kvs_ecb(uint32_t *sum_out, uint32_t *len_out, int dump) {
-    const uint32_t base = 0x60028000u; /* all KVS partitions */
+    const uint32_t base = 0x60028000u;
     const uint32_t end = 0x60040000u;
     uint32_t sum = 0u, n = 0u;
     uint8_t buf[16];
@@ -4615,7 +4601,6 @@ static void bt_link_key_save(const uint8_t bd[6], const uint8_t key[16]) {
                             ? g_host_dedicated_classic[g_controller_profile]
                             : 0u;
     if (host_slot) {
-        /* Dedicated slot: write only its own entry. */
         slot = host_slot;
         if (g_controller_profile < HOST_CLASSIC_CONTEXTS)
             g_host_dedicated_classic[g_controller_profile] |= (uint8_t)(1u << host_slot);
@@ -4690,8 +4675,7 @@ static void bt_link_key_clear_peer(const uint8_t bd[6]) {
         changed = 1u;
     }
     if (changed && host_current_slot() && g_controller_profile < HOST_CLASSIC_CONTEXTS)
-        g_host_dedicated_classic[g_controller_profile] &=
-            (uint8_t)~(1u << host_current_slot());
+        g_host_dedicated_classic[g_controller_profile] &= (uint8_t)~(1u << host_current_slot());
     if (changed)
         g_bt_link_dirty = 1u;
 }
@@ -4742,7 +4726,7 @@ static void bt_user_disconnect_or_reset(int clear_key) {
         g_bt.hid_ready = 0;
         if (clear_key) {
             uint8_t on = 1;
-            ble_command(0x200a, &on, 1); /* reset -> discoverable */
+            ble_command(0x200a, &on, 1);
         }
         if (g_usb_cfg && g_usb_dtr)
             usb_cdc_puts(clear_key ? "BLE PEER RESET (advertising)\r\n"
@@ -4841,10 +4825,10 @@ static void bt_link_timeouts(uint32_t now) {
                (uint32_t)(now - state_since) > (state == 1u ? 15000000u : 8000000u)) {
         ++g_bt_reconn_timeouts;
         if (state == 1u && g_last_peer_valid)
-            hci_send_cmd_nb(0x0408u, g_last_peer_bd, 6u); /* cancel paging */
+            hci_send_cmd_nb(0x0408u, g_last_peer_bd, 6u);
         if (g_bt.connected) {
-            uint8_t disc[3] = {(uint8_t)g_bt.acl_handle,
-                               (uint8_t)((g_bt.acl_handle >> 8) & 0x0Fu), 0x13u};
+            uint8_t disc[3] = {(uint8_t)g_bt.acl_handle, (uint8_t)((g_bt.acl_handle >> 8) & 0x0Fu),
+                               0x13u};
             hci_send_cmd_nb(0x0406u, disc, sizeof(disc));
         }
         g_bt.reconn_state = 0u;
@@ -4859,8 +4843,7 @@ static void bt_link_timeouts(uint32_t now) {
     }
     if (!g_bt.connected || g_bt.acl_in_flight == 0u) {
         g_acl_last_complete_us = now;
-    } else if (g_ux_timer_ready &&
-               (uint32_t)(now - g_acl_last_complete_us) > 3000000u) {
+    } else if (g_ux_timer_ready && (uint32_t)(now - g_acl_last_complete_us) > 3000000u) {
         ++g_bt_acl_stall_resets;
         g_bt.acl_in_flight = 0u;
         g_acl_last_complete_us = now;
@@ -5020,11 +5003,10 @@ static void bt_handle_hci_event(const uint8_t *buf, uint32_t len) {
         }
 #endif
         if (bt_peer_blocked(p) || g_radio_muted ||
-            !host_slot_classic_accept(host_current_slot(), host_slot_occupied(),
-                                      host_current_slot() &&
-                                          g_link_keys[host_current_slot()].valid &&
-                                          bd_addr_eq(g_link_keys[host_current_slot()].bd_addr,
-                                                     p))) {
+            !host_slot_classic_accept(
+                host_current_slot(), host_slot_occupied(),
+                host_current_slot() && g_link_keys[host_current_slot()].valid &&
+                    bd_addr_eq(g_link_keys[host_current_slot()].bd_addr, p))) {
             /* Dedicated slot occupied by another host: reject instead of
              * letting a second host pair over the slot's bond. */
             p[6] = 0x0fu;
@@ -5060,14 +5042,12 @@ static void bt_handle_hci_event(const uint8_t *buf, uint32_t len) {
                 g_last_peer_valid = 1u;
             }
             if (g_bt.reconn_state == 1u) {
-                /* Outgoing reconnect succeeded -> request link authentication */
                 g_bt.reconn_state = 2u;
                 uint8_t auth[2] = {(uint8_t)(g_bt.acl_handle & 0xFFu),
                                    (uint8_t)((g_bt.acl_handle >> 8) & 0x0Fu)};
                 hci_send_cmd_nb(0x0411u, auth, 2u);
             }
         } else if (g_bt.reconn_state == 1u) {
-            /* Page timeout / host offline -> return cleanly to open discoverable scan */
             g_bt.reconn_state = 0u;
             if (!g_radio_muted) {
                 uint8_t scan_both = 0x03u;
@@ -5102,7 +5082,6 @@ static void bt_handle_hci_event(const uint8_t *buf, uint32_t len) {
                                         : "BT AUTH FAIL -> EVICTED LINK KEY\r\n");
             }
         } else if (buf[2] == 0x00u && g_bt.connected && g_bt.reconn_state == 2u) {
-            /* Authenticated -> enable link encryption */
             g_bt.reconn_state = 3u;
             uint8_t enc[3] = {(uint8_t)(g_bt.acl_handle & 0xFFu),
                               (uint8_t)((g_bt.acl_handle >> 8) & 0x0Fu), 0x01u};
@@ -5309,7 +5288,6 @@ uint8_t ble_battery(void) {
 }
 #endif
 
-
 static uint8_t g_led_logical[4], g_led_written[4], g_led_written_valid = 0u;
 /* Tournament lock toggle feedback: blink until this time, orange when the
  * lock just engaged, white when it released. */
@@ -5408,9 +5386,8 @@ static void lp5562_render(uint32_t base, uint8_t addr, uint32_t now, int force) 
 #endif
     }
     if (overlay) {
-        uint32_t scale = overlay_final
-                             ? 255u
-                             : (g_led_level < LED_LEVEL_COUNT ? k_led_pwm[g_led_level] : 0u);
+        uint32_t scale =
+            overlay_final ? 255u : (g_led_level < LED_LEVEL_COUNT ? k_led_pwm[g_led_level] : 0u);
         if (overlay_min_visible && scale < 64u)
             scale = 64u; /* Explicit UX stays visible at ordinary brightness 0. */
         desired[0] = desired[2] = 0u;
@@ -5449,8 +5426,7 @@ static void lp5562_render(uint32_t base, uint8_t addr, uint32_t now, int force) 
             changed = 1;
     if (!changed)
         return;
-    if (!force && !fresh && g_ux_timer_ready &&
-        (uint32_t)(now - g_led_last_write_us) < 33000u)
+    if (!force && !fresh && g_ux_timer_ready && (uint32_t)(now - g_led_last_write_us) < 33000u)
         return; /* deferred: the next loop pass renders the latest state */
     static const uint8_t regs[4] = {0x04u, 0x03u, 0x02u, 0x0eu};
     int good = 1;
@@ -5520,7 +5496,6 @@ static void stadia_enter_sleep(int *has_bt, int has_led, uint32_t i2c_base, uint
     g_user_block_valid = 0u;
 #endif
 
-    /* 1. Stop motors and cleanly disconnect active Bluetooth ACL link */
     haptics_stop_all();
     if (*has_bt && g_bt.connected) {
         uint8_t disc[3] = {
@@ -5565,7 +5540,6 @@ static void stadia_enter_sleep(int *has_bt, int has_led, uint32_t i2c_base, uint
         delay_cycles(100000u);
     }
 
-    /* 3. Power down all board-level peripherals */
     if (has_led) {
         lp5562_set_rgbw(i2c_base, lp_addr, 0x00u, 0x00u, 0x00u, 0x00u);
         lpi2c_write_reg(i2c_base, lp_addr, 0x00u, 0x00u); /* LP5562 CHIP_EN=0 (~1 uA) */
@@ -5590,18 +5564,15 @@ static void stadia_enter_sleep(int *has_bt, int has_led, uint32_t i2c_base, uint
     GPIO_GDIR(GPIO2_BASE) |= (1u << 10);
     ADC_HC0(ADC1_BASE) = 0x1Fu;
 
-    /* FlexPWM4 off (motors stay disabled via GPIO2_16/17 HIGH) */
     REG16(PWM4_BASE + 0x188u) &= (uint16_t)~((1u << 10) | (1u << 11));
     REG16(PWM4_BASE + 0x180u) = 0x0000u;
     haptics_gpio_safe_off();
 
-    /* USB1 & USBPHY1 off */
 #if STADIA_A16
     wired_release();
 #endif
     usb_cdc_suspend();
 
-    /* Disable LPI2C1 & LPI2C2 masters before gating clocks */
     LPI2C_MCR(LPI2C1_BASE) = 0u;
     LPI2C_MCR(LPI2C2_BASE) = 0u;
 
@@ -5711,7 +5682,6 @@ static void stadia_enter_sleep(int *has_bt, int has_led, uint32_t i2c_base, uint
         __asm__ volatile("dsb sy\n\twfi\n\tisb sy" ::: "memory");
     }
 
-    /* 5. Immediate wakeup restore */
     SCB_SCR = 0u;
     GPC_IMR1 = 0xFFFFFFFFu;
     GPC_IMR2 = 0xFFFFFFFFu;
@@ -5736,14 +5706,12 @@ static void stadia_enter_sleep(int *has_bt, int has_led, uint32_t i2c_base, uint
             PMU_REG_CORE_CLR = 0x20000000u;
         }
 
-        /* Re-lock PLL_ARM if it was running */
         if ((saved_pll_arm & (1u << 12)) == 0u) {
             CCM_ANALOG_PLL_ARM = (saved_pll_arm & ~(1u << 12)) | (1u << 16);
             for (uint32_t t = 0u; t < 400000u && ((CCM_ANALOG_PLL_ARM & (1u << 31)) == 0u); ++t) {
             }
             CCM_ANALOG_PLL_ARM = saved_pll_arm;
         }
-        /* Re-lock PLL_SYS + PFD_528 if it was running */
         if ((saved_pll_sys & (1u << 12)) == 0u) {
             CCM_ANALOG_PLL_SYS = (saved_pll_sys & ~(1u << 12)) | (1u << 16);
             for (uint32_t t = 0u; t < 400000u && ((CCM_ANALOG_PLL_SYS & (1u << 31)) == 0u); ++t) {
@@ -5752,7 +5720,6 @@ static void stadia_enter_sleep(int *has_bt, int has_led, uint32_t i2c_base, uint
         }
         CCM_ANALOG_PFD_528 = saved_pfd_528;
 
-        /* Restore core clock mux back to original PLL_ARM/PLL_SYS */
         CCM_CBCDR = saved_cbcdr;
         for (uint32_t t = 0u; t < 100000u && CCM_CDHIPR; ++t) {
         }
@@ -5786,7 +5753,7 @@ static void stadia_enter_sleep(int *has_bt, int has_led, uint32_t i2c_base, uint
                 CCM_ANALOG_PLL_USB2 = saved_pll_usb2;
             }
         }
-        CCM_CCGR6 |= (3u << 0); /* Ensure USBOH3 clock enabled */
+        CCM_CCGR6 |= (3u << 0);
         __asm__ volatile("dsb sy" ::: "memory");
     }
 
@@ -5835,7 +5802,6 @@ static void stadia_enter_sleep(int *has_bt, int has_led, uint32_t i2c_base, uint
         lpi2c_write_reg(i2c_base, lp_addr, 0x06u, 0xFFu);
         lpi2c_write_reg(i2c_base, lp_addr, 0x07u, 0xFFu);
         lpi2c_write_reg(i2c_base, lp_addr, 0x0Fu, 0xFFu);
-        /* Brief solid white wake confirmation */
         lp5562_set_rgbw(i2c_base, lp_addr, 0x00u, 0x00u, 0x00u, 0xFFu);
     }
     adc1_init_sticks(idle_sticks);
@@ -5951,7 +5917,7 @@ static void usb_clock_init(void) {
     uint32_t pll = CCM_ANALOG_PLL_USB1;
     if ((pll & ((1u << 31) | (1u << 13) | (1u << 6))) == ((1u << 31) | (1u << 13) | (1u << 6)) &&
         (pll & (1u << 12)) && !(pll & (1u << 16))) {
-        return; /* already running */
+        return;
     }
     /* Standard MCUXpresso sequence: assert POWER|ENABLE|EN_USB_CLKS in one
      * write through the SET alias, wait for lock, then drop BYPASS.  The
@@ -5961,7 +5927,7 @@ static void usb_clock_init(void) {
     uint32_t t = 4000000u;
     while (!(CCM_ANALOG_PLL_USB1 & (1u << 31)) && --t) {
     }
-    REG32(CCM_ANALOG_BASE + 0x018u) = (1u << 16); /* clear BYPASS */
+    REG32(CCM_ANALOG_BASE + 0x018u) = (1u << 16);
     __asm__ volatile("dsb sy" ::: "memory");
 }
 
@@ -6051,7 +6017,7 @@ static void controller_set_profile(uint8_t target, int *has_bt, int has_led, uin
         if (*has_bt && !g_bt.connected)
             bt_start_reconnect();
 #if STADIA_NOR
-        (void)nvm_save(); /* persist the newly selected identity */
+        (void)nvm_save();
 #endif
         return;
     }
@@ -6226,7 +6192,6 @@ static void __attribute__((used, noinline)) app_entry(void) {
     CCM_CCGR4 |= (3u << 2) | (3u << 22); /* IOMUXC + PWM4 */
     CCM_CCGR6 |= (3u << 24);
     __asm__ volatile("dsb sy");
-
 
     DIAG_STATUS->magic = 0x53544144u; /* "STAD" */
     DIAG_STATUS->version = 7u;
@@ -6459,13 +6424,12 @@ static void __attribute__((used, noinline)) app_entry(void) {
                 g_usb_input_missing = 0u;
                 g_wired_input = 0u;
                 if (!host_phys)
-                    usb_cdc_clear_host_state(); /* retire stale cfg */
+                    usb_cdc_clear_host_state();
                 last_led_state = 0xFFu;
                 g_radio_muted = 0u;
                 if (g_usb_powered_mode && !host_phys) {
                     stadia_power_off(has_bt, has_led, i2c_base, lp_addr);
                 } else if (has_bt) {
-                    /* Cable gone: back to Bluetooth. */
                     if (g_last_peer_valid || g_ble_last_valid) {
                         bt_start_reconnect();
                     } else {
@@ -6740,8 +6704,7 @@ static void __attribute__((used, noinline)) app_entry(void) {
         /* Long Assistant+Capture+Stadia enters center calibration.
          * Sample only the four stick axes; released trigger zero points and
          * their digital hysteresis are deliberately left unchanged. */
-        int calibration_chord =
-            asst_held && capture_held && stadia_held && !tournament_locked();
+        int calibration_chord = asst_held && capture_held && stadia_held && !tournament_locked();
         if (calibration_chord && !poweroff_chord) {
             if (!calibration_chord_at)
                 calibration_chord_at = loop_now;
@@ -6804,8 +6767,7 @@ static void __attribute__((used, noinline)) app_entry(void) {
          * tournament lock, like profile switching. */
         int host_slot_step_dir = host_slot_chord_step(
             &host_chord, asst_held, left_held, right_held,
-            stadia_held || capture_held || was_selecting || poweroff_chord ||
-                tournament_locked());
+            stadia_held || capture_held || was_selecting || poweroff_chord || tournament_locked());
         if (host_slot_step_dir) {
             host_slot_switch(host_slot_step_dir, &has_bt, has_led, i2c_base, lp_addr);
             in = (pro_input_t){.lx = 2048u, .ly = 2048u, .rx = 2048u, .ry = 2048u};
@@ -6821,16 +6783,16 @@ static void __attribute__((used, noinline)) app_entry(void) {
         if (host_chord.latched || host_chord.masked_directions)
             brightness_blocks_gesture = 1;
         if (g_ux_timer_ready)
-            gesture = assistant_ui_step(
-                &g_assistant_ui, loop_now, asst_held, (uint8_t)(act2 & 15u),
-                stadia_held || capture_held || brightness_blocks_gesture || tournament_locked(),
-                g_controller_profile);
+            gesture = assistant_ui_step(&g_assistant_ui, loop_now, asst_held, (uint8_t)(act2 & 15u),
+                                        stadia_held || capture_held || brightness_blocks_gesture ||
+                                            tournament_locked(),
+                                        g_controller_profile);
         int reset_event = 0;
         if (g_ux_timer_ready)
-            reset_event = pair_reset_chord_step(&reset_chord, loop_now, stadia_held, top_y_held,
-                                                asst_held || capture_held || was_selecting ||
-                                                    g_assistant_ui.selecting ||
-                                                    tournament_locked());
+            reset_event =
+                pair_reset_chord_step(&reset_chord, loop_now, stadia_held, top_y_held,
+                                      asst_held || capture_held || was_selecting ||
+                                          g_assistant_ui.selecting || tournament_locked());
 #if !STADIA_ASSISTANT_BRIGHTNESS
         int light_step =
             led_chord_step(&light_chord, stadia_held, up_held, down_held,
@@ -7045,7 +7007,6 @@ static void __attribute__((used, noinline)) app_entry(void) {
             usb_cdc_puts("\r\n");
         }
 
-        /* Pack Switch Pro Controller inputs (with L2/R2 hysteresis) */
         static uint8_t zr_pressed = 0u;
         static uint8_t zl_pressed = 0u;
         if (!zr_pressed && (stick_val[4] + 350u < idle_sticks[4]))
@@ -7095,7 +7056,6 @@ static void __attribute__((used, noinline)) app_entry(void) {
         if (zl_pressed)
             in.btn_left |= (1u << 7); /* ZL (L2) */
 
-        /* Center 12-bit stick values around idle_sticks */
         int32_t stick_d[4];
         for (unsigned axis = 0u; axis < 4u; ++axis) {
             stick_d[axis] = (int32_t)stick_val[axis] - (int32_t)idle_sticks[axis];
@@ -7133,8 +7093,8 @@ static void __attribute__((used, noinline)) app_entry(void) {
         a20_sticks(&in, XBOX_STICK_SPAN);
         in.lt = a20_trigger_ex(in.lt, g_a20_tuning[A20_K_TRIG_LO], g_a20_tuning[A20_K_TRIG_HI],
                                g_a20_tuning[A20_K_LT_EXPONENT]);
-        in.rt = a20_trigger_ex(in.rt, g_a20_tuning[A20_K_R_TRIG_LO],
-                               g_a20_tuning[A20_K_R_TRIG_HI], g_a20_tuning[A20_K_RT_EXPONENT]);
+        in.rt = a20_trigger_ex(in.rt, g_a20_tuning[A20_K_R_TRIG_LO], g_a20_tuning[A20_K_R_TRIG_HI],
+                               g_a20_tuning[A20_K_RT_EXPONENT]);
         /* Digital LT/RT from the processed analog value and the player's
          * per-trigger press point; this replaces the fixed raw-count
          * hysteresis above. A hair trigger snaps the analog value to the
@@ -7146,11 +7106,10 @@ static void __attribute__((used, noinline)) app_entry(void) {
             else
                 lt_digital = a20_trigger_digital(in.lt, lt_digital);
             if (g_a20_tuning[A20_K_TRIG_HAIR] & 2u)
-                in.rt =
-                    a20_hair_trigger(in.rt, g_a20_tuning[A20_K_R_TRIG_DIGITAL], &rt_digital);
+                in.rt = a20_hair_trigger(in.rt, g_a20_tuning[A20_K_R_TRIG_DIGITAL], &rt_digital);
             else
-                rt_digital = a20_trigger_digital_ex(in.rt, rt_digital,
-                                                    g_a20_tuning[A20_K_R_TRIG_DIGITAL]);
+                rt_digital =
+                    a20_trigger_digital_ex(in.rt, rt_digital, g_a20_tuning[A20_K_R_TRIG_DIGITAL]);
             in.btn_left = (uint8_t)((in.btn_left & 0x7fu) | (lt_digital ? 0x80u : 0u));
             in.btn_right = (uint8_t)((in.btn_right & 0x7fu) | (rt_digital ? 0x80u : 0u));
         }
@@ -7161,11 +7120,11 @@ static void __attribute__((used, noinline)) app_entry(void) {
         if (g_ux_timer_ready) {
             if (!tournament_locked())
                 a20_turbo(&in, loop_now, g_controller_profile);
-            g_macro_led = (uint8_t)macro_apply(
-                &g_macro_state, g_macro_slots, &physical, &in, loop_now,
-                g_controller_profile == PROFILE_SWITCH,
-                macro_locked() || g_stick_calibrating || g_assistant_ui.selecting ||
-                    g_assistant_ui.consume_inputs);
+            g_macro_led =
+                (uint8_t)macro_apply(&g_macro_state, g_macro_slots, &physical, &in, loop_now,
+                                     g_controller_profile == PROFILE_SWITCH,
+                                     macro_locked() || g_stick_calibrating ||
+                                         g_assistant_ui.selecting || g_assistant_ui.consume_inputs);
         }
 #endif
         if (g_assistant_ui.selecting || g_assistant_ui.consume_inputs)
@@ -7189,8 +7148,7 @@ static void __attribute__((used, noinline)) app_entry(void) {
              * game must not see the same controller twice. */
             /* Cap BLE input at 2 ACL packets in flight: deeper queues only
              * deliver stale reports late (the controller has up to 8). */
-            if (!g_wired_input && g_bt.acl_in_flight < g_acl_limit &&
-                g_bt.acl_in_flight < 2u &&
+            if (!g_wired_input && g_bt.acl_in_flight < g_acl_limit && g_bt.acl_in_flight < 2u &&
                 report_pacer_due(&g_report_pacer, report_now, in_sig, sizeof(in_sig),
                                  REPORT_BLE_MIN_US, REPORT_BLE_KEEPALIVE_US)) {
                 ble_input(&in);
@@ -7235,11 +7193,10 @@ static void __attribute__((used, noinline)) app_entry(void) {
              * cadence varies with USB/BT service, which is what made the
              * pairing blink look irregular when it counted passes. */
             uint32_t now_us = g_ux_timer_ready ? loop_now : (DIAG_STATUS->ticks * 83u);
-            uint8_t on = led_phase(&led_blink, now_us,
-                                   g_bt.reconn_state == 1u ? 150000u : 600000u);
+            uint8_t on = led_phase(&led_blink, now_us, g_bt.reconn_state == 1u ? 150000u : 600000u);
             uint32_t st;
             if (g_macro_led) {
-                st = ((now_us / 150000u) & 1u) ? 7u : 0u; /* macro playing */
+                st = ((now_us / 150000u) & 1u) ? 7u : 0u;
             } else if (g_wired_input) {
                 st = 4u; /* USB input active: steady LED, never a pairing blink */
             } else {
@@ -7260,13 +7217,13 @@ static void __attribute__((used, noinline)) app_entry(void) {
                     /* Solid Orange when SDP channel is open */
                     lp5562_set_logical(0x00u, 0xFFu, 0x00u, 0x00u);
                 } else if (st == 2u) {
-                    lp5562_set_logical(0x00u, 0x00u, 0x00u, 0xFFu); /* ACL connected */
+                    lp5562_set_logical(0x00u, 0x00u, 0x00u, 0xFFu);
                 } else if (st == 1u) {
                     lp5562_set_logical(0x00u, 0x00u, 0x00u, 0xFFu);
                 } else if (st == 0u) {
                     lp5562_set_logical(0x00u, 0x00u, 0x00u, 0x00u);
                 } else if (st == 7u) {
-                    lp5562_set_logical(0xFFu, 0x00u, 0xFFu, 0x00u); /* macro */
+                    lp5562_set_logical(0xFFu, 0x00u, 0xFFu, 0x00u);
                 } else if (st == 5u) {
                     lp5562_set_logical(0xFFu, 0x00u, 0x00u, 0x00u);
                 } else {

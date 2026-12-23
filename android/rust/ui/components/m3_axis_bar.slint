@@ -7,7 +7,10 @@ export component M3AxisBar inherits Rectangle {
     in property <bool> bipolar: true;
     private property <float> reading: clamp(root.value, root.bipolar ? -1 : 0, 1);
     // The bar glides to each sample; the percentage text stays exact.
-    motion := SmoothAxis { target: root.reading; }
+    motion := SmoothAxis {
+        target: root.reading;
+    }
+
     private property <float> shown: motion.value;
 
     height: 24px;
@@ -20,6 +23,7 @@ export component M3AxisBar inherits Rectangle {
             font-weight: 700;
             vertical-alignment: center;
         }
+
         Rectangle {
             horizontal-stretch: 1;
             height: 12px;
@@ -35,6 +39,7 @@ export component M3AxisBar inherits Rectangle {
                 border-radius: 6px;
                 background: M3Theme.brand;
             }
+
             Rectangle {
                 x: root.bipolar ? parent.width / 2 - 1px : 0px;
                 width: 2px;
@@ -43,6 +48,7 @@ export component M3AxisBar inherits Rectangle {
                 visible: root.bipolar;
             }
         }
+
         M3Code {
             width: 40px;
             text: round(root.reading * 100) + "%";

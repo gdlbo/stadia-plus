@@ -611,8 +611,8 @@ msgstr "Журнал пакетов к хосту: записей {} · out {} �
 msgid "Host packet log cleared"
 msgstr "Журнал пакетов к хосту очищен"
 
-msgid "This firmware does not support the host packet log. Update the controller firmware"
-msgstr "Эта прошивка не поддерживает журнал пакетов к хосту. Обновите прошивку контроллера"
+msgid "The host packet log is not available on this controller yet. Update the firmware from the Firmware tab"
+msgstr "Журнал пакетов к хосту пока недоступен на этом контроллере. Обновите прошивку на вкладке «Прошивка»"
 
 msgid "Invalid host packet log response from the controller"
 msgstr "Некорректный ответ контроллера с журналом пакетов к хосту"

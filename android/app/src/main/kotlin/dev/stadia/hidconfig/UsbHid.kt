@@ -14,7 +14,6 @@ import java.util.concurrent.CompletableFuture
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.TimeoutException
 
-/** USB host transport for the configuration HID feature report. */
 object UsbHid {
     private const val REPORT_ID = 0x10
     private const val MAGIC = 0x5A
@@ -205,8 +204,10 @@ object UsbHid {
                 c.controlTransfer(0x21, 0x09, FEATURE_REPORT, itf.id, probe, probe.size, 500)
                 Thread.sleep(8)
                 val n = c.controlTransfer(0xA1, 0x01, FEATURE_REPORT, itf.id, probe, probe.size, 500)
-                if (n >= 64 && probe[0].toInt() and 0xFF == REPORT_ID &&
-                    probe[1].toInt() and 0xFF == MAGIC && probe[2].toInt() and 0xFF == 0x81 &&
+                if (n >= 64 &&
+                    probe[0].toInt() and 0xFF == REPORT_ID &&
+                    probe[1].toInt() and 0xFF == MAGIC &&
+                    probe[2].toInt() and 0xFF == 0x81 &&
                     probe[4].toInt() and 0xFF == 0x01
                 ) {
                     conn = c
@@ -323,27 +324,41 @@ object UsbHid {
     fun fuseProbe(): String {
         val manager = usb ?: return ""
         if (!hasUsbHost) return ""
-        val devices = try {
-            manager.deviceList.values.toList()
-        } catch (_: RuntimeException) {
-            return ""
-        }
-        fun rank(d: UsbDevice): Int = when (FuseChecks.deviceKind(d.vendorId, d.productId)) {
-            FuseChecks.DeviceKind.SDP -> 0
-            FuseChecks.DeviceKind.FLASHLOADER -> 1
-            FuseChecks.DeviceKind.BOOTLOADER -> 2
-            FuseChecks.DeviceKind.STOCK -> 3
-            FuseChecks.DeviceKind.OTHER -> 4
-        }
+        val devices =
+            try {
+                manager.deviceList.values.toList()
+            } catch (_: RuntimeException) {
+                return ""
+            }
+
+        fun rank(d: UsbDevice): Int =
+            when (FuseChecks.deviceKind(d.vendorId, d.productId)) {
+                FuseChecks.DeviceKind.SDP -> 0
+                FuseChecks.DeviceKind.FLASHLOADER -> 1
+                FuseChecks.DeviceKind.BOOTLOADER -> 2
+                FuseChecks.DeviceKind.STOCK -> 3
+                FuseChecks.DeviceKind.OTHER -> 4
+            }
         val target = devices.filter { rank(it) < 4 }.minByOrNull { rank(it) } ?: return ""
+
         fun clean(value: String?): String =
-            value?.replace('\t', ' ')?.replace('\n', ' ')?.trim().orEmpty()
-        val product = try { clean(target.productName) } catch (_: RuntimeException) { "" }
-        val serial = try {
-            if (manager.hasPermission(target)) clean(target.serialNumber) else ""
-        } catch (_: RuntimeException) {
-            ""
-        }
+            value
+                ?.replace('\t', ' ')
+                ?.replace('\n', ' ')
+                ?.trim()
+                .orEmpty()
+        val product =
+            try {
+                clean(target.productName)
+            } catch (_: RuntimeException) {
+                ""
+            }
+        val serial =
+            try {
+                if (manager.hasPermission(target)) clean(target.serialNumber) else ""
+            } catch (_: RuntimeException) {
+                ""
+            }
         return "${target.vendorId}\t${target.productId}\t$product\t$serial"
     }
 }

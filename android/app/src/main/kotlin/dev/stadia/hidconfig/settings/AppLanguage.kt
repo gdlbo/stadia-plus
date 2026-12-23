@@ -131,7 +131,12 @@ internal object AppLanguage {
             }
         }
         if (language == null) {
-            language = Resources.getSystem().configuration.locales.get(0)?.language
+            language =
+                Resources
+                    .getSystem()
+                    .configuration.locales
+                    .get(0)
+                    ?.language
         }
         return when (language?.lowercase()) {
             "ru" -> RUSSIAN
@@ -162,8 +167,7 @@ internal object AppLanguage {
 /** LocaleManager exists only on Android 13+; callers guard on SDK level. */
 @TargetApi(Build.VERSION_CODES.TIRAMISU)
 private object LocaleManagerBridge {
-    private fun manager(context: Context): LocaleManager? =
-        context.applicationContext.getSystemService(LocaleManager::class.java)
+    private fun manager(context: Context): LocaleManager? = context.applicationContext.getSystemService(LocaleManager::class.java)
 
     // Full BCP 47 tag of the first application locale, or null when
     // the system default is selected. Full tag, not subtag: "zh"

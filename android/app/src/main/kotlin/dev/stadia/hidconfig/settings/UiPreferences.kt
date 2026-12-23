@@ -10,7 +10,6 @@ internal data class SavedUiPreferences(
     val language: Int,
 )
 
-/** UI preferences in the "ui" SharedPreferences file. */
 internal class UiPreferences(
     context: Context,
 ) {
@@ -69,7 +68,8 @@ internal class UiPreferences(
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return stored ?: 0
         val migrated = readBoolean(ACCENT_MONET_DEFAULT_MIGRATED)
         if (migrated) return stored ?: 1
-        preferences.edit()
+        preferences
+            .edit()
             .putInt("accent", 1)
             .putBoolean(ACCENT_MONET_DEFAULT_MIGRATED, true)
             .apply()
@@ -80,8 +80,6 @@ internal class UiPreferences(
         const val ACCENT_MONET_DEFAULT_MIGRATED = "accent_monet_default_migrated"
     }
 
-    // Whether the stored choice has been written to the system
-    // per-app language setting (Android 13+).
     fun languageSystemSynced(): Boolean = readBoolean("lang_system_synced")
 
     // Committed synchronously: the system write that follows (or a

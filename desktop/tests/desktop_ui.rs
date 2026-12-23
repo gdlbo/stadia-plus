@@ -83,7 +83,6 @@ fn desktop_workflow() {
     ui.show().expect("show desktop UI");
     ui.window().set_size(LogicalSize::new(1000.0, 640.0));
 
-    // Exercise real pointer and keyboard events against the compiled Slint layout.
     // A fake clock advances transitions without sleeping or using a desktop session.
     let pixel = |x: usize, y: usize| {
         let size = ui.window().size();
@@ -148,8 +147,6 @@ fn desktop_workflow() {
 
     assert_eq!(pixel(0, 0), DARK_SURFACE);
     ui.set_pad_connected(true);
-    // Status presentation moved into the top app bar, so this historical
-    // coordinate no longer identifies the connection indicator.
     ui.set_pad_connected(false);
     click(&ui, 870.0, 173.0);
     click(&ui, 870.0, 173.0);
@@ -328,7 +325,6 @@ fn desktop_workflow() {
     assert_eq!(pixel(0, 0), LIGHT_SURFACE, "Cancel receives initial focus");
     assert_eq!(calls.borrow().len(), 5);
 
-    // Closing the dialog restores keyboard focus to Factory reset.
     key(&ui, Key::Return);
     assert_ne!(pixel(0, 0), LIGHT_SURFACE, "Enter reopens reset");
     key(&ui, Key::Tab);
@@ -389,7 +385,6 @@ fn desktop_workflow() {
     scroll(&ui, 230.0, 256.0, 5000.0);
     scroll(&ui, 230.0, 256.0, -420.0);
     pixel(0, 0);
-    // Below the modes and the mode hint come the device actions.
     click(&ui, 404.0, 264.0);
     assert_ne!(
         pixel(0, 0),

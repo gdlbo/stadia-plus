@@ -23,7 +23,11 @@ export component TesterView inherits M3Card {
 
         HorizontalLayout {
             spacing: 8px;
-            M3Title { text: @tr("Input tester"); vertical-alignment: center; }
+            M3Title {
+                text: @tr("Input tester");
+                vertical-alignment: center;
+            }
+
             M3Label {
                 text: root.input-source;
                 horizontal-stretch: 1;
@@ -46,13 +50,27 @@ export component TesterView inherits M3Card {
             StadiaPad {
                 width: parent.width;
                 height: min(self.preferred-height, parent.height - 8px);
-                lx: root.pad.lx; ly: root.pad.ly; rx: root.pad.rx; ry: root.pad.ry;
-                lt: root.pad.lt; rt: root.pad.rt;
-                press-a: root.pad.a; press-b: root.pad.b; press-x: root.pad.x; press-y: root.pad.y;
-                press-lb: root.pad.lb; press-rb: root.pad.rb;
-                press-ls: root.pad.ls; press-rs: root.pad.rs;
-                press-start: root.pad.start; press-back: root.pad.back; press-guide: root.pad.guide;
-                press-up: root.pad.up; press-down: root.pad.down; press-left: root.pad.left; press-right: root.pad.right;
+                lx: root.pad.lx;
+                ly: root.pad.ly;
+                rx: root.pad.rx;
+                ry: root.pad.ry;
+                lt: root.pad.lt;
+                rt: root.pad.rt;
+                press-a: root.pad.a;
+                press-b: root.pad.b;
+                press-x: root.pad.x;
+                press-y: root.pad.y;
+                press-lb: root.pad.lb;
+                press-rb: root.pad.rb;
+                press-ls: root.pad.ls;
+                press-rs: root.pad.rs;
+                press-start: root.pad.start;
+                press-back: root.pad.back;
+                press-guide: root.pad.guide;
+                press-up: root.pad.up;
+                press-down: root.pad.down;
+                press-left: root.pad.left;
+                press-right: root.pad.right;
                 press-capture: root.pad.capture;
                 label-ink: M3Theme.on-surface-variant;
             }
@@ -68,27 +86,94 @@ export component TesterView inherits M3Card {
             GridLayout {
                 spacing: 6px;
                 Row {
-                    M3ButtonChip { label: "A"; active: root.pad.a; }
-                    M3ButtonChip { label: "B"; active: root.pad.b; }
-                    M3ButtonChip { label: "X"; active: root.pad.x; }
-                    M3ButtonChip { label: "Y"; active: root.pad.y; }
-                    M3ButtonChip { label: "LB"; active: root.pad.lb; }
-                    M3ButtonChip { label: "RB"; active: root.pad.rb; }
+                    M3ButtonChip {
+                        label: "A";
+                        active: root.pad.a;
+                    }
+
+                    M3ButtonChip {
+                        label: "B";
+                        active: root.pad.b;
+                    }
+
+                    M3ButtonChip {
+                        label: "X";
+                        active: root.pad.x;
+                    }
+
+                    M3ButtonChip {
+                        label: "Y";
+                        active: root.pad.y;
+                    }
+
+                    M3ButtonChip {
+                        label: "LB";
+                        active: root.pad.lb;
+                    }
+
+                    M3ButtonChip {
+                        label: "RB";
+                        active: root.pad.rb;
+                    }
                 }
+
                 Row {
-                    M3ButtonChip { label: "LS"; active: root.pad.ls; }
-                    M3ButtonChip { label: "RS"; active: root.pad.rs; }
-                    M3ButtonChip { label: "Start"; active: root.pad.start; }
-                    M3ButtonChip { label: "Back"; active: root.pad.back; }
-                    M3ButtonChip { label: "Guide"; active: root.pad.guide; }
-                    M3ButtonChip { label: "Capture"; active: root.pad.capture; }
+                    M3ButtonChip {
+                        label: "LS";
+                        active: root.pad.ls;
+                    }
+
+                    M3ButtonChip {
+                        label: "RS";
+                        active: root.pad.rs;
+                    }
+
+                    M3ButtonChip {
+                        label: "Start";
+                        active: root.pad.start;
+                    }
+
+                    M3ButtonChip {
+                        label: "Back";
+                        active: root.pad.back;
+                    }
+
+                    M3ButtonChip {
+                        label: "Guide";
+                        active: root.pad.guide;
+                    }
+
+                    M3ButtonChip {
+                        label: "Capture";
+                        active: root.pad.capture;
+                    }
                 }
+
                 Row {
-                    M3ButtonChip { label: "Up"; active: root.pad.up; }
-                    M3ButtonChip { label: "Down"; active: root.pad.down; }
-                    M3ButtonChip { label: "Left"; active: root.pad.left; }
-                    M3ButtonChip { label: "Right"; active: root.pad.right; }
-                    Rectangle { horizontal-stretch: 1; preferred-width: 0px; }
+                    M3ButtonChip {
+                        label: "Up";
+                        active: root.pad.up;
+                    }
+
+                    M3ButtonChip {
+                        label: "Down";
+                        active: root.pad.down;
+                    }
+
+                    M3ButtonChip {
+                        label: "Left";
+                        active: root.pad.left;
+                    }
+
+                    M3ButtonChip {
+                        label: "Right";
+                        active: root.pad.right;
+                    }
+
+                    Rectangle {
+                        horizontal-stretch: 1;
+                        preferred-width: 0px;
+                    }
                 }
             }
         }

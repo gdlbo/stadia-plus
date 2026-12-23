@@ -12,10 +12,22 @@ export component M3StickView inherits Rectangle {
     in property <float> deadzone: 0;
     in property <bool> show-tuned;
     in property <bool> pressed;
-    x-motion := SmoothAxis { target: root.x-value; }
-    y-motion := SmoothAxis { target: root.y-value; }
-    raw-x-motion := SmoothAxis { target: root.raw-x; }
-    raw-y-motion := SmoothAxis { target: root.raw-y; }
+    x-motion := SmoothAxis {
+        target: root.x-value;
+    }
+
+    y-motion := SmoothAxis {
+        target: root.y-value;
+    }
+
+    raw-x-motion := SmoothAxis {
+        target: root.raw-x;
+    }
+
+    raw-y-motion := SmoothAxis {
+        target: root.raw-y;
+    }
+
     private property <length> travel: max(0px, (root.width - 28px) / 2);
     private property <float> axis-scale: max(1, sqrt(x-motion.value * x-motion.value + y-motion.value * y-motion.value));
     private property <float> raw-axis-scale: max(1, sqrt(raw-x-motion.value * raw-x-motion.value + raw-y-motion.value * raw-y-motion.value));
@@ -37,11 +49,13 @@ export component M3StickView inherits Rectangle {
                 width: 1px;
                 background: M3Theme.outline-variant;
             }
+
             Rectangle {
                 y: (parent.height - 1px) / 2;
                 height: 1px;
                 background: M3Theme.outline-variant;
             }
+
             Rectangle {
                 width: root.show-tuned ? max(2 * root.travel * root.deadzone, 4px) : 0px;
                 height: self.width;
@@ -51,9 +65,13 @@ export component M3StickView inherits Rectangle {
                 background: M3Theme.primary.with-alpha(0.16);
                 border-width: 1px;
                 border-color: M3Theme.primary.with-alpha(0.6);
-                animate width { duration: M3Motion.spatial-fast; easing: M3Motion.standard-ease; }
+                animate width {
+                    duration: M3Motion.spatial-fast;
+                    easing: M3Motion.standard-ease;
+                }
             }
-            if root.show-tuned : Rectangle {
+
+            if root.show-tuned: Rectangle {
                 width: 20px;
                 height: 20px;
                 border-radius: 10px;
@@ -71,7 +89,13 @@ export component M3StickView inherits Rectangle {
                 y: (parent.height - self.height) / 2 + y-motion.value / root.axis-scale * root.travel;
             }
         }
-        M3Label { text: root.label; horizontal-alignment: center; font-weight: 700; }
+
+        M3Label {
+            text: root.label;
+            horizontal-alignment: center;
+            font-weight: 700;
+        }
+
         M3Code {
             text: "X " + (root.x-value >= 0 ? "+" : "") + root.x-value.to-fixed(2) + " · Y " + (root.y-value >= 0 ? "+" : "") + root.y-value.to-fixed(2);
             horizontal-alignment: center;

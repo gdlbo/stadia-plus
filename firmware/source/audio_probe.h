@@ -63,12 +63,12 @@ static uint16_t audio_probe_codec_word(const uint8_t b[2]) {
 }
 
 static const uint8_t k_audio_probe_codec_regs[] = {
-    0x00u,                      /* ID: read only; a WRITE would reset the chip */
-    0x0cu, 0x0eu, 0x0fu, 0x12u, /* power */
-    0x14u, 0x15u, 0x16u,        /* clocks */
-    0x18u, 0x19u, 0x1au, 0x1bu, /* digital interface */
-    0x1eu, 0x1fu, 0x21u,        /* DAC volume/mute */
-    0x39u, 0x3au, 0x43u, 0x5au, 0x62u, 0x68u,              /* headphone/servo/pump */
+    0x00u,                                    /* ID: read only; a WRITE would reset the chip */
+    0x0cu, 0x0eu, 0x0fu, 0x12u,               /* power */
+    0x14u, 0x15u, 0x16u,                      /* clocks */
+    0x18u, 0x19u, 0x1au, 0x1bu,               /* digital interface */
+    0x1eu, 0x1fu, 0x21u,                      /* DAC volume/mute */
+    0x39u, 0x3au, 0x43u, 0x5au, 0x62u, 0x68u, /* headphone/servo/pump */
     0x6cu, 0x6fu, 0x70u, 0x74u, 0x75u, 0x76u, 0x77u, 0x78u /* sequencer/FLL */
 };
 static const uint8_t k_audio_probe_jack_regs[] = {

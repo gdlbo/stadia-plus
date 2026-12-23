@@ -33,7 +33,10 @@ export component M3Snackbar inherits Rectangle {
     opacity: root.showing ? 1 : 0;
     border-radius: M3Shape.radius-md;
     background: root.error ? M3Theme.error-container : M3Theme.inverse-surface;
-    animate opacity, background { duration: M3Motion.standard; easing: ease-out; }
+    animate opacity, background {
+        duration: M3Motion.standard;
+        easing: ease-out;
+    }
 
     expiry := Timer {
         interval: 4s;
@@ -59,6 +62,7 @@ export component M3Snackbar inherits Rectangle {
                 ink: root.error ? M3Theme.on-error-container : M3Theme.inverse-on-surface;
             }
         }
+
         M3Body {
             text: root.message;
             color: root.error ? M3Theme.on-error-container : M3Theme.inverse-on-surface;
@@ -66,6 +70,7 @@ export component M3Snackbar inherits Rectangle {
             min-width: 0px;
             wrap: word-wrap;
         }
+
         M3Button {
             height: self.control-height;
             y: (parent.height - self.height) / 2;

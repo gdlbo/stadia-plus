@@ -30,7 +30,6 @@ android {
         versionCode = 1
         versionName = "0.1"
 
-        // Package only the ABIs selected for cargo-ndk.
         ndk {
             abiFilters += selectedAbis
         }
@@ -84,7 +83,6 @@ android {
     sourceSets["main"].assets.srcDir("../../shared/ui/licenses")
 }
 
-// Build the Rust cdylib for Android with cargo-ndk before packaging.
 // Slint's build script needs ANDROID_JAR/ANDROID_HOME to compile its Java helper.
 val cargoNdkBuild =
     tasks.register<Exec>("cargoNdkBuild") {

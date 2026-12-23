@@ -25,7 +25,10 @@ fn usage() {
         ("save", t("persist settings to flash")),
         ("reset", t("erase persisted settings")),
         ("interactive", t("menu-driven session")),
-        ("pad [seconds]", t("dump decoded gamepad input (HID/XInput)")),
+        (
+            "pad [seconds]",
+            t("dump decoded gamepad input (HID/XInput)"),
+        ),
         (
             "hid-list",
             t("list HID interfaces (VID/PID/usage) for debugging"),
@@ -54,13 +57,17 @@ fn run_ble(cmd: &str, args: &[String]) -> Result<(), String> {
     match cmd {
         "ble-info" => {
             let i = c.info()?;
-            println!("ble fw {}.{} profile {}/{} nvm_loaded={} usb_xbox={}",
-                i.fw.0, i.fw.1, i.profile, i.profile_count, i.nvm_loaded, i.usb_xbox);
+            println!(
+                "ble fw {}.{} profile {}/{} nvm_loaded={} usb_xbox={}",
+                i.fw.0, i.fw.1, i.profile, i.profile_count, i.nvm_loaded, i.usb_xbox
+            );
         }
         "ble-get" => {
             let s = c.settings()?;
-            println!("ble profile={} xbox_ble={} load_rc={}",
-                s.profile, s.xbox_ble, s.load_rc);
+            println!(
+                "ble profile={} xbox_ble={} load_rc={}",
+                s.profile, s.xbox_ble, s.load_rc
+            );
         }
         "ble-set-profile" => {
             let p: u8 = args
@@ -72,7 +79,11 @@ fn run_ble(cmd: &str, args: &[String]) -> Result<(), String> {
                 return Err(t("profile must be 0..4"));
             }
             let st = c.command(OP_SET_PROFILE, &[p])?.status;
-            println!("ble profile -> {}: {}", PROFILES[p as usize], status_message(st));
+            println!(
+                "ble profile -> {}: {}",
+                PROFILES[p as usize],
+                status_message(st)
+            );
         }
         "ble-save" => {
             let st = c.command(OP_SAVE, &[])?.status;
@@ -120,15 +131,19 @@ fn interactive() -> Result<(), String> {
             "info" => c.info().map(|i| println!("{i:?}")),
             "get" => c.settings().map(|s| println!("{s:?}")),
             "set-profile" | "profile" => match arg.parse::<u8>() {
-                Ok(p) if (p as usize) < PROFILES.len() => c
-                    .set_profile(p)
-                    .map(|st| {
-                        println!("profile -> {}: {}", PROFILES[p as usize], status_message(st))
-                    }),
+                Ok(p) if (p as usize) < PROFILES.len() => c.set_profile(p).map(|st| {
+                    println!(
+                        "profile -> {}: {}",
+                        PROFILES[p as usize],
+                        status_message(st)
+                    )
+                }),
                 _ => Err(t("usage: set-profile <0..4>")),
             },
             "save" => c.save().map(|st| println!("save: {}", status_message(st))),
-            "reset" => c.reset().map(|st| println!("reset: {}", status_message(st))),
+            "reset" => c
+                .reset()
+                .map(|st| println!("reset: {}", status_message(st))),
             "quit" | "exit" => break,
             other => Err(tf("unknown command '{}'", &[&other])),
         };
@@ -210,7 +225,9 @@ fn run(args: &[String]) -> Result<(), String> {
             }
             let dev = dev.ok_or_else(|| t("config HID not found"))?;
             let f = stadia_hid_config::protocol::frame(
-                args.get(1).and_then(|s| u8::from_str_radix(s.trim_start_matches("0x"), 16).ok()).unwrap_or(0x01),
+                args.get(1)
+                    .and_then(|s| u8::from_str_radix(s.trim_start_matches("0x"), 16).ok())
+                    .unwrap_or(0x01),
                 &[],
             );
             for i in 0..10 {
@@ -220,8 +237,13 @@ fn run(args: &[String]) -> Result<(), String> {
                 std::thread::sleep(std::time::Duration::from_millis(10));
                 let mut rsp = [0u8; 65];
                 rsp[0] = 0x10;
-                let n = dev.get_feature_report(&mut rsp).map_err(|e| e.to_string())?;
-                let hex: Vec<String> = rsp[..n.min(24)].iter().map(|b| format!("{b:02X}")).collect();
+                let n = dev
+                    .get_feature_report(&mut rsp)
+                    .map_err(|e| e.to_string())?;
+                let hex: Vec<String> = rsp[..n.min(24)]
+                    .iter()
+                    .map(|b| format!("{b:02X}"))
+                    .collect();
                 println!("{i:02}: n={n} {}", hex.join(" "));
                 std::thread::sleep(std::time::Duration::from_millis(120));
             }
@@ -271,20 +293,29 @@ fn run(args: &[String]) -> Result<(), String> {
             match cmd {
                 "info" => {
                     let i = c.info()?;
-                    println!("fw {}.{} profile {}/{} nvm_loaded={} usb_xbox={}",
-                        i.fw.0, i.fw.1, i.profile, i.profile_count, i.nvm_loaded, i.usb_xbox);
+                    println!(
+                        "fw {}.{} profile {}/{} nvm_loaded={} usb_xbox={}",
+                        i.fw.0, i.fw.1, i.profile, i.profile_count, i.nvm_loaded, i.usb_xbox
+                    );
                     Ok(())
                 }
                 "get" => {
                     let s = c.settings()?;
-                    println!("profile={} xbox_ble={} load_rc={}",
-                        s.profile, s.xbox_ble, s.load_rc);
+                    println!(
+                        "profile={} xbox_ble={} load_rc={}",
+                        s.profile, s.xbox_ble, s.load_rc
+                    );
                     Ok(())
                 }
                 "get-raw" => {
                     let r = c.command(OP_GET, &[])?;
                     let hex: Vec<String> = r.payload.iter().map(|b| format!("{b:02X}")).collect();
-                    println!("op={:02X} status={} payload={}", r.op, r.status, hex.join(" "));
+                    println!(
+                        "op={:02X} status={} payload={}",
+                        r.op,
+                        r.status,
+                        hex.join(" ")
+                    );
                     Ok(())
                 }
                 "bonds" => {
@@ -315,7 +346,11 @@ fn run(args: &[String]) -> Result<(), String> {
                         return Err(t("profile must be 0..4"));
                     }
                     let st = c.set_profile(p)?;
-                    println!("profile -> {}: {}", PROFILES[p as usize], status_message(st));
+                    println!(
+                        "profile -> {}: {}",
+                        PROFILES[p as usize],
+                        status_message(st)
+                    );
                     Ok(())
                 }
                 "save" => {
@@ -354,4 +389,3 @@ fn main() {
         std::process::exit(1);
     }
 }
-

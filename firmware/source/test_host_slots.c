@@ -24,7 +24,7 @@ static void identity(void) {
             assert(memcmp(seen[slot], seen[other], 6));
     }
     memcpy(addr, base, 6);
-    host_slot_identity(addr, 9); /* out of range: no change */
+    host_slot_identity(addr, 9);
     assert(!memcmp(addr, base, 6));
 }
 
@@ -40,15 +40,15 @@ static void policy(void) {
     assert(!host_slot_entry_visible(2, 0, dedicated));
     assert(!host_slot_entry_visible(2, 3, dedicated));
     assert(host_slot_entry_visible(0, 0, dedicated));
-    assert(host_slot_entry_visible(0, 1, dedicated)); /* stranded legacy */
+    assert(host_slot_entry_visible(0, 1, dedicated));
     assert(!host_slot_entry_visible(0, 2, dedicated));
     assert(!host_slot_entry_visible(0, 3, dedicated));
 
     /* Classic accept / BLE pairing gates. */
     assert(host_slot_classic_accept(0, 1, 0));
-    assert(host_slot_classic_accept(2, 0, 0));  /* empty: pairing */
-    assert(host_slot_classic_accept(2, 1, 1));  /* own peer */
-    assert(!host_slot_classic_accept(2, 1, 0)); /* occupied, stranger */
+    assert(host_slot_classic_accept(2, 0, 0));
+    assert(host_slot_classic_accept(2, 1, 1));
+    assert(!host_slot_classic_accept(2, 1, 0));
     assert(host_slot_ble_pairing_allowed(0, 1, 0));
     assert(host_slot_ble_pairing_allowed(1, 0, 0));
     assert(host_slot_ble_pairing_allowed(1, 1, 1));
@@ -64,22 +64,22 @@ static void policy(void) {
 
 static void chord(void) {
     host_slot_chord_t c = {0};
-    assert(host_slot_chord_step(&c, 0, 0, 1, 0) == 0); /* no Assistant */
-    assert(host_slot_chord_step(&c, 1, 0, 1, 0) == 1);
-    assert(c.masked_directions == 4u);                  /* Right masked */
-    assert(host_slot_chord_step(&c, 1, 0, 1, 0) == 0); /* one per press */
     assert(host_slot_chord_step(&c, 0, 0, 1, 0) == 0);
-    assert(c.masked_directions == 4u); /* mask survives Assistant release */
+    assert(host_slot_chord_step(&c, 1, 0, 1, 0) == 1);
+    assert(c.masked_directions == 4u);
+    assert(host_slot_chord_step(&c, 1, 0, 1, 0) == 0);
+    assert(host_slot_chord_step(&c, 0, 0, 1, 0) == 0);
+    assert(c.masked_directions == 4u);
     assert(host_slot_chord_step(&c, 0, 0, 0, 0) == 0);
     assert(c.masked_directions == 0u);
     assert(host_slot_chord_step(&c, 1, 1, 0, 0) == -1);
-    assert(c.masked_directions == 8u); /* Left masked */
+    assert(c.masked_directions == 8u);
     assert(host_slot_chord_step(&c, 1, 0, 0, 0) == 0);
-    assert(host_slot_chord_step(&c, 1, 1, 1, 0) == 0); /* both: no step */
+    assert(host_slot_chord_step(&c, 1, 1, 1, 0) == 0);
     assert(host_slot_chord_step(&c, 1, 0, 0, 0) == 0);
     assert(host_slot_chord_step(&c, 0, 0, 0, 0) == 0);
     assert(!c.latched);
-    assert(host_slot_chord_step(&c, 1, 0, 1, 1) == 0); /* blocked */
+    assert(host_slot_chord_step(&c, 1, 0, 1, 1) == 0);
     assert(!c.latched);
 }
 

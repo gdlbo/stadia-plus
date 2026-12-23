@@ -12,7 +12,6 @@
 /* FlexSPI IP commands take a flash offset, not the AHB address. */
 #define NVM_FSPI_OFF(a) (((a) >= 0x60000000u) ? ((a) - 0x60000000u) : (a))
 
-/* ---- Raw FlexSPI path (diagnostics / fallback) --------------------------- */
 #define FSPI_BASE 0x402A8000u
 #define FSPI_INTR REG32(FSPI_BASE + 0x14u)
 #define FSPI_IPCR0 REG32(FSPI_BASE + 0xA0u)
@@ -211,7 +210,6 @@ __attribute__((section(".data"), used)) static int nvm_hw_write(uint32_t we, uin
 
     *IPCR2 = 0u;
 
-    /* wait for an IP command slot */
     for (uint32_t t = 0u; t < 20000000u; ++t) {
         if (*INTR & 1u) {
             *INTR = 1u;
@@ -304,7 +302,7 @@ __attribute__((section(".data"), used)) static int nvm_hw_write(uint32_t we, uin
                 return -2;
         }
 
-        *IPTXFCR = 1u; /* flush TX FIFO */
+        *IPTXFCR = 1u;
         *IPTXFCR = 0u;
 
         *IPCR0 = NVM_FSPI_OFF(NVM_SECTOR_ADDR + off);
@@ -451,7 +449,6 @@ static void nvm_cpu_peek(uint32_t addr, uint8_t *out, uint32_t len) {
         out[i] = p[i];
 }
 
-/* Does this 64-byte window start like a KVS sector header (0xABCD)? */
 static int nvm_looks_kvs(const uint8_t *w) {
     return (w[0] == 0xCDu && w[1] == 0xABu);
 }

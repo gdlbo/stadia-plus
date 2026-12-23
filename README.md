@@ -33,7 +33,6 @@ hotkeys.
 - [Installing firmware](#installing-firmware)
 - [Hotkeys](#hotkeys)
 - [Building from source](#building-from-source)
-- [Project layout](#project-layout)
 - [Credits](#credits)
 - [License and trademarks](#license-and-trademarks)
 
@@ -43,21 +42,21 @@ hotkeys.
 |---|---|
 | Profiles | 5 switchable identities, each with its own tuning, remap and pairing |
 | Switch | Switch Pro profile for Nintendo Switch, including OLED — tested on Switch OLED, where the console sees it as a genuine Pro Controller |
-| Polling | 1000 Hz over USB (250 Hz in Switch mode), paced Bluetooth reports |
+| Polling | 1000 Hz over USB (250 Hz in Switch mode) |
 | Tuning | Per-stick deadzones and curves, trigger windows, hair trigger, turbo, LED brightness, rumble strength, idle timers |
-| Remap | All 17 physical buttons, per profile, duplicates allowed |
+| Remap | 16 physical buttons, per profile, duplicates allowed; Assistant stays reserved for controller gestures |
 | Macros | 4 slots of up to 32 steps, started by a button chord (desktop and web editor) |
 | Host slots | Up to 4 Bluetooth hosts per profile, switched on the controller — new, not yet verified on hardware |
 | Calibration | Stick centers and range calibration |
 | Audio | Headset audio over USB in every profile except Switch Pro; optional vibration driven by that audio |
 | Apps | Desktop app (Windows, Linux), Android app and web version (Chromium, USB) |
 | Flashing | Built-in installer in the desktop and web apps — flashing itself needs no extra driver |
-| Diagnostics | Live input tester, observed report rate, battery and pairing diagnostics, activity log |
+| Diagnostics | Live input tester, observed input rate, battery and pairing diagnostics, activity log |
 
 ## Profiles
 
-Each profile is a complete identity the controller presents to the host,
-with its own tuning and Bluetooth pairing. Switching reconnects
+Each profile is a complete controller type — Switch Pro, Xbox and so
+on — with its own tuning and Bluetooth pairing. Switching reconnects
 USB and Bluetooth, and the choice is stored on the controller.
 
 Every profile works both wired over USB and wirelessly — the table
@@ -69,7 +68,7 @@ change settings in the apps.
 | Profile | Wireless | Notes |
 |---|---|---|
 | Switch Pro | Bluetooth Classic | For Nintendo Switch, including OLED; tested on Switch OLED and recognized there as an original Pro Controller; 250 Hz over USB, no USB headset audio |
-| Xbox | Bluetooth LE | Xbox identity wired and wireless, headset audio over USB, settings over Bluetooth |
+| Xbox | Bluetooth LE | Appears as an Xbox controller, wired and wireless, headset audio over USB, settings over Bluetooth |
 | Stadia Classic | Bluetooth Classic | Shows up as "Stadia Controller" — for hosts that expect a classic Bluetooth gamepad |
 | Stadia BLE | Bluetooth LE | Shows up as "Stadia BLE" — for hosts that use low-energy Bluetooth, settings over Bluetooth |
 | DualSense | Bluetooth Classic | Shows up as "DualSense Wireless Controller", headset audio over USB; basic DualSense only — no gyro, touchpad or adaptive triggers, the Stadia hardware does not have them |
@@ -112,15 +111,16 @@ what your host actually delivers.
 ## Tuning
 
 Every profile stores its own settings on the controller. Changes apply
-immediately and are written to flash when you save.
+immediately and are stored when you save.
 
 - **Sticks** — deadzone (0–40%) and response curve (linear, precision
   or fast) for each stick, outer and anti-deadzone, deadzone shape,
   axis inversion and stick swap
 - **Triggers** — shorter pull range, hair trigger (fires with a light
   touch) and a click point for games that read triggers as buttons
-- **Buttons** — remap all 17 physical buttons per profile, turbo
-  2–30 presses/s per output button
+- **Buttons** — remap 16 physical buttons per profile (Assistant is
+  reserved for controller gestures), turbo 2–30 presses/s per output
+  button
 - **Macros** — 4 slots of up to 32 steps (buttons, sticks, triggers),
   started by pressing the slot's trigger buttons together; any other
   input cancels playback. Edited in the desktop and web apps
@@ -154,29 +154,23 @@ the controller, edit macros, test input, check the bootloader status
 and install firmware. See [web/README.md](web/README.md)
 
 All three are available in English, Russian and Simplified Chinese.
-Checking whether a controller is locked works in all of them; the
-one-time unlock itself is a desktop-only step and is not built into
-any Stadia+ app yet — the desktop app runs the checks and walks you
-through it, and a third-party tool on a Windows or Linux computer
-does the actual unlock (see
+All three can check whether a controller is locked; the one-time
+unlock itself is a desktop-only step done by a third-party tool (see
 [Installing firmware](docs/install-firmware.md)).
 
 ## Installing firmware
 
 Short version:
 
-1. **Unlock once** — permanent, cannot be undone. Checking whether a
-   controller is locked works everywhere (desktop, Android, web), but
-   the unlock itself is a desktop-only step: the Stadia+ desktop app
-   (Windows or Linux) runs the checks and guides you, and a
-   third-party tool does the actual unlock — no Stadia+ app burns the
-   fuse itself yet. On Windows that may mean a one-time driver install
-   or VirtualBox — WSL is not needed
+1. **Unlock once** — permanent, cannot be undone. It is a desktop-only
+   step: the Stadia+ desktop app (Windows or Linux) runs the checks
+   and guides you, and a third-party tool does the actual unlock. On
+   Windows that may mean a one-time driver install or VirtualBox —
+   WSL is not needed
 2. **Install from the desktop or web app** — Firmware tab, choose an
    image, press **Install firmware**. Flashing itself needs no WSL
    and no extra driver; in the web version you also pick the
-   flashloader files from this repository when asked, they are not
-   bundled with the page
+   flashloader files from this repository when asked
 3. **Re-pair Bluetooth** — delete the old pairing on the host and pair
    again, or buttons and rumble may behave like the old profile
 
@@ -193,23 +187,11 @@ Profile switching, pairing, calibration, brightness, update mode:
 
 Desktop, Android, web and firmware: [docs/building.md](docs/building.md)
 
-## Project layout
-
-| Directory | Contents |
-|---|---|
-| [`firmware/`](firmware/README.md) | Controller firmware and flashing tools |
-| [`desktop/`](desktop/README.md) | Desktop app |
-| [`android/`](android/README.md) | Android app |
-| [`shared/`](shared/README.md) | Code shared by the desktop and Android apps |
-| [`web/`](web/README.md) | Web version (Chromium, USB) |
-| [`python/`](python/README.md) | Small Python tools |
-| [`docs/`](docs/) | Guides: [installing firmware](docs/install-firmware.md), [hotkeys](docs/hotkeys.md), [building](docs/building.md) |
-
 ## Credits
 
 - [GaryOderNichts](https://github.com/GaryOderNichts/StadiaController) —
-  `stadiatool` in `firmware/tools/stadiatool/`; its flashloader data
-  files are used by the desktop and web firmware installers
+  `stadiatool`, whose flashloader files the desktop and web firmware
+  installers use
 
 Other third-party components keep their own licenses; see the license
 files in the directories that include them.

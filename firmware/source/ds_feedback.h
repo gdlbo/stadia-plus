@@ -54,7 +54,6 @@ static void ds_apply_lights(const uint8_t *c) {
         profile_player_set(player);
     }
 }
-/* Returns a HOST_LOG_* result. */
 static int ds_output(const uint8_t *r, unsigned n) {
     /* Two BT framings carry the same 47-byte common block: SDL sends
      * [0x31][seq<<4|0x02][common], Linux hid-playstation sends
@@ -117,7 +116,6 @@ static void ds_input_full(const pro_input_t *in, uint8_t r[78], uint8_t battery,
         c[27 + i] = (uint8_t)(t >> (8 * i));
     ds_sign(0xa1, r, 78);
 }
-/* Synthetic identity and nominal calibration values. */
 static unsigned ds_feature(uint8_t id, const uint8_t addr[6], uint8_t r[64]) {
     unsigned n = id == 5 ? 41 : id == 9 ? 20 : id == 0x20 ? 64 : 0;
     if (!n)

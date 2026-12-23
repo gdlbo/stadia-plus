@@ -19,33 +19,33 @@
  * validates the collection against the reports it expects (Windows
  * hidusb, WebHID) saw a device that could not be a Pro Controller. */
 static const uint8_t k_switch_pro_report_desc[203] __attribute__((unused)) = {
-    0x05, 0x01, /* Usage Page (Generic Desktop) */
-    0x15, 0x00, /* Logical Minimum (0) */
-    0x09, 0x04, /* Usage (Joystick) */
-    0xA1, 0x01, /* Collection (Application) */
-    0x85, 0x30, /*   Report ID (0x30) */
-    0x05, 0x01, /*   Usage Page (Generic Desktop) */
-    0x05, 0x09, /*   Usage Page (Button) */
-    0x19, 0x01, /*   Usage Minimum (1) */
-    0x29, 0x0A, /*   Usage Maximum (10) */
-    0x15, 0x00, /*   Logical Minimum (0) */
-    0x25, 0x01, /*   Logical Maximum (1) */
-    0x75, 0x01, /*   Report Size (1) */
-    0x95, 0x0A, /*   Report Count (10) */
-    0x55, 0x00, /*   Unit Exponent (0) */
-    0x65, 0x00, /*   Unit (None) */
-    0x81, 0x02, /*   Input (Data,Var,Abs) */
-    0x05, 0x09, /*   Usage Page (Button) */
-    0x19, 0x0B, /*   Usage Minimum (11) */
-    0x29, 0x0E, /*   Usage Maximum (14) */
-    0x15, 0x00, /*   Logical Minimum (0) */
-    0x25, 0x01, /*   Logical Maximum (1) */
-    0x75, 0x01, /*   Report Size (1) */
-    0x95, 0x04, /*   Report Count (4) */
-    0x81, 0x02, /*   Input (Data,Var,Abs) */
-    0x75, 0x01, /*   Report Size (1) */
-    0x95, 0x02, /*   Report Count (2) */
-    0x81, 0x03, /*   Input (Const,Var,Abs) */
+    0x05, 0x01,                   /* Usage Page (Generic Desktop) */
+    0x15, 0x00,                   /* Logical Minimum (0) */
+    0x09, 0x04,                   /* Usage (Joystick) */
+    0xA1, 0x01,                   /* Collection (Application) */
+    0x85, 0x30,                   /*   Report ID (0x30) */
+    0x05, 0x01,                   /*   Usage Page (Generic Desktop) */
+    0x05, 0x09,                   /*   Usage Page (Button) */
+    0x19, 0x01,                   /*   Usage Minimum (1) */
+    0x29, 0x0A,                   /*   Usage Maximum (10) */
+    0x15, 0x00,                   /*   Logical Minimum (0) */
+    0x25, 0x01,                   /*   Logical Maximum (1) */
+    0x75, 0x01,                   /*   Report Size (1) */
+    0x95, 0x0A,                   /*   Report Count (10) */
+    0x55, 0x00,                   /*   Unit Exponent (0) */
+    0x65, 0x00,                   /*   Unit (None) */
+    0x81, 0x02,                   /*   Input (Data,Var,Abs) */
+    0x05, 0x09,                   /*   Usage Page (Button) */
+    0x19, 0x0B,                   /*   Usage Minimum (11) */
+    0x29, 0x0E,                   /*   Usage Maximum (14) */
+    0x15, 0x00,                   /*   Logical Minimum (0) */
+    0x25, 0x01,                   /*   Logical Maximum (1) */
+    0x75, 0x01,                   /*   Report Size (1) */
+    0x95, 0x04,                   /*   Report Count (4) */
+    0x81, 0x02,                   /*   Input (Data,Var,Abs) */
+    0x75, 0x01,                   /*   Report Size (1) */
+    0x95, 0x02,                   /*   Report Count (2) */
+    0x81, 0x03,                   /*   Input (Const,Var,Abs) */
     0x0B, 0x01, 0x00, 0x01, 0x00, /*   Usage (0x010001) */
     0xA1, 0x00,                   /*   Collection (Physical) */
     0x0B, 0x30, 0x00, 0x01, 0x00, /*     Usage (X) */

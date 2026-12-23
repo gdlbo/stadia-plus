@@ -3,5 +3,8 @@ import { M3Theme, M3Shape, M3Motion } from "../theme.slint";
 export component M3Card inherits Rectangle {
     border-radius: M3Shape.radius-lg;
     background: M3Theme.surface-container-low;
-    animate background { duration: M3Motion.standard; easing: ease-out; }
+    animate background {
+        duration: M3Motion.standard;
+        easing: ease-out;
+    }
 }

@@ -1,7 +1,7 @@
 import { M3Theme, M3Shape, M3Type, M3Motion, M3Label, M3Code } from "../theme.slint";
 
-// Expressive slider with a thick track and a bar handle. Emits `released`
-// once when the finger lifts, so each gesture sends a single controller write.
+// Emits `released` once when the finger lifts, so each gesture sends a
+// single controller write.
 export component M3Slider inherits Rectangle {
     in property <string> label;
     in property <string> unit: "";
@@ -16,21 +16,24 @@ export component M3Slider inherits Rectangle {
     private property <bool> holding;
     private property <float> drag-ratio;
     private property <float> span: max(1, root.maximum - root.minimum);
-    private property <float> ratio: root.dragging || root.holding ? root.drag-ratio :
-        clamp((root.value - root.minimum) / root.span, 0, 1);
+    private property <float> ratio: root.dragging || root.holding ? root.drag-ratio : clamp((root.value - root.minimum) / root.span, 0, 1);
     private property <int> shown: clamp(root.minimum + round(root.ratio * root.span), root.minimum, root.maximum);
     private property <length> track-height: touch.pressed ? 20px : 16px;
     private property <length> usable: track.width - 6px;
-    // Discrete sliders show a stop indicator per value and tick while dragging.
     private property <int> stops: root.maximum - root.minimum <= 10 ? root.maximum - root.minimum + 1 : 0;
 
-
-    changed value => { root.holding = false; }
-    changed enabled => { root.holding = false; }
+    changed value => {
+        root.holding = false;
+    }
+    changed enabled => {
+        root.holding = false;
+    }
 
     function nudge(delta: int) {
-        let next = clamp(root.shown + delta, root.minimum, root.maximum);
-        if (next != root.shown) {
+        let
+        next = clamp(root
+        .shown + delta, root.minimum, root.maximum);
+        if (next != root.shown){
             root.drag-ratio = (next - root.minimum) / root.span;
             root.holding = true;
             root.released(next);
@@ -114,7 +117,6 @@ export component M3Slider inherits Rectangle {
                 animate x { duration: root.dragging ? 0ms : M3Motion.spatial-fast; easing: M3Motion.spring-soft; }
                 animate width, height { duration: M3Motion.spatial-fast; easing: M3Motion.spring; }
             }
-            // Value indicator while the thumb is held.
             Rectangle {
                 width: max(44px, bubble-text.preferred-width + 20px);
                 height: 32px;

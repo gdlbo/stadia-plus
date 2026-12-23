@@ -81,7 +81,6 @@ fn serial_prefixes_91_to_94_are_forbidden() {
     }
     assert_eq!(classify_serial(Some("95ABC123")), SerialVerdict::Allowed);
     assert_eq!(classify_serial(Some(" 98ABC123 ")), SerialVerdict::Allowed);
-    // Unverifiable serials fail closed instead of assuming a PVT unit.
     assert_eq!(classify_serial(None), SerialVerdict::Unknown);
     assert_eq!(classify_serial(Some("")), SerialVerdict::Unknown);
     assert_eq!(classify_serial(Some("9")), SerialVerdict::Unknown);
@@ -93,10 +92,7 @@ fn locked_pvt_with_acknowledgement_is_ready() {
     let report = preflight(&locked_input());
     assert_eq!(report.state, UnlockState::Locked);
     assert_eq!(report.verdict, PreflightVerdict::Ready);
-    assert!(report
-        .checks
-        .iter()
-        .all(|c| c.status == CheckStatus::Pass));
+    assert!(report.checks.iter().all(|c| c.status == CheckStatus::Pass));
 }
 
 #[test]
@@ -224,7 +220,6 @@ fn post_check_confirms_only_fr_blank_in_sdp() {
         post_check(Some("95ABC123"), Some(&fr)),
         PostCheck::ConfirmedUnlocked
     );
-    // Unreadable serial after the attempt does not block confirmation.
     let fr_no_serial = sdp(Some("FR Blank RT Family"), None);
     assert_eq!(
         post_check(Some("95ABC123"), Some(&fr_no_serial)),
@@ -232,7 +227,10 @@ fn post_check_confirms_only_fr_blank_in_sdp() {
     );
 
     let sp = sdp(Some("SP Blank RT Family"), Some("95ABC123"));
-    assert_eq!(post_check(Some("95ABC123"), Some(&sp)), PostCheck::StillLocked);
+    assert_eq!(
+        post_check(Some("95ABC123"), Some(&sp)),
+        PostCheck::StillLocked
+    );
 
     let unnamed = sdp(None, Some("95ABC123"));
     assert_eq!(
@@ -255,7 +253,6 @@ fn post_check_confirms_only_fr_blank_in_sdp() {
         PostCheck::NotReconnectedInSdp
     );
 
-    // Another controller reporting FR says nothing about this one.
     let other = sdp(Some("FR Blank RT Family"), Some("96XYZ789"));
     assert_eq!(
         post_check(Some("95ABC123"), Some(&other)),

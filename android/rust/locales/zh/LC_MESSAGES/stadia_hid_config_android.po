@@ -610,8 +610,8 @@ msgstr "主机数据包日志：{} 条 · out {} · bad {}"
 msgid "Host packet log cleared"
 msgstr "主机数据包日志已清除"
 
-msgid "This firmware does not support the host packet log. Update the controller firmware"
-msgstr "此固件不支持主机数据包日志。请更新手柄固件"
+msgid "The host packet log is not available on this controller yet. Update the firmware from the Firmware tab"
+msgstr "此手柄尚不支持主机数据包日志。请从“固件”选项卡更新固件"
 
 msgid "Invalid host packet log response from the controller"
 msgstr "手柄返回的主机数据包日志回复无效"

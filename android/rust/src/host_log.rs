@@ -111,7 +111,10 @@ mod tests {
         assert_eq!(log.out, 0x1234);
         assert_eq!(log.bad, 2);
         assert_eq!(
-            log.entries.iter().map(|entry| entry.seq).collect::<Vec<_>>(),
+            log.entries
+                .iter()
+                .map(|entry| entry.seq)
+                .collect::<Vec<_>>(),
             [10, 11, 12, 13, 14]
         );
         assert_eq!(log.entries[0].data[..4], [0xDE, 0xAD, 0xBE, 0xEF]);
@@ -129,8 +132,6 @@ mod tests {
 
     #[test]
     fn rejects_bad_pages() {
-        // Wrong version, oversized count, truncated entry, wrong start echo,
-        // and a page that makes no progress towards the reported total.
         assert!(read_host_log(|_| Ok(vec![2, 0, 0, 0, 0, 0, 0, 0])).is_err());
         assert!(read_host_log(|_| Ok(page(3, 0, &[1, 2, 3]))).is_err());
         assert!(read_host_log(|_| Ok(page(1, 0, &[1])[..20].to_vec())).is_err());

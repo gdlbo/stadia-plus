@@ -11,7 +11,7 @@
 *.aab
 *.apks
 
-# Secrets and signing material — never commit
+# Secrets and signing material
 .env
 .env.*
 !.env.example

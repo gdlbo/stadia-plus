@@ -9,7 +9,6 @@ use stadia_core::protocol::{HostLogEntry, HostLogPage};
 
 use crate::i18n::t;
 
-/// Request start value that clears the log instead of reading a page.
 pub const HOST_LOG_CLEAR: u8 = 0xFF;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -64,8 +63,8 @@ pub fn read_host_log(
     }
 }
 
-/// Clear the log (`fetch(HOST_LOG_CLEAR)`). A status-OK reply is enough; the
-/// payload, if any, is not required to describe the now-empty log.
+/// A status-OK reply is enough; the payload, if any, is not required to
+/// describe the now-empty log.
 pub fn clear_host_log(mut fetch: impl FnMut(u8) -> Result<Vec<u8>, String>) -> Result<(), String> {
     fetch(HOST_LOG_CLEAR).map(|_| ())
 }
@@ -111,7 +110,10 @@ mod tests {
         assert_eq!(log.out, 0x1234);
         assert_eq!(log.bad, 2);
         assert_eq!(
-            log.entries.iter().map(|entry| entry.seq).collect::<Vec<_>>(),
+            log.entries
+                .iter()
+                .map(|entry| entry.seq)
+                .collect::<Vec<_>>(),
             [10, 11, 12, 13, 14]
         );
         assert_eq!(log.entries[0].data[..4], [0xDE, 0xAD, 0xBE, 0xEF]);

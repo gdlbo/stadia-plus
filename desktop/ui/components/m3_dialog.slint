@@ -38,8 +38,11 @@ export component M3Dialog inherits Rectangle {
             }
             // Keep Tab and Shift+Tab inside the confirmation.
             if (event.text == Key.Tab || event.text == Key.Backtab) {
-                if (confirm.has-focus || !root.ready) { cancel.focus(); }
-                else { confirm.focus(); }
+                if (confirm.has-focus || !root.ready) {
+                    cancel.focus();
+                } else {
+                    confirm.focus();
+                }
                 return accept;
             }
             return reject;
@@ -78,14 +81,18 @@ export component M3Dialog inherits Rectangle {
                     cancel := M3Button {
                         label: @tr("Cancel");
                         variant: ButtonVariant.text;
-                        clicked => { root.cancelled(); }
+                        clicked => {
+                            root.cancelled();
+                        }
                     }
 
                     confirm := M3Button {
                         label: root.confirm-label;
                         variant: ButtonVariant.danger;
                         enabled: root.ready;
-                        clicked => { root.confirmed(); }
+                        clicked => {
+                            root.confirmed();
+                        }
                     }
                 }
             }

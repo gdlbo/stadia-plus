@@ -445,8 +445,8 @@ static int wired_output_apply(const uint8_t *p, unsigned n) {
  * Returns nonzero when the packet was accepted. */
 static int wired_output(const uint8_t *p, unsigned n, uint8_t transport) {
     int result = wired_output_apply(p, n);
-    host_log_add(transport, wired_xbox() ? PROFILE_XBOX : g_controller_profile,
-                 (uint8_t)result, p, n);
+    host_log_add(transport, wired_xbox() ? PROFILE_XBOX : g_controller_profile, (uint8_t)result, p,
+                 n);
     return result != HOST_LOG_REJECTED;
 }
 static void wired_switch_reply(const uint8_t *p) {

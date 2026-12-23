@@ -123,4 +123,3 @@ static int audio_tone_codec_stop(const audio_tone_codec_io_t *io) {
     }
     return rc;
 }
-

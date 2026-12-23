@@ -77,9 +77,8 @@ Install the result from the desktop or web app's Firmware tab — see
 
 ## Web version
 
-No build step: it is a static site. Serve `web/` over HTTPS or
-localhost and open it in Chromium; tests run with `node tests/run.mjs`
-from `web/`. Details: [web/README.md](../web/README.md).
+Serve `web/` over HTTPS or localhost and open it in Chromium; tests
+run with `node tests/run.mjs` from `web/`. Details: [web/README.md](../web/README.md).
 
 ## Python tools
 

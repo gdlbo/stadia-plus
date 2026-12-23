@@ -35,17 +35,8 @@ export component M3Button inherits M3Control {
 
     // Disabled text/outlined buttons keep a transparent container in M3;
     // only filled/tonal/danger show the disabled container colour.
-    background: !root.enabled ?
-        (root.variant == ButtonVariant.text || root.variant == ButtonVariant.outlined ?
-            transparent : M3Theme.disabled-container) :
-        root.variant == ButtonVariant.filled ? M3Theme.primary :
-        root.variant == ButtonVariant.tonal ? M3Theme.secondary-container :
-        root.variant == ButtonVariant.danger ? M3Theme.error-container : transparent;
-    ink: !root.enabled ? M3Theme.disabled-label :
-        root.variant == ButtonVariant.filled ? M3Theme.on-primary :
-        root.variant == ButtonVariant.tonal ? M3Theme.on-secondary-container :
-        root.variant == ButtonVariant.danger ? M3Theme.on-error-container :
-        root.variant == ButtonVariant.outlined ? M3Theme.on-surface : M3Theme.primary;
+    background: !root.enabled ? (root.variant == ButtonVariant.text || root.variant == ButtonVariant.outlined ? transparent : M3Theme.disabled-container) : root.variant == ButtonVariant.filled ? M3Theme.primary : root.variant == ButtonVariant.tonal ? M3Theme.secondary-container : root.variant == ButtonVariant.danger ? M3Theme.error-container : transparent;
+    ink: !root.enabled ? M3Theme.disabled-label : root.variant == ButtonVariant.filled ? M3Theme.on-primary : root.variant == ButtonVariant.tonal ? M3Theme.on-secondary-container : root.variant == ButtonVariant.danger ? M3Theme.on-error-container : root.variant == ButtonVariant.outlined ? M3Theme.on-surface : M3Theme.primary;
     outlined: root.variant == ButtonVariant.outlined;
 
     content := HorizontalLayout {
@@ -57,7 +48,7 @@ export component M3Button inherits M3Control {
         padding-right: 16px;
         padding-top: 6px;
         padding-bottom: 6px;
-        if root.icon != Icon.none : M3Icon {
+        if root.icon != Icon.none: M3Icon {
             width: 20px;
             height: 20px;
             y: (parent.height - self.height) / 2;

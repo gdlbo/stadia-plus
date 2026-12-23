@@ -44,8 +44,11 @@ export component SettingsView inherits M3ScrollView {
 
     public function focus-action(action: DeviceAction) {
         if (root.device-ready) {
-            if (action == DeviceAction.reset) { reset.focus(); }
-            else { reboot.focus(); }
+            if (action == DeviceAction.reset) {
+                reset.focus();
+            } else {
+                reboot.focus();
+            }
         } else {
             usb.focus();
         }
@@ -84,9 +87,13 @@ export component SettingsView inherits M3ScrollView {
                     shape: ButtonShape.leading;
                     enabled: root.active && !root.ble-busy;
                     changed has-focus => {
-                        if (self.has-focus) { root.reveal(connection.y, connection.y + connection.height); }
+                        if (self.has-focus) {
+                            root.reveal(connection.y, connection.y + connection.height);
+                        }
                     }
-                    clicked => { root.connect(); }
+                    clicked => {
+                        root.connect();
+                    }
                 }
 
                 M3Button {
@@ -97,9 +104,13 @@ export component SettingsView inherits M3ScrollView {
                     shape: ButtonShape.trailing;
                     enabled: root.active && !root.ble-busy;
                     changed has-focus => {
-                        if (self.has-focus) { root.reveal(connection.y, connection.y + connection.height); }
+                        if (self.has-focus) {
+                            root.reveal(connection.y, connection.y + connection.height);
+                        }
                     }
-                    clicked => { root.scan(); }
+                    clicked => {
+                        root.scan();
+                    }
                 }
             }
 
@@ -136,11 +147,14 @@ export component SettingsView inherits M3ScrollView {
                     enabled: root.active && root.device-ready;
                     changed has-focus => {
                         if (self.has-focus) {
-                            let top = modes-section.y + modes.y + self.y;
+                            let
+                            top = modes-section.y + modes.y + self.y;
                             root.reveal(top, top + self.height);
                         }
                     }
-                    clicked => { root.choose-profile(i); }
+                    clicked => {
+                        root.choose-profile(i);
+                    }
                 }
             }
         }
@@ -170,17 +184,19 @@ export component SettingsView inherits M3ScrollView {
                 description: @tr("Short vibrations and amber flashes at 15% and 5%");
                 checked: Math.mod(root.options, 2) == 1;
                 enabled: root.active && root.device-ready;
-                toggled(on) => { root.set-option(1, on); }
+                toggled(on) => {
+                    root.set-option(1, on);
+                }
             }
 
             if Math.mod(floor(root.options-supported / 2), 2) == 1: M3Switch {
                 label: @tr("Debug mode");
-                description: root.console-active ?
-                    @tr("A USB serial console (COM port) with logs is active. Turn off for everyday play") :
-                    @tr("Adds a USB serial console with logs for troubleshooting. The controller reconnects when you switch it");
+                description: root.console-active ? @tr("A USB serial console (COM port) with logs is active. Turn off for everyday play") : @tr("Adds a USB serial console with logs for troubleshooting. The controller reconnects when you switch it");
                 checked: Math.mod(floor(root.options / 2), 2) == 1;
                 enabled: root.active && root.device-ready;
-                toggled(on) => { root.set-option(2, on); }
+                toggled(on) => {
+                    root.set-option(2, on);
+                }
             }
         }
 
@@ -204,9 +220,13 @@ export component SettingsView inherits M3ScrollView {
                     variant: ButtonVariant.tonal;
                     enabled: root.active && root.device-ready;
                     changed has-focus => {
-                        if (self.has-focus) { root.reveal(actions.y, actions.y + actions.height); }
+                        if (self.has-focus) {
+                            root.reveal(actions.y, actions.y + actions.height);
+                        }
                     }
-                    clicked => { root.save(); }
+                    clicked => {
+                        root.save();
+                    }
                 }
 
                 reboot := M3Button {
@@ -217,9 +237,13 @@ export component SettingsView inherits M3ScrollView {
                     variant: ButtonVariant.outlined;
                     enabled: root.active && root.device-ready;
                     changed has-focus => {
-                        if (self.has-focus) { root.reveal(actions.y, actions.y + actions.height); }
+                        if (self.has-focus) {
+                            root.reveal(actions.y, actions.y + actions.height);
+                        }
                     }
-                    clicked => { root.request-confirmation(DeviceAction.reboot); }
+                    clicked => {
+                        root.request-confirmation(DeviceAction.reboot);
+                    }
                 }
 
                 reset := M3Button {
@@ -230,9 +254,13 @@ export component SettingsView inherits M3ScrollView {
                     variant: ButtonVariant.danger;
                     enabled: root.active && root.device-ready;
                     changed has-focus => {
-                        if (self.has-focus) { root.reveal(actions.y, actions.y + actions.height); }
+                        if (self.has-focus) {
+                            root.reveal(actions.y, actions.y + actions.height);
+                        }
                     }
-                    clicked => { root.request-confirmation(DeviceAction.reset); }
+                    clicked => {
+                        root.request-confirmation(DeviceAction.reset);
+                    }
                 }
             }
         }
@@ -336,8 +364,11 @@ export component SettingsView inherits M3ScrollView {
                 options: ["English", "Русский", "简体中文"];
                 selected: root.language-index;
                 enabled: root.active;
-                chosen(index) => { root.language-chosen(index); }
+                chosen(index) => {
+                    root.language-chosen(index);
+                }
             }
         }
     }
-}
+
+    }

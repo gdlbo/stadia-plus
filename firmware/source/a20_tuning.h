@@ -40,29 +40,29 @@ enum {
     A20_K_IDLE = 6,
     A20_K_IDLE_LINKED = 7,
     A20_K_REMAP = 8,
-    A20_K_R_DEADZONE = 25,   /* right stick deadzone, % of travel (0..40) */
-    A20_K_R_CURVE = 26,      /* right stick curve (0 linear, 1 precise, 2 fast) */
-    A20_K_OUTER = 27,        /* outer deadzone: last % of travel reads 100 (0..30) */
-    A20_K_ANTI = 28,         /* anti-deadzone: output starts at this % (0..40) */
-    A20_K_STICK_FLAGS = 29,  /* bit0..3 invert LX LY RX RY, bit4 swap sticks */
-    A20_K_TRIG_DIGITAL = 30, /* LT/RT digital press point, % of travel (1..100) */
-    A20_K_DZ_SHAPE = 31,     /* 0 radial (round), 1 per axis (square) */
-    A20_K_TURBO = 32,        /* 3 bytes: bit per output button (A20_BUTTONS) */
-    A20_K_TURBO_RATE = 35,   /* turbo presses per second (2..30) */
-    A20_K_R_OUTER = 36,      /* right stick outer deadzone, % (0..30) */
-    A20_K_R_ANTI = 37,       /* right stick anti-deadzone, % (0..40) */
-    A20_K_R_DZ_SHAPE = 38,   /* right stick deadzone shape, as key 31 */
-    A20_K_L_EXPONENT = 39,   /* left stick exponent x16 (8..48 = 0.50..3.00) */
-    A20_K_R_EXPONENT = 40,   /* right stick exponent x16 */
-    A20_K_R_TRIG_LO = 41,    /* RT deadzone, % of travel (0..99) */
-    A20_K_R_TRIG_HI = 42,    /* RT software stop, % of travel (1..100) */
-    A20_K_LT_EXPONENT = 43,  /* LT curve exponent x16 (8..48) */
-    A20_K_RT_EXPONENT = 44,  /* RT curve exponent x16 */
-    A20_K_TRIG_HAIR = 45,    /* hair trigger bits: 1 LT, 2 RT */
-    A20_K_SOCD = 46,         /* 0 off, 1 neutral, 2 last input, 3 up priority */
-    A20_K_LED_PATTERN = 47,  /* status LED pattern, see led_control.h */
+    A20_K_R_DEADZONE = 25,     /* right stick deadzone, % of travel (0..40) */
+    A20_K_R_CURVE = 26,        /* right stick curve (0 linear, 1 precise, 2 fast) */
+    A20_K_OUTER = 27,          /* outer deadzone: last % of travel reads 100 (0..30) */
+    A20_K_ANTI = 28,           /* anti-deadzone: output starts at this % (0..40) */
+    A20_K_STICK_FLAGS = 29,    /* bit0..3 invert LX LY RX RY, bit4 swap sticks */
+    A20_K_TRIG_DIGITAL = 30,   /* LT/RT digital press point, % of travel (1..100) */
+    A20_K_DZ_SHAPE = 31,       /* 0 radial (round), 1 per axis (square) */
+    A20_K_TURBO = 32,          /* 3 bytes: bit per output button (A20_BUTTONS) */
+    A20_K_TURBO_RATE = 35,     /* turbo presses per second (2..30) */
+    A20_K_R_OUTER = 36,        /* right stick outer deadzone, % (0..30) */
+    A20_K_R_ANTI = 37,         /* right stick anti-deadzone, % (0..40) */
+    A20_K_R_DZ_SHAPE = 38,     /* right stick deadzone shape, as key 31 */
+    A20_K_L_EXPONENT = 39,     /* left stick exponent x16 (8..48 = 0.50..3.00) */
+    A20_K_R_EXPONENT = 40,     /* right stick exponent x16 */
+    A20_K_R_TRIG_LO = 41,      /* RT deadzone, % of travel (0..99) */
+    A20_K_R_TRIG_HI = 42,      /* RT software stop, % of travel (1..100) */
+    A20_K_LT_EXPONENT = 43,    /* LT curve exponent x16 (8..48) */
+    A20_K_RT_EXPONENT = 44,    /* RT curve exponent x16 */
+    A20_K_TRIG_HAIR = 45,      /* hair trigger bits: 1 LT, 2 RT */
+    A20_K_SOCD = 46,           /* 0 off, 1 neutral, 2 last input, 3 up priority */
+    A20_K_LED_PATTERN = 47,    /* status LED pattern, see led_control.h */
     A20_K_R_TRIG_DIGITAL = 48, /* RT digital press point, % (1..100) */
-    A20_K_V2_RESERVED = 49,  /* must stay 0 in schema v2 */
+    A20_K_V2_RESERVED = 49,    /* must stay 0 in schema v2 */
 };
 enum {
     A20_BASE_SIZE = 25,
@@ -206,7 +206,6 @@ static int32_t a20_range_scale(const a20_range_t *r, unsigned axis, int32_t d, u
     return (int32_t)((int64_t)d * (int32_t)span / (int32_t)extent);
 }
 
-/* Live capture while the player rotates both sticks. */
 typedef struct {
     uint16_t neg[4], pos[4];
     uint8_t active;
@@ -324,14 +323,12 @@ static int a20_base_valid(const uint8_t *v) {
     return 1;
 }
 
-/* Extension bytes as stored (key - A20_BASE_SIZE). */
 static int a20_ext_valid(const uint8_t *e) {
     return e[0] <= 40 && e[1] <= 2 && e[2] <= 30 && e[3] <= 40 && e[4] <= A20_STICK_FLAGS_MASK &&
            e[5] >= 1 && e[5] <= 100 && e[6] <= 1 && e[9] <= ((1u << (A20_BUTTONS - 16)) - 1u) &&
            e[10] >= 2 && e[10] <= 30;
 }
 
-/* Schema v2 bytes as stored (key - A20_V1_SIZE). */
 static int a20_v2_valid(const uint8_t *e) {
     return e[0] <= 30 && e[1] <= 40 && e[2] <= 1 && e[3] >= A20_EXPONENT_MIN &&
            e[3] <= A20_EXPONENT_MAX && e[4] >= A20_EXPONENT_MIN && e[4] <= A20_EXPONENT_MAX &&
@@ -457,7 +454,6 @@ static uint32_t a20_shape(uint32_t x, uint32_t span, uint8_t curve, uint8_t exp1
 static void a20_stick(uint16_t *x, uint16_t *y, uint32_t span, uint8_t dead_pct, uint8_t curve,
                       uint8_t outer_pct, uint8_t anti_pct, uint8_t square, uint8_t exp16) {
     if (square) {
-        /* Per-axis (square) mode: deadzone and outer zone per axis. */
         uint16_t *axes[2] = {x, y};
         for (unsigned a = 0; a < 2; ++a) {
             int32_t d = (int32_t)*axes[a] - 2048;
@@ -598,9 +594,9 @@ static uint16_t a20_trigger_ex(uint16_t value, uint8_t lo_pct, uint8_t hi_pct, u
  * too. Last-input wins tracks press order per axis; up priority lets Up
  * win vertically and neutralises Left+Right. */
 typedef struct {
-    uint8_t prev;      /* D-pad bits last pass */
-    uint8_t v_winner;  /* 0 none, 1 Down, 2 Up */
-    uint8_t h_winner;  /* 0 none, 4 Right, 8 Left */
+    uint8_t prev;
+    uint8_t v_winner; /* 0 none, 1 Down, 2 Up */
+    uint8_t h_winner; /* 0 none, 4 Right, 8 Left */
 } a20_socd_t;
 
 static uint8_t a20_socd_axis(uint8_t bits, uint8_t prev, uint8_t neg, uint8_t pos,
@@ -633,7 +629,7 @@ static void a20_socd(pro_input_t *in, a20_socd_t *state) {
                         a20_socd_axis(bits, state->prev, 8u, 4u, &state->h_winner));
     } else if (mode == 3u) {
         if ((bits & 3u) == 3u)
-            out &= (uint8_t)~1u; /* Up wins over Down */
+            out &= (uint8_t)~1u;
         if ((bits & 12u) == 12u)
             out &= (uint8_t)~12u;
         state->v_winner = state->h_winner = 0u;

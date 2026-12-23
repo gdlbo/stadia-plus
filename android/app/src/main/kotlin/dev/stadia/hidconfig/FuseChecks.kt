@@ -16,11 +16,15 @@ object FuseChecks {
 
     enum class DeviceKind { SDP, FLASHLOADER, STOCK, BOOTLOADER, OTHER }
 
-    fun deviceKind(vendorId: Int, productId: Int): DeviceKind = when {
-        vendorId == SDP_VENDOR && productId == SDP_PRODUCT -> DeviceKind.SDP
-        vendorId == FLASHLOADER_VENDOR && productId == FLASHLOADER_PRODUCT -> DeviceKind.FLASHLOADER
-        vendorId == STOCK_VENDOR && productId == STOCK_PRODUCT -> DeviceKind.STOCK
-        vendorId == STOCK_VENDOR && productId == BOOTLOADER_PRODUCT -> DeviceKind.BOOTLOADER
-        else -> DeviceKind.OTHER
-    }
+    fun deviceKind(
+        vendorId: Int,
+        productId: Int,
+    ): DeviceKind =
+        when {
+            vendorId == SDP_VENDOR && productId == SDP_PRODUCT -> DeviceKind.SDP
+            vendorId == FLASHLOADER_VENDOR && productId == FLASHLOADER_PRODUCT -> DeviceKind.FLASHLOADER
+            vendorId == STOCK_VENDOR && productId == STOCK_PRODUCT -> DeviceKind.STOCK
+            vendorId == STOCK_VENDOR && productId == BOOTLOADER_PRODUCT -> DeviceKind.BOOTLOADER
+            else -> DeviceKind.OTHER
+        }
 }

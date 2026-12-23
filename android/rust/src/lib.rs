@@ -1,5 +1,3 @@
-//! Android app (Slint) — BLE transport for the settings protocol.
-
 use std::collections::BTreeMap;
 use std::sync::atomic::{AtomicBool, AtomicI32, AtomicU32, AtomicU64, Ordering};
 use std::sync::mpsc::{channel, Receiver};
@@ -13,11 +11,11 @@ use futures::StreamExt;
 use jni::objects::{GlobalRef, JClass, JObject, JString, JValue};
 use slint::{ModelRc, SharedString, VecModel};
 use stadia_core::protocol::{
-    format_host_log, frame, Response as Rsp, CAP_CALIBRATION, CAP_HOST_LOG, CAP_PROFILE_TUNING,
-    CAP_RUMBLE, CAP_TELEMETRY, CAP_TUNING, OP_CALIBRATE, OP_GET, OP_GET_PROFILE_TUNING,
-    OP_GET_TUNING, OP_HOST_LOG, OP_INFO, OP_NVM_DIAGNOSTICS, OP_RESET, OP_SAVE, OP_SDP,
-    OP_SET_PROFILE, OP_SET_PROFILE_TUNING, OP_SET_TUNING, OP_TELEMETRY, OP_TEST_RUMBLE, PROFILES,
-    REPORT_SIZE,
+    extend_record, format_host_log, frame, parse_record, Response as Rsp, CAP_CALIBRATION,
+    CAP_HOST_LOG, CAP_PROFILE_TUNING, CAP_RUMBLE, CAP_TELEMETRY, CAP_TUNING, OP_CALIBRATE, OP_GET,
+    OP_GET_PROFILE_RECORD, OP_GET_PROFILE_TUNING, OP_GET_TUNING, OP_HOST_LOG, OP_INFO,
+    OP_NVM_DIAGNOSTICS, OP_RESET, OP_SAVE, OP_SDP, OP_SET_PROFILE, OP_SET_PROFILE_TUNING,
+    OP_SET_TUNING, OP_TELEMETRY, OP_TEST_RUMBLE, PROFILES, RECORD_LEN, REPORT_SIZE, TUNING_LEN,
 };
 use uuid::Uuid;
 
@@ -66,7 +64,6 @@ const SERVICE_UUID: Uuid = Uuid::from_u128(0x0000ff10_0000_1000_8000_00805f9b34f
 const RX_UUID: Uuid = Uuid::from_u128(0x0000ff11_0000_1000_8000_00805f9b34fb);
 const TX_UUID: Uuid = Uuid::from_u128(0x0000ff12_0000_1000_8000_00805f9b34fb);
 
-/// Protocol, frames and profile names come from the shared crate.
 fn parse(buf: &[u8]) -> Option<Rsp> {
     stadia_core::protocol::parse(buf).ok()
 }
@@ -290,7 +287,6 @@ pub extern "system" fn Java_dev_stadia_hidconfig_platform_NativeBridge_setSystem
     *SYSTEM_INSETS.lock().unwrap() = Some([left, top, right, bottom]);
 }
 
-/// Called from the Android bridge whenever the system night mode changes.
 #[no_mangle]
 pub extern "system" fn Java_dev_stadia_hidconfig_platform_NativeBridge_setSystemDark(
     _env: jni::JNIEnv,
@@ -319,7 +315,6 @@ pub extern "system" fn Java_dev_stadia_hidconfig_platform_NativeBridge_setSystem
     ACCENTS_DIRTY.store(true, Ordering::Relaxed);
 }
 
-/// System font scale from the Android bridge, clamped to 0.85..=1.3.
 #[no_mangle]
 pub extern "system" fn Java_dev_stadia_hidconfig_platform_NativeBridge_setFontScale(
     _env: jni::JNIEnv,
@@ -329,7 +324,6 @@ pub extern "system" fn Java_dev_stadia_hidconfig_platform_NativeBridge_setFontSc
     FONT_SCALE.store(scale.clamp(0.85, 1.3).to_bits(), Ordering::Relaxed);
 }
 
-/// Called from the Android bridge with the saved theme, accent source and language.
 #[no_mangle]
 pub extern "system" fn Java_dev_stadia_hidconfig_platform_NativeBridge_setSavedPrefs(
     _env: jni::JNIEnv,
@@ -343,7 +337,6 @@ pub extern "system" fn Java_dev_stadia_hidconfig_platform_NativeBridge_setSavedP
     SAVED_LANG.store(language, Ordering::Relaxed);
 }
 
-/// Called from the Android bridge with the address of the bonded Stadia controller.
 #[no_mangle]
 pub extern "system" fn Java_dev_stadia_hidconfig_platform_NativeBridge_setBleAddress(
     env: jni::JNIEnv,
@@ -544,9 +537,14 @@ struct BleInfo {
     profile: i32,
 }
 
+/// Full tuning record for the UI model. Legacy firmware only carries
+/// the first `TUNING_LEN` keys; `extend_record` fills the rest, with
+/// the right stick inheriting the single deadzone and curve.
+type TuningRecord = [u8; RECORD_LEN];
+
 enum BleOutcome {
-    Connected(BleInfo, &'static str, Option<[u8; 25]>, String),
-    Profile(i32, String, Option<[u8; 25]>, String),
+    Connected(BleInfo, &'static str, Option<TuningRecord>, String),
+    Profile(i32, String, Option<TuningRecord>, String),
     Diagnostics(String),
     /// Host packet log text, a short summary for the toast, and whether it
     /// is an error. Errors travel as an outcome, not `Err`, so that old
@@ -555,26 +553,46 @@ enum BleOutcome {
     /// Confirmed record and its profile: a coalesced flush may confirm
     /// a profile the UI has since left, and that record must not
     /// overwrite the current tuning model.
-    Tuning(Option<[u8; 25]>, Option<i32>),
+    Tuning(Option<TuningRecord>, Option<i32>),
     /// A coalesced tuning flush failed; unconfirmed entries are parked
     /// back in the queue. An outcome, not `Err`: the generic error path
     /// drops the connected state, and reconnecting would cancel the
     /// parked entries. Keeping the session lets a later flush retry.
     TuningFailed(String),
     Log(String),
-    Reverted([u8; 25]),
+    Reverted(TuningRecord),
+}
+
+/// Whole record of one profile, extension included (right deadzone and
+/// curve are keys 25/26). `None` when the firmware has no record op or
+/// the reply does not parse; callers fall back to the legacy keys.
+fn read_profile_record(
+    cmd: &mut impl FnMut(u8, &[u8]) -> Result<Rsp, String>,
+    profile: u8,
+) -> Option<TuningRecord> {
+    let reply = cmd(OP_GET_PROFILE_RECORD, &[profile]).ok()?;
+    if reply.status != 0 {
+        return None;
+    }
+    let (confirmed, record) = parse_record(&reply.payload)?;
+    (confirmed == profile).then_some(record)
 }
 
 fn get_profile_tuning(
     mut cmd: impl FnMut(u8, &[u8]) -> Result<Rsp, String>,
     profile: u8,
-) -> Result<[u8; 25], String> {
+) -> Result<TuningRecord, String> {
     let info = cmd(OP_INFO, &[])?;
     if info.status != 0 || info.payload.len() < 8 {
         return Err(t("firmware INFO unavailable"));
     }
     let caps = u16::from_le_bytes([info.payload[6], info.payload[7]]);
     let profile_tuning = info.payload[5] & 0x10 != 0 || caps & CAP_PROFILE_TUNING != 0;
+    if profile_tuning {
+        if let Some(record) = read_profile_record(&mut cmd, profile) {
+            return Ok(record);
+        }
+    }
     let (op, payload) = if profile_tuning {
         (OP_GET_PROFILE_TUNING, vec![profile])
     } else if caps & CAP_TUNING != 0 {
@@ -587,14 +605,17 @@ fn get_profile_tuning(
         return Err(tf("tuning read status {}", &[&r.status]));
     }
     let bytes = if op == OP_GET_PROFILE_TUNING {
-        if r.payload.len() != 26 || r.payload[0] != profile {
+        if r.payload.len() != TUNING_LEN + 1 || r.payload[0] != profile {
             return Err(t("invalid profile tuning response"));
         }
         &r.payload[1..]
     } else {
         r.payload.as_slice()
     };
-    bytes.try_into().map_err(|_| "invalid tuning record".into())
+    let legacy: [u8; TUNING_LEN] = bytes
+        .try_into()
+        .map_err(|_| "invalid tuning record".to_string())?;
+    Ok(extend_record(&legacy))
 }
 
 fn set_profile_tuning(
@@ -602,7 +623,7 @@ fn set_profile_tuning(
     profile: u8,
     key: u8,
     value: u8,
-) -> Result<[u8; 25], String> {
+) -> Result<TuningRecord, String> {
     let info = cmd(OP_INFO, &[])?;
     if info.status != 0 || info.payload.len() < 8 {
         return Err(t("firmware INFO unavailable"));
@@ -621,23 +642,30 @@ fn set_profile_tuning(
         return Err(tf("tuning write status {}", &[&r.status]));
     }
     let bytes = if op == OP_SET_PROFILE_TUNING {
-        if r.payload.len() != 26 || r.payload[0] != profile {
+        if r.payload.len() != TUNING_LEN + 1 || r.payload[0] != profile {
             return Err(t("invalid profile tuning confirmation"));
         }
         &r.payload[1..]
     } else {
         r.payload.as_slice()
     };
-    bytes
+    let legacy: [u8; TUNING_LEN] = bytes
         .try_into()
-        .map_err(|_| "invalid tuning confirmation".into())
+        .map_err(|_| "invalid tuning confirmation".to_string())?;
+    // The legacy confirmation has no extension keys; re-read the whole
+    // record so the UI keeps the right stick's own deadzone and curve.
+    if profile_tuning {
+        if let Some(record) = read_profile_record(&mut cmd, profile) {
+            return Ok(record);
+        }
+    }
+    Ok(extend_record(&legacy))
 }
 
 /// Battery level from the last telemetry read (-1 when unknown) and charging state,
 /// published by `read_diagnostics` and copied to the UI by `sync_battery`.
 static BATTERY_PERCENT: std::sync::atomic::AtomicI32 = std::sync::atomic::AtomicI32::new(-1);
 static BATTERY_CHARGING: AtomicBool = AtomicBool::new(false);
-/// Whether Android is in night mode, pushed by the Android bridge.
 static SYSTEM_DARK: AtomicBool = AtomicBool::new(true);
 static FONT_SCALE: std::sync::atomic::AtomicU32 =
     std::sync::atomic::AtomicU32::new(1.0f32.to_bits());
@@ -649,7 +677,7 @@ static SAVED_ACCENT: std::sync::atomic::AtomicI32 = std::sync::atomic::AtomicI32
 static LAST_THEME: std::sync::atomic::AtomicI32 = std::sync::atomic::AtomicI32::new(0);
 static SAVED_LANG: std::sync::atomic::AtomicI32 = std::sync::atomic::AtomicI32::new(0);
 /// Tuning of the current profile as last read from, or saved to, the controller.
-static SAVED_TUNING: Mutex<Option<[u8; 25]>> = Mutex::new(None);
+static SAVED_TUNING: Mutex<Option<TuningRecord>> = Mutex::new(None);
 
 fn local_timestamp() -> Result<String, String> {
     with_java_class(&NATIVE_BRIDGE_CLASS, |env, class| {
@@ -707,15 +735,21 @@ fn toast(ui: &AppWindow, text: &str, error: bool) {
     ui.invoke_show_toast(capitalize(text).into(), error);
 }
 
-fn tuning_from_ui(ui: &AppWindow) -> Option<[u8; 25]> {
+fn tuning_from_ui(ui: &AppWindow) -> Option<TuningRecord> {
     use slint::Model;
     let model = ui.get_tuning_values();
-    if model.row_count() != 25 {
+    let len = model.row_count();
+    if len != TUNING_LEN && len != RECORD_LEN {
         return None;
     }
-    let mut out = [0u8; 25];
-    for (i, slot) in out.iter_mut().enumerate() {
+    let mut out = [0u8; RECORD_LEN];
+    for (i, slot) in out.iter_mut().take(len).enumerate() {
         *slot = model.row_data(i)?.clamp(0, 255) as u8;
+    }
+    if len == TUNING_LEN {
+        // Legacy model without extension keys: right stick inherits.
+        let legacy: [u8; TUNING_LEN] = out[..TUNING_LEN].try_into().ok()?;
+        return Some(extend_record(&legacy));
     }
     Some(out)
 }
@@ -858,7 +892,7 @@ fn order_pending_tuning(entries: Vec<PendingTuning>) -> Vec<PendingTuning> {
 /// Writes a drained batch sequentially in the current worker, returning
 /// the last confirmed (profile, record). Unconfirmed entries are parked
 /// back in the queue for a later flush to retry.
-fn flush_pending_tuning(entries: Vec<PendingTuning>) -> Result<(i32, [u8; 25]), String> {
+fn flush_pending_tuning(entries: Vec<PendingTuning>) -> Result<(i32, TuningRecord), String> {
     let ordered = order_pending_tuning(entries);
     let mut confirmed = None;
     for (index, entry) in ordered.iter().enumerate() {
@@ -1032,16 +1066,12 @@ fn host_log_with(
     clear: bool,
 ) -> Result<BleOutcome, String> {
     let unsupported =
-        t("This firmware does not support the host packet log. Update the controller firmware");
+        t("The host packet log is not available on this controller yet. Update the firmware from the Firmware tab");
     let info = cmd(OP_INFO, &[])?;
     let caps = (info.status == 0 && info.payload.len() >= 8)
         .then(|| u16::from_le_bytes([info.payload[6], info.payload[7]]));
     if caps.is_none_or(|caps| caps & CAP_HOST_LOG == 0) {
-        return Ok(BleOutcome::HostLog(
-            unsupported.clone(),
-            unsupported,
-            true,
-        ));
+        return Ok(BleOutcome::HostLog(unsupported.clone(), unsupported, true));
     }
     let fetch = |start: u8| {
         let reply = cmd(OP_HOST_LOG, &[start])?;
@@ -1069,9 +1099,7 @@ fn host_log_with(
     };
     match result {
         Ok((text, summary)) => Ok(BleOutcome::HostLog(text, summary, false)),
-        Err(error) if error == unsupported => {
-            Ok(BleOutcome::HostLog(error.clone(), error, true))
-        }
+        Err(error) if error == unsupported => Ok(BleOutcome::HostLog(error.clone(), error, true)),
         Err(error) => Err(error),
     }
 }
@@ -1241,8 +1269,8 @@ fn fuse_probe() -> Option<stadia_core::fuse_checks::ObservedDevice> {
 /// as confirmed, which is how the result of the desktop unlock is verified.
 fn fuse_checks_text() -> (String, &'static str) {
     use stadia_core::fuse_checks::{
-        classify_serial, post_check, preflight, CheckId, CheckStatus, PostCheck,
-        PreflightInput, PreflightVerdict, SerialVerdict, UnlockState,
+        classify_serial, post_check, preflight, CheckId, CheckStatus, PostCheck, PreflightInput,
+        PreflightVerdict, SerialVerdict, UnlockState,
     };
     let device = fuse_probe();
     if let Some(serial) = device.as_ref().and_then(|d| d.serial_number.clone()) {
@@ -1700,22 +1728,8 @@ fn android_main(app: slint::android::AndroidApp) {
             ui.set_pad_right(buttons & (1 << 14) != 0);
             ui.set_pad_capture(buttons & (1 << 15) != 0);
             let names = [
-                "A",
-                "B",
-                "X",
-                "Y",
-                "LB",
-                "RB",
-                "L3",
-                "R3",
-                "Start",
-                "Back",
-                "Guide",
-                "Up",
-                "Down",
-                "Left",
-                "Right",
-                "Capture",
+                "A", "B", "X", "Y", "LB", "RB", "L3", "R3", "Start", "Back", "Guide", "Up", "Down",
+                "Left", "Right", "Capture",
             ];
             let latency: [f32; 3] = std::array::from_fn(|index| {
                 f32::from_bits(PAD_LATENCY[index].load(Ordering::Relaxed))
@@ -1794,12 +1808,7 @@ fn android_main(app: slint::android::AndroidApp) {
                     let tuning = get_profile_tuning(|op, p| c.cmd(op, p), b.profile as u8);
                     let diagnostics = read_diagnostics(|op, p| c.cmd(op, p))
                         .unwrap_or_else(|e| tf("Diagnostics unavailable: {}", &[&e]));
-                    Ok(BleOutcome::Connected(
-                        b,
-                        "BLE",
-                        tuning.ok(),
-                        diagnostics,
-                    ))
+                    Ok(BleOutcome::Connected(b, "BLE", tuning.ok(), diagnostics))
                 },
             );
         }
@@ -1814,12 +1823,16 @@ fn android_main(app: slint::android::AndroidApp) {
             let pending = drain_pending_tuning();
             if usb_is_open() {
                 spawn_ble(&ui, &log, move || {
-                    if let Err(error) = flush_tuning_first(pending) { return Ok(BleOutcome::TuningFailed(error)); }
+                    if let Err(error) = flush_tuning_first(pending) {
+                        return Ok(BleOutcome::TuningFailed(error));
+                    }
                     usb_set_profile(idx)
                 });
             } else {
                 spawn_ble(&ui, &log, move || {
-                    if let Err(error) = flush_tuning_first(pending) { return Ok(BleOutcome::TuningFailed(error)); }
+                    if let Err(error) = flush_tuning_first(pending) {
+                        return Ok(BleOutcome::TuningFailed(error));
+                    }
                     ble_set_profile(idx)
                 });
             }
@@ -1852,7 +1865,9 @@ fn android_main(app: slint::android::AndroidApp) {
             }
             let use_usb = usb_is_open();
             spawn_ble(&ui, &log, move || {
-                if let Err(error) = flush_tuning_first(pending) { return Ok(BleOutcome::TuningFailed(error)); }
+                if let Err(error) = flush_tuning_first(pending) {
+                    return Ok(BleOutcome::TuningFailed(error));
+                }
                 let result = if use_usb {
                     usb_action(OP_SAVE, "save: OK")
                 } else {
@@ -1873,12 +1888,16 @@ fn android_main(app: slint::android::AndroidApp) {
             let pending = drain_pending_tuning();
             if usb_is_open() {
                 spawn_ble(&ui, &log, move || {
-                    if let Err(error) = flush_tuning_first(pending) { return Ok(BleOutcome::TuningFailed(error)); }
+                    if let Err(error) = flush_tuning_first(pending) {
+                        return Ok(BleOutcome::TuningFailed(error));
+                    }
                     read_diagnostics(usb_cmd).map(BleOutcome::Diagnostics)
                 });
             } else {
                 spawn_ble(&ui, &log, move || {
-                    if let Err(error) = flush_tuning_first(pending) { return Ok(BleOutcome::TuningFailed(error)); }
+                    if let Err(error) = flush_tuning_first(pending) {
+                        return Ok(BleOutcome::TuningFailed(error));
+                    }
                     let b = ble_open()?;
                     read_diagnostics(|op, p| b.cmd(op, p)).map(BleOutcome::Diagnostics)
                 });
@@ -1931,7 +1950,12 @@ fn android_main(app: slint::android::AndroidApp) {
         let log = log.clone();
         move || {
             let Some(ui) = weak.upgrade() else { return };
-            spawn_ble(&ui, &log, || calibration_step(&[], "stick calibration completed; keep sticks centered during the operation"));
+            spawn_ble(&ui, &log, || {
+                calibration_step(
+                    &[],
+                    "stick calibration completed; keep sticks centered during the operation",
+                )
+            });
         }
     });
     ui.on_range_calibration_clicked({
@@ -1959,7 +1983,9 @@ fn android_main(app: slint::android::AndroidApp) {
         let log = log.clone();
         move || {
             let Some(ui) = weak.upgrade() else { return };
-            spawn_ble(&ui, &log, || calibration_step(&[5], "calibration reset; save to keep it"));
+            spawn_ble(&ui, &log, || {
+                calibration_step(&[5], "calibration reset; save to keep it")
+            });
         }
     });
     ui.on_rumble_clicked({
@@ -2057,7 +2083,9 @@ fn android_main(app: slint::android::AndroidApp) {
                 // The firmware has no "reload from flash" operation, so write back
                 // every value that differs from the last read or saved state.
                 let mut record = saved;
-                let mut keys: Vec<usize> = (0..25usize).collect();
+                // Android edits only the legacy keys; the extension
+                // (right stick and beyond) is read-only here.
+                let mut keys: Vec<usize> = (0..TUNING_LEN).collect();
                 if saved[4] > saved[3] {
                     keys.sort_by_key(|&key| if key == 4 { 0 } else { 1 });
                 }
@@ -2171,7 +2199,9 @@ fn android_main(app: slint::android::AndroidApp) {
             // returned here includes them.
             let pending = drain_pending_tuning();
             spawn_ble(&ui, &log, move || {
-                if let Err(error) = flush_tuning_first(pending) { return Ok(BleOutcome::TuningFailed(error)); }
+                if let Err(error) = flush_tuning_first(pending) {
+                    return Ok(BleOutcome::TuningFailed(error));
+                }
                 let mut command = |op, payload: &[u8]| {
                     if usb_is_open() {
                         usb_cmd(op, payload)
@@ -2219,7 +2249,10 @@ fn android_main(app: slint::android::AndroidApp) {
                     &ui,
                     &tf(
                         "Battery {}% is below {}%: charge the controller before flashing",
-                        &[&percent, &stadia_core::fuse_checks::MIN_FLASH_BATTERY_PERCENT],
+                        &[
+                            &percent,
+                            &stadia_core::fuse_checks::MIN_FLASH_BATTERY_PERCENT,
+                        ],
                     ),
                     true,
                 );
@@ -2247,4 +2280,121 @@ fn android_main(app: slint::android::AndroidApp) {
     });
 
     ui.run().expect("ui run");
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use stadia_core::protocol::{key, DEFAULT_RECORD, DEFAULT_TUNING, LEGACY_RECORD_LEN};
+    use std::cell::RefCell;
+    use std::rc::Rc;
+
+    fn reply(op: u8, payload: Vec<u8>, status: u8) -> Rsp {
+        Rsp {
+            op,
+            payload,
+            status,
+            tag: 0,
+        }
+    }
+
+    /// INFO with the per-profile tuning flag (payload[5] bit 0x10).
+    fn info_reply() -> Rsp {
+        reply(OP_INFO, vec![1, 2, 0, 0, 5, 0x10, 0, 0], 0)
+    }
+
+    fn record_with_right(profile: u8) -> (TuningRecord, Vec<u8>) {
+        let mut record = DEFAULT_RECORD;
+        record[key::DEADZONE] = 5;
+        record[key::RIGHT_DEADZONE] = 20;
+        record[key::RIGHT_CURVE] = 2;
+        let mut payload = vec![profile, LEGACY_RECORD_LEN as u8];
+        payload.extend_from_slice(&record[..LEGACY_RECORD_LEN]);
+        (record, payload)
+    }
+
+    #[test]
+    fn tuning_load_reads_right_stick_keys_from_record() {
+        let ops = Rc::new(RefCell::new(Vec::new()));
+        let seen = ops.clone();
+        let (_, payload) = record_with_right(2);
+        let record = get_profile_tuning(
+            move |op, args| {
+                seen.borrow_mut().push(op);
+                Ok(match op {
+                    OP_INFO => info_reply(),
+                    OP_GET_PROFILE_RECORD => {
+                        assert_eq!(args, [2]);
+                        reply(op, payload.clone(), 0)
+                    }
+                    other => panic!("unexpected op {other:#x}"),
+                })
+            },
+            2,
+        )
+        .unwrap();
+        assert_eq!(*ops.borrow(), [OP_INFO, OP_GET_PROFILE_RECORD]);
+        assert_eq!(record[key::DEADZONE], 5);
+        assert_eq!(record[key::RIGHT_DEADZONE], 20);
+        assert_eq!(record[key::RIGHT_CURVE], 2);
+    }
+
+    #[test]
+    fn tuning_load_falls_back_to_legacy_keys() {
+        let ops = Rc::new(RefCell::new(Vec::new()));
+        let seen = ops.clone();
+        let mut legacy = DEFAULT_TUNING;
+        legacy[key::DEADZONE] = 12;
+        legacy[key::CURVE] = 1;
+        let record = get_profile_tuning(
+            move |op, _args| {
+                seen.borrow_mut().push(op);
+                Ok(match op {
+                    OP_INFO => info_reply(),
+                    // Old firmware: no record op.
+                    OP_GET_PROFILE_RECORD => reply(op, Vec::new(), 3),
+                    OP_GET_PROFILE_TUNING => {
+                        let mut payload = vec![2];
+                        payload.extend_from_slice(&legacy);
+                        reply(op, payload, 0)
+                    }
+                    other => panic!("unexpected op {other:#x}"),
+                })
+            },
+            2,
+        )
+        .unwrap();
+        assert_eq!(
+            *ops.borrow(),
+            [OP_INFO, OP_GET_PROFILE_RECORD, OP_GET_PROFILE_TUNING]
+        );
+        // No extension on the wire: the right stick inherits 1/2.
+        assert_eq!(record[key::RIGHT_DEADZONE], 12);
+        assert_eq!(record[key::RIGHT_CURVE], 1);
+    }
+
+    #[test]
+    fn tuning_write_keeps_right_stick_keys() {
+        let (_, payload) = record_with_right(2);
+        let record = set_profile_tuning(
+            move |op, _args| {
+                Ok(match op {
+                    OP_INFO => info_reply(),
+                    OP_SET_PROFILE_TUNING => {
+                        let mut confirmation = vec![2];
+                        confirmation.extend_from_slice(&DEFAULT_TUNING);
+                        reply(op, confirmation, 0)
+                    }
+                    OP_GET_PROFILE_RECORD => reply(op, payload.clone(), 0),
+                    other => panic!("unexpected op {other:#x}"),
+                })
+            },
+            2,
+            key::DEADZONE as u8,
+            5,
+        )
+        .unwrap();
+        assert_eq!(record[key::RIGHT_DEADZONE], 20);
+        assert_eq!(record[key::RIGHT_CURVE], 2);
+    }
 }

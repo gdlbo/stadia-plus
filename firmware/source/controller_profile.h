@@ -618,7 +618,6 @@ static int profile_stadia_rumble(const uint8_t *data, uint32_t len, uint8_t *lef
     return 1;
 }
 
-/* Full Classic HIDP DATA(input) frame for a non-Switch profile. */
 static uint8_t profile_bt_input_frame(const pro_input_t *in, uint8_t out[18]) {
     out[0] = 0xa1u;
 #if STADIA_DS_PC

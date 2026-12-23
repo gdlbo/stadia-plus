@@ -60,7 +60,6 @@ pub const CAP_CALIBRATION_AUTOSAVE: u16 = 1 << 9;
 /// Tuning schema v2: per-stick outer/anti/shape/exponent, per-trigger
 /// deadzone/stop/curve/hair, SOCD, LED pattern, tournament lock option.
 pub const CAP_TUNING_V2: u16 = 1 << 10;
-/// Button macros (ops 0x2F/0x30).
 pub const CAP_MACROS: u16 = 1 << 11;
 /// Audio-to-rumble option bit in the global options.
 pub const CAP_AUDIO_RUMBLE: u16 = 1 << 12;
@@ -119,14 +118,12 @@ pub const EXPONENT_MIN: u8 = 8;
 pub const EXPONENT_LINEAR: u8 = 16;
 pub const EXPONENT_MAX: u8 = 48;
 
-/// Stick flag bits of [`key::STICK_FLAGS`].
 pub const STICK_INVERT_LX: u8 = 1;
 pub const STICK_INVERT_LY: u8 = 2;
 pub const STICK_INVERT_RX: u8 = 4;
 pub const STICK_INVERT_RY: u8 = 8;
 pub const STICK_SWAP: u8 = 16;
 
-/// Global option bits.
 pub const OPTION_BATTERY_ALERT: u8 = 1;
 pub const OPTION_DEBUG: u8 = 2;
 pub const OPTION_TOURNAMENT_LOCK: u8 = 4;
@@ -139,7 +136,6 @@ pub const RANGE_START: u8 = 1;
 pub const RANGE_FINISH: u8 = 2;
 pub const RANGE_CANCEL: u8 = 3;
 pub const RANGE_FORGET: u8 = 4;
-/// Reset center and range calibration to factory values.
 pub const CALIBRATION_RESET: u8 = 5;
 
 pub const DEFAULT_TUNING: [u8; TUNING_LEN] = [
@@ -177,14 +173,19 @@ pub fn key_maximum(key: usize) -> u8 {
         key::DEADZONE | key::RIGHT_DEADZONE | key::ANTI_DEADZONE | key::RIGHT_ANTI_DEADZONE => 40,
         key::CURVE | key::RIGHT_CURVE => 2,
         key::TRIGGER_LOW | key::RIGHT_TRIGGER_LOW => 99,
-        key::TRIGGER_HIGH | key::RIGHT_TRIGGER_HIGH | key::RUMBLE | key::TRIGGER_DIGITAL
+        key::TRIGGER_HIGH
+        | key::RIGHT_TRIGGER_HIGH
+        | key::RUMBLE
+        | key::TRIGGER_DIGITAL
         | key::RIGHT_TRIGGER_DIGITAL => 100,
         key::IDLE | key::IDLE_LINKED => 60,
         k if (key::REMAP..key::REMAP + 17).contains(&k) => 16,
         key::OUTER_DEADZONE | key::RIGHT_OUTER_DEADZONE | key::TURBO_RATE => 30,
         key::STICK_FLAGS => 31,
         key::DEADZONE_SHAPE | key::RIGHT_DEADZONE_SHAPE => 1,
-        key::LEFT_EXPONENT | key::RIGHT_EXPONENT | key::LEFT_TRIGGER_EXPONENT
+        key::LEFT_EXPONENT
+        | key::RIGHT_EXPONENT
+        | key::LEFT_TRIGGER_EXPONENT
         | key::RIGHT_TRIGGER_EXPONENT => EXPONENT_MAX,
         key::TRIGGER_HAIR | key::SOCD => 3,
         key::LED_PATTERN => 6,
@@ -229,7 +230,6 @@ fn v2_defaults(record: &mut [u8; RECORD_LEN]) {
     record[key::RIGHT_TRIGGER_DIGITAL] = record[key::TRIGGER_DIGITAL];
 }
 
-/// Extend a schema v1 record to schema v2 with migrated defaults.
 pub fn extend_record_v1(legacy: &[u8; LEGACY_RECORD_LEN]) -> [u8; RECORD_LEN] {
     let mut record = DEFAULT_RECORD;
     record[..LEGACY_RECORD_LEN].copy_from_slice(legacy);
@@ -268,7 +268,6 @@ pub fn parse_record(payload: &[u8]) -> Option<(u8, [u8; RECORD_LEN])> {
     record_valid(&record).then_some((*profile, record))
 }
 
-/// Payload of [`OP_SET_PROFILE_RECORD`] writing `values` from `first`.
 pub fn record_write(profile: u8, first: usize, values: &[u8]) -> Vec<u8> {
     assert!(first + values.len() <= RECORD_LEN && values.len() <= 56);
     let mut payload = vec![profile, first as u8, values.len() as u8];
@@ -319,7 +318,6 @@ pub fn import_record(text: &str) -> Option<[u8; RECORD_LEN]> {
     record_valid(&record).then_some(record)
 }
 
-/// Reply of [`OP_GET_OPTIONS`].
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Options {
     pub value: u8,
@@ -653,7 +651,6 @@ impl BuildInfo {
         self.capabilities & capabilities == capabilities
     }
 
-    /// Split the identifier into its stamped parts.
     pub fn stamp(&self) -> Option<BuildStamp> {
         BuildStamp::parse(&self.id)
     }
@@ -826,14 +823,19 @@ mod tests {
         payload.extend([0x10, 0x00, 0x74, 0xc8, 0x3d, 0x72, 0, 0, 0, 0, 0, 0]);
         // seq 62, x1, usb-ep0, switch, accepted, len 12.
         payload.extend([62, 0, 1, 0, 1, 0, 1, 12]);
-        payload.extend([0x01, 0, 0, 0x01, 0x40, 0x40, 0, 0x01, 0x40, 0x40, 0x48, 0x01]);
+        payload.extend([
+            0x01, 0, 0, 0x01, 0x40, 0x40, 0, 0x01, 0x40, 0x40, 0x48, 0x01,
+        ]);
         payload
     }
 
     #[test]
     fn host_log_page_parses() {
         let page = HostLogPage::parse(&page_payload()).unwrap();
-        assert_eq!((page.total, page.start, page.out, page.bad), (3, 0, 0x1234, 7));
+        assert_eq!(
+            (page.total, page.start, page.out, page.bad),
+            (3, 0, 0x1234, 7)
+        );
         assert_eq!(page.entries.len(), 2);
         let first = page.entries[0];
         assert_eq!((first.seq, first.repeats, first.transport), (12, 50, 0));
@@ -935,7 +937,6 @@ pub struct MacroStep {
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
 pub struct MacroSlot {
     pub enabled: bool,
-    /// Canonical button mask of the trigger chord.
     pub trigger: u32,
     pub steps: Vec<MacroStep>,
 }
@@ -958,9 +959,8 @@ impl MacroSlot {
         if self.steps.len() > MACRO_MAX_STEPS {
             return false;
         }
-        let mask_ok = |mask: u32| {
-            mask & !((1 << MACRO_BUTTONS) - 1) == 0 && mask & MACRO_FORBIDDEN_BITS == 0
-        };
+        let mask_ok =
+            |mask: u32| mask & !((1 << MACRO_BUTTONS) - 1) == 0 && mask & MACRO_FORBIDDEN_BITS == 0;
         if !mask_ok(self.trigger) || (!self.steps.is_empty() && self.trigger == 0) {
             return false;
         }
@@ -1060,12 +1060,7 @@ pub fn macro_write_payloads(slot: u8, image: &[u8; MACRO_SLOT_BYTES]) -> Vec<Vec
     loop {
         let chunk = (MACRO_SLOT_BYTES - offset).min(52);
         let last = offset + chunk == MACRO_SLOT_BYTES;
-        let mut payload = vec![
-            slot,
-            offset as u8,
-            (offset >> 8) as u8,
-            u8::from(last),
-        ];
+        let mut payload = vec![slot, offset as u8, (offset >> 8) as u8, u8::from(last)];
         payload.extend_from_slice(&image[offset..offset + chunk]);
         payloads.push(payload);
         offset += chunk;

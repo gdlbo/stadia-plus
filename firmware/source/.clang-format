@@ -1,4 +1,3 @@
-# Firmware C style: readable, 4-space indent, attached braces.
 # Generated/data headers (bcm43458f_hcd.h) and vendor/ are not formatted.
 BasedOnStyle: LLVM
 Language: Cpp

@@ -49,114 +49,158 @@ export component M3PrimaryTabs inherits Rectangle {
     private property <int> count: root.show-tester ? 6 : 5;
     private property <length> tab-width: root.width / root.count;
 
-    public function focus-input() { input.focus(); }
+    public function focus-input() {
+        input.focus();
+    }
 
     function go(index: int) {
-        let i = Math.mod(index + root.count, root.count);
+        let
+        i = Math.mod(index+ root.count
+        , root.count);
         root.selected = i;
-        if (i == 0) { controller.focus(); }
-        else if (i == 1) { tuning.focus(); }
-        else if (i == 2) { input.focus(); }
-        else if (i == 3) { firmware.focus(); }
-        else if (i == 4) { log.focus(); }
-        else { tester.focus(); }
-    }
+        if (i == 0){ controller.focus(); }
+        else if (i == 1){ tuning.focus(); }
+        else if (i == 2){ input.focus(); }
+        else if (i == 3){ firmware.focus(); }
+        else if (i == 4){ log.focus(); }
+        else {
+            tester.focus(); }
+        }
 
-    function step(key: string, from: int) -> EventResult {
-        if (key == Key.RightArrow) { root.go(from + 1); return accept; }
-        if (key == Key.LeftArrow) { root.go(from - 1); return accept; }
-        return reject;
-    }
+        function step(key: string, from: int) -> EventResult {
+            if (key == Key.RightArrow) {
+                root.go(from + 1);
+                return accept;
+            }
+            if (key == Key.LeftArrow) {
+                root.go(from - 1);
+                return accept;
+            }
+            return reject;
+        }
 
-    height: 44px;
-    accessible-role: tab-list;
-    accessible-label: @tr("Controller views");
+        height: 44px;
+        accessible-role: tab-list;
+        accessible-label: @tr("Controller views");
 
-    controller := M3TabItem {
-        x: 0 * root.tab-width;
-        y: 0;
-        width: root.tab-width;
-        height: root.height - 4px;
-        label: @tr("Controller");
-        icon: Icon.gamepad;
-        selected: root.selected == 0;
-        clicked => { root.selected = 0; }
-        navigation-key(key) => { return root.step(key, 0); }
-    }
-    tuning := M3TabItem {
-        x: 1 * root.tab-width;
-        y: 0;
-        width: root.tab-width;
-        height: root.height - 4px;
-        label: @tr("Tuning");
-        icon: Icon.tune;
-        selected: root.selected == 1;
-        clicked => { root.selected = 1; }
-        navigation-key(key) => { return root.step(key, 1); }
-    }
-    input := M3TabItem {
-        x: 2 * root.tab-width;
-        y: 0;
-        width: root.tab-width;
-        height: root.height - 4px;
-        label: @tr("Input");
-        icon: Icon.sticks;
-        selected: root.selected == 2;
-        clicked => { root.selected = 2; }
-        navigation-key(key) => { return root.step(key, 2); }
-    }
-    firmware := M3TabItem {
-        x: 3 * root.tab-width;
-        y: 0;
-        width: root.tab-width;
-        height: root.height - 4px;
-        label: @tr("Firmware");
-        icon: Icon.chip;
-        selected: root.selected == 3;
-        clicked => { root.selected = 3; }
-        navigation-key(key) => { return root.step(key, 3); }
-    }
-    log := M3TabItem {
-        x: 4 * root.tab-width;
-        y: 0;
-        width: root.tab-width;
-        height: root.height - 4px;
-        label: @tr("Log");
-        icon: Icon.list;
-        selected: root.selected == 4;
-        clicked => { root.selected = 4; }
-        navigation-key(key) => { return root.step(key, 4); }
-    }
-    tester := M3TabItem {
-        x: 5 * root.tab-width;
-        y: 0;
-        width: root.tab-width;
-        height: root.height - 4px;
-        label: @tr("Tester");
-        icon: Icon.gamepad;
-        visible: root.show-tester;
-        enabled: self.visible;
-        selected: root.selected == 5;
-        clicked => { root.selected = 5; }
-        navigation-key(key) => {
-            if (key == Key.RightArrow || key == Key.LeftArrow) { return root.step(key, 5); }
-            return root.tester-key(key);
+        controller := M3TabItem {
+            x: 0 * root.tab-width;
+            y: 0;
+            width: root.tab-width;
+            height: root.height - 4px;
+            label: @tr("Controller");
+            icon: Icon.gamepad;
+            selected: root.selected == 0;
+            clicked => {
+                root.selected = 0;
+            }
+            navigation-key(key) => {
+                return root.step(key, 0);
+            }
+        }
+
+        tuning := M3TabItem {
+            x: 1 * root.tab-width;
+            y: 0;
+            width: root.tab-width;
+            height: root.height - 4px;
+            label: @tr("Tuning");
+            icon: Icon.tune;
+            selected: root.selected == 1;
+            clicked => {
+                root.selected = 1;
+            }
+            navigation-key(key) => {
+                return root.step(key, 1);
+            }
+        }
+
+        input := M3TabItem {
+            x: 2 * root.tab-width;
+            y: 0;
+            width: root.tab-width;
+            height: root.height - 4px;
+            label: @tr("Input");
+            icon: Icon.sticks;
+            selected: root.selected == 2;
+            clicked => {
+                root.selected = 2;
+            }
+            navigation-key(key) => {
+                return root.step(key, 2);
+            }
+        }
+
+        firmware := M3TabItem {
+            x: 3 * root.tab-width;
+            y: 0;
+            width: root.tab-width;
+            height: root.height - 4px;
+            label: @tr("Firmware");
+            icon: Icon.chip;
+            selected: root.selected == 3;
+            clicked => {
+                root.selected = 3;
+            }
+            navigation-key(key) => {
+                return root.step(key, 3);
+            }
+        }
+
+        log := M3TabItem {
+            x: 4 * root.tab-width;
+            y: 0;
+            width: root.tab-width;
+            height: root.height - 4px;
+            label: @tr("Log");
+            icon: Icon.list;
+            selected: root.selected == 4;
+            clicked => {
+                root.selected = 4;
+            }
+            navigation-key(key) => {
+                return root.step(key, 4);
+            }
+        }
+
+        tester := M3TabItem {
+            x: 5 * root.tab-width;
+            y: 0;
+            width: root.tab-width;
+            height: root.height - 4px;
+            label: @tr("Tester");
+            icon: Icon.gamepad;
+            visible: root.show-tester;
+            enabled: self.visible;
+            selected: root.selected == 5;
+            clicked => {
+                root.selected = 5;
+            }
+            navigation-key(key) => {
+                if (key == Key.RightArrow || key == Key.LeftArrow) {
+                    return root.step(key, 5);
+                }
+                return root.tester-key(key);
+            }
+        }
+
+        Rectangle {
+            y: root.height - 1px;
+            height: 1px;
+            background: M3Theme.outline-variant;
+        }
+
+        Rectangle {
+            x: (root.selected + 0.5) * root.tab-width - self.width / 2;
+            y: root.height - 4px;
+            width: 48px;
+            height: 3px;
+            border-top-left-radius: 3px;
+            border-top-right-radius: 3px;
+            background: M3Theme.primary;
+            animate x {
+                duration: M3Motion.spatial-fast;
+                easing: M3Motion.spring-soft;
+            }
         }
     }
-
-    Rectangle {
-        y: root.height - 1px;
-        height: 1px;
-        background: M3Theme.outline-variant;
-    }
-    Rectangle {
-        x: (root.selected + 0.5) * root.tab-width - self.width / 2;
-        y: root.height - 4px;
-        width: 48px;
-        height: 3px;
-        border-top-left-radius: 3px;
-        border-top-right-radius: 3px;
-        background: M3Theme.primary;
-        animate x { duration: M3Motion.spatial-fast; easing: M3Motion.spring-soft; }
-    }
-}
