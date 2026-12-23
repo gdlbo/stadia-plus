@@ -35,6 +35,7 @@ bind_java_type! {
 pub struct JSendFuture {
     internal: Global<JObject<'static>>,
     vm: JavaVM,
+    completed: bool,
 }
 
 impl JSendFuture {
@@ -42,6 +43,7 @@ impl JSendFuture {
         Ok(Self {
             internal: env.new_global_ref(&**future)?,
             vm: env.get_java_vm()?,
+            completed: false,
         })
     }
 
@@ -49,24 +51,49 @@ impl JSendFuture {
         Ok(Self {
             internal: env.new_global_ref(obj)?,
             vm: env.get_java_vm()?,
+            completed: false,
         })
     }
 
     fn poll_internal(
-        &self,
+        &mut self,
         context: &mut Context<'_>,
     ) -> Result<Poll<Result<Global<JObject<'static>>>>> {
         self.vm.attach_current_thread(|env| {
             let jwaker = super::task::waker(env, context.waker().clone())?;
             let local = env.new_local_ref(self.internal.as_obj())?;
             let jfuture = env.cast_local::<JFuture>(local)?;
-            let result = jfuture.poll(env, &jwaker)?;
+            let result = match jfuture.poll(env, &jwaker) {
+                Ok(result) => result,
+                Err(err) => {
+                    super::task::close_waker_preserving_exception(env, &jwaker);
+                    return Err(err);
+                }
+            };
             Ok(if env.is_same_object(&result, JObject::null())? {
                 Poll::Pending
             } else {
+                self.completed = true;
                 Poll::Ready(Ok(env.new_global_ref(result)?))
             })
         })
+    }
+}
+
+impl Drop for JSendFuture {
+    fn drop(&mut self) {
+        if self.completed {
+            return;
+        }
+        let _ = self.vm.attach_current_thread(|env| -> Result<()> {
+            env.call_method(
+                self.internal.as_obj(),
+                jni_str!("cancel"),
+                jni_sig!("()V"),
+                &[],
+            )?;
+            Ok(())
+        });
     }
 }
 
@@ -81,7 +108,7 @@ impl ::std::ops::Deref for JSendFuture {
 impl Future for JSendFuture {
     type Output = Result<Global<JObject<'static>>>;
 
-    fn poll(self: Pin<&mut Self>, context: &mut Context<'_>) -> Poll<Self::Output> {
+    fn poll(mut self: Pin<&mut Self>, context: &mut Context<'_>) -> Poll<Self::Output> {
         match self.poll_internal(context) {
             Ok(result) => result,
             Err(err) => Poll::Ready(Err(err)),

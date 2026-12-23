@@ -86,23 +86,20 @@ impl Adapter {
         }
     }
 
-    fn add(&self, address: BDAddr) -> Result<Peripheral> {
-        if let Some(existing) = self.manager.peripheral(&PeripheralId(address)) {
-            return Ok(existing);
-        }
-        jvm()?.attach_current_thread(|env| {
-            let local_adapter = env.new_local_ref(self.internal.as_obj())?;
-            let peripheral = Peripheral::new(env, local_adapter, address)?;
-            Ok(self.manager.add_peripheral(peripheral))
-        })
-    }
-
     /// Create a peripheral object for a known address (e.g. a bonded device)
     /// even if it is not currently advertising, so a GATT client can connect.
     /// `Central::add_peripheral` takes a `PeripheralId`, which cannot be
     /// constructed from an address outside this crate.
     pub fn add_peripheral_by_address(&self, address: BDAddr) -> Result<Peripheral> {
         self.add(address)
+    }
+
+    fn add(&self, address: BDAddr) -> Result<Peripheral> {
+        if let Some(existing) = self.manager.peripheral(&PeripheralId(address)) {
+            return Ok(existing);
+        }
+        let peripheral = Peripheral::new(self.internal.clone(), address);
+        Ok(self.manager.add_peripheral(peripheral))
     }
 
     fn report_properties(

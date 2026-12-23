@@ -13,9 +13,9 @@
 
 use std::time::Duration;
 
+use crate::common::pending_query::wait_for_query;
 use crate::{Error, Result, api::BDAddr, winrtble::utils};
 use log::{debug, trace, warn};
-use tokio::time::timeout;
 use windows::{
     Devices::Bluetooth::{
         BluetoothCacheMode, BluetoothConnectionStatus, BluetoothLEDevice,
@@ -28,9 +28,24 @@ use windows::{
     Foundation::TypedEventHandler,
 };
 
-/// Timeout for uncached GATT operations before falling back to cached mode.
+/// Per-operation timeout for service opening and both discovery attempts.
 /// Some Windows BLE drivers hang indefinitely on uncached requests (see #325).
 const GATT_CACHE_TIMEOUT: Duration = Duration::from_secs(5);
+
+async fn wait_for_gatt<T: windows::core::RuntimeType + 'static>(
+    operation: windows_future::IAsyncOperation<T>,
+) -> std::result::Result<windows::core::Result<T>, tokio::time::error::Elapsed> {
+    wait_for_query(
+        GATT_CACHE_TIMEOUT,
+        operation.clone().into_future(),
+        move || {
+            if let Err(error) = operation.Cancel() {
+                debug!("Failed to cancel GATT query: {error:?}");
+            }
+        },
+    )
+    .await
+}
 
 pub type ConnectedEventHandler = Box<dyn Fn(bool) + Send>;
 pub type MaxPduSizeChangedEventHandler = Box<dyn Fn(u16) + Send>;
@@ -41,6 +56,9 @@ pub struct BLEDevice {
     connection_token: i64,
     pdu_change_token: i64,
     services: Vec<GattDeviceService>,
+    /// Service objects of earlier discoveries on this connection. Cached characteristics may
+    /// still belong to them, so Drop must close them as well.
+    replaced_services: Vec<GattDeviceService>,
     preferred_parameters_request: Option<BluetoothLEPreferredConnectionParametersRequest>,
 }
 
@@ -72,11 +90,15 @@ impl BLEDevice {
             .ConnectionStatusChanged(&connection_status_handler)
             .map_err(|_| Error::Other("Could not add connection status handler".into()))?;
 
-        max_pdu_size_changed(gatt_session.MaxPduSize().unwrap());
+        if let Ok(mtu) = gatt_session.MaxPduSize() {
+            max_pdu_size_changed(mtu);
+        }
         let max_pdu_size_changed_handler =
             TypedEventHandler::<GattSession, _>::new(move |sender, _| {
-                if let Some(sender) = sender.as_ref() {
-                    max_pdu_size_changed(sender.MaxPduSize().unwrap());
+                if let Some(sender) = sender.as_ref()
+                    && let Ok(mtu) = sender.MaxPduSize()
+                {
+                    max_pdu_size_changed(mtu);
                 }
                 Ok(())
             });
@@ -90,6 +112,7 @@ impl BLEDevice {
             connection_token,
             pdu_change_token,
             services: vec![],
+            replaced_services: vec![],
             preferred_parameters_request: None,
         })
     }
@@ -135,27 +158,26 @@ impl BLEDevice {
         // opened. Opening shared doesn't stop other apps using the service, and if it fails
         // discovery is still tried as before.
         match service.OpenAsync(GattSharingMode::SharedReadAndWrite) {
-            Ok(op) => match timeout(GATT_CACHE_TIMEOUT, op.into_future()).await {
+            Ok(op) => match wait_for_gatt(op).await {
                 Ok(Ok(status)) => trace!("service open status {:?}", status),
                 Ok(Err(e)) => debug!("service open failed {:?}", e),
                 Err(_) => warn!("service open timed out, continuing with characteristic discovery"),
             },
             Err(e) => debug!("service open failed {:?}", e),
         }
-        let async_result = match timeout(
-            GATT_CACHE_TIMEOUT,
-            service
-                .GetCharacteristicsWithCacheModeAsync(BluetoothCacheMode::Uncached)?
-                .into_future(),
+        let async_result = match wait_for_gatt(
+            service.GetCharacteristicsWithCacheModeAsync(BluetoothCacheMode::Uncached)?,
         )
         .await
         {
             Ok(result) => result?,
             Err(_) => {
                 warn!("Uncached characteristic discovery timed out, falling back to cached mode");
-                service
-                    .GetCharacteristicsWithCacheModeAsync(BluetoothCacheMode::Cached)?
-                    .await?
+                wait_for_gatt(
+                    service.GetCharacteristicsWithCacheModeAsync(BluetoothCacheMode::Cached)?,
+                )
+                .await
+                .map_err(|_| Error::TimedOut(GATT_CACHE_TIMEOUT))??
             }
         };
 
@@ -172,6 +194,7 @@ impl BLEDevice {
                 )
                 .into(),
             )),
+            Ok(GattCommunicationStatus::Unreachable) => Err(Error::NotConnected),
             Ok(status) => {
                 debug!("characteristic read failed due to {:?}", status);
                 Ok(vec![])
@@ -185,35 +208,35 @@ impl BLEDevice {
     pub async fn get_characteristic_descriptors(
         characteristic: &GattCharacteristic,
     ) -> Result<Vec<GattDescriptor>> {
-        let async_result = match timeout(
-            GATT_CACHE_TIMEOUT,
-            characteristic
-                .GetDescriptorsWithCacheModeAsync(BluetoothCacheMode::Uncached)?
-                .into_future(),
+        let async_result = match wait_for_gatt(
+            characteristic.GetDescriptorsWithCacheModeAsync(BluetoothCacheMode::Uncached)?,
         )
         .await
         {
             Ok(result) => result?,
             Err(_) => {
                 warn!("Uncached descriptor discovery timed out, falling back to cached mode");
-                characteristic
-                    .GetDescriptorsWithCacheModeAsync(BluetoothCacheMode::Cached)?
-                    .await?
+                wait_for_gatt(
+                    characteristic.GetDescriptorsWithCacheModeAsync(BluetoothCacheMode::Cached)?,
+                )
+                .await
+                .map_err(|_| Error::TimedOut(GATT_CACHE_TIMEOUT))??
             }
         };
-        let status = async_result.Status();
-        if status == Ok(GattCommunicationStatus::Success) {
-            let results = async_result.Descriptors()?;
-            debug!("descriptors {:?}", results.Size());
-            Ok(results.into_iter().collect())
-        } else {
-            Err(Error::Other(
+        match async_result.Status() {
+            Ok(GattCommunicationStatus::Success) => {
+                let results = async_result.Descriptors()?;
+                debug!("descriptors {:?}", results.Size());
+                Ok(results.into_iter().collect())
+            }
+            Ok(GattCommunicationStatus::Unreachable) => Err(Error::NotConnected),
+            status => Err(Error::Other(
                 format!(
                     "get_characteristic_descriptors for {:?} failed: {:?}",
                     characteristic, status
                 )
                 .into(),
-            ))
+            )),
         }
     }
 
@@ -289,6 +312,7 @@ impl BLEDevice {
                 .map_err(winrt_error)?
                 .into_iter()
                 .collect();
+            self.replaced_services.append(&mut self.services);
             self.services = services;
             debug!("services {:?}", self.services.len());
         } else {
@@ -319,11 +343,11 @@ impl Drop for BLEDevice {
             debug!("Drop:remove_connection_status_changed {:?}", err);
         }
 
-        self.services.iter().for_each(|service| {
+        for service in self.services.iter().chain(&self.replaced_services) {
             if let Err(err) = service.Close() {
                 debug!("Drop:remove_gatt_Service {:?}", err);
             }
-        });
+        }
 
         let result = self.device.Close();
         if let Err(err) = result {

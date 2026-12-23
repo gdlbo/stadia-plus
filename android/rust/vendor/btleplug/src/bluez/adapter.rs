@@ -1,4 +1,5 @@
 use super::peripheral::{Peripheral, PeripheralId};
+use super::session_state::SessionState;
 use crate::api::{
     self, BDAddr, Central, CentralEvent, CentralState, RetrievePeripheralsOptions, ScanFilter,
 };
@@ -15,12 +16,17 @@ use std::pin::Pin;
 #[derive(Clone, Debug)]
 pub struct Adapter {
     session: BluetoothSession,
+    state: SessionState,
     adapter: AdapterId,
 }
 
 impl Adapter {
-    pub(crate) fn new(session: BluetoothSession, adapter: AdapterId) -> Self {
-        Self { session, adapter }
+    pub(crate) fn new(session: BluetoothSession, state: SessionState, adapter: AdapterId) -> Self {
+        Self {
+            session,
+            state,
+            adapter,
+        }
     }
 }
 
@@ -93,7 +99,7 @@ impl Central for Adapter {
         let filter = DiscoveryFilter {
             service_uuids: filter.services,
             duplicate_data: Some(true),
-            transport: Some(Transport::Auto),
+            transport: Some(Transport::Le),
             ..Default::default()
         };
         self.session
@@ -113,7 +119,7 @@ impl Central for Adapter {
         let devices = self.session.get_devices_on_adapter(&self.adapter).await?;
         Ok(devices
             .into_iter()
-            .map(|device| Peripheral::new(self.session.clone(), device))
+            .map(|device| Peripheral::new(self.session.clone(), self.state.clone(), device))
             .collect())
     }
 
@@ -129,7 +135,7 @@ impl Central for Adapter {
 
         Ok(devices
             .into_iter()
-            .map(|device| Peripheral::new(self.session.clone(), device))
+            .map(|device| Peripheral::new(self.session.clone(), self.state.clone(), device))
             .collect())
     }
 
@@ -141,7 +147,11 @@ impl Central for Adapter {
                 e.into()
             }
         })?;
-        Ok(Peripheral::new(self.session.clone(), device))
+        Ok(Peripheral::new(
+            self.session.clone(),
+            self.state.clone(),
+            device,
+        ))
     }
 
     async fn add_peripheral(&self, _address: &PeripheralId) -> Result<Peripheral> {
@@ -196,18 +206,26 @@ async fn central_events(
             event: device_event,
         } if id.adapter() == adapter_id => match device_event {
             DeviceEvent::Discovered => {
-                let device = session.get_device_info(&id).await.ok()?;
-                let peripheral_id: PeripheralId = device.id.into();
+                let peripheral_id: PeripheralId = id.clone().into();
                 let mut events = vec![CentralEvent::DeviceDiscovered(peripheral_id.clone())];
                 // BlueZ may already know the device's services (from cache or the
                 // advertisement).  Emit a ServicesAdvertisement so listeners don't
                 // have to wait for a separate PropertiesChanged signal that may
                 // never arrive for cached devices.
-                if !device.services.is_empty() {
-                    events.push(CentralEvent::ServicesAdvertisement {
-                        id: peripheral_id,
-                        services: device.services,
-                    });
+                //
+                // The lookup is only needed for that.  BlueZ announces a device just
+                // once, so a failed lookup must not cost the DeviceDiscovered event.
+                match session.get_device_info(&id).await {
+                    Ok(device) if !device.services.is_empty() => {
+                        events.push(CentralEvent::ServicesAdvertisement {
+                            id: peripheral_id,
+                            services: device.services,
+                        });
+                    }
+                    Ok(_) => {}
+                    Err(e) => {
+                        log::debug!("Failed to get services of discovered {id:?}: {e}");
+                    }
                 }
                 Some(events)
             }
@@ -218,34 +236,26 @@ async fn central_events(
                     Some(vec![CentralEvent::DeviceDisconnected(id.into())])
                 }
             }
-            DeviceEvent::Rssi { rssi } => {
-                let device = session.get_device_info(&id).await.ok()?;
-                Some(vec![CentralEvent::RssiUpdate {
-                    id: device.id.into(),
-                    rssi,
-                }])
-            }
+            DeviceEvent::Rssi { rssi } => Some(vec![CentralEvent::RssiUpdate {
+                id: id.into(),
+                rssi,
+            }]),
             DeviceEvent::ManufacturerData { manufacturer_data } => {
-                let device = session.get_device_info(&id).await.ok()?;
                 Some(vec![CentralEvent::ManufacturerDataAdvertisement {
-                    id: device.id.into(),
+                    id: id.into(),
                     manufacturer_data,
                 }])
             }
             DeviceEvent::ServiceData { service_data } => {
-                let device = session.get_device_info(&id).await.ok()?;
                 Some(vec![CentralEvent::ServiceDataAdvertisement {
-                    id: device.id.into(),
+                    id: id.into(),
                     service_data,
                 }])
             }
-            DeviceEvent::Services { services } => {
-                let device = session.get_device_info(&id).await.ok()?;
-                Some(vec![CentralEvent::ServicesAdvertisement {
-                    id: device.id.into(),
-                    services,
-                }])
-            }
+            DeviceEvent::Services { services } => Some(vec![CentralEvent::ServicesAdvertisement {
+                id: id.into(),
+                services,
+            }]),
             _ => None,
         },
         BluetoothEvent::Adapter {

@@ -20,6 +20,7 @@ import java.util.LinkedList
 import java.util.UUID
 import java.util.concurrent.Executors
 import java.util.concurrent.ScheduledExecutorService
+import java.util.concurrent.ScheduledFuture
 import java.util.concurrent.TimeUnit
 
 @Suppress("unused", "DEPRECATION", "OVERRIDE_DEPRECATION")
@@ -46,22 +47,121 @@ class Peripheral(
     private var connectionLatency = -1
     private var supervisionTimeout = -1 // in 10ms units
 
-    private val commandQueue = LinkedList<() -> Unit>()
+    private val commandQueue = LinkedList<Command>()
     private val notificationStreams = LinkedList<WeakReference<QueueStream<BluetoothGattCharacteristic>>>()
     private var executingCommand = false
+    private var drainingQueue = false
     private var commandCallback: CommandCallback? = null
+    private var activeConnect: ConnectFuture? = null
+    private var pendingConnectRetry: ScheduledFuture<*>? = null
+    private var connectionGeneration = 0
+    private var connectionShared = false
     private val callback = Callback()
 
+    private class ConnectFuture : SimpleFuture<Void>() {
+        // Non-zero when this connect() established the current link or inherited ownership of it.
+        // Always accessed while holding the Peripheral lock.
+        var establishedGeneration = 0
+        var inheritedGeneration = 0
+
+        fun takeOwnedGeneration(): Int {
+            val generation =
+                if (establishedGeneration != 0) establishedGeneration else inheritedGeneration
+            establishedGeneration = 0
+            inheritedGeneration = 0
+            return generation
+        }
+    }
+
     fun connect(): Future<Void> {
-        val future = SimpleFuture<Void>()
-        synchronized(this) { queueCommand { attemptConnect(future, 0) } }
+        val future = ConnectFuture()
+        synchronized(this) { queueCommand(future) { attemptConnect(future, 0) } }
         return future
     }
 
+    /**
+     * Withdraws a connect() whose Rust future was dropped (see
+     * `PendingConnect` in droidplug/peripheral.rs): aborts it if it is still
+     * connecting, drops it from the queue if it never started, and disconnects
+     * if it established the current link and nobody else is using it.
+     */
+    fun cancelConnect(future: Future<Void>) {
+        synchronized(this) {
+            val connect = future as? ConnectFuture ?: return
+            connect.cancel()
+            if (activeConnect === connect) {
+                abortActiveConnect()
+                return
+            }
+            val ownedGeneration = connect.takeOwnedGeneration()
+            if (ownedGeneration != 0 &&
+                ownedGeneration == connectionGeneration &&
+                connected &&
+                !connectionShared &&
+                !handoffOwnershipToQueuedConnect(ownedGeneration)
+            ) {
+                disconnect()
+                return
+            }
+            commandQueue.removeIf { it.isWithdrawn() }
+        }
+    }
+
+    private fun handoffOwnershipToQueuedConnect(generation: Int): Boolean {
+        for (command in commandQueue) {
+            val nextConnect = command.future as? ConnectFuture
+            if (nextConnect != null && !command.isWithdrawn()) {
+                nextConnect.inheritedGeneration = generation
+                return true
+            }
+        }
+        return false
+    }
+
+    // Caller must hold the lock and activeConnect must be the executing command.
+    private fun abortActiveConnect() {
+        val connectFuture = activeConnect ?: return
+        activeConnect = null
+        pendingConnectRetry?.cancel(false)
+        pendingConnectRetry = null
+        val gattToClose = gatt
+        gatt = null
+        connected = false
+        try {
+            if (gattToClose != null) {
+                try {
+                    gattToClose.disconnect()
+                } finally {
+                    gattToClose.close()
+                }
+            }
+        } catch (ex: Throwable) {
+            Log.e(TAG, "Error closing BluetoothGatt while cancelling connect", ex)
+        } finally {
+            connectFuture.wakeWithThrowable(NotConnectedException())
+            runNextCommand()
+        }
+    }
+
     private fun attemptConnect(
-        future: SimpleFuture<Void>,
+        future: ConnectFuture,
         attempt: Int,
     ): Unit = asyncWithFuture(future) {
+        if (future.isCancelled()) throw NotConnectedException()
+        if (connected) {
+            if (future.inheritedGeneration != 0 &&
+                future.inheritedGeneration == connectionGeneration
+            ) {
+                future.establishedGeneration = future.inheritedGeneration
+                future.inheritedGeneration = 0
+            } else {
+                connectionShared = true
+            }
+            wakeCommand(future, null)
+            return@asyncWithFuture
+        }
+        activeConnect = future
+        pendingConnectRetry = null
         val attemptStartMs = SystemClock.elapsedRealtime()
         val connectionCallback =
             object : CommandCallback(future) {
@@ -73,83 +173,114 @@ class Peripheral(
                     if (status != BluetoothGatt.GATT_SUCCESS) {
                         val attemptElapsedMs = SystemClock.elapsedRealtime() - attemptStartMs
                         if (newState == BluetoothGatt.STATE_DISCONNECTED &&
+                            !future.isCancelled() &&
                             shouldRetryConnect(status, attempt, attemptElapsedMs)
                         ) {
-                            closeGatt(gatt)
+                            // Callback already closed the failed gatt and cleared it
+                            // before dispatching here; the retry starts a fresh client.
                             commandCallback = null
                             suppressDisconnectNotification = true
-                            // Not kept: nothing here needs to cancel a pending retry, and a
-                            // pending retry already holds a reference to this Peripheral via
-                            // the closure, keeping it alive until it runs.
-                            RETRY_EXECUTOR.schedule(
-                                {
-                                    dispatchToCommandCallback("connectRetry") {
-                                        synchronized(this@Peripheral) {
-                                            attemptConnect(future, attempt + 1)
+                            pendingConnectRetry =
+                                RETRY_EXECUTOR.schedule(
+                                    {
+                                        dispatchToCommandCallback("connectRetry") {
+                                            synchronized(this@Peripheral) {
+                                                if (activeConnect !== future ||
+                                                    future.isCancelled()
+                                                ) {
+                                                    return@synchronized
+                                                }
+                                                pendingConnectRetry = null
+                                                attemptConnect(future, attempt + 1)
+                                            }
                                         }
-                                    }
-                                },
-                                CONNECT_RETRY_DELAY_MS,
-                                TimeUnit.MILLISECONDS,
-                            )
+                                    },
+                                    CONNECT_RETRY_DELAY_MS,
+                                    TimeUnit.MILLISECONDS,
+                                )
                             return@asyncWithFuture
                         }
                         closeGatt(gatt)
+                        connected = false
                         throw NotConnectedException()
                     }
-                    if (newState == BluetoothGatt.STATE_CONNECTED) wakeCommand(future, null)
+                    when (newState) {
+                        BluetoothGatt.STATE_CONNECTED -> {
+                            connectionGeneration++
+                            connectionShared = false
+                            future.establishedGeneration = connectionGeneration
+                            wakeCommand(future, null)
+                        }
+
+                        BluetoothGatt.STATE_DISCONNECTED -> {
+                            connected = false
+                            throw NotConnectedException()
+                        }
+                    }
                 }
             }
-        val currentGatt = gatt
-        when {
-            connected -> {
-                wakeCommand(future, null)
-            }
-
-            currentGatt == null -> {
-                try {
-                    setCommandCallback(connectionCallback)
-                    gatt =
-                        device.connectGatt(null, false, callback)
-                            ?: throw NotConnectedException()
-                } catch (ex: SecurityException) {
-                    throw PermissionDeniedException(ex)
-                }
-            }
-
-            else -> {
-                setCommandCallback(connectionCallback)
-                if (!currentGatt.connect()) throw RuntimeException("Unable to reconnect to device")
-            }
+        try {
+            setCommandCallback(connectionCallback)
+            // Always a fresh client: the previous one was closed and cleared on
+            // STATE_DISCONNECTED (or by abortActiveConnect), never reused via connect().
+            gatt =
+                device.connectGatt(null, false, callback)
+                    ?: throw NotConnectedException()
+        } catch (ex: SecurityException) {
+            throw PermissionDeniedException(ex)
         }
     }
 
-    fun disconnect(): Future<Void> =
-        command { future ->
-            if (!connected) {
-                wakeCommand(future, null)
-            } else {
-                val currentGatt = requireGatt()
-                setCommandCallback(
-                    object : CommandCallback(future) {
-                        override fun onConnectionStateChange(
-                            gatt: BluetoothGatt,
-                            status: Int,
-                            newState: Int,
-                        ) = asyncWithFuture(future) {
-                            if (status != BluetoothGatt.GATT_SUCCESS) {
-                                throw RuntimeException("Unable to disconnect (status $status)")
-                            }
-                            if (newState == BluetoothGatt.STATE_DISCONNECTED) {
-                                closeGatt(gatt)
-                                wakeCommand(future, null)
-                            }
-                        }
-                    },
-                )
-                currentGatt.disconnect()
+    fun disconnect(): Future<Void> {
+        val future = SimpleFuture<Void>()
+        synchronized(this) {
+            if (executingCommand) {
+                // Unblock whatever is in flight instead of queueing behind it: dropping
+                // the link fails the current command, aborting a pending connect frees
+                // the queue immediately. The disconnect command queued below then runs
+                // against the resulting state.
+                val currentGatt = gatt
+                if (connected && currentGatt != null) {
+                    try {
+                        currentGatt.disconnect()
+                    } catch (ex: Throwable) {
+                        future.wakeWithThrowable(ex)
+                        return future
+                    }
+                } else if (activeConnect != null) {
+                    abortActiveConnect()
+                }
+            }
+            // Queued without its future so it is never withdrawn if the caller stops awaiting.
+            queueCommand(null) {
+                asyncWithFuture(future) {
+                    if (!connected) {
+                        wakeCommand(future, null)
+                    } else {
+                        val currentGatt = requireGatt()
+                        setCommandCallback(
+                            object : CommandCallback(future) {
+                                override fun onConnectionStateChange(
+                                    gatt: BluetoothGatt,
+                                    status: Int,
+                                    newState: Int,
+                                ) = asyncWithFuture(future) {
+                                    // Callback already closed the gatt before dispatching.
+                                    if (newState == BluetoothGatt.STATE_DISCONNECTED) {
+                                        wakeCommand(future, null)
+                                        return@asyncWithFuture
+                                    }
+                                    checkStatus(status, "disconnect")
+                                }
+                            },
+                        )
+                        currentGatt.disconnect()
+                    }
+                }
             }
         }
+        return future
+    }
 
     fun isConnected(): Boolean = connected
 
@@ -192,10 +323,13 @@ class Peripheral(
             if (!currentGatt.requestMtu(mtu)) throw RuntimeException("Unable to request MTU")
         }
 
-    fun read(uuid: UUID): Future<ByteArray> =
+    fun read(
+        service: UUID,
+        uuid: UUID,
+    ): Future<ByteArray> =
         command { future ->
             val currentGatt = requireGatt()
-            val characteristic = characteristic(currentGatt, uuid)
+            val characteristic = characteristic(currentGatt, service, uuid)
             setCommandCallback(
                 object : CommandCallback(future) {
                     override fun onCharacteristicRead(
@@ -204,7 +338,11 @@ class Peripheral(
                         status: Int,
                     ) = asyncWithFuture(future) {
                         checkStatus(status, "read characteristic")
-                        if (characteristic.uuid != uuid) throw UnexpectedCharacteristicException()
+                        if (characteristic.uuid != uuid ||
+                            characteristic.service?.uuid != service
+                        ) {
+                            throw UnexpectedCharacteristicException()
+                        }
                         wakeCommand(future, value ?: throw RuntimeException("Characteristic value is null"))
                     }
                 },
@@ -213,13 +351,14 @@ class Peripheral(
         }
 
     fun write(
+        service: UUID,
         uuid: UUID,
         data: ByteArray,
         writeType: Int,
     ): Future<Void> =
         command { future ->
             val currentGatt = requireGatt()
-            val characteristic = characteristic(currentGatt, uuid)
+            val characteristic = characteristic(currentGatt, service, uuid)
             setCommandCallback(
                 object : CommandCallback(future) {
                     override fun onCharacteristicWrite(
@@ -227,17 +366,21 @@ class Peripheral(
                         status: Int,
                     ) = asyncWithFuture(future) {
                         checkStatus(status, "write characteristic")
-                        if (characteristic.uuid != uuid) throw UnexpectedCharacteristicException()
+                        if (characteristic.uuid != uuid ||
+                            characteristic.service?.uuid != service
+                        ) {
+                            throw UnexpectedCharacteristicException()
+                        }
                         wakeCommand(future, null)
                     }
                 },
             )
+            characteristic.writeType = writeType
             val started =
                 if (Build.VERSION.SDK_INT >= 33) {
                     currentGatt.writeCharacteristic(characteristic, data, writeType) == BluetoothStatusCodes.SUCCESS
                 } else {
                     characteristic.value = data
-                    characteristic.writeType = writeType
                     currentGatt.writeCharacteristic(characteristic)
                 }
             if (!started) throw RuntimeException("Unable to write characteristic")
@@ -261,12 +404,13 @@ class Peripheral(
         }
 
     fun setCharacteristicNotification(
+        service: UUID,
         uuid: UUID,
         enable: Boolean,
     ): Future<Void> =
         command { future ->
             val currentGatt = requireGatt()
-            val characteristic = characteristic(currentGatt, uuid)
+            val characteristic = characteristic(currentGatt, service, uuid)
             if (!currentGatt.setCharacteristicNotification(characteristic, enable)) {
                 throw RuntimeException("Unable to set characteristic notification")
             }
@@ -281,7 +425,8 @@ class Peripheral(
                     ) = asyncWithFuture(future) {
                         checkStatus(status, "write descriptor")
                         if (descriptor.uuid != CLIENT_CHARACTERISTIC_CONFIGURATION_DESCRIPTOR ||
-                            descriptor.characteristic.uuid != uuid
+                            descriptor.characteristic.uuid != uuid ||
+                            descriptor.characteristic.service?.uuid != service
                         ) {
                             throw UnexpectedCharacteristicException()
                         }
@@ -304,17 +449,21 @@ class Peripheral(
 
     fun getNotifications(): Stream<BluetoothGattCharacteristic> {
         val stream = QueueStream<BluetoothGattCharacteristic>()
-        synchronized(this) { notificationStreams.add(WeakReference(stream)) }
+        synchronized(this) {
+            notificationStreams.removeIf { it.get() == null }
+            notificationStreams.add(WeakReference(stream))
+        }
         return stream
     }
 
     fun readDescriptor(
+        service: UUID,
         characteristic: UUID,
         uuid: UUID,
     ): Future<ByteArray> =
         command { future ->
             val currentGatt = requireGatt()
-            val descriptor = descriptor(currentGatt, characteristic, uuid)
+            val descriptor = descriptor(currentGatt, service, characteristic, uuid)
             setCommandCallback(
                 object : CommandCallback(future) {
                     override fun onDescriptorRead(
@@ -324,7 +473,8 @@ class Peripheral(
                     ) = asyncWithFuture(future) {
                         checkStatus(status, "read descriptor")
                         if (descriptor.uuid != uuid ||
-                            descriptor.characteristic.uuid != characteristic
+                            descriptor.characteristic.uuid != characteristic ||
+                            descriptor.characteristic.service?.uuid != service
                         ) {
                             throw UnexpectedCharacteristicException()
                         }
@@ -336,13 +486,14 @@ class Peripheral(
         }
 
     fun writeDescriptor(
+        service: UUID,
         characteristic: UUID,
         uuid: UUID,
         data: ByteArray,
     ): Future<Void> =
         command { future ->
             val currentGatt = requireGatt()
-            val descriptor = descriptor(currentGatt, characteristic, uuid)
+            val descriptor = descriptor(currentGatt, service, characteristic, uuid)
             setCommandCallback(
                 object : CommandCallback(future) {
                     override fun onDescriptorWrite(
@@ -351,7 +502,8 @@ class Peripheral(
                     ) = asyncWithFuture(future) {
                         checkStatus(status, "write descriptor")
                         if (descriptor.uuid != uuid ||
-                            descriptor.characteristic.uuid != characteristic
+                            descriptor.characteristic.uuid != characteristic ||
+                            descriptor.characteristic.service?.uuid != service
                         ) {
                             throw UnexpectedCharacteristicException()
                         }
@@ -413,31 +565,48 @@ class Peripheral(
 
     private fun characteristic(
         gatt: BluetoothGatt,
+        service: UUID,
         uuid: UUID,
     ): BluetoothGattCharacteristic =
         gatt.services
             .asSequence()
+            .filter { it.uuid == service }
             .flatMap { it.characteristics.asSequence() }
             .firstOrNull { it.uuid == uuid }
             ?: throw NoSuchCharacteristicException()
 
     private fun descriptor(
         gatt: BluetoothGatt,
+        service: UUID,
         characteristic: UUID,
         uuid: UUID,
     ): BluetoothGattDescriptor =
-        characteristic(gatt, characteristic).descriptors.firstOrNull { it.uuid == uuid }
+        characteristic(gatt, service, characteristic).descriptors.firstOrNull { it.uuid == uuid }
             ?: throw NoSuchCharacteristicException()
 
     private fun <T> command(action: (SimpleFuture<T>) -> Unit): Future<T> {
         val future = SimpleFuture<T>()
-        synchronized(this) { queueCommand { asyncWithFuture(future) { action(future) } } }
+        synchronized(this) { queueCommand(future) { asyncWithFuture(future) { action(future) } } }
         return future
     }
 
-    private fun queueCommand(action: () -> Unit) {
+    // A null future marks a command that must run even if its caller stops
+    // waiting for it (disconnect); any other command is withdrawn from the
+    // queue once its future is cancelled before it starts.
+    private class Command(
+        val future: SimpleFuture<*>?,
+        val action: () -> Unit,
+    ) {
+        fun isWithdrawn(): Boolean = future?.isCancelled() == true
+    }
+
+    private fun queueCommand(
+        future: SimpleFuture<*>?,
+        action: () -> Unit,
+    ) {
         if (executingCommand) {
-            commandQueue.add(action)
+            commandQueue.removeIf { it.isWithdrawn() }
+            commandQueue.add(Command(future, action))
         } else {
             executingCommand = true
             action()
@@ -452,10 +621,25 @@ class Peripheral(
     private fun runNextCommand() {
         assert(executingCommand)
         commandCallback = null
-        if (commandQueue.isEmpty()) {
-            executingCommand = false
-        } else {
-            commandQueue.removeFirst().invoke()
+        activeConnect = null
+        pendingConnectRetry?.cancel(false)
+        pendingConnectRetry = null
+        executingCommand = false
+        if (drainingQueue) return
+        // Drain iteratively: a command that completes synchronously calls back
+        // into runNextCommand, which only flips executingCommand and lets this
+        // loop pick up the next command instead of recursing per command.
+        drainingQueue = true
+        try {
+            commandQueue.removeIf { it.isWithdrawn() }
+            while (!executingCommand && commandQueue.isNotEmpty()) {
+                val command = commandQueue.removeFirst()
+                if (command.isWithdrawn()) continue
+                executingCommand = true
+                command.action()
+            }
+        } finally {
+            drainingQueue = false
         }
     }
 
@@ -477,6 +661,18 @@ class Peripheral(
             future.wakeWithThrowable(ex)
             runNextCommand()
         }
+    }
+
+    // Caller must hold the lock. Callbacks from a superseded BluetoothGatt
+    // client (closed on disconnect/cancel, replaced by a fresh connectGatt)
+    // must not complete commands or deliver notifications for the new client.
+    private fun isStaleGatt(
+        gatt: BluetoothGatt,
+        callbackName: String,
+    ): Boolean {
+        if (this.gatt === gatt) return false
+        Log.w(TAG, "Ignoring $callbackName for stale gatt")
+        return true
     }
 
     // Every BluetoothGattCallback method below runs on the Binder thread: none of them may let
@@ -511,7 +707,16 @@ class Peripheral(
                 }
                 when (newState) {
                     BluetoothGatt.STATE_CONNECTED -> connected = true
-                    BluetoothGatt.STATE_DISCONNECTED -> connected = false
+                    BluetoothGatt.STATE_DISCONNECTED -> {
+                        connected = false
+                        connectionShared = false
+                        // Close and clear before dispatching: the command callback
+                        // completes the current command and drains the queue, and the
+                        // next command must not see (or reuse) this dead client.
+                        // Not closing it would also leak the GATT client registration.
+                        dispatchToCommandCallback("onConnectionStateChange") { gatt.close() }
+                        this@Peripheral.gatt = null
+                    }
                 }
                 // Reset before dispatch; the command callback below sets it back to true if needed.
                 this@Peripheral.suppressDisconnectNotification = false
@@ -519,10 +724,6 @@ class Peripheral(
                     dispatchToCommandCallback("onConnectionStateChange") {
                         callback.onConnectionStateChange(gatt, status, newState)
                     }
-                }
-                // Close it, or the client stays registered with Android and leaks.
-                if (newState == BluetoothGatt.STATE_DISCONNECTED && this@Peripheral.gatt === gatt) {
-                    closeGatt(gatt)
                 }
                 suppressDisconnectNotification = this@Peripheral.suppressDisconnectNotification
                 // A failed connect closes the gatt and clears `connected` even if the state was CONNECTED.
@@ -565,7 +766,7 @@ class Peripheral(
             status: Int,
         ) {
             synchronized(this@Peripheral) {
-                if (this@Peripheral.gatt !== gatt) return
+                if (isStaleGatt(gatt, "onCharacteristicRead")) return
                 commandCallback?.let { callback ->
                     dispatchToCommandCallback("onCharacteristicRead") {
                         callback.onCharacteristicRead(characteristic, value, status)
@@ -580,7 +781,7 @@ class Peripheral(
             status: Int,
         ) {
             synchronized(this@Peripheral) {
-                if (this@Peripheral.gatt !== gatt) return
+                if (isStaleGatt(gatt, "onCharacteristicWrite")) return
                 commandCallback?.let { callback ->
                     dispatchToCommandCallback("onCharacteristicWrite") {
                         callback.onCharacteristicWrite(characteristic, status)
@@ -594,7 +795,7 @@ class Peripheral(
             status: Int,
         ) {
             synchronized(this@Peripheral) {
-                if (this@Peripheral.gatt !== gatt) return
+                if (isStaleGatt(gatt, "onServicesDiscovered")) return
                 commandCallback?.let { callback ->
                     dispatchToCommandCallback("onServicesDiscovered") {
                         callback.onServicesDiscovered(gatt, status)
@@ -624,10 +825,24 @@ class Peripheral(
             value: ByteArray?,
         ) {
             synchronized(this@Peripheral) {
-                if (this@Peripheral.gatt !== gatt) return
+                if (isStaleGatt(gatt, "onCharacteristicChanged")) return
                 val copy = BluetoothGattCharacteristic(characteristic.uuid, characteristic.properties, characteristic.permissions)
                 copy.value = value?.copyOf()
-                notificationStreams.forEach { it.get()?.add(copy) }
+                // Rust reads characteristic.getService().getUuid() for the
+                // notification's service_uuid; a bare copy would report nil.
+                characteristic.service?.uuid?.let { serviceUuid ->
+                    BluetoothGattService(serviceUuid, BluetoothGattService.SERVICE_TYPE_PRIMARY)
+                        .addCharacteristic(copy)
+                }
+                val iterator = notificationStreams.iterator()
+                while (iterator.hasNext()) {
+                    val stream = iterator.next().get()
+                    if (stream != null) {
+                        stream.add(copy)
+                    } else {
+                        iterator.remove()
+                    }
+                }
             }
         }
 
@@ -655,7 +870,7 @@ class Peripheral(
             status: Int,
         ) {
             synchronized(this@Peripheral) {
-                if (this@Peripheral.gatt !== gatt) return
+                if (isStaleGatt(gatt, "onDescriptorRead")) return
                 commandCallback?.let { callback ->
                     dispatchToCommandCallback("onDescriptorRead") {
                         callback.onDescriptorRead(descriptor, value, status)
@@ -670,7 +885,7 @@ class Peripheral(
             status: Int,
         ) {
             synchronized(this@Peripheral) {
-                if (this@Peripheral.gatt !== gatt) return
+                if (isStaleGatt(gatt, "onDescriptorWrite")) return
                 commandCallback?.let { callback ->
                     dispatchToCommandCallback("onDescriptorWrite") {
                         callback.onDescriptorWrite(descriptor, status)
@@ -685,7 +900,7 @@ class Peripheral(
             status: Int,
         ) {
             synchronized(this@Peripheral) {
-                if (this@Peripheral.gatt !== gatt) return
+                if (isStaleGatt(gatt, "onMtuChanged")) return
                 commandCallback?.let { callback ->
                     dispatchToCommandCallback("onMtuChanged") {
                         callback.onMtuChanged(mtu, status)
@@ -700,7 +915,7 @@ class Peripheral(
             status: Int,
         ) {
             synchronized(this@Peripheral) {
-                if (this@Peripheral.gatt !== gatt) return
+                if (isStaleGatt(gatt, "onReadRemoteRssi")) return
                 commandCallback?.let { callback ->
                     dispatchToCommandCallback("onReadRemoteRssi") {
                         callback.onReadRemoteRssi(rssi, status)
@@ -719,6 +934,7 @@ class Peripheral(
         ) {
             if (status == BluetoothGatt.GATT_SUCCESS) {
                 synchronized(this@Peripheral) {
+                    if (isStaleGatt(gatt, "onConnectionUpdated")) return
                     connectionInterval = interval
                     connectionLatency = latency
                     supervisionTimeout = timeout
@@ -741,10 +957,8 @@ class Peripheral(
             newState: Int,
         ) {
             if (newState == BluetoothGatt.STATE_DISCONNECTED) {
-                asyncWithFuture(future) {
-                    closeGatt(gatt)
-                    throw NotConnectedException()
-                }
+                // Callback already closed the gatt and cleared it before dispatching.
+                asyncWithFuture(future) { throw NotConnectedException() }
             }
         }
 

@@ -374,6 +374,11 @@ pub trait Peripheral: Send + Sync + Clone + Debug {
     async fn disconnect(&self) -> Result<()>;
 
     /// Discovers all services for the device, including their characteristics.
+    ///
+    /// Callers must call this again after reconnecting to a peripheral or whenever the
+    /// peripheral's GATT database changes (for example after a firmware update or mode switch),
+    /// because cached GATT handles and backend object paths from an earlier connection can become
+    /// stale.
     async fn discover_services(&self) -> Result<()>;
 
     /// Like [`discover_services`](Peripheral::discover_services), but returns
@@ -409,6 +414,9 @@ pub trait Peripheral: Send + Sync + Clone + Debug {
     /// a notification when a value notification or indication is received from the device.
     /// The stream will remain valid across connections and can be queried before any connection
     /// is made.
+    ///
+    /// Delivery is backed by bounded internal queues, so slow consumers may drop notifications if
+    /// incoming updates outpace consumption.
     async fn notifications(&self) -> Result<Pin<Box<dyn Stream<Item = ValueNotification> + Send>>>;
 
     /// Write some data to the descriptor. Returns an error if the write couldn't be sent or (in
@@ -583,6 +591,7 @@ pub trait Central: Send + Sync + Clone {
     /// Get information about the Bluetooth adapter state.
     async fn adapter_state(&self) -> Result<CentralState>;
 }
+
 
 /// The Manager is the entry point for the library, providing access to all Bluetooth adapters on
 /// the system. You can obtain an instance from [`platform::Manager::new()`](crate::platform::Manager::new).

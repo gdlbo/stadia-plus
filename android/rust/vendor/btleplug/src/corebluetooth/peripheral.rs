@@ -7,7 +7,8 @@
 
 use super::adapter::{KeepAlive, keep_alive_stream};
 use super::internal::{
-    CoreBluetoothMessage, CoreBluetoothReply, CoreBluetoothReplyFuture, PeripheralEventInternal,
+    CoreBluetoothMessage, CoreBluetoothReply, CoreBluetoothReplyFuture,
+    CoreBluetoothReplyStateShared, PeripheralEventInternal,
 };
 use crate::{
     Error, Result,
@@ -15,7 +16,10 @@ use crate::{
         self, BDAddr, CentralEvent, CharPropFlags, Characteristic, Descriptor,
         PeripheralProperties, Service, ValueNotification, WriteType,
     },
-    common::{adapter_manager::AdapterManager, util::notifications_stream_from_broadcast_receiver},
+    common::{
+        adapter_manager::AdapterManager,
+        util::{NOTIFICATIONS_CHANNEL_CAPACITY, notifications_stream_from_broadcast_receiver},
+    },
 };
 use async_trait::async_trait;
 use futures::channel::mpsc::{Receiver, SendError, Sender};
@@ -31,12 +35,15 @@ use std::sync::Weak;
 use std::{
     collections::{BTreeSet, HashMap},
     fmt::{self, Debug, Display, Formatter},
+    hash::Hash,
     pin::Pin,
     sync::{Arc, Mutex, atomic::AtomicU16},
 };
 use tokio::sync::broadcast;
 use tokio::task;
 use uuid::Uuid;
+
+const MAX_ADVERTISEMENT_DATA_ENTRIES: usize = 64;
 
 #[cfg_attr(
     feature = "serde",
@@ -69,6 +76,7 @@ struct Shared {
     properties: Mutex<PeripheralProperties>,
     message_sender: Sender<CoreBluetoothMessage>,
     mtu: AtomicU16,
+    event_loop: Mutex<Option<task::JoinHandle<()>>>,
     // We're not actually holding a peripheral object here, that's held out in
     // the objc thread. We'll just communicate with it through our
     // receiver/sender pair.
@@ -99,20 +107,8 @@ impl Peripheral {
     ) -> Self {
         // Since we're building the object, we have an active advertisement.
         // Build properties now.
-        let properties = Mutex::from(PeripheralProperties {
-            address: BDAddr::default(),
-            address_type: None,
-            local_name,
-            advertisement_name,
-            appearance: None,
-            tx_power_level: None,
-            rssi: None,
-            manufacturer_data: HashMap::new(),
-            service_data: HashMap::new(),
-            services: Vec::new(),
-            class: None,
-        });
-        let (notifications_channel, _) = broadcast::channel(16);
+        let properties = Mutex::from(initial_properties(local_name, advertisement_name));
+        let (notifications_channel, _) = broadcast::channel(NOTIFICATIONS_CHANNEL_CAPACITY);
 
         let shared = Arc::new(Shared {
             properties,
@@ -122,11 +118,52 @@ impl Peripheral {
             uuid,
             message_sender,
             mtu: AtomicU16::new(crate::api::DEFAULT_MTU_SIZE),
+            event_loop: Mutex::new(None),
         });
-        let shared_clone = shared.clone();
-        task::spawn(async move {
+        let peripheral = Self {
+            shared,
+            keep_alive: None,
+        };
+        peripheral.spawn_event_loop(event_receiver);
+        peripheral
+    }
+
+    /// Reattaches a still-held peripheral to the event channel of its rediscovered
+    /// CoreBluetooth device so existing handles and notification streams keep working
+    /// across disconnects.
+    ///
+    /// This calls tokio::task::spawn, so it must be called from the context of a Tokio Runtime.
+    pub(super) fn reattach(
+        &self,
+        local_name: Option<String>,
+        advertisement_name: Option<String>,
+        event_receiver: Receiver<PeripheralEventInternal>,
+    ) {
+        if let Ok(mut event_loop) = self.shared.event_loop.lock()
+            && let Some(previous) = event_loop.take()
+        {
+            previous.abort();
+        }
+        if let Ok(mut properties) = self.shared.properties.lock() {
+            *properties = initial_properties(local_name, advertisement_name);
+        }
+        if let Ok(mut services) = self.shared.services.lock() {
+            services.clear();
+        }
+        self.shared
+            .mtu
+            .store(api::DEFAULT_MTU_SIZE, std::sync::atomic::Ordering::Relaxed);
+        self.spawn_event_loop(event_receiver);
+    }
+
+    pub(super) fn downgrade(&self) -> WeakPeripheral {
+        WeakPeripheral(Arc::downgrade(&self.shared))
+    }
+
+    fn spawn_event_loop(&self, event_receiver: Receiver<PeripheralEventInternal>) {
+        let shared = self.shared.clone();
+        let handle = task::spawn(async move {
             let mut event_receiver = event_receiver;
-            let shared = shared_clone;
 
             loop {
                 match event_receiver.next().await {
@@ -148,9 +185,11 @@ impl Peripheral {
                     )) => {
                         let mut properties = shared.properties.lock().unwrap();
                         properties.rssi = Some(rssi);
-                        properties
-                            .manufacturer_data
-                            .insert(manufacturer_id, data.clone());
+                        insert_advertisement_entry(
+                            &mut properties.manufacturer_data,
+                            manufacturer_id,
+                            data,
+                        );
                         shared.emit_event(CentralEvent::ManufacturerDataAdvertisement {
                             id: shared.uuid.into(),
                             manufacturer_data: properties.manufacturer_data.clone(),
@@ -159,7 +198,10 @@ impl Peripheral {
                     Some(PeripheralEventInternal::ServiceData(service_data, rssi)) => {
                         let mut properties = shared.properties.lock().unwrap();
                         properties.rssi = Some(rssi);
-                        properties.service_data.extend(service_data.clone());
+                        merge_advertisement_data(
+                            &mut properties.service_data,
+                            service_data.clone(),
+                        );
 
                         shared.emit_event(CentralEvent::ServiceDataAdvertisement {
                             id: shared.uuid.into(),
@@ -198,9 +240,10 @@ impl Peripheral {
                 }
             }
         });
-        Self {
-            shared,
-            keep_alive: None,
+        if let Ok(mut event_loop) = self.shared.event_loop.lock()
+            && let Some(previous) = event_loop.replace(handle)
+        {
+            previous.abort();
         }
     }
 
@@ -230,6 +273,41 @@ impl Peripheral {
     }
 }
 
+/// A [`Peripheral`] the adapter no longer tracks, but which the application may still hold.
+pub(super) struct WeakPeripheral(Weak<Shared>);
+
+impl WeakPeripheral {
+    pub(super) fn is_alive(&self) -> bool {
+        self.0.strong_count() > 0
+    }
+
+    pub(super) fn upgrade(&self) -> Option<Peripheral> {
+        self.0.upgrade().map(|shared| Peripheral {
+            shared,
+            keep_alive: None,
+        })
+    }
+}
+
+fn initial_properties(
+    local_name: Option<String>,
+    advertisement_name: Option<String>,
+) -> PeripheralProperties {
+    PeripheralProperties {
+        address: BDAddr::default(),
+        address_type: None,
+        local_name,
+        advertisement_name,
+        appearance: None,
+        tx_power_level: None,
+        rssi: None,
+        manufacturer_data: HashMap::new(),
+        service_data: HashMap::new(),
+        services: Vec::new(),
+        class: None,
+    }
+}
+
 fn merge_names(
     local_name: &mut Option<String>,
     advertisement_name: &mut Option<String>,
@@ -246,6 +324,28 @@ fn merge_names(
     }
 }
 
+fn insert_advertisement_entry<K: Eq + Hash>(
+    current: &mut HashMap<K, Vec<u8>>,
+    key: K,
+    value: Vec<u8>,
+) {
+    if current.len() >= MAX_ADVERTISEMENT_DATA_ENTRIES && !current.contains_key(&key) {
+        current.clear();
+    }
+    current.insert(key, value);
+}
+
+fn merge_advertisement_data<K: Eq + Hash>(
+    current: &mut HashMap<K, Vec<u8>>,
+    new: HashMap<K, Vec<u8>>,
+) {
+    let added = new.keys().filter(|key| !current.contains_key(key)).count();
+    if current.len() + added > MAX_ADVERTISEMENT_DATA_ENTRIES {
+        current.clear();
+    }
+    current.extend(new.into_iter().take(MAX_ADVERTISEMENT_DATA_ENTRIES));
+}
+
 impl Display for Peripheral {
     fn fmt(&self, f: &mut Formatter) -> fmt::Result {
         // let connected = if self.is_connected() { " connected" } else { "" };
@@ -256,6 +356,7 @@ impl Display for Peripheral {
     }
 }
 
+
 impl Debug for Peripheral {
     fn fmt(&self, f: &mut Formatter) -> fmt::Result {
         f.debug_struct("Peripheral")
@@ -264,6 +365,39 @@ impl Debug for Peripheral {
             .field("properties", &self.shared.properties)
             .field("message_sender", &self.shared.message_sender)
             .finish()
+    }
+}
+
+struct ConnectCancelGuard {
+    peripheral_uuid: Uuid,
+    future: Option<CoreBluetoothReplyStateShared>,
+    sender: Sender<CoreBluetoothMessage>,
+}
+
+impl ConnectCancelGuard {
+    fn disarm(&mut self) {
+        self.future = None;
+    }
+}
+
+impl Drop for ConnectCancelGuard {
+    fn drop(&mut self) {
+        if let Some(future) = self.future.take() {
+            let msg = CoreBluetoothMessage::CancelConnect {
+                peripheral_uuid: self.peripheral_uuid,
+                future,
+            };
+            if let Err(err) = self.sender.try_send(msg)
+                && err.is_full()
+                && let Ok(handle) = tokio::runtime::Handle::try_current()
+            {
+                let mut sender = self.sender.clone();
+                let msg = err.into_inner();
+                handle.spawn(async move {
+                    let _ = sender.send(msg).await;
+                });
+            }
+        }
     }
 }
 
@@ -316,21 +450,27 @@ impl api::Peripheral for Peripheral {
 
     async fn connect(&self) -> Result<()> {
         let fut = CoreBluetoothReplyFuture::default();
+        let fut_state = fut.get_state_clone();
+        let mut cancel_guard = ConnectCancelGuard {
+            peripheral_uuid: self.shared.uuid,
+            future: Some(fut_state.clone()),
+            sender: self.shared.message_sender.clone(),
+        };
         self.shared
             .message_sender
             .to_owned()
             .send(CoreBluetoothMessage::ConnectDevice {
                 peripheral_uuid: self.shared.uuid,
-                future: fut.get_state_clone(),
+                future: fut_state,
             })
             .await?;
-        match fut.await {
+        let reply = fut.await;
+        cancel_guard.disarm();
+        match reply {
             CoreBluetoothReply::Connected => {
                 self.shared
                     .mtu
                     .store(api::DEFAULT_MTU_SIZE, std::sync::atomic::Ordering::Relaxed);
-                self.shared
-                    .emit_event(CentralEvent::DeviceConnected(self.shared.uuid.into()));
             }
             CoreBluetoothReply::Err(msg) => return Err(Error::RuntimeError(msg)),
             _ => panic!("Shouldn't get anything but connected or err!"),
@@ -350,12 +490,8 @@ impl api::Peripheral for Peripheral {
             })
             .await?;
         match fut.await {
-            CoreBluetoothReply::Ok => {
-                self.shared
-                    .emit_event(CentralEvent::DeviceDisconnected(self.shared.uuid.into()));
-                trace!("Device disconnected!");
-            }
-            _ => error!("Shouldn't get anything but Ok!"),
+            CoreBluetoothReply::Ok | CoreBluetoothReply::Err(_) => trace!("Device disconnected!"),
+            _ => error!("Shouldn't get anything but Ok or Err!"),
         }
         Ok(())
     }
@@ -378,6 +514,7 @@ impl api::Peripheral for Peripheral {
                     .store(mtu, std::sync::atomic::Ordering::Relaxed);
                 return Ok(());
             }
+            CoreBluetoothReply::NotConnected => return Err(Error::NotConnected),
             CoreBluetoothReply::Err(msg) => return Err(Error::RuntimeError(msg)),
             _ => panic!("Shouldn't get anything but discovered or err!"),
         }
@@ -528,6 +665,7 @@ impl api::Peripheral for Peripheral {
             .await?;
         match fut.await {
             CoreBluetoothReply::ReadRssi(rssi) => Ok(rssi),
+            CoreBluetoothReply::NotConnected => Err(Error::NotConnected),
             CoreBluetoothReply::Err(msg) => Err(Error::RuntimeError(msg)),
             _ => panic!("Unexpected reply for read_rssi"),
         }
