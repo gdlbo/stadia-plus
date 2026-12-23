@@ -1654,13 +1654,14 @@ fn android_main(app: slint::android::AndroidApp) {
             }
             SAVED_LANG.store(index, Ordering::Relaxed);
             set_language_choice(index);
-            // Apply first for instant feedback; save_pref persists the
-            // choice and syncs the system per-app language, whose echo
-            // Kotlin recognises and does not push back.
-            save_pref("lang", index);
+            // Show the pick before persisting it: save_pref syncs the
+            // system per-app language, and its echo must not be able
+            // to leave the selector on the old language.
             let _ = slint::select_bundled_translation(i18n::language());
-            let Some(ui) = weak.upgrade() else { return };
-            ui.set_language_index(index);
+            if let Some(ui) = weak.upgrade() {
+                ui.set_language_index(index);
+            }
+            save_pref("lang", index);
         }
     });
     let log = SESSION_LOG.get_or_init(Log::default).clone();

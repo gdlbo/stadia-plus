@@ -1702,7 +1702,7 @@ export component AppWindow inherits LogHost {
         M3Segmented {
             options: ["English", "Русский", "简体中文"];
             selected: root.language-index;
-            chosen(i) => { root.language-chosen(i); }
+            chosen(i) => { root.language-index = i; root.language-chosen(i); }
         }
 
         VerticalLayout {

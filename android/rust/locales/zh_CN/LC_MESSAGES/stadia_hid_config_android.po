@@ -1,0 +1,683 @@
+msgid ""
+msgstr ""
+"Content-Type: text/plain; charset=UTF-8\n"
+"Language: zh\n"
+"Plural-Forms: nplurals=1; plural=0;\n"
+
+msgid " · USB power"
+msgstr " · USB 供电"
+
+msgid " · charging"
+msgstr " · 充电中"
+
+msgid "Activity log"
+msgstr "活动日志"
+
+msgid "After connecting"
+msgstr "连接后"
+
+msgid "See how your settings change the sticks and triggers"
+msgstr "查看设置如何影响摇杆和扳机"
+
+msgid "Auto"
+msgstr "自动"
+
+msgid "Sticks and triggers"
+msgstr "摇杆与扳机"
+
+msgid "Back"
+msgstr "返回"
+
+msgid "Battery current {} mA"
+msgstr "电池电流 {} mA"
+
+msgid "Battery level unavailable{}"
+msgstr "电池电量不可用{}"
+
+msgid "Battery voltage {} mV"
+msgstr "电池电压 {} mV"
+
+msgid "Battery {}%{}"
+msgstr "电池 {}%{}"
+
+msgid "Bluetooth"
+msgstr "蓝牙"
+
+msgid "Button remapping"
+msgstr "按键重映射"
+
+msgid "By USB-C cable or Bluetooth LE"
+msgstr "通过 USB-C 线或 Bluetooth LE"
+
+msgid "Calibrate sticks"
+msgstr "校准摇杆"
+
+msgid "Calibrate sticks and test input"
+msgstr "校准摇杆并测试输入"
+
+msgid "Cancel"
+msgstr "取消"
+
+msgid "Choose the emulation mode"
+msgstr "选择模拟模式"
+
+msgid "Clear"
+msgstr "清除"
+
+msgid "Connect to view controller health, battery, and firmware capabilities"
+msgstr "连接后查看手柄状态、电池和固件功能"
+
+msgid "Connect your controller"
+msgstr "连接手柄"
+
+msgid "Connect your controller to change settings"
+msgstr "连接手柄以更改设置"
+
+msgid "Connected idle (minutes)"
+msgstr "已连接空闲（分钟）"
+
+msgid "Connecting…"
+msgstr "正在连接…"
+
+msgid "Connection"
+msgstr "连接"
+
+msgid "Controller"
+msgstr "手柄"
+
+msgid "Dark"
+msgstr "深色"
+
+msgid "Deadzone"
+msgstr "死区"
+
+msgid "Device and service"
+msgstr "设备与维护"
+
+msgid "Device information"
+msgstr "设备信息"
+
+msgid "Diagnostics unavailable: {}"
+msgstr "诊断不可用：{}"
+
+msgid "Disconnected idle (minutes)"
+msgstr "未连接空闲（分钟）"
+
+msgid "Emulation mode"
+msgstr "模拟模式"
+
+msgid "FW {}.{} · NVM {} · profile {}/{}{}"
+msgstr "固件 {}.{} · NVM {} · 配置 {}/{}{}"
+
+msgid "Factory reset"
+msgstr "恢复出厂设置"
+
+msgid "Factory reset?"
+msgstr "恢复出厂设置？"
+
+msgid "Fast"
+msgstr "快速"
+
+msgid "Feedback and power"
+msgstr "反馈与电源"
+
+msgid "Firmware does not advertise telemetry"
+msgstr "固件不提供状态数据"
+
+msgid "Firmware does not support rumble tests"
+msgstr "固件不支持震动测试"
+
+msgid "Firmware does not support tuning"
+msgstr "固件不支持调校"
+
+msgid "Firmware {}.{} · capabilities 0x{}"
+msgstr "固件 {}.{} · 功能 0x{}"
+
+msgid "LED brightness"
+msgstr "LED 亮度"
+
+msgid "Language"
+msgstr "语言"
+
+msgid "Left stick"
+msgstr "左摇杆"
+
+msgid "Light"
+msgstr "浅色"
+
+msgid "Linear"
+msgstr "线性"
+
+msgid "Live tuning is not supported by this firmware"
+msgstr "此固件不支持实时调校"
+
+msgid "NVM diagnostics unavailable"
+msgstr "NVM 诊断不可用"
+
+msgid "NVM · load {} · save {} · BLE bonds {} · link keys {}"
+msgstr "NVM · 加载 {} · 保存 {} · BLE 绑定 {} · 链路密钥 {}"
+
+msgid "Next output"
+msgstr "下一个值"
+
+msgid "Not connected"
+msgstr "未连接"
+
+msgid "Not saved to flash"
+msgstr "尚未保存到闪存"
+
+msgid "Output {}"
+msgstr "值 {}"
+
+msgid "Physical button"
+msgstr "物理按键"
+
+msgid "Precision"
+msgstr "精确"
+
+msgid "Press a button or move a stick to check your controller"
+msgstr "按下按键或移动摇杆以测试手柄"
+
+msgid "Pressed buttons"
+msgstr "已按下的按键"
+
+msgid "Previous output"
+msgstr "上一个值"
+
+msgid "Profile: {}"
+msgstr "配置：{}"
+
+msgid "Controller input"
+msgstr "手柄输入"
+
+msgid "Show input values"
+msgstr "显示输入值"
+
+msgid "Reboot"
+msgstr "重启"
+
+msgid "Reboot into firmware update mode"
+msgstr "重启到固件更新模式"
+
+msgid "Reboot to update mode"
+msgstr "重启到更新模式"
+
+msgid "Reboot to update mode?"
+msgstr "重启到更新模式？"
+
+msgid "Reconnect"
+msgstr "重新连接"
+
+msgid "Refresh"
+msgstr "刷新"
+
+msgid "Reset"
+msgstr "重置"
+
+msgid "Response curve"
+msgstr "响应曲线"
+
+msgid "Right stick"
+msgstr "右摇杆"
+
+msgid "Rumble strength"
+msgstr "震动强度"
+
+msgid "Save"
+msgstr "保存"
+
+msgid "Sections"
+msgstr "分区"
+
+msgid "Sends output"
+msgstr "发送值"
+
+msgid "Settings"
+msgstr "设置"
+
+msgid "Stadia Controller"
+msgstr "Stadia 手柄"
+
+msgid "Stadia controller not found over BLE"
+msgstr "未通过 BLE 找到 Stadia 手柄"
+
+msgid "Start"
+msgstr "开始"
+
+msgid "Step-by-step guide"
+msgstr "分步指南"
+
+msgid "Stick calibration is not supported by this firmware"
+msgstr "固件不支持摇杆校准"
+
+msgid "Stick centers L({},{}) R({},{}) · offsets from 2048 L({},{}) R({},{}) · calibration state {}"
+msgstr "摇杆中心 L({},{}) R({},{}) · 相对 2048 的偏移 L({},{}) R({},{}) · 校准状态 {}"
+
+msgid "Sticks"
+msgstr "摇杆"
+
+msgid "Telemetry unavailable"
+msgstr "遥测数据不可用"
+
+msgid "Test"
+msgstr "测试"
+
+msgid "The controller disconnects and enters Serial Download Protocol mode"
+msgstr "手柄将断开连接并进入 Serial Download Protocol 模式"
+
+msgid "Theme"
+msgstr "主题"
+
+msgid "This clears saved controller settings. This cannot be undone"
+msgstr "这将清除已保存的手柄设置，且无法撤销"
+
+msgid "Triggers"
+msgstr "扳机"
+
+msgid "Tune sticks, triggers and vibration"
+msgstr "调校摇杆、扳机和震动"
+
+msgid "Settings preview"
+msgstr "设置预览"
+
+msgid "Tuning"
+msgstr "调校"
+
+msgid "Tuning unavailable · {}"
+msgstr "调校不可用 · {}"
+
+msgid "USB"
+msgstr "USB"
+
+msgid "USB not connected"
+msgstr "USB 未连接"
+
+msgid "Working range"
+msgstr "工作范围"
+
+msgid "Working…"
+msgstr "处理中…"
+
+msgid "bad USB reply"
+msgstr "USB 回复无效"
+
+msgid "calibration status {}"
+msgstr "校准状态 {}"
+
+msgid "connected ({})"
+msgstr "已连接 ({})"
+
+msgid "empty"
+msgstr "空"
+
+msgid "firmware INFO unavailable"
+msgstr "固件 INFO 不可用"
+
+msgid "invalid INFO (proto {}, profile {}/{})"
+msgstr "INFO 无效（协议 {}，配置 {}/{}）"
+
+msgid "invalid profile tuning confirmation"
+msgstr "配置调校确认无效"
+
+msgid "invalid profile tuning response"
+msgstr "配置调校回复无效"
+
+msgid "left rumble test sent"
+msgstr "已发送左侧震动测试"
+
+msgid "mode -> {}"
+msgstr "模式 -> {}"
+
+msgid "notification timeout"
+msgstr "通知超时"
+
+msgid "ok"
+msgstr "正常"
+
+msgid "read failed"
+msgstr "读取失败"
+
+msgid "reboot to SDP"
+msgstr "重启到 SDP"
+
+msgid "reset: OK"
+msgstr "重置成功"
+
+msgid "right rumble test sent"
+msgstr "已发送右侧震动测试"
+
+msgid "rumble status {}"
+msgstr "震动状态 {}"
+
+msgid "save: OK"
+msgstr "设置已保存"
+
+msgid "stick calibration completed; keep sticks centered during the operation"
+msgstr "摇杆校准完成；操作期间请保持摇杆居中"
+
+msgid "timeout (controller busy / connected as gamepad?)"
+msgstr "超时（手柄忙碌 / 已作为游戏手柄连接？）"
+
+msgid "tuning read status {}"
+msgstr "调校读取状态 {}"
+
+msgid "tuning write status {}"
+msgstr "调校写入状态 {}"
+
+msgid "{} entries"
+msgstr "{} 条记录"
+
+msgid "{} tuning · deadzone {}% · curve {}"
+msgstr "{} 调校 · 死区 {}% · 曲线 {}"
+
+msgid "Reset to defaults"
+msgstr "恢复默认"
+
+msgid "rumble test sent"
+msgstr "已发送震动测试"
+
+msgid "Connect"
+msgstr "连接"
+
+msgid "Stadia"
+msgstr "Stadia"
+
+msgid "System"
+msgstr "系统"
+
+msgid "Stadia Plus {}"
+msgstr "Stadia Plus {}"
+
+msgid "Open on GitHub"
+msgstr "在 GitHub 上打开"
+
+msgid "Bluetooth permission is required. Allow it in the system dialog or in the app settings"
+msgstr "需要蓝牙权限。请在系统对话框或应用设置中允许"
+
+msgid "Bluetooth is turned off. Turn it on and try again"
+msgstr "蓝牙已关闭。请开启后重试"
+
+msgid "This device does not support Bluetooth LE"
+msgstr "此设备不支持 Bluetooth LE"
+
+msgid "Bluetooth is temporarily unavailable"
+msgstr "蓝牙暂时不可用"
+
+msgid "Turn on location services so Android can scan for the controller"
+msgstr "请开启定位服务，以便 Android 扫描手柄"
+
+msgid "USB access failed"
+msgstr "USB 访问失败"
+
+msgid "USB connection lost. Reconnect the controller"
+msgstr "USB 连接已断开。请重新连接手柄"
+
+msgid "Unexpected error while talking to the controller"
+msgstr "与手柄通信时发生意外错误"
+
+msgid "USB host not initialized"
+msgstr "USB 主机未初始化"
+
+msgid "USB host mode is not supported on this device"
+msgstr "此设备不支持 USB 主机模式"
+
+msgid "Stadia controller not found on USB"
+msgstr "未通过 USB 找到 Stadia 手柄"
+
+msgid "configuration HID interface not found"
+msgstr "未找到配置 HID 接口"
+
+msgid "Undo"
+msgstr "撤销"
+
+msgid "Log"
+msgstr "日志"
+
+msgid "Copy"
+msgstr "复制"
+
+msgid "Reset to defaults?"
+msgstr "恢复默认设置？"
+
+msgid "Sticks, triggers, vibration and button remapping of this profile return to firmware defaults. Press Save to keep them"
+msgstr "此配置的摇杆、扳机、震动和按键映射将恢复为固件默认值。点击“保存”以保留"
+
+msgid "Changes undone"
+msgstr "已撤销更改"
+
+msgid "Error"
+msgstr "错误"
+
+msgid "Event"
+msgstr "事件"
+
+msgid "Copy entry"
+msgstr "复制条目"
+
+msgid "Copy results"
+msgstr "复制结果"
+
+msgid "Clear log"
+msgstr "清除日志"
+
+msgid "Search log"
+msgstr "搜索日志"
+
+msgid "All"
+msgstr "全部"
+
+msgid "Events"
+msgstr "事件"
+
+msgid "Errors"
+msgstr "错误"
+
+msgid "Entries: {0} of {1}"
+msgstr "条目：{0}，共 {1}"
+
+msgid "Entries: {}"
+msgstr "记录：{}"
+
+msgid "Clear search"
+msgstr "清除搜索"
+
+msgid "Share results"
+msgstr "分享结果"
+
+msgid "No log entries yet"
+msgstr "暂无日志记录"
+
+msgid "No matching entries"
+msgstr "无匹配记录"
+
+msgid "Controller activity and errors will appear here"
+msgstr "手柄活动和错误将显示在此处"
+
+msgid "Reset filters"
+msgstr "重置筛选"
+
+msgid "Clear activity log?"
+msgstr "清除活动日志？"
+
+msgid "All entries will be deleted, including those hidden by filters"
+msgstr "将删除所有记录，包括被筛选隐藏的记录"
+
+msgid "Results copied"
+msgstr "结果已复制"
+
+msgid "Entry copied"
+msgstr "条目已复制"
+
+msgid "Log cleared"
+msgstr "日志已清除"
+
+msgid "Allow location permission so Android can scan for the controller"
+msgstr "请允许定位权限，以便 Android 扫描手柄"
+
+msgid "Permission request timed out"
+msgstr "权限请求超时"
+
+msgid "USB permission was denied. Tap USB to try again"
+msgstr "USB 权限被拒绝。点击 USB 重试"
+
+msgid "Hide input values"
+msgstr "隐藏输入值"
+
+msgid "No buttons pressed"
+msgstr "未按下按键"
+
+msgid "Bootloader status"
+msgstr "引导程序状态"
+
+msgid "Lock state unknown: connect the controller by USB in update mode (SDP) and check. FR Blank means unlocked, SP/SE Blank means locked"
+msgstr "锁定状态未知：通过 USB 以更新模式（SDP）连接手柄并检查。FR Blank 表示已解锁，SP/SE Blank 表示已锁定"
+
+msgid "This app only checks the state. Burning the fuse is one-time, irreversible, and done only from the Stadia+ desktop app — connect the controller to a computer and unlock there, then come back and check the result here. The web version also only checks"
+msgstr "本应用仅检查状态。熔丝烧写是一次性且不可逆的，只能通过 Stadia+ 桌面应用完成——将手柄连接到电脑并在那里解锁，然后返回此处检查结果。网页版也仅检查状态"
+
+msgid "Check status"
+msgstr "检查状态"
+
+msgid "Unlock guide"
+msgstr "解锁指南"
+
+msgid "I understand: the unlock is one-time and irreversible"
+msgstr "我了解：解锁是一次性且不可逆的"
+
+msgid "Confirmed"
+msgstr "已确认"
+
+msgid "Tap to confirm before unlocking from the desktop app"
+msgstr "点击确认，然后通过桌面应用解锁"
+
+msgid "Unlock confirmed: the controller now reports FR Blank in update mode. No further unlock is needed"
+msgstr "解锁已确认：手柄现在在更新模式下报告 FR Blank。无需再次解锁"
+
+msgid "Checks pass. To burn the fuse, connect the controller to the Stadia+ desktop app — Android and web only check the state"
+msgstr "检查通过。要烧写熔丝，请将手柄连接到 Stadia+ 桌面应用——Android 和网页版仅检查状态"
+
+msgid "Already unlocked (FR Blank): no unlock needed, do not burn again"
+msgstr "已解锁（FR Blank）：无需解锁，请勿再次烧写"
+
+msgid "Not ready to unlock: fix the failed checks below first"
+msgstr "尚不能解锁：请先处理下方未通过的检查"
+
+msgid "Unlock state unknown: enter SDP update mode to check it"
+msgstr "解锁状态未知：进入 SDP 更新模式以检查"
+
+msgid "Update mode (SDP): {}"
+msgstr "更新模式（SDP）：{}"
+
+msgid "No controller in update mode on USB"
+msgstr "USB 上没有处于更新模式的手柄"
+
+msgid "Locked (SP/SE Blank): secure boot is on"
+msgstr "已锁定（SP/SE Blank）：安全启动已开启"
+
+msgid "Unlocked (FR Blank): FIELD_RETURN is already burned"
+msgstr "已解锁（FR Blank）：FIELD_RETURN 已烧写"
+
+msgid "Lock state unknown: the product string matches neither SP/SE Blank nor FR Blank"
+msgstr "锁定状态未知：产品字符串既不匹配 SP/SE Blank，也不匹配 FR Blank"
+
+msgid "Serial is not a 91–94 engineering sample"
+msgstr "序列号不是 91–94 工程样机"
+
+msgid "Serial starts with 91–94: engineering sample, never unlock this controller"
+msgstr "序列号以 91–94 开头：工程样机，切勿解锁此手柄"
+
+msgid "Serial could not be read: check the label — 91–94 engineering samples must never be unlocked"
+msgstr "无法读取序列号：请查看标签——91–94 工程样机切勿解锁"
+
+msgid "Battery level unknown in update mode: charge the controller before unlocking"
+msgstr "更新模式下电池电量未知：解锁前请为手柄充电"
+
+msgid "Irreversibility confirmed"
+msgstr "已确认不可逆"
+
+msgid "Confirm below that the unlock is one-time and irreversible"
+msgstr "请在下方确认解锁是一次性且不可逆的"
+
+msgid "Host packet log"
+msgstr "主机数据包日志"
+
+msgid "Clear host packet log"
+msgstr "清除主机数据包日志"
+
+msgid "Host packet log: {} entries · out {} · bad {}"
+msgstr "主机数据包日志：{} 条 · out {} · bad {}"
+
+msgid "Host packet log cleared"
+msgstr "主机数据包日志已清除"
+
+msgid "The host packet log is not available on this controller yet. Update the firmware from the Firmware tab"
+msgstr "此手柄尚不支持主机数据包日志。请从“固件”选项卡更新固件"
+
+msgid "Invalid host packet log response from the controller"
+msgstr "手柄返回的主机数据包日志回复无效"
+
+msgid "Packets sent to the host, recorded by the firmware"
+msgstr "发送到主机并由固件记录的数据包"
+
+msgid "Remove all recorded host packets"
+msgstr "删除所有已记录的主机数据包"
+
+msgid "Host packet log copied"
+msgstr "主机数据包日志已复制"
+
+msgid "host packet log status {}"
+msgstr "主机数据包日志状态 {}"
+
+msgid "1 · Center — fix drift"
+msgstr "1 · 中心——修复漂移"
+
+msgid "Calibrate center"
+msgstr "校准中心"
+
+msgid "2 · Range — reach the edges"
+msgstr "2 · 范围——到达边缘"
+
+msgid "Back to the factory center and range"
+msgstr "恢复出厂中心和范围"
+
+msgid "Reset calibration"
+msgstr "重置校准"
+
+msgid "If a stick pulls on its own: let go of both sticks, tap the button and do not touch them"
+msgstr "如果摇杆自行偏移：松开两个摇杆，点击按钮且不要触碰它们"
+
+msgid "If a stick does not reach 100%: tap Start, roll both sticks around their edges, then tap Done"
+msgstr "如果摇杆达不到 100%：点击“开始”，将两个摇杆沿边缘转动，然后点击“完成”"
+
+msgid "Roll both sticks around their edges a few times, then tap Done"
+msgstr "将两个摇杆沿边缘转动几圈，然后点击“完成”"
+
+msgid "Done"
+msgstr "完成"
+
+msgid "Close"
+msgstr "关闭"
+
+msgid "range calibration started; roll both sticks around their edges"
+msgstr "范围校准已开始；将两个摇杆沿边缘转动"
+
+msgid "range calibration completed; save to keep it"
+msgstr "范围校准完成；保存以保留"
+
+msgid "range calibration cancelled"
+msgstr "范围校准已取消"
+
+msgid "calibration reset; save to keep it"
+msgstr "校准已重置；保存以保留"
+
+msgid "Latency estimate ~{} ms · interval {} ms · data age {} ms"
+msgstr "延迟估计 ~{} ms · 间隔 {} ms · 数据年龄 {} ms"
+
+msgid "Latency estimate: measuring… move a stick"
+msgstr "延迟估计：测量中…请移动摇杆"
+
+msgid "Battery {}% is below {}%: charge the controller before flashing"
+msgstr "电量 {}% 低于 {}%：刷机前请为手柄充电"
+
+msgid "Battery is below 10%: charge the controller before flashing"
+msgstr "电量低于 10%：刷机前请为手柄充电"
