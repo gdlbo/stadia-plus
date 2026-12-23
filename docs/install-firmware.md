@@ -98,13 +98,17 @@ unlock tool there.
    usbipd bind --busid <busid>
    usbipd attach --wsl --busid <busid>
    ```
-4. In Ubuntu, get the unlock tool and its dependencies:
+4. In Ubuntu, download the unlock tool and its dependencies. The tool
+   is the `nxp-sdp-overrun` script from the third-party
+   [Stadia-Xbox-Firmware](https://github.com/TommyLiu06/Stadia-Xbox-Firmware)
+   project by TommyLiu06 — you only download it, no GitHub account or
+   fork is needed:
 
    ```bash
    sudo apt update
-   sudo apt install -y git python3 python3-venv libusb-1.0-0
-   git clone https://github.com/TommyLiu06/Stadia-Xbox-Firmware
-   cd Stadia-Xbox-Firmware/nxp-sdp-overrun
+   sudo apt install -y curl python3 python3-venv libusb-1.0-0
+   curl -L https://github.com/TommyLiu06/Stadia-Xbox-Firmware/archive/refs/heads/master.tar.gz | tar xz
+   cd Stadia-Xbox-Firmware-master/nxp-sdp-overrun
    python3 -m venv .venv
    .venv/bin/pip install hidapi keystone-engine
    lsusb | grep 1fc9
@@ -128,9 +132,9 @@ unlock tool there.
    usbipd detach --busid <busid>
    ```
 
-On a Linux computer, skip WSL and usbipd: clone the same
+On a Linux computer, skip WSL and usbipd: download the same
 [Stadia-Xbox-Firmware](https://github.com/TommyLiu06/Stadia-Xbox-Firmware)
-repository and run the same `nxp-sdp-overrun` commands natively, with
+archive and run the same `nxp-sdp-overrun` commands natively, with
 sudo. No driver install is needed.
 
 If WSL is not an option on your Windows machine, there are two
