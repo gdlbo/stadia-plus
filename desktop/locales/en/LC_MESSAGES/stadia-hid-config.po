@@ -327,16 +327,11 @@ msgstr "Controller input"
 msgid "Input tester"
 msgstr "Input tester"
 
-
 msgid "Install failed. Reconnect the controller over USB and retry. {}"
 msgstr "Install failed. Reconnect the controller over USB and retry. {}"
 
-
 msgid "Install failed: USB connection required. Bluetooth cannot be used for flashing"
 msgstr "Install failed: USB connection required. Bluetooth cannot be used for flashing"
-
-
-
 
 msgid "Install failed: {}"
 msgstr "Install failed: {}"
@@ -446,8 +441,8 @@ msgstr "Official Google-signed stock image: Bruce PVT A"
 msgid "Official Google-signed stock image: no eFuse unlock is needed, even when the controller reports SP/SE Blank"
 msgstr "Official Google-signed stock image: no eFuse unlock is needed, even when the controller reports SP/SE Blank"
 
-msgid "Only needed to boot unsigned/custom firmware on a locked (SP/SE Blank) controller. The burn is permanent and is done only from the desktop app; Android and web only check the state. FR Blank (FIELD_RETURN) controllers are already unlocked. Google-signed stock images do not require it"
-msgstr "Only needed to boot unsigned/custom firmware on a locked (SP/SE Blank) controller. The burn is permanent and is done only from the desktop app; Android and web only check the state. FR Blank (FIELD_RETURN) controllers are already unlocked. Google-signed stock images do not require it"
+msgid "Only needed to boot unsigned/custom firmware on a locked (SP/SE Blank) controller. The burn is permanent and happens in this app; Android and web only check the state. FR Blank (FIELD_RETURN) controllers are already unlocked. Google-signed stock images do not require it"
+msgstr "Only needed to boot unsigned/custom firmware on a locked (SP/SE Blank) controller. The burn is permanent and happens in this app; Android and web only check the state. FR Blank (FIELD_RETURN) controllers are already unlocked. Google-signed stock images do not require it"
 
 msgid "Only profile settings could be read"
 msgstr "Only profile settings could be read"
@@ -674,8 +669,8 @@ msgstr "The controller will restart into update mode automatically"
 msgid "This controller is locked (SP/SE Blank) and the image is unsigned/custom. Read the eFuse note below before installing"
 msgstr "This controller is locked (SP/SE Blank) and the image is unsigned/custom. Read the eFuse note below before installing"
 
-msgid "This controller is locked (SP/SE Blank) and the selected image is unsigned/custom. Booting it requires the one-time, irreversible FIELD_RETURN eFuse unlock. The fuse burn is done only from the desktop app — follow the unlock guide above, then return and install. Android and web can only check the state. Controllers already showing FR Blank need no unlock"
-msgstr "This controller is locked (SP/SE Blank) and the selected image is unsigned/custom. Booting it requires the one-time, irreversible FIELD_RETURN eFuse unlock. The fuse burn is done only from the desktop app — follow the unlock guide above, then return and install. Android and web can only check the state. Controllers already showing FR Blank need no unlock"
+msgid "This controller is locked (SP/SE Blank) and the selected image is unsigned/custom. Booting it requires the one-time, irreversible FIELD_RETURN eFuse unlock. Burn the fuse in the FIELD_RETURN section below, then install. Android and web can only check the state. Controllers already showing FR Blank need no unlock"
+msgstr "This controller is locked (SP/SE Blank) and the selected image is unsigned/custom. Booting it requires the one-time, irreversible FIELD_RETURN eFuse unlock. Burn the fuse in the FIELD_RETURN section below, then install. Android and web can only check the state. Controllers already showing FR Blank need no unlock"
 
 msgid "This controller supports profile changes"
 msgstr "This controller supports profile changes"
@@ -1622,11 +1617,11 @@ msgstr "1. Checks are not passed yet: fix the failed checks above first. Do not 
 msgid "1. Checks passed above. Keep this controller in update mode (SDP) and do not swap it for another one"
 msgstr "1. Checks passed above. Keep this controller in update mode (SDP) and do not swap it for another one"
 
-msgid "2. Burn the fuse from this desktop app: open the guide below and follow the desktop unlock step for your system. Android and web can only check the state — they cannot burn the fuse"
-msgstr "2. Burn the fuse from this desktop app: open the guide below and follow the desktop unlock step for your system. Android and web can only check the state — they cannot burn the fuse"
+msgid "2. Burn the fuse with the button below. Keep this controller in update mode (SDP) and do not swap it. Android and web can only check the state — they cannot burn the fuse"
+msgstr "2. Burn the fuse with the button below. Keep this controller in update mode (SDP) and do not swap it. Android and web can only check the state — they cannot burn the fuse"
 
-msgid "3. After the desktop unlock step finishes, come back here, reconnect the same controller in update mode (SDP), then press Check the result"
-msgstr "3. After the desktop unlock step finishes, come back here, reconnect the same controller in update mode (SDP), then press Check the result"
+msgid "3. After the burn finishes the controller restarts in update mode (SDP). Reconnect the same controller if it stops responding, then press Check the result"
+msgstr "3. After the burn finishes the controller restarts in update mode (SDP). Reconnect the same controller if it stops responding, then press Check the result"
 
 msgid "Check the result"
 msgstr "Check the result"
@@ -1664,7 +1659,6 @@ msgstr "Clear host packet log"
 msgid "Host packet log: {} entries · out {} · bad {}"
 msgstr "Host packet log: {} entries · out {} · bad {}"
 
-
 msgid "Host packet log cleared"
 msgstr "Host packet log cleared"
 
@@ -1673,7 +1667,6 @@ msgstr "The host packet log is not available on this controller yet. Update the 
 
 msgid "Invalid host packet log response from the controller"
 msgstr "Invalid host packet log response from the controller"
-
 
 msgid "Diagnostics"
 msgstr "Diagnostics"
@@ -1719,7 +1712,6 @@ msgstr ""
 
 msgid "Latency estimate: ~{} ms average wait for the next report (half the median interval); the physical button press itself is not visible to the app, so this is not a button-to-photon measurement"
 msgstr ""
-
 
 msgid "Battery {}% is below {}%: charge the controller before flashing"
 msgstr "Battery {}% is below {}%: charge the controller before flashing"
@@ -1793,10 +1785,32 @@ msgstr "Wait"
 msgid "LT"
 msgstr "LT"
 
-
 msgid "RT"
 msgstr "RT"
 
-
 msgid " ms"
 msgstr " ms"
+
+msgid "Burn FIELD_RETURN eFuse (permanent)"
+msgstr "Burn FIELD_RETURN eFuse (permanent)"
+
+msgid "Burning FIELD_RETURN eFuse…"
+msgstr "Burning FIELD_RETURN eFuse…"
+
+msgid "The controller is running custom firmware: put it into update mode (SDP) first"
+msgstr "The controller is running custom firmware: put it into update mode (SDP) first"
+
+msgid "Unlock blocked: the checks above must pass first"
+msgstr "Unlock blocked: the checks above must pass first"
+
+msgid "Unlock failed: {}"
+msgstr "Unlock failed: {}"
+
+msgid "Unlock written: the controller is restarting into update mode (SDP). Check the result after it reconnects"
+msgstr "Unlock written: the controller is restarting into update mode (SDP). Check the result after it reconnects"
+
+msgid "Unlock result unconfirmed: sent {} of {} payload bytes. The controller may already be restarting — press Check the result"
+msgstr "Unlock result unconfirmed: sent {} of {} payload bytes. The controller may already be restarting — press Check the result"
+
+msgid "Unlock result unconfirmed: {}. The controller may already be restarting — press Check the result"
+msgstr "Unlock result unconfirmed: {}. The controller may already be restarting — press Check the result"

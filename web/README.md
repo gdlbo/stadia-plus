@@ -38,10 +38,10 @@ have not been verified on hardware yet.
   while you use the page
 - The one-time bootloader unlock cannot be done in a browser. The page
   checks whether the controller is locked and, if it is, points you to
-  a Windows or Linux computer — unlocking is a desktop-only step done
-  by a third-party tool, and no Stadia+ app does it itself yet. A
-  locked controller can still reinstall the official Google firmware
-  here
+  the Stadia+ desktop app on a Windows or Linux computer — unlocking
+  is a desktop-only step done there with the bundled `stadia-unlock`
+  crate. A locked controller can still reinstall the official Google
+  firmware here
 - When installing firmware, the page asks you to pick the controller
   again at each stage and to pick the flashloader files from
   `firmware/tools/stadiatool/data/` in this repository — they are not

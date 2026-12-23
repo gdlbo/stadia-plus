@@ -14,12 +14,13 @@ instead of scanning the whole tree; each area has its own README.
 | `firmware/base/` | Stock image used as build template; `firmware/out/` is generated | — |
 | `desktop/` | Rust + Slint 1.8 app, Windows/Linux. GUI `stadia-hid-config` (feature `gui`), CLI `stadia-hid-config-cli` (feature `cli`, default). `src/gui.rs`/`desktop.rs` UI, `main.rs` CLI, `flasher.rs`+`tools_data.rs` installer, `hid.rs`/`ble.rs`/`ble_winrt.rs` transports, `gamepad.rs` tester input; `ui/` Slint views, `locales/` en/ru/zh_CN, `packaging/linux/` udev rules | `desktop/README.md` |
 | `android/` | Kotlin shell (`app/src/main/kotlin/dev/stadia/hidconfig/`: activity, USB, Bluetooth, input, appearance) + Rust/Slint core (`rust/src/`, `rust/ui/`, `rust/locales/` en/ru/zh; `rust/vendor/btleplug` is vendored, patched in) | `android/README.md` |
+| `stadia-unlock/` | Rust crate + CLI: the FIELD_RETURN eFuse unlock (HID exploit payload, transport, workflow), a rewrite of tchebb's `nxp-sdp-overrun`. The desktop GUI embeds it for the burn action (`Request::FuseBurn` in `desktop/src/device_tools.rs`) | `stadia-unlock/README.md` |
 | `shared/core/` | `stadia-core` crate, no dependencies: protocol, tuning math, settings export/import, i18n, `fuse_checks` (unlock checks only). Used by desktop and Android; web `protocol.js` is a port of it | `shared/README.md` |
 | `shared/ui/` | Shared Slint pieces: pad drawing/guide, motion, Material Symbols icons | `shared/README.md` |
 | `web/` | Vanilla JS, Chromium/WebHID, USB only, GitHub Pages. `app.js` UI + en/ru/zh strings, `protocol.js` port of `shared/core`, `flasher.js` port of `desktop/src/flasher.rs` | `web/README.md` |
 | `python/` | Small tools: `stadia_hid.py` library/CLI, `stadia_gui.py`, `test_protocol.py` | `python/README.md` |
 | `docs/` | `install-firmware.md`, `hotkeys.md`, `building.md` (canonical build commands) | — |
-| `.github/workflows/` | CI: `desktop.yml`, `android.yml`, `firmware.yml`, `pages.yml` | — |
+| `.github/workflows/` | CI: `desktop.yml`, `unlock.yml`, `android.yml`, `firmware.yml`, `pages.yml` | — |
 
 Protocol or tuning changes usually span firmware + `shared/core` + web
 port; check all three before calling a change done.
@@ -48,10 +49,11 @@ powershell -ExecutionPolicy Bypass -File firmware/tools/build.ps1   # production
 # variants: -DiagnosticCdc, -StartReconnect
 ```
 
-Shared core, web, python:
+Shared core, unlock tool, web, python:
 
 ```sh
 cargo test --locked --manifest-path shared/core/Cargo.toml
+cargo test --locked --manifest-path stadia-unlock/Cargo.toml
 node tests/run.mjs                    # from web/
 python3 python/test_protocol.py
 ```
@@ -74,9 +76,11 @@ Run the checks for every area you touched, not just the one you edited.
 - **GaryOderNichts/StadiaController** — vendored as
   `firmware/tools/stadiatool/`; its flashloader data files are used by the
   desktop/web installers (user picks them in web; not bundled).
-- **Fuse/unlock tools** (third-party, linked from `docs/install-firmware.md`):
-  stadia-fuse-tool and stadia-hab-unlock (Windows), Stadia-Xbox-Firmware
-  (Linux). These do the actual unlock; Stadia+ apps do not.
+- **Unlock code** — `stadia-unlock/` is a Rust rewrite of tchebb's
+  `nxp-sdp-overrun` (https://codeberg.org/tchebb/nxp-sdp-overrun); the
+  desktop app embeds it for the fuse burn. Third-party fallbacks linked
+  from `docs/install-firmware.md`: stadia-fuse-tool and stadia-hab-unlock
+  (Windows), Stadia-Xbox-Firmware (Linux).
 - Smaller provenance: dekuNukem's Switch SPI notes (`switch_pro.h`),
   Linux `hid-playstation` (`ds_feedback.h`), lemmingDev Xbox descriptor,
   tiny-AES-c and SBC decoder in `firmware/source/vendor/`, Google Material
@@ -89,10 +93,10 @@ Credits in user-facing docs only for what is actually used.
 
 - **Fuse/unlock:** lock-state checking works everywhere (desktop, Android,
   web; logic in `shared/core/src/fuse_checks.rs`). Burning the fuse is a
-  desktop-only step (Windows/Linux) and the mechanism is **not implemented**
-  in any Stadia+ app — a third-party tool does it, the desktop app only
-  checks and guides. Never claim an app unlocks, and never move the burn
-  step to Android/web.
+  desktop-only step (Windows/Linux) done in-process by the desktop GUI
+  through the `stadia-unlock` crate (`Request::FuseBurn`), gated on the
+  `Ready` preflight verdict and the irreversibility acknowledgement. Never
+  claim Android or web unlock, and never move the burn step there.
 - **Assistant button:** remap covers 16 buttons and Assistant is not one
   of them; do not add it back to remap or to input tests. Its chords are
   controller gestures: Assistant + D-pad Left/Right

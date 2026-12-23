@@ -328,16 +328,11 @@ msgstr "Сигналы контроллера"
 msgid "Input tester"
 msgstr "Проверка контроллера"
 
-
 msgid "Install failed. Reconnect the controller over USB and retry. {}"
 msgstr "Установка не удалась. Подключите контроллер по USB и повторите. {}"
 
-
 msgid "Install failed: USB connection required. Bluetooth cannot be used for flashing"
 msgstr "Установка не удалась: требуется подключение по USB. Bluetooth нельзя использовать для прошивки"
-
-
-
 
 msgid "Install failed: {}"
 msgstr "Установка не удалась: {}"
@@ -447,8 +442,8 @@ msgstr "Официальный стоковый образ, подписанны
 msgid "Official Google-signed stock image: no eFuse unlock is needed, even when the controller reports SP/SE Blank"
 msgstr "Официальный стоковый образ, подписанный Google: разблокировка eFuse не нужна, даже если контроллер сообщает SP/SE Blank"
 
-msgid "Only needed to boot unsigned/custom firmware on a locked (SP/SE Blank) controller. The burn is permanent and is done only from the desktop app; Android and web only check the state. FR Blank (FIELD_RETURN) controllers are already unlocked. Google-signed stock images do not require it"
-msgstr "Нужно только для загрузки неподписанной/кастомной прошивки на заблокированном (SP/SE Blank) контроллере. Прожиг необратим и делается только из десктопного приложения; Android и веб только проверяют статус. Контроллеры FR Blank (FIELD_RETURN) уже разблокированы. Стоковым образам, подписанным Google, это не требуется"
+msgid "Only needed to boot unsigned/custom firmware on a locked (SP/SE Blank) controller. The burn is permanent and happens in this app; Android and web only check the state. FR Blank (FIELD_RETURN) controllers are already unlocked. Google-signed stock images do not require it"
+msgstr "Нужно только для загрузки неподписанной/кастомной прошивки на заблокированном (SP/SE Blank) контроллере. Прожиг необратим и выполняется в этом приложении; Android и веб только проверяют статус. Контроллеры FR Blank (FIELD_RETURN) уже разблокированы. Стоковым образам, подписанным Google, это не требуется"
 
 msgid "Only profile settings could be read"
 msgstr "Удалось прочитать только настройки профиля"
@@ -675,8 +670,8 @@ msgstr "Контроллер автоматически перезапустит
 msgid "This controller is locked (SP/SE Blank) and the image is unsigned/custom. Read the eFuse note below before installing"
 msgstr "Этот контроллер заблокирован (SP/SE Blank), а образ неподписанный/кастомный. Перед установкой прочитайте примечание об eFuse ниже"
 
-msgid "This controller is locked (SP/SE Blank) and the selected image is unsigned/custom. Booting it requires the one-time, irreversible FIELD_RETURN eFuse unlock. The fuse burn is done only from the desktop app — follow the unlock guide above, then return and install. Android and web can only check the state. Controllers already showing FR Blank need no unlock"
-msgstr "Этот контроллер заблокирован (SP/SE Blank), а выбранный образ неподписанный/кастомный. Для его загрузки нужна одноразовая необратимая разблокировка eFuse FIELD_RETURN. Фьюз прожигается только из десктопного приложения — выполните гайд по разблокировке выше, затем вернитесь и установите. Android и веб только проверяют статус. Контроллерам, уже показывающим FR Blank, разблокировка не нужна"
+msgid "This controller is locked (SP/SE Blank) and the selected image is unsigned/custom. Booting it requires the one-time, irreversible FIELD_RETURN eFuse unlock. Burn the fuse in the FIELD_RETURN section below, then install. Android and web can only check the state. Controllers already showing FR Blank need no unlock"
+msgstr "Этот контроллер заблокирован (SP/SE Blank), а выбранный образ неподписанный/кастомный. Для его загрузки нужна одноразовая необратимая разблокировка eFuse FIELD_RETURN. Прожгите фьюз в разделе FIELD_RETURN ниже, затем установите. Android и веб только проверяют статус. Контроллерам, уже показывающим FR Blank, разблокировка не нужна"
 
 msgid "This controller supports profile changes"
 msgstr "Этот контроллер поддерживает смену профилей"
@@ -1623,11 +1618,11 @@ msgstr "1. Проверки ещё не пройдены: сначала исп�
 msgid "1. Checks passed above. Keep this controller in update mode (SDP) and do not swap it for another one"
 msgstr "1. Проверки выше пройдены. Держите этот контроллер в режиме обновления (SDP) и не меняйте его на другой"
 
-msgid "2. Burn the fuse from this desktop app: open the guide below and follow the desktop unlock step for your system. Android and web can only check the state — they cannot burn the fuse"
-msgstr "2. Прожигайте фьюз из этого десктопного приложения: откройте гайд ниже и выполните десктопный шаг разблокировки для вашей системы. Android и веб только проверяют статус — прожечь фьюз они не могут"
+msgid "2. Burn the fuse with the button below. Keep this controller in update mode (SDP) and do not swap it. Android and web can only check the state — they cannot burn the fuse"
+msgstr "2. Прожгите фьюз кнопкой ниже. Держите этот контроллер в режиме обновления (SDP) и не меняйте его на другой. Android и веб только проверяют статус — прожечь фьюз они не могут"
 
-msgid "3. After the desktop unlock step finishes, come back here, reconnect the same controller in update mode (SDP), then press Check the result"
-msgstr "3. Когда десктопный шаг разблокировки закончится, вернитесь сюда, снова подключите тот же контроллер в режиме обновления (SDP) и нажмите «Проверить результат»"
+msgid "3. After the burn finishes the controller restarts in update mode (SDP). Reconnect the same controller if it stops responding, then press Check the result"
+msgstr "3. После прожига контроллер перезапустится в режим обновления (SDP). Если он перестанет отвечать, подключите его снова, затем нажмите «Проверить результат»"
 
 msgid "Check the result"
 msgstr "Проверить результат"
@@ -1665,7 +1660,6 @@ msgstr "Очистить журнал пакетов к хосту"
 msgid "Host packet log: {} entries · out {} · bad {}"
 msgstr "Журнал пакетов к хосту: записей {} · out {} · bad {}"
 
-
 msgid "Host packet log cleared"
 msgstr "Журнал пакетов к хосту очищен"
 
@@ -1674,7 +1668,6 @@ msgstr "Журнал пакетов к хосту пока недоступен 
 
 msgid "Invalid host packet log response from the controller"
 msgstr "Некорректный ответ контроллера с журналом пакетов к хосту"
-
 
 msgid "Diagnostics"
 msgstr "Диагностика"
@@ -1720,7 +1713,6 @@ msgstr "Оценка задержки ~{} мс · {} отчётов/с · инт
 
 msgid "Latency estimate: ~{} ms average wait for the next report (half the median interval); the physical button press itself is not visible to the app, so this is not a button-to-photon measurement"
 msgstr "Оценка задержки: ~{} мс среднего ожидания следующего репорта (половина медианного интервала); само физическое нажатие приложению не видно, поэтому это не замер от кнопки до экрана"
-
 
 msgid "Battery {}% is below {}%: charge the controller before flashing"
 msgstr "Заряд {}% ниже {}%: зарядите контроллер перед прошивкой"
@@ -1794,10 +1786,32 @@ msgstr "Пауза"
 msgid "LT"
 msgstr "LT"
 
-
 msgid "RT"
 msgstr "RT"
 
-
 msgid " ms"
 msgstr " мс"
+
+msgid "Burn FIELD_RETURN eFuse (permanent)"
+msgstr "Прожечь фьюз FIELD_RETURN (навсегда)"
+
+msgid "Burning FIELD_RETURN eFuse…"
+msgstr "Прожиг фьюза FIELD_RETURN…"
+
+msgid "The controller is running custom firmware: put it into update mode (SDP) first"
+msgstr "Контроллер работает на кастомной прошивке: сначала переведите его в режим обновления (SDP)"
+
+msgid "Unlock blocked: the checks above must pass first"
+msgstr "Разблокировка заблокирована: сначала должны пройти проверки выше"
+
+msgid "Unlock failed: {}"
+msgstr "Ошибка разблокировки: {}"
+
+msgid "Unlock written: the controller is restarting into update mode (SDP). Check the result after it reconnects"
+msgstr "Разблокировка записана: контроллер перезапускается в режим обновления (SDP). Проверьте результат после повторного подключения"
+
+msgid "Unlock result unconfirmed: sent {} of {} payload bytes. The controller may already be restarting — press Check the result"
+msgstr "Результат разблокировки не подтверждён: отправлено {} из {} байт полезной нагрузки. Контроллер уже может перезапускаться — нажмите «Проверить результат»"
+
+msgid "Unlock result unconfirmed: {}. The controller may already be restarting — press Check the result"
+msgstr "Результат разблокировки не подтверждён: {}. Контроллер уже может перезапускаться — нажмите «Проверить результат»"

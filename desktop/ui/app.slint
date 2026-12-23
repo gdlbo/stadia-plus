@@ -65,6 +65,7 @@ export component AppWindow inherits Window {
     in property <string> unlock-post-check: "";
     in property <string> unlock-post-verdict: "";
     callback unlock-check-result();
+    callback unlock-burn();
     callback check-file();
     callback flash-now();
     in property <string> tools-firmware-summary: "";
@@ -522,6 +523,7 @@ export component AppWindow inherits Window {
                             unlock-post-check: root.unlock-post-check;
                             unlock-post-verdict: root.unlock-post-verdict;
                             check-unlock-result => { root.unlock-check-result(); }
+                            burn-fuse => { root.unlock-burn(); }
                             notify(message) => { snackbar.show-message(message); }
                             can-flash: !root.ble-busy && root.firmware-mode != "custom_ble" && !((root.firmware-mode == "sdp_locked" || root.firmware-mode == "sdp_unknown") && root.image-ready && !root.image-official);
                             check-file => { root.check-file(); }

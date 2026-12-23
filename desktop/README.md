@@ -17,11 +17,10 @@ Windows and Linux.
   audio vibration are new and not yet verified on hardware
 - **Input** — live pad visualization, raw vs tuned values, observed
   input rate, stick drift diagnostics
-- **Firmware** — check the bootloader status, run the checks and guide
-  for the one-time unlock (a desktop-only step done by a third-party
-  tool; no Stadia+ app does the unlock itself yet, and Android and web
-  only check the status) and install firmware over USB, with a file
-  check before writing and step-by-step progress. See
+- **Firmware** — check the bootloader status, run the checks and burn
+  the one-time FIELD_RETURN unlock in-process (Android and web only
+  check the status) and install firmware over USB, with a file check
+  before writing and step-by-step progress. See
   [Installing firmware](../docs/install-firmware.md)
 - **Log** — activity log with copy/clear, also written to a file
 

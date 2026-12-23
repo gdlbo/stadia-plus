@@ -59,6 +59,10 @@ pub enum Request {
     /// "Check the result" after the desktop unlock step: force a fresh
     /// probe and publish the post-check verdict. Checks only.
     FuseCheckResult,
+    /// Burn the FIELD_RETURN eFuse on the controller currently in SDP mode,
+    /// after the preflight checks pass and the user acknowledged it is
+    /// one-time and irreversible. Sends the exploit payload in-process.
+    FuseBurn,
 }
 
 struct ConnectError {
@@ -827,6 +831,94 @@ impl Worker {
             ui.set_unlock_post_check(post_text.into());
             ui.set_unlock_post_verdict(post_key.into());
         });
+    }
+
+    /// Burn the FIELD_RETURN eFuse through the embedded `stadia-unlock`
+    /// crate. The gate is re-evaluated here, not trusted from the UI: a
+    /// controller in SDP is probed fresh, the preflight must report
+    /// `Ready`, and the irreversibility acknowledgement must be set.
+    fn burn_fuse(&mut self) {
+        if self.session.is_some() {
+            let message = t(
+                "The controller is running custom firmware: put it into update mode (SDP) first",
+            );
+            self.log(message.clone());
+            self.status(message.clone());
+            self.notify_error(message);
+            return;
+        }
+        self.refresh_firmware_mode();
+        let report = preflight(&PreflightInput {
+            device: self.fuse_device.clone(),
+            serial_number: self.fuse_serial.clone(),
+            battery_percent: self.fuse_battery_percent,
+            charging: self.fuse_charging,
+            irreversibility_acknowledged: self.fuse_acknowledged,
+        });
+        if report.verdict != PreflightVerdict::Ready {
+            let message = t("Unlock blocked: the checks above must pass first");
+            self.log(message.clone());
+            self.status(message.clone());
+            self.notify_error(message);
+            return;
+        }
+
+        use stadia_unlock::payload::Mode;
+        use stadia_unlock::transport::{HidTransport, Transport};
+
+        let payload = match stadia_unlock::build_payload(&stadia_unlock::RT1060, Mode::FieldReturn)
+        {
+            Ok(payload) => payload,
+            Err(error) => {
+                let message = tf("Unlock failed: {}", &[&error.to_string()]);
+                self.log(message.clone());
+                self.status(message.clone());
+                self.notify_error(message);
+                return;
+            }
+        };
+
+        self.status_key("Burning FIELD_RETURN eFuse…");
+        self.log(t("Burning FIELD_RETURN eFuse…"));
+        // hidapi enumeration/opening is not safe across threads on Windows.
+        let opened = {
+            let _guard = crate::HID_ENUM_LOCK
+                .lock()
+                .unwrap_or_else(|error| error.into_inner());
+            HidTransport::open()
+        };
+        let mut transport = match opened {
+            Ok(transport) => transport,
+            Err(error) => {
+                let message = tf("Unlock failed: {}", &[&error.to_string()]);
+                self.log(message.clone());
+                self.status(message.clone());
+                self.notify_error(message);
+                return;
+            }
+        };
+        // A short count or an error here does not prove the burn failed: the
+        // device resets as soon as the fuse blows, and the write can lose the
+        // controller mid-transfer. The result check confirms FR Blank either
+        // way, so report an unconfirmed write instead of a hard failure.
+        let message = match transport.write(payload.bytes()) {
+            Ok(written) if written == payload.len() => t(
+                "Unlock written: the controller is restarting into update mode (SDP). Check the result after it reconnects",
+            ),
+            Ok(written) => tf(
+                "Unlock result unconfirmed: sent {} of {} payload bytes. The controller may already be restarting — press Check the result",
+                &[&written, &payload.len()],
+            ),
+            Err(error) => tf(
+                "Unlock result unconfirmed: {}. The controller may already be restarting — press Check the result",
+                &[&error.to_string()],
+            ),
+        };
+        self.log(message.clone());
+        self.status(message.clone());
+        self.notify(message);
+        self.fuse_published.clear();
+        self.publish_fuse_checks();
     }
 
     /// "Check the result": force a fresh probe instead of trusting the
@@ -1836,6 +1928,7 @@ impl Worker {
                 self.publish_fuse_checks();
             }
             Request::FuseCheckResult => self.check_fuse_result(),
+            Request::FuseBurn => self.burn_fuse(),
             Request::LanguageChanged => {
                 self.fuse_published.clear();
                 self.publish_fuse_checks();

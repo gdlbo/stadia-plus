@@ -1,0 +1,109 @@
+name: Unlock tool
+
+on:
+  push:
+    # main + tags only: a plain push trigger also fires for PR branches,
+    # so every PR push used to run this workflow twice (push + pull_request)
+    branches: [main]
+    tags: ["v*"]
+    paths:
+      - "stadia-unlock/**"
+      - ".github/workflows/unlock.yml"
+  pull_request:
+    paths:
+      - "stadia-unlock/**"
+      - ".github/workflows/unlock.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# A newer PR push makes the previous run pointless; main builds always finish
+concurrency:
+  group: unlock-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  # Incremental artifacts are useless in CI and only bloat the cache
+  CARGO_INCREMENTAL: "0"
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: stadia-unlock
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v7
+
+      - name: Install Rust
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Cache Cargo build
+        uses: Swatinem/rust-cache@v2.9.3
+        with:
+          workspaces: stadia-unlock
+          cache-on-failure: true
+
+      - name: Build unlock tool
+        run: cargo build --locked --release
+
+      - name: Test unlock tool
+        run: cargo test --locked
+
+      - name: Upload unlock tool binary
+        uses: actions/upload-artifact@v7.0.2
+        with:
+          name: stadia-unlock-windows-x64
+          path: |
+            stadia-unlock/target/release/stadia-unlock.exe
+            stadia-unlock/LICENSE
+            stadia-unlock/NOTICE.md
+          if-no-files-found: error
+
+  linux:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: stadia-unlock
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v7
+
+      - name: Install system libraries
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends pkg-config libudev-dev
+
+      - name: Install Rust
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Cache Cargo build
+        uses: Swatinem/rust-cache@v2.9.3
+        with:
+          workspaces: stadia-unlock
+          cache-on-failure: true
+
+      - name: Build unlock tool
+        run: cargo build --locked --release
+
+      - name: Test unlock tool
+        run: cargo test --locked
+
+      - name: Package
+        run: |
+          dir=stadia-unlock-linux-x64
+          mkdir "$dir"
+          cp target/release/stadia-unlock "$dir/"
+          cp LICENSE NOTICE.md "$dir/"
+          tar -czf "$dir.tar.gz" "$dir"
+
+      - name: Upload unlock tool package
+        uses: actions/upload-artifact@v7.0.2
+        with:
+          name: stadia-unlock-linux-x64
+          path: stadia-unlock/stadia-unlock-linux-x64.tar.gz
+          if-no-files-found: error

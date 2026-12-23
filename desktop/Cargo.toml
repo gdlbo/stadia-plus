@@ -21,11 +21,12 @@ required-features = ["cli"]
 [features]
 default = ["cli"]
 cli = ["dep:hidapi", "ble"]
-gui = ["dep:hidapi", "dep:slint", "dep:sha2", "dep:rfd", "ble"]
+gui = ["dep:hidapi", "dep:slint", "dep:sha2", "dep:rfd", "dep:stadia-unlock", "ble"]
 ble = ["dep:btleplug", "dep:futures", "dep:uuid", "dep:windows"]
 
 [dependencies]
 stadia-core = { path = "../shared/core" }
+stadia-unlock = { path = "../stadia-unlock", optional = true }
 rfd = { version = "0.18", optional = true }
 hidapi = { version = "2", optional = true }
 slint = { version = "1.8", optional = true, features = ["renderer-skia"] }

@@ -34,11 +34,10 @@ stock, skip to [Install](#2-install-the-firmware).
 
 Checking whether a controller is locked works everywhere — desktop,
 Android and web all show it. The unlock itself is a **desktop-only
-step**, and no Stadia+ app does it itself yet: the desktop app runs
-the checks and guides you, and the bundled `nxp-sdp-overrun` tool
-([tools/nxp-sdp-overrun](../tools/nxp-sdp-overrun)) on a Windows or
-Linux computer does the actual unlock. Android and web only check the
-state and point you to a computer.
+step**: the Stadia+ desktop app does it in-process with the bundled
+`stadia-unlock` crate ([stadia-unlock](../stadia-unlock)), after the
+checks pass and you confirm it is irreversible. Android and web only
+check the state and point you to a computer.
 
 Do it in this order, and do not skip the checks — they keep an
 engineering sample or a half-charged controller away from an
@@ -46,13 +45,14 @@ irreversible step, and the result check is how you know the unlock
 actually took:
 
 1. **Check** — in any Stadia+ app, the checks below must pass first
-2. **Unlock** — on a desktop computer, with the bundled tool (below)
+2. **Unlock** — in the desktop app's Firmware tab with the Burn button
+   (or the standalone CLI, below)
 3. **Check the result** — in any Stadia+ app, only `FR Blank` in
    update mode confirms it worked
 
-The unlock tool in step 2 is
+The unlock code is a Rust rewrite of
 [nxp-sdp-overrun](https://codeberg.org/tchebb/nxp-sdp-overrun) by
-Thomas Hebb (tchebb), bundled in this repository under GPL-3.0-only;
+Thomas Hebb (tchebb), bundled in this repository as `stadia-unlock`;
 the fallback tools are third-party projects. Use all of them at your
 own risk, the same as everything else on this page.
 
@@ -61,86 +61,49 @@ own risk, the same as everything else on this page.
 Put the controller into update mode ([below](#entering-update-mode))
 and open the desktop app's **Firmware** tab. It checks the lock state,
 the `91`–`94` serial guard and the battery, asks you to confirm you
-understand the unlock is irreversible, and shows an unlock guide while
-the controller is locked. If any check fails, fix that first and do
+understand the unlock is irreversible, and offers the Burn button
+while the controller is locked. If any check fails, fix that first and do
 not unlock yet. The Android app and the web version show the same
 checks under **Bootloader status**.
 
-### Step 2 — unlock on a desktop computer
+### Step 2 — unlock in the desktop app
 
-Once the checks pass, keep the same controller in update mode and do
-the unlock on a Windows or Linux computer with the bundled tool
-below. If you checked the state on Android or in the web
-version, move the controller to the computer now.
+Once the checks pass, keep the same controller plugged in and in
+update mode ([below](#entering-update-mode)), then in the desktop
+app's **Firmware** tab:
 
-On Windows, use WSL. It is much simpler than a virtual machine: no
-VirtualBox, no disk image, and no driver is replaced. You install
-Ubuntu once, pass the controller into it over USB, and run the Linux
-unlock tool there.
+1. Tick **I understand: the unlock is one-time and irreversible**
+2. Press **Burn FIELD_RETURN eFuse (permanent)**
 
-1. Install WSL with Ubuntu. In PowerShell as administrator:
+The app sends the exploit payload over USB HID, the controller burns
+the fuse and restarts into update mode. The button stays disabled
+until every check passes. Nothing else is required on Windows or
+Linux — no WSL, no Python, no driver install.
 
-   ```powershell
-   wsl --install -d Ubuntu
-   ```
+#### Standalone command line
 
-   Restart if Windows asks, open Ubuntu once, and create the Linux
-   user it asks for
-2. Install usbipd-win, which passes USB devices into WSL. In
-   PowerShell:
+The same code also builds as a standalone tool. Download the
+`stadia-unlock-windows-x64` or `stadia-unlock-linux-x64` artifact
+from the [Actions tab](https://github.com/gdlbo/stadia-plus/actions),
+or build it from source with Rust and Cargo from the repository root:
 
-   ```powershell
-   winget install --interactive --exact dorssel.usbipd-win
-   ```
-3. Put the controller into update mode ([below](#entering-update-mode)),
-   plug it in, and pass it to WSL. In PowerShell as administrator,
-   find the controller (`SP Blank RT Family`) in the list, then bind
-   and attach it by its bus id:
+```sh
+cd stadia-unlock
+cargo build --locked --release
+sudo ./target/release/stadia-unlock --permanent
+```
 
-   ```powershell
-   usbipd list
-   usbipd bind --busid <busid>
-   usbipd attach --wsl --busid <busid>
-   ```
-4. In Ubuntu, get this repository — the unlock tool is bundled in
-   [tools/nxp-sdp-overrun](../tools/nxp-sdp-overrun), so there is no
-   separate download — and install its dependencies:
+Type `REOPEN` when it asks. On Linux, either run it with `sudo` as
+above or install the udev rule from `desktop/packaging/linux/`. On
+Windows, run it from an elevated terminal. Use `-w FILE` to write the
+payload to a file instead of sending it (see
+[stadia-unlock/README.md](../stadia-unlock/README.md)).
 
-   ```bash
-   sudo apt update
-   sudo apt install -y curl python3 python3-venv libusb-1.0-0
-   curl -L https://github.com/gdlbo/stadia-plus/archive/refs/heads/main.tar.gz | tar xz
-   cd stadia-plus-main/tools/nxp-sdp-overrun
-   python3 -m venv .venv
-   .venv/bin/pip install hidapi keystone-engine
-   lsusb | grep 1fc9
-   ```
+#### Fallback tools
 
-   `lsusb` must show `1fc9:0135` (`SP Blank RT Family`). If it does
-   not, the controller is not in update mode or not attached to WSL —
-   fix that first, do not run the unlock
-5. Run the unlock and confirm by typing `REOPEN` when it asks:
-
-   ```bash
-   sudo .venv/bin/python main.py --permanent
-   ```
-
-   Success prints that the product string is now
-   `FR Blank RT Family`
-6. Give the controller back to Windows, then check the result in the
-   app (step 3 below):
-
-   ```powershell
-   usbipd detach --busid <busid>
-   ```
-
-On a Linux computer, skip WSL and usbipd: download this repository's
-archive the same way and run the same `nxp-sdp-overrun` commands from
-`tools/nxp-sdp-overrun` natively, with sudo. No driver install is
-needed.
-
-If WSL is not an option on your Windows machine, there are two
-fallbacks. [stadia-fuse-tool](https://github.com/wxl0055/stadia-fuse-tool)
+If neither the desktop app nor the standalone tool works on your
+machine, there are two third-party fallbacks.
+[stadia-fuse-tool](https://github.com/wxl0055/stadia-fuse-tool)
 runs natively on Windows 10/11 but needs a one-time WinUSB driver
 install for the controller in update mode — the tool has an
 **Install USB driver** button (asks for administrator rights;
@@ -150,8 +113,8 @@ controller from the Stadia+ app; see the note under
 [installing](#2-install-the-firmware).
 [stadia-hab-unlock](https://github.com/nihong2077/stadia-hab-unlock)
 unlocks from a small Linux virtual machine in VirtualBox 7.x, so no
-driver is replaced — only bother with it if neither WSL nor the
-driver route works for you.
+driver is replaced — only bother with it if neither the desktop app
+nor the driver route works for you.
 
 Whichever way you pick, the result is the same: the controller
 restarts into update mode with a new name:
@@ -163,12 +126,12 @@ restarts into update mode with a new name:
 
 If the name is already `FR`, the controller is unlocked and you never
 need to do this again. On Windows the name in Device Manager can be
-outdated — trust what the tool or the Stadia+ app reports.
+outdated — trust what the Stadia+ app reports.
 
 ### Step 3 — check the result in the app
 
-After the tool finishes, come back to Stadia+, reconnect the **same**
-controller in update mode (enter it again if the tool powered the
+After the burn finishes, come back to Stadia+, reconnect the **same**
+controller in update mode (enter it again if the burn powered the
 controller off), and press **Check the result** in the desktop
 Firmware tab — or **Check status** under **Bootloader status** in the
 Android app. It reports one of:

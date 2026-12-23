@@ -442,8 +442,8 @@ msgstr "官方 Google 签名的原厂镜像：Bruce PVT A"
 msgid "Official Google-signed stock image: no eFuse unlock is needed, even when the controller reports SP/SE Blank"
 msgstr "官方 Google 签名的原厂镜像：无需 eFuse 解锁，即使手柄报告为 SP/SE Blank"
 
-msgid "Only needed to boot unsigned/custom firmware on a locked (SP/SE Blank) controller. The burn is permanent and is done only from the desktop app; Android and web only check the state. FR Blank (FIELD_RETURN) controllers are already unlocked. Google-signed stock images do not require it"
-msgstr "仅在锁定 (SP/SE Blank) 的手柄上启动未签名/自定义固件时需要。熔断是永久的，且只能从桌面应用完成；Android 和网页只能检查状态。FR Blank (FIELD_RETURN) 手柄已经解锁。Google 签名的原厂镜像不需要它"
+msgid "Only needed to boot unsigned/custom firmware on a locked (SP/SE Blank) controller. The burn is permanent and happens in this app; Android and web only check the state. FR Blank (FIELD_RETURN) controllers are already unlocked. Google-signed stock images do not require it"
+msgstr "仅在锁定 (SP/SE Blank) 的手柄上启动未签名/自定义固件时需要。熔断是永久的，并在此应用中完成；Android 和网页只能检查状态。FR Blank (FIELD_RETURN) 手柄已经解锁。Google 签名的原厂镜像不需要它"
 
 msgid "Only profile settings could be read"
 msgstr "仅能读取模式设置"
@@ -670,8 +670,8 @@ msgstr "手柄将自动重启进入更新模式"
 msgid "This controller is locked (SP/SE Blank) and the image is unsigned/custom. Read the eFuse note below before installing"
 msgstr "此手柄已锁定 (SP/SE Blank)，且镜像未签名/为自定义镜像。安装前请阅读下面的 eFuse 说明"
 
-msgid "This controller is locked (SP/SE Blank) and the selected image is unsigned/custom. Booting it requires the one-time, irreversible FIELD_RETURN eFuse unlock. The fuse burn is done only from the desktop app — follow the unlock guide above, then return and install. Android and web can only check the state. Controllers already showing FR Blank need no unlock"
-msgstr "此手柄已锁定 (SP/SE Blank)，且所选镜像未签名/为自定义镜像。启动它需要一次性的、不可逆的 FIELD_RETURN eFuse 解锁。熔断只能从桌面应用完成——请按照上面的解锁指南操作，然后返回并安装。Android 和网页只能检查状态。已显示 FR Blank 的手柄无需解锁"
+msgid "This controller is locked (SP/SE Blank) and the selected image is unsigned/custom. Booting it requires the one-time, irreversible FIELD_RETURN eFuse unlock. Burn the fuse in the FIELD_RETURN section below, then install. Android and web can only check the state. Controllers already showing FR Blank need no unlock"
+msgstr "此手柄已锁定 (SP/SE Blank)，且所选镜像未签名/为自定义镜像。启动它需要一次性的、不可逆的 FIELD_RETURN eFuse 解锁。请在下面的 FIELD_RETURN 区域熔断，然后安装。Android 和网页只能检查状态。已显示 FR Blank 的手柄无需解锁"
 
 msgid "This controller supports profile changes"
 msgstr "此手柄支持模式切换"
@@ -1618,11 +1618,11 @@ msgstr "1. 检查尚未通过：请先修复上面失败的检查。在所有检
 msgid "1. Checks passed above. Keep this controller in update mode (SDP) and do not swap it for another one"
 msgstr "1. 上面的检查已通过。请让此手柄保持在更新模式 (SDP)，不要换成另一个"
 
-msgid "2. Burn the fuse from this desktop app: open the guide below and follow the desktop unlock step for your system. Android and web can only check the state — they cannot burn the fuse"
-msgstr "2. 从此桌面应用熔断：打开下面的指南，按照适用于您系统的桌面解锁步骤操作。Android 和网页只能检查状态——它们不能熔断"
+msgid "2. Burn the fuse with the button below. Keep this controller in update mode (SDP) and do not swap it. Android and web can only check the state — they cannot burn the fuse"
+msgstr "2. 用下面的按钮熔断。请让此手柄保持在更新模式 (SDP)，不要换成另一个。Android 和网页只能检查状态——它们不能熔断"
 
-msgid "3. After the desktop unlock step finishes, come back here, reconnect the same controller in update mode (SDP), then press Check the result"
-msgstr "3. 桌面解锁步骤完成后，返回此处，在更新模式 (SDP) 下重新连接同一手柄，然后按“检查结果”"
+msgid "3. After the burn finishes the controller restarts in update mode (SDP). Reconnect the same controller if it stops responding, then press Check the result"
+msgstr "3. 熔断完成后，手柄会重新启动到更新模式 (SDP)。如果手柄无响应，请重新连接同一手柄，然后按“检查结果”"
 
 msgid "Check the result"
 msgstr "检查结果"
@@ -1791,3 +1791,27 @@ msgstr "RT"
 
 msgid " ms"
 msgstr " ms"
+
+msgid "Burn FIELD_RETURN eFuse (permanent)"
+msgstr "熔断 FIELD_RETURN 熔丝（永久）"
+
+msgid "Burning FIELD_RETURN eFuse…"
+msgstr "正在熔断 FIELD_RETURN 熔丝…"
+
+msgid "The controller is running custom firmware: put it into update mode (SDP) first"
+msgstr "手柄正在运行自定义固件：请先将其置于更新模式 (SDP)"
+
+msgid "Unlock blocked: the checks above must pass first"
+msgstr "解锁已阻止：必须先通过上面的检查"
+
+msgid "Unlock failed: {}"
+msgstr "解锁失败：{}"
+
+msgid "Unlock written: the controller is restarting into update mode (SDP). Check the result after it reconnects"
+msgstr "解锁已写入：手柄正在重新启动到更新模式 (SDP)。重新连接后请检查结果"
+
+msgid "Unlock result unconfirmed: sent {} of {} payload bytes. The controller may already be restarting — press Check the result"
+msgstr "解锁结果未确认：已发送 {} / {} 字节负载。手柄可能已经在重启——请按“检查结果”"
+
+msgid "Unlock result unconfirmed: {}. The controller may already be restarting — press Check the result"
+msgstr "解锁结果未确认：{}。手柄可能已经在重启——请按“检查结果”"

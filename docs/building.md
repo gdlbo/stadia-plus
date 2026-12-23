@@ -30,6 +30,22 @@ On Linux, install the udev rules from `desktop/packaging/linux/` so the
 app can open the controller without root. There is no build for other
 desktop systems.
 
+The GUI build embeds the `stadia-unlock` crate (`../stadia-unlock`) for
+the FIELD_RETURN fuse burn.
+
+## Unlock tool
+
+`stadia-unlock` is both the library the desktop GUI embeds and a
+standalone CLI. From `stadia-unlock/`:
+
+```sh
+cargo build --locked --release
+cargo test  --locked
+```
+
+CI (`.github/workflows/unlock.yml`) uploads the standalone binaries as
+`stadia-unlock-windows-x64` and `stadia-unlock-linux-x64` artifacts.
+
 ## Android app
 
 You need JDK 21, Android SDK platform 36,

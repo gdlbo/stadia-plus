@@ -43,6 +43,7 @@ export component ToolsView inherits M3ScrollView {
     in property <string> unlock-post-check: "";
     in property <string> unlock-post-verdict: "";
     callback check-unlock-result();
+    callback burn-fuse();
     callback notify(string);
     in property <bool> can-flash;
     callback check-file();
@@ -371,9 +372,23 @@ export component ToolsView inherits M3ScrollView {
                     }
 
                     M3Body {
-                        text: @tr("2. Burn the fuse from this desktop app: open the guide below and follow the desktop unlock step for your system. Android and web can only check the state — they cannot burn the fuse");
+                        text: @tr("2. Burn the fuse with the button below. Keep this controller in update mode (SDP) and do not swap it. Android and web can only check the state — they cannot burn the fuse");
                         font-size: 12px;
                         wrap: word-wrap;
+                    }
+
+                    HorizontalLayout {
+                        alignment: start;
+
+                        M3Button {
+                            label: @tr("Burn FIELD_RETURN eFuse (permanent)");
+                            variant: ButtonVariant.filled;
+                            control-height: 32px;
+                            enabled: root.unlock-verdict == "ready" && root.unlock-acknowledged && !root.flash-busy;
+                            clicked => {
+                                root.burn-fuse();
+                            }
+                        }
                     }
 
                     DetailNote {
@@ -396,7 +411,7 @@ export component ToolsView inherits M3ScrollView {
                     }
 
                     M3Body {
-                        text: @tr("3. After the desktop unlock step finishes, come back here, reconnect the same controller in update mode (SDP), then press Check the result");
+                        text: @tr("3. After the burn finishes the controller restarts in update mode (SDP). Reconnect the same controller if it stops responding, then press Check the result");
                         font-size: 12px;
                         wrap: word-wrap;
                     }
@@ -435,7 +450,7 @@ export component ToolsView inherits M3ScrollView {
                     color: M3Theme.error;
                 }
                 if !(root.mode-locked && root.image-ready && !root.image-official): DetailNote {
-                    text: root.image-ready && root.image-official ? @tr("Official Google-signed stock image: no eFuse unlock is needed, even when the controller reports SP/SE Blank") : @tr("Only needed to boot unsigned/custom firmware on a locked (SP/SE Blank) controller. The burn is permanent and is done only from the desktop app; Android and web only check the state. FR Blank (FIELD_RETURN) controllers are already unlocked. Google-signed stock images do not require it");
+                    text: root.image-ready && root.image-official ? @tr("Official Google-signed stock image: no eFuse unlock is needed, even when the controller reports SP/SE Blank") : @tr("Only needed to boot unsigned/custom firmware on a locked (SP/SE Blank) controller. The burn is permanent and happens in this app; Android and web only check the state. FR Blank (FIELD_RETURN) controllers are already unlocked. Google-signed stock images do not require it");
                 }
                 DetailNote {
                     text: root.mode-custom ? @tr("Custom firmware is connected: Install firmware reboots directly into SDP automatically. This guide is only needed when the app cannot enter update mode") : @tr("When you click Install firmware, the app waits up to 120 seconds for the controller in SDP (or a running flashloader) mode. Do not unplug USB during writing");

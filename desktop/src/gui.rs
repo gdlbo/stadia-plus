@@ -793,6 +793,12 @@ pub fn run() -> Result<(), slint::PlatformError> {
             let _ = request.send(Request::FuseCheckResult);
         }
     });
+    ui.on_unlock_burn({
+        let request = request.clone();
+        move || {
+            let _ = request.send(Request::FuseBurn);
+        }
+    });
     ui.on_tools_config_chosen({
         let request = request.clone();
         move |target| {

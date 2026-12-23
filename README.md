@@ -155,20 +155,17 @@ and install firmware. See [web/README.md](web/README.md)
 
 All three are available in English, Russian and Simplified Chinese.
 All three can check whether a controller is locked; the one-time
-unlock itself is a desktop-only step done with the bundled
-`nxp-sdp-overrun` tool (see
+unlock itself is a desktop-only step done in the desktop app with the
+bundled `stadia-unlock` crate (see
 [Installing firmware](docs/install-firmware.md)).
 
 ## Installing firmware
 
 1. **Unlock once** — permanent, cannot be undone. It is a desktop-only
    step: the Stadia+ desktop app (Windows or Linux) runs the checks
-   and guides you, and the bundled `nxp-sdp-overrun` tool does the
-   actual unlock. On
-   Windows the easy way is WSL: install Ubuntu with `wsl --install`,
-   pass the controller through with usbipd, and run the Linux unlock
-   tool there — no virtual machine and no driver replacement. The
-   step-by-step guide has the exact commands
+   and burns the fuse itself with the bundled `stadia-unlock` crate
+   once you confirm it is irreversible. A standalone CLI lives in
+   `stadia-unlock/`. The step-by-step guide has the exact steps
 2. **Install from the desktop or web app** — Firmware tab, choose an
    image, press **Install firmware**. Flashing itself needs no extra
    driver; in the web version you also pick the flashloader files
@@ -195,8 +192,8 @@ Desktop, Android, web and firmware: [docs/building.md](docs/building.md)
   `stadiatool`, whose flashloader files the desktop and web firmware
   installers use
 - [tchebb](https://codeberg.org/tchebb/nxp-sdp-overrun) — Thomas Hebb's
-  `nxp-sdp-overrun`, the bundled unlock tool in
-  [tools/nxp-sdp-overrun](tools/nxp-sdp-overrun) (GPL-3.0-only)
+  `nxp-sdp-overrun`, the original unlock tool; its Rust rewrite is
+  bundled as [stadia-unlock](stadia-unlock)
 
 Other third-party components keep their own licenses; see the license
 files in the directories that include them.
