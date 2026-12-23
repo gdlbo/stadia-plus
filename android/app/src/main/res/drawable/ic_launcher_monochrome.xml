@@ -5,14 +5,9 @@
     <group
         android:pivotX="256" android:pivotY="256"
         android:scaleX="0.8" android:scaleY="0.8">
-        <group>
-            <clip-path android:pathData="M0,0 H512 V512 H0 Z M282,262 V282 H262 A42,42 0 0,0 262,366 H282 V386 A42,42 0 0,0 366,386 V366 H386 A42,42 0 0,0 386,282 H366 V262 A42,42 0 0,0 282,262 Z"/>
-            <path android:pathData="M312,141 H189 A54,54 0 0,0 189,249 H244 A59,59 0 0,1 244,367 H138"
-                android:strokeColor="#000000" android:strokeWidth="52"
-                android:strokeLineCap="round" android:strokeLineJoin="round"/>
-        </group>
-        <path android:pathData="M270,324 H378 M324,270 V378"
-            android:strokeColor="#000000" android:strokeWidth="44"
-            android:strokeLineCap="round"/>
+        <path android:pathData="M312,115 H189 A80,80 0 0,0 189,275 H244 A33,33 0 0,1 244,341 H138 A26,26 0 0,0 138,393 H244 A85,85 0 0,0 244,223 H189 A28,28 0 0,1 189,167 H312 A26,26 0 0,0 312,115 Z M294,262 A30,30 0 0,1 354,262 V294 H386 A30,30 0 0,1 386,354 H354 V386 A30,30 0 0,1 294,386 V354 H262 A30,30 0 0,1 262,294 H294 Z"
+            android:fillColor="#000000" android:fillType="evenOdd"/>
+        <path android:pathData="M302,270 A22,22 0 0,1 346,270 V302 H378 A22,22 0 0,1 378,346 H346 V378 A22,22 0 0,1 302,378 V346 H270 A22,22 0 0,1 270,302 H302 Z"
+            android:fillColor="#000000"/>
     </group>
 </vector>
