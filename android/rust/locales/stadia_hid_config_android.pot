@@ -8,12 +8,6 @@ msgstr ""
 msgid " · charging"
 msgstr ""
 
-msgid "1. Release both sticks so they rest in the centre"
-msgstr ""
-
-msgid "2. Tap Start and keep them still until calibration completes"
-msgstr ""
-
 msgid "Activity log"
 msgstr ""
 
@@ -66,9 +60,6 @@ msgid "Choose the emulation mode"
 msgstr ""
 
 msgid "Clear"
-msgstr ""
-
-msgid "Connect to read tuning for the selected profile"
 msgstr ""
 
 msgid "Connect to view controller health, battery, and firmware capabilities"
@@ -173,9 +164,6 @@ msgstr ""
 msgid "Not saved to flash"
 msgstr ""
 
-msgid "Nothing yet. Actions and results will appear here"
-msgstr ""
-
 msgid "Output {}"
 msgstr ""
 
@@ -248,9 +236,6 @@ msgstr ""
 msgid "Stadia Controller"
 msgstr ""
 
-msgid "Stadia Plus {} · github.com/gdlbo/stadia-plus"
-msgstr ""
-
 msgid "Stadia controller not found over BLE"
 msgstr ""
 
@@ -273,12 +258,6 @@ msgid "Telemetry unavailable"
 msgstr ""
 
 msgid "Test"
-msgstr ""
-
-msgid "Test left"
-msgstr ""
-
-msgid "Test right"
 msgstr ""
 
 msgid "The controller disconnects and enters Serial Download Protocol mode"
@@ -305,9 +284,6 @@ msgstr ""
 msgid "Tuning unavailable · {}"
 msgstr ""
 
-msgid "Tuning unavailable: {}"
-msgstr ""
-
 msgid "USB"
 msgstr ""
 
@@ -330,9 +306,6 @@ msgid "connected ({})"
 msgstr ""
 
 msgid "empty"
-msgstr ""
-
-msgid "error: {}"
 msgstr ""
 
 msgid "firmware INFO unavailable"
@@ -395,15 +368,6 @@ msgstr ""
 msgid "{} tuning · deadzone {}% · curve {}"
 msgstr ""
 
-msgid "{} · button {} -> target {} · use Save to persist"
-msgstr ""
-
-msgid "{} · deadzone {}% · curve {} · trigger range {}–{}"
-msgstr ""
-
-msgid "{} · use Save to persist"
-msgstr ""
-
 msgid "Reset to defaults"
 msgstr ""
 
@@ -411,9 +375,6 @@ msgid "rumble test sent"
 msgstr ""
 
 msgid "Connect"
-msgstr ""
-
-msgid "Accent colors"
 msgstr ""
 
 msgid "Stadia"
@@ -480,9 +441,6 @@ msgid "Sticks, triggers, vibration and button remapping of this profile return t
 msgstr ""
 
 msgid "Changes undone"
-msgstr ""
-
-msgid "Log copied"
 msgstr ""
 
 msgid "Error"
@@ -716,4 +674,10 @@ msgid "Battery {}% is below {}%: charge the controller before flashing"
 msgstr ""
 
 msgid "Battery is below 10%: charge the controller before flashing"
+msgstr ""
+
+msgid "Latency estimate ~{} ms · interval {} ms · data age {} ms"
+msgstr ""
+
+msgid "Latency estimate: measuring… move a stick"
 msgstr ""

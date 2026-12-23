@@ -182,7 +182,7 @@ static inline uint8_t switch_spi_byte(uint32_t addr, const uint8_t bd_addr[6]) {
     static const uint8_t k_imu_offset[6] = {0x50u, 0xFDu, 0x00u, 0x00u, 0xC6u, 0x0Fu};
     /* Factory stick parameters (0x6086 left, 0x6098 right). The
      * deadzone is the 12-bit field at bytes 3..4: 0x096 (150), the Pro
-     * Controller value, not the Joy-Con 0x0AE this used to return. */
+     * Controller value, not the Joy-Con 0x0AE. */
     static const uint8_t k_stick_params[18] = {0x0Fu, 0x30u, 0x61u, 0x96u, 0x90u, 0xD9u,
                                                0xD4u, 0x14u, 0x54u, 0x41u, 0x15u, 0x54u,
                                                0xC7u, 0x79u, 0x9Cu, 0x33u, 0x36u, 0x63u};

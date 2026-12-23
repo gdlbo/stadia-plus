@@ -192,36 +192,6 @@ static int nvm_ip_read(uint32_t addr, uint8_t *out, uint32_t len) {
     return 0;
 }
 
-/* Legacy raw writer, kept only so the diagnostics can compare paths. */
-static int nvm_flash_write(const void *data, uint32_t len) {
-    if (len == 0u || len > 4096u)
-        return -1;
-    int we = nvm_find_seq(0x06u);
-    int er = nvm_find_erase_seq();
-    int pg = nvm_find_program_seq();
-    if (we < 0 || er < 0 || pg < 0)
-        return -2;
-    FSPI_IPCR2 = 0u;
-    if (nvm_run_seq((uint32_t)we, 0u, 0u, 0) != 0)
-        return -3;
-    if (nvm_run_seq((uint32_t)er, NVM_SECTOR_ADDR, 0u, 0) != 0)
-        return -4;
-    const uint8_t *src = (const uint8_t *)data;
-    for (uint32_t off = 0u; off < len; off += 256u) {
-        uint32_t chunk = len - off;
-        if (chunk > 256u)
-            chunk = 256u;
-        if (nvm_run_seq((uint32_t)we, 0u, 0u, 0) != 0)
-            return -5;
-        FSPI_IPTXFCR = 0x1u;
-        FSPI_IPTXFCR = 0x0u;
-        if (nvm_run_seq((uint32_t)pg, NVM_SECTOR_ADDR + off, chunk, src + off) != 0) {
-            return -6;
-        }
-    }
-    return 0;
-}
-
 /* Flash program/erase executed from DTCM.  Running this from XIP is exactly
  * what made the IP commands complete without reaching the NOR: the controller
  * starves them while the core keeps fetching from the same flash.  Placing the

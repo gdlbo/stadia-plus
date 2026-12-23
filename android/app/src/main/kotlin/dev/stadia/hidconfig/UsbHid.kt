@@ -143,18 +143,6 @@ object UsbHid {
         pending.result.complete("USB access failed")
     }
 
-    @JvmStatic
-    @Synchronized
-    fun isOpen(): Boolean {
-        try {
-            if (conn != null && iface != null && attached()) return true
-        } catch (_: RuntimeException) {
-            // Treat platform failures like a detach.
-        }
-        close()
-        return false
-    }
-
     private fun known(d: UsbDevice): Boolean =
         when (d.vendorId) {
             0x18D1 -> d.productId == 0x9400

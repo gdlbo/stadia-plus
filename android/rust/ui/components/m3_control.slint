@@ -53,7 +53,6 @@ export component M3Control inherits Rectangle {
     out property <bool> keyboard-focus: root.has-focus && !root.pointer-focus;
 
     callback clicked();
-    callback navigation-key(string) -> EventResult;
 
     forward-focus: focus-target;
     accessible-role: button;
@@ -141,7 +140,7 @@ export component M3Control inherits Rectangle {
                 root.start-ripple(root.width / 2, root.height / 2);
                 return accept;
             }
-            return root.navigation-key(event.text);
+            return reject;
         }
         key-released(event) => {
             if (root.key-down && (event.text == Key.Space || event.text == Key.Return)) {

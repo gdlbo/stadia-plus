@@ -317,8 +317,6 @@ for (const flashId of [0x17EF, 0x17C8]) {
   }
 }
 
-console.log('all tests passed');
-
 // macro slot codec + chunked write payloads
 {
   const slot = {
@@ -346,3 +344,5 @@ console.log('all tests passed');
   });
   assert.equal(offset, MACRO_SLOT_BYTES);
 }
+
+console.log('all tests passed');

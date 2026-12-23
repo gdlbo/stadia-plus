@@ -1,7 +1,7 @@
 /* Host tests for small firmware helpers: report pacing, low-battery alert,
  * the XUSB10 compatible-ID descriptor, gamepad polling intervals, the
  * host output-report log, the Switch Pro report descriptor and SPI
- * flash image, and the SDL-audit profile fixes (DualSense BT
+ * flash image, and profile report details (DualSense BT
  * framing/features, Xbox trigger rumble, XUSB control packets). */
 #include <assert.h>
 #include <stdint.h>
@@ -379,7 +379,7 @@ static void dualsense(void) {
     assert(ds_output(pkt, sizeof(pkt)) == HOST_LOG_REJECTED); /* stale CRC */
     /* Player indicator: valid_flag1 bit4 + ucPadLights at common[43]
      * (pkt[45] in SDL framing). SDL assigns the slot on open and sends
-     * exactly this; it used to be dropped on the floor. */
+     * exactly this. */
     memset(pkt, 0, sizeof(pkt));
     pkt[0] = 0x31;
     pkt[1] = 0x02;

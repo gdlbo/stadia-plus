@@ -6,7 +6,6 @@ import { Icon, M3Icon } from "../../../../shared/ui/m3_icon.slint";
 export component M3ListItem inherits M3Control {
     in property <string> label;
     in property <string> supporting;
-    in property <string> trailing;
     in property <Icon> icon: Icon.none;
     in property <bool> destructive;
     in property <bool> chevron: true;
@@ -57,12 +56,6 @@ export component M3ListItem inherits M3Control {
                 font-size: M3Type.label-medium;
                 overflow: elide;
             }
-        }
-        if root.trailing != "" : Text {
-            text: root.trailing;
-            color: M3Theme.on-surface-variant;
-            font-size: M3Type.label-medium;
-            vertical-alignment: center;
         }
         if root.chevron : Rectangle {
             width: 24px;

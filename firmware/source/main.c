@@ -1,12 +1,5 @@
 #include <stddef.h>
 #include <stdint.h>
-#if STADIA_STARTUP_WATCHDOG_MODEL
-#include "startup_watchdog_model.h"
-static startup_watchdog_t watchdog_model;
-static __attribute__((noinline)) void watchdog_model_poll(uint32_t now_us) {
-    (void)startup_watchdog_progress(&watchdog_model, now_us);
-}
-#endif
 #include "bcm43458f_hcd.h"
 #include "bt_hid.h"
 #include "usb_cdc.h"
@@ -69,12 +62,8 @@ static uint8_t g_cal_autosave; /* app-requested calibration persists itself */
 #include "audio_probe.h"
 static audio_probe_state_t g_audio_probe;
 #endif
-#if STADIA_XBOX_AUDIO_TONE || STADIA_XBOX_A2DP
+#if STADIA_XBOX_A2DP
 #include "audio_tone.h"
-#endif
-#if STADIA_XBOX_AUDIO_TONE
-static void audio_tone_command(void);
-static void audio_tone_print_result(void);
 #endif
 #if STADIA_XBOX_A2DP
 static void a2dp_print_status(void);
@@ -278,9 +267,6 @@ static void watchdog_disable(void) {
 }
 
 static void watchdog_enable(void) {
-#if STADIA_NOR_SMOKE || STADIA_NOR_TRACE
-    return; /* diagnostic builds report faults instead of resetting */
-#else
     if (g_wdog_faults >= 3u)
         return;
     rtwdog_unlock();
@@ -292,14 +278,10 @@ static void watchdog_enable(void) {
     } /* RCS */
     g_wdog_enabled = (uint8_t)((RTWDOG_CS & (1u << 7)) != 0u);
     watchdog_kick();
-#endif
 }
 
 /* Read and clear the reset cause once at boot; count fault resets. */
 static void watchdog_boot_account(void) {
-#if STADIA_NOR_SMOKE || STADIA_NOR_TRACE
-    return;
-#else
     uint32_t srsr = SRC_SRSR & 0x1FFu;
     SRC_SRSR = 0x1FFu;
     uint32_t saved = SNVS_LPGPR2;
@@ -312,7 +294,6 @@ static void watchdog_boot_account(void) {
         faults = 255u;
     g_wdog_faults = (uint8_t)faults;
     SNVS_LPGPR2 = WDOG_FAULT_MAGIC | faults;
-#endif
 }
 
 static void watchdog_stable(void) {
@@ -649,7 +630,7 @@ stop_err:
 #if STADIA_XBOX_AUDIO_PROBE
 #include "audio_probe_i2c.h"
 #endif
-#if STADIA_XBOX_AUDIO_TONE || STADIA_XBOX_A2DP
+#if STADIA_XBOX_A2DP
 #include "audio_tone_i2c.h"
 #include "audio_tone_hw.h"
 #endif
@@ -1027,74 +1008,6 @@ static void haptics_stop_all(void) {
     g_rumble_haptic[0] = g_rumble_haptic[1] = 0u;
 }
 
-#if STADIA_NOR_SMOKE || STADIA_NOR_TRACE
-/* Cold-boot diagnostics.  Haptics are the only output that does not depend on
- * USB, so every stage is reported as a buzz pattern:
- *   long pulses, sent twice = why the previous boot ended
- *       1 = power-on, 2 = software reset or CPU lockup, 3 = WDOG1/2,
- *       4 = WDOG3/RTWDOG, 5 = other
- *   short pulses = stage reached
- *       1 = vectors/haptics up, 2 = USB1 PLL/clock up, 3 = USB controller up
- * A fault reports (stage+1) long pulses twice and then halts instead of
- * resetting, so a crash stops looking like an invisible reboot loop. */
-static volatile uint32_t g_smoke_stage;
-
-static void smoke_buzz(uint32_t pulses, uint32_t on, uint32_t off) {
-    for (uint32_t i = 0u; i < pulses; ++i) {
-        haptics_set_motor(0, 100u);
-        haptics_set_motor(1, 100u);
-        delay_cycles(on);
-        haptics_stop_all();
-        delay_cycles(off);
-    }
-}
-
-static uint32_t smoke_reset_cause(void) {
-    uint32_t srsr = SRC_SRSR & 0x1FFu;
-    SRC_SRSR = 0x1FFu; /* write-1-to-clear */
-    if (srsr & (1u << 1))
-        return 2u; /* lockup / SYSRESETREQ */
-    if (srsr & (1u << 4))
-        return 3u; /* WDOG1/2 */
-    if (srsr & (1u << 7))
-        return 4u; /* WDOG3 / RTWDOG */
-    if (srsr & ((1u << 0) | (1u << 3)))
-        return 1u; /* power-on */
-    return 5u;
-}
-
-static void smoke_kick_watchdogs(void) {
-    WDOG1_WSR = 0x5555u;
-    WDOG1_WSR = 0xAAAAu;
-    WDOG2_WSR = 0x5555u;
-    WDOG2_WSR = 0xAAAAu;
-    RTWDOG_CNT = 0xB480A602u; /* RTWDOG refresh sequence */
-}
-
-/* Microsecond delays for the diagnostics.  Once GPT1 is running (1 MHz tick)
- * the report timing is independent of the core clock, so the pulse pattern is
- * the same no matter how fast the bootloader left the CPU. */
-static void diag_delay_us(uint32_t us) {
-    if (g_ux_timer_ready) {
-        uint32_t t0 = ux_now_us();
-        while ((uint32_t)(ux_now_us() - t0) < us) {
-        }
-    } else {
-        delay_cycles(us * 24u); /* fallback: assume 24 MHz */
-    }
-}
-
-static void diag_buzz(uint32_t pulses, uint32_t on_us, uint32_t off_us) {
-    for (uint32_t i = 0u; i < pulses; ++i) {
-        haptics_set_motor(0, 100u);
-        haptics_set_motor(1, 100u);
-        diag_delay_us(on_us);
-        haptics_stop_all();
-        diag_delay_us(off_us);
-    }
-}
-
-#endif
 
 /* Fold the two rumble sources, apply the profile curve and user
  * strength, and drive the motors through the ERM envelope. Classic
@@ -1877,18 +1790,15 @@ static void audio_probe_dump(void) {
     }
 #endif
     if (!profile_has_audio(g_controller_profile)) {
-        usb_cdc_puts("AUDIO A1: select Xbox first; other profiles unchanged\r\n");
+        usb_cdc_puts("AUDIO: select an audio profile first\r\n");
         return;
     }
 #if STADIA_XBOX_A2DP
     a2dp_print_status();
     if (g_a2dp.state == A2DP_STREAMING)
         return; /* don't dump I2C/USB during media */
-#elif STADIA_XBOX_AUDIO_TONE
-    usb_cdc_puts("AUDIO A2 LOCAL TONE TEST; A2DP=0; output only on explicit console t\r\n");
-    audio_tone_print_result();
 #else
-    usb_cdc_puts("AUDIO A1 DIAGNOSTICS ONLY; A2DP=0 PCM=0 codec_writes=0\r\n");
+    usb_cdc_puts("AUDIO diagnostics only; A2DP=0\r\n");
 #endif
     usb_cdc_puts("AUDIO UART baud_reg=0x");
     usb_cdc_put_hex32(DIAG_STATUS->bt_uart_baud_reg);
@@ -1975,11 +1885,9 @@ static void audio_probe_dump(void) {
     usb_cdc_puts(" sync=0x");
     usb_cdc_put_hex32(REG32(0x401f8138u));
 #if STADIA_XBOX_A2DP
-    usb_cdc_puts("\r\nAUDIO A3 END\r\n");
-#elif STADIA_XBOX_AUDIO_TONE
-    usb_cdc_puts("\r\nAUDIO A2 END (j only reads; t requests local output)\r\n");
+    usb_cdc_puts("\r\nAUDIO END\r\n");
 #else
-    usb_cdc_puts("\r\nAUDIO A1 END (no sound is generated)\r\n");
+    usb_cdc_puts("\r\nAUDIO END\r\n");
 #endif
 }
 #endif
@@ -2019,7 +1927,7 @@ static void dump_power_regs(void) {
 }
 
 static void nvm_diag_readonly(void);   /* defined after the NVM section */
-static void nvm_diag_write_test(void); /* console-only write experiment */
+static void nvm_diag_write_test(void); /* console-only flash write test */
 static void nvm_diag_bee_enable(void); /* console-only BEE enable probe */
 
 static void handle_z_cmd(const char *line) {
@@ -2215,11 +2123,7 @@ static void hall_probe_poll(void) {
             a2dp_clear_stream();
             if (g_a2dp.state == A2DP_STREAMING)
                 g_a2dp.state = A2DP_OPEN;
-            usb_cdc_puts("AUDIO A3 stopped by console q; pause/play source to restart\r\n");
-#endif
-#if STADIA_XBOX_AUDIO_TONE
-        } else if (ch == 't') {
-            audio_tone_command();
+            usb_cdc_puts("AUDIO stopped by console q; pause/play source to restart\r\n");
 #endif
         } else if (ch == 'u') {
             usb_cdc_puts("UX TIMER ready=");
@@ -4320,7 +4224,7 @@ static void nvm_diag_readonly(void) {
     }
 }
 
-/* Extended write experiment on the slot-A tail.  Console-only ('W'); never
+/* Extended write test on the slot-A tail.  Console-only ('W'); never
  * called at boot.  Prints the status register after each step so we can tell
  * hardware write-protect (BP bits / WP#) from a missing LUT sequence or a
  * busy flash.  Touches only 0x607FF000, a sector we own. */
@@ -4422,90 +4326,6 @@ static void nvm_diag_write_test(void) {
         usb_cdc_puts("\r\n");
         nvm_diag_flush();
     }
-}
-
-/* BEE Region-1 enable probe (route A).  Console-only ('E'); never at boot.
- *
- * Stock sequence (bruce 0x6005f07c -> 0x60052364/0x60052378):
- *   CCM_CCGR4 |= 0xC0;
- *   BEE_CTRL = 6;                    <- BEE_Init(); clears SECURITY_LEVEL+keys
- *   REGION1_BOT = 0x60006000; REGION1_TOP = 0x60040000;
- *   BEE_CTRL = 6 | (mode << 14) | 0x11;
- *   invalidate D-cache over the window.
- *
- * Two rounds of hardware probing showed that this alone is not sufficient on
- * this unit: the window reads back as raw ciphertext even with CTRL=0x4417.
- * On RT10xx the AHB read path is additionally gated per FAC region by
- * IOMUXC_GPR11[BEE_DE_RX_EN] (bits 8..11) with the window in GPR18/19..24/25
- * (see NXP AN12604 / mcuboot encrypted-xip).  The stock app never touches
- * IOMUXC, so this probe dumps those registers and, if needed, attaches the KVS
- * window to a free FAC slot before re-programming BEE.
- *
- * Read-only with respect to NOR. */
-static void bee_program(uint32_t mode, uint32_t off) {
-    if (BEE_CTRL & 1u)
-        BEE_CTRL &= ~1u; /* disable before reconfig */
-    for (uint32_t t = 0u; t < 1000000u; ++t) {
-        if (BEE_STATUS & 0x100u)
-            break; /* BEE_IDLE */
-    }
-    BEE_CTRL = 6u; /* BEE_Init */
-    for (uint32_t t = 0u; t < 1000000u; ++t) {
-        if (BEE_STATUS & 0x100u)
-            break;
-    }
-    BEE_REGION1_BOT = 0x60006000u;
-    BEE_REGION1_TOP = 0x60040000u;
-    BEE_ADDR_OFFSET1 = off & 0xFFFFu;
-    BEE_CTRL = 6u | (mode << 14) | 0x11u;
-}
-
-static void bee_program_nonce(uint32_t mode, uint32_t off, const uint32_t n[3]) {
-    if (BEE_CTRL & 1u)
-        BEE_CTRL &= ~1u;
-    for (uint32_t t = 0u; t < 1000000u; ++t) {
-        if (BEE_STATUS & 0x100u)
-            break;
-    }
-    BEE_CTRL = 6u;
-    for (uint32_t t = 0u; t < 1000000u; ++t) {
-        if (BEE_STATUS & 0x100u)
-            break;
-    }
-    BEE_REGION1_BOT = 0x60006000u;
-    BEE_REGION1_TOP = 0x60040000u;
-    BEE_ADDR_OFFSET1 = off & 0xFFFFu;
-    REG32(BEE_BASE + 0x30u) = n[0]; /* CTR_NONCE1_W0 */
-    REG32(BEE_BASE + 0x34u) = n[1]; /* CTR_NONCE1_W1 */
-    REG32(BEE_BASE + 0x38u) = n[2]; /* CTR_NONCE1_W2 */
-    REG32(BEE_BASE + 0x3Cu) = 0u;   /* CTR_NONCE1_W3 */
-    BEE_CTRL = 6u | (mode << 14) | 0x11u;
-}
-
-static void bee_report(const char *tag, uint8_t *w, uint8_t *ip) {
-    int rc;
-    uint32_t z = 0u;
-    nvm_dcache_invalidate(0x60006000u, 0x3A000u);
-    nvm_cpu_peek(KVS_USER_ADDR, w, 16u);
-    rc = nvm_ip_read(KVS_USER_ADDR, ip, 16u); /* raw flash, bypasses BEE */
-    for (uint32_t i = 0u; i < 16u; ++i)
-        z += (w[i] == 0u) ? 1u : 0u;
-    usb_cdc_puts(tag);
-    usb_cdc_puts(" ctrl=0x");
-    usb_cdc_put_hex32(BEE_CTRL);
-    usb_cdc_puts(" status=0x");
-    usb_cdc_put_hex32(BEE_STATUS);
-    usb_cdc_puts(" kvs=");
-    usb_cdc_put_u32((uint32_t)nvm_looks_kvs(w));
-    usb_cdc_puts(" z=");
-    usb_cdc_put_u32(z);
-    usb_cdc_puts(" w=");
-    for (uint32_t i = 0u; i < 16u; ++i)
-        usb_cdc_put_hex8(w[i]);
-    usb_cdc_puts(" iprc=");
-    usb_cdc_put_u32((uint32_t)rc);
-    (void)ip;
-    usb_cdc_puts("\r\n");
 }
 
 static void nvm_diag_flush(void) {
@@ -4700,7 +4520,6 @@ static uint32_t bee_ascii_runs(void) {
 }
 
 static void nvm_diag_bee_enable(void) {
-    uint8_t w[16], ip[16];
 
     usb_cdc_puts("E before:");
     for (uint32_t i = 0u; i < 0x50u; i += 4u) {
@@ -4726,7 +4545,7 @@ static void nvm_diag_bee_enable(void) {
     usb_cdc_puts("\r\n");
     nvm_diag_flush();
 
-    /* E16: real SFTRST_N reset + the recovered CTR nonce; try the word orders. */
+    /* Real SFTRST_N reset + recovered CTR nonce; try the word orders. */
     for (int v = 0; v < 3; ++v) {
         bee_reset_and_ctr_nonce(v);
         usb_cdc_puts("E v=");
@@ -5005,10 +4824,10 @@ static void bt_start_reconnect(void) {
     }
 }
 
-/* Reconnect states and the ACL in-flight count used to wait forever on
- * a lost HCI event: a stuck auth/L2CAP step blocked reconnect until
- * reboot, and lost NumberOfCompletedPackets stopped reports on a live
- * link. Deadlines are generous against legitimate host behaviour
+/* Every reconnect state and the ACL in-flight count needs a deadline:
+ * a lost HCI event must not block reconnect until reboot, and lost
+ * NumberOfCompletedPackets must not stop reports on a live link.
+ * Deadlines are generous against legitimate host behaviour
  * (paging a sleeping host, security prompts): 15 s paging, 8 s for
  * auth/encrypt/L2CAP steps, 3 s without any ACL completion. */
 static void bt_link_timeouts(uint32_t now) {
@@ -5490,187 +5309,6 @@ uint8_t ble_battery(void) {
 }
 #endif
 
-#if STADIA_XBOX_AUDIO_TONE
-typedef struct {
-    uint32_t frames, elapsed_us, end_csr, fifo_errors;
-    uint8_t ran, failed_reg;
-    int cleanup_ok;
-    const char *result;
-} audio_tone_result_t;
-static audio_tone_result_t g_tone_result;
-static uint8_t g_tone_abort, g_tone_cooldown_valid;
-static uint32_t g_tone_cooldown_at;
-
-static void audio_tone_print_result(void) {
-    usb_cdc_puts("AUDIO A2 tone=");
-    usb_cdc_puts(g_tone_result.ran ? g_tone_result.result : "NOT_RUN");
-    usb_cdc_puts(" frames=");
-    usb_cdc_put_u32(g_tone_result.frames);
-    usb_cdc_puts(" elapsed_us=");
-    usb_cdc_put_u32(g_tone_result.elapsed_us);
-    usb_cdc_puts(" fifo_errors=");
-    usb_cdc_put_u32(g_tone_result.fifo_errors);
-    usb_cdc_puts(" csr=0x");
-    usb_cdc_put_hex32(g_tone_result.end_csr);
-    usb_cdc_puts(" failed_reg=");
-    usb_cdc_put_hex8(g_tone_result.failed_reg);
-    usb_cdc_puts(" cleanup_ok=");
-    usb_cdc_put_u32((uint32_t)g_tone_result.cleanup_ok);
-    usb_cdc_puts(" pll_now=0x");
-    usb_cdc_put_hex32(TONE_PLL);
-    usb_cdc_puts("\r\n");
-}
-
-/* During the bounded test the regular game loop is paused. USB/BT RX keep
- * draining, q aborts, and other typed commands are discarded (no queued tones).
- * Bluetooth must already be disconnected before the test is allowed. */
-static void audio_tone_service(void) {
-    usb_cdc_poll();
-    lpuart3_drain_rx();
-    uint8_t ch;
-    while (usb_cdc_getc(&ch) == 0)
-        if (ch == 'q')
-            g_tone_abort = 1u;
-}
-static int audio_tone_io_wait(void *ctx, uint32_t ms) {
-    (void)ctx;
-    uint32_t at = ux_now_us();
-    for (uint32_t tries = 0u; tries < 1000000u; ++tries) {
-        audio_tone_service();
-        if (g_tone_abort)
-            return -1;
-        if ((uint32_t)(ux_now_us() - at) >= ms * 1000u)
-            return 0;
-    }
-    return -1;
-}
-static int audio_tone_io_read(void *ctx, uint8_t reg, uint16_t *v) {
-    (void)ctx;
-    return audio_probe_codec_read(LPI2C1_BASE, reg, v);
-}
-static int audio_tone_io_write(void *ctx, uint8_t reg, uint16_t v) {
-    (void)ctx;
-    return audio_tone_codec_write(LPI2C1_BASE, reg, v);
-}
-
-static void audio_tone_command(void) {
-    if (g_controller_profile != PROFILE_XBOX || !g_ux_timer_ready) {
-        usb_cdc_puts("AUDIO A2 refused: Xbox and UX_TIMER=1 required\r\n");
-        return;
-    }
-    if (g_bt.connected || g_bt.reconn_state) {
-        usb_cdc_puts("AUDIO A2 refused: disconnect BT first with 3 Assistant clicks (key "
-                     "retained), then t\r\n");
-        return;
-    }
-    if (g_tone_cooldown_valid && (uint32_t)(ux_now_us() - g_tone_cooldown_at) < 2000000u) {
-        usb_cdc_puts("AUDIO A2 refused: wait 2 seconds before another test\r\n");
-        return;
-    }
-    uint8_t jack = 0u;
-    uint16_t id = 0u;
-    i2c_ensure_bus(0u);
-    if (lpi2c_read_reg(LPI2C1_BASE, 0x3bu, 0x0bu, &jack) != 0 || !(jack & 8u)) {
-        usb_cdc_puts("AUDIO A2 refused: no confirmed inserted jack\r\n");
-        return;
-    }
-    if (audio_probe_codec_read(LPI2C1_BASE, 0u, &id) != 0 || id != 0x8904u) {
-        usb_cdc_puts("AUDIO A2 refused: WM8904 ID not confirmed\r\n");
-        return;
-    }
-    usb_cdc_puts("AUDIO A2 LOCAL TEST: fixed low level; L 1kHz then R 1kHz; q abort; NO A2DP\r\n");
-    haptics_stop_all();
-    g_tone_abort = 0u;
-    g_tone_result =
-        (audio_tone_result_t){.ran = 1u, .failed_reg = 0xffu, .cleanup_ok = 1, .result = "SETUP"};
-    audio_tone_hw_t hw;
-    int rc = audio_tone_hw_begin(&hw);
-    if (rc) {
-        g_tone_result.result = rc == -2 ? "CLOCK_BUSY" : "PLL_LOCK_TIMEOUT";
-        audio_tone_print_result();
-        return;
-    }
-    audio_tone_codec_io_t io = {0, audio_tone_io_read, audio_tone_io_write, audio_tone_io_wait};
-    if (audio_tone_codec_prepare(&io, &g_tone_result.failed_reg) != 0) {
-        g_tone_result.result = g_tone_abort ? "ABORTED" : "CODEC_SETUP_FAILED";
-        goto stop;
-    }
-    /* Fill zero warm-up samples before enabling TX. Unmute while TX is still
-     * stopped: no blocking I2C transaction can starve the running FIFO here. */
-    for (unsigned i = 0u; i < 16u; ++i) {
-        audio_tone_hw_frame(0, 0);
-        ++g_tone_result.frames;
-    }
-    if (audio_tone_codec_unmute(&io) != 0) {
-        g_tone_result.result = "UNMUTE_FAILED";
-        goto stop;
-    }
-    TONE_TCSR = TONE_TCSR_ENABLE | TONE_TCSR_ERRORS;
-    uint32_t start = ux_now_us(), service_at = start, jack_at = start, progress_at = start;
-    g_tone_result.result = "OK_LOCAL_ONLY";
-    for (uint32_t tries = 0u; tries < 10000000u; ++tries) {
-        uint32_t now = ux_now_us();
-        uint32_t used = audio_tone_hw_fifo();
-        if (used > 32u) {
-            g_tone_result.result = "FIFO_POINTER_INVALID";
-            break;
-        }
-        /* Empty after the final zero tail is normal, including a subsequent
-         * underflow flag if the final word drained before this poll. */
-        if (g_tone_result.frames == AUDIO_TONE_TOTAL && used == 0u)
-            break;
-        if ((TONE_TCSR & TONE_TCSR_ERRORS) != 0u) {
-            ++g_tone_result.fifo_errors;
-            g_tone_result.result = "SAI_FIFO_OR_SYNC_ERROR";
-            break;
-        }
-        if ((uint32_t)(now - start) >= 2000000u) {
-            g_tone_result.result = "STREAM_DEADLINE";
-            break;
-        }
-        if (g_tone_abort) {
-            g_tone_result.result = "ABORTED";
-            break;
-        }
-        if (g_tone_result.frames < AUDIO_TONE_TOTAL && used <= 30u) {
-            int16_t l, r;
-            audio_tone_frame(g_tone_result.frames, &l, &r);
-            audio_tone_hw_frame(l, r);
-            ++g_tone_result.frames;
-            progress_at = now;
-            continue; /* refill FIFO before servicing USB or reading jack */
-        }
-        if ((uint32_t)(now - progress_at) >= 100000u) {
-            g_tone_result.result = "SAI_NO_PROGRESS";
-            break;
-        }
-        if ((uint32_t)(now - service_at) >= 1000u) {
-            audio_tone_service();
-            service_at = now;
-        }
-        if ((uint32_t)(now - jack_at) >= 20000u) {
-            if (lpi2c_read_reg(LPI2C1_BASE, 0x3bu, 0x0bu, &jack) != 0 || !(jack & 8u)) {
-                g_tone_result.result = "JACK_REMOVED_OR_READ_FAILED";
-                break;
-            }
-            jack_at = now;
-        }
-    }
-    g_tone_result.elapsed_us = ux_now_us() - start;
-    if (g_tone_result.frames != AUDIO_TONE_TOTAL && g_tone_result.result[0] == 'O')
-        g_tone_result.result = "STREAM_ITERATION_LIMIT";
-stop:
-    g_tone_result.end_csr = TONE_TCSR;
-    /* Stop after a zero tail in the successful case; mute/power down even after
-     * partial startup or underflow. No audio state survives into main-loop sleep. */
-    TONE_TCSR = 0u;
-    g_tone_result.cleanup_ok = audio_tone_codec_stop(&io) == 0;
-    audio_tone_hw_restore(&hw);
-    g_tone_cooldown_valid = 1u;
-    g_tone_cooldown_at = ux_now_us();
-    audio_tone_print_result();
-}
-#endif
 
 static uint8_t g_led_logical[4], g_led_written[4], g_led_written_valid = 0u;
 /* Tournament lock toggle feedback: blink until this time, orange when the
@@ -6296,48 +5934,9 @@ static uint32_t cache_disable_for_dma(void) {
 /* A fault must not leave the unit silent: request a system reset so the
  * bootloader can fall back to Slot B and the failure stays observable. */
 static void fault_reset(void) {
-#if STADIA_NOR_SMOKE || STADIA_NOR_TRACE
-    /* Diagnostic build: report where we died, then keep reporting forever.
-     * Encoding (unambiguous):
-     *   three ~0.8 s buzzes     = "fault report follows" banner
-     *   1.5 s pause
-     *   N x 250 ms pulses       = digit A: step + 1
-     *   1.5 s pause
-     *   M x 250 ms pulses       = digit B: 1 Bus / 2 Usage / 3 MemManage
-     *                                       4 HardFault / 5 no CFSR bits
-     *   3 s pause, then repeat.  Watchdogs are serviced so the report cannot
-     *   disappear behind a reboot. */
-    haptics_gpio_safe_off();
-    haptics_pwm_init();
-    uint32_t stage = g_smoke_stage + 1u;
-    if (stage > 12u)
-        stage = 12u;
-    uint32_t cfsr = REG32(0xE000ED28u); /* MMFSR[7:0] BFSR[15:8] UFSR[31:16] */
-    uint32_t cls = 5u;
-    if (cfsr & 0x000000FFu)
-        cls = 3u;
-    else if (cfsr & 0x0000FF00u)
-        cls = 1u;
-    else if (cfsr & 0xFFFF0000u)
-        cls = 2u;
-    else if (REG32(0xE000ED2Cu) & 0x40000000u)
-        cls = 4u; /* HFSR.FORCED */
-    for (;;) {
-        /* Banner: three unmistakable ~0.8 s buzzes = "a fault report follows",
-         * so the short step pulses before it are never mistaken for digits. */
-        diag_buzz(3u, 800000u, 500000u);
-        diag_delay_us(1500000u);
-        diag_buzz(stage, 250000u, 250000u); /* digit A: step + 1 */
-        diag_delay_us(1500000u);
-        diag_buzz(cls, 250000u, 250000u); /* digit B: fault class */
-        diag_delay_us(3000000u);
-        smoke_kick_watchdogs();
-    }
-#else
     REG32(0xE000ED0Cu) = 0x05FA0004u; /* AIRCR.SYSRESETREQ */
     for (;;)
         __asm__ volatile("wfi");
-#endif
 }
 
 /* A RAM/SDP boot inherits a live USB1 PLL and USBOH3 clock gate from the ROM.
@@ -6345,23 +5944,11 @@ static void fault_reset(void) {
  * stadia-fw-next/board/usb1_device.c: POWER is active-high, so start powered
  * and bypassed, wait for lock, then enable the PLL and the USB clock output. */
 static void usb_clock_init(void) {
-#if STADIA_NOR_TRACE
-    smoke_buzz(1u, 6000000u, 6000000u); /* 4a: entered usb_clock_init */
-    delay_cycles(30000000u);
-#endif
     /* The verified reference enables the USBOH3/PHY clock gates before any
      * PLL or PHY register access; a gated access can stall the AHB. */
     CCM_CCGR6 |= 3u;
     __asm__ volatile("dsb sy" ::: "memory");
-#if STADIA_NOR_TRACE
-    smoke_buzz(1u, 6000000u, 6000000u); /* 4b: USB clock gate on */
-    delay_cycles(30000000u);
-#endif
     uint32_t pll = CCM_ANALOG_PLL_USB1;
-#if STADIA_NOR_TRACE
-    smoke_buzz(1u, 6000000u, 6000000u); /* 4c: PLL register readable */
-    delay_cycles(30000000u);
-#endif
     if ((pll & ((1u << 31) | (1u << 13) | (1u << 6))) == ((1u << 31) | (1u << 13) | (1u << 6)) &&
         (pll & (1u << 12)) && !(pll & (1u << 16))) {
         return; /* already running */
@@ -6371,22 +5958,10 @@ static void usb_clock_init(void) {
      * "powered but disabled, then bypass" dance in the reference was only
      * ever exercised where the ROM had already started this PLL. */
     REG32(CCM_ANALOG_BASE + 0x014u) = (1u << 12) | (1u << 13) | (1u << 6);
-#if STADIA_NOR_TRACE
-    smoke_buzz(1u, 6000000u, 6000000u); /* 4d: POWER|ENABLE|EN_USB_CLKS set */
-    delay_cycles(30000000u);
-#endif
     uint32_t t = 4000000u;
     while (!(CCM_ANALOG_PLL_USB1 & (1u << 31)) && --t) {
     }
-#if STADIA_NOR_TRACE
-    smoke_buzz(1u, 6000000u, 6000000u); /* 4e: lock wait finished */
-    delay_cycles(30000000u);
-#endif
     REG32(CCM_ANALOG_BASE + 0x018u) = (1u << 16); /* clear BYPASS */
-#if STADIA_NOR_TRACE
-    smoke_buzz(1u, 6000000u, 6000000u); /* 4f: PLL running */
-    delay_cycles(30000000u);
-#endif
     __asm__ volatile("dsb sy" ::: "memory");
 }
 
@@ -6638,73 +6213,10 @@ static void __attribute__((used, noinline)) app_entry(void) {
     __asm__ volatile("dsb sy\n\tisb sy" ::: "memory");
     uint32_t dcache_was_on = cache_disable_for_dma();
     (void)dcache_was_on;
-#if STADIA_NOR_SMOKE
-    /* Staged probe.  1 haptics, 2 USB PLL/gate, 3 USB controller, 4 clocks,
-     * 5 DIGPROG/OCOTP, 6 GPT1, 7 watchdogs. */
-    disable_watchdogs();
-    CCM_CCGR2 |= (3u << 22); /* XBARA1 */
-    CCM_CCGR4 |= (3u << 22); /* FlexPWM4 */
-    __asm__ volatile("dsb sy" ::: "memory");
-    haptics_gpio_safe_off();
-    haptics_pwm_init();
-    g_smoke_stage = 0u;
-    smoke_buzz(1u, 30000000u, 30000000u);
-    delay_cycles(180000000u);
-
-    usb_clock_init();
-    g_smoke_stage = 1u;
-    smoke_buzz(2u, 30000000u, 30000000u);
-    delay_cycles(120000000u);
-
-    usb_cdc_init();
-    g_smoke_stage = 2u;
-    smoke_buzz(3u, 30000000u, 30000000u);
-    for (uint32_t i = 0u; i < 15u; ++i) { /* ~1.5 s: let the host enumerate */
-        smoke_kick_watchdogs();
-        usb_cdc_poll();
-        delay_cycles(60000000u);
-    }
-
-    CCM_CCGR0 |= (3u << 12);
-    CCM_CCGR1 |= (3u << 16) | (3u << 26) | (3u << 28) | (3u << 30);
-    CCM_CCGR2 |= (3u << 6) | (3u << 8) | (3u << 10) | (3u << 26);
-    CCM_CCGR3 |= (3u << 12);
-    CCM_CCGR4 |= (3u << 2) | (3u << 22);
-    CCM_CCGR6 |= (3u << 24);
-    __asm__ volatile("dsb sy");
-    g_smoke_stage = 3u;
-    smoke_buzz(4u, 30000000u, 30000000u);
-    delay_cycles(180000000u);
-
-    DIAG_STATUS->magic = 0x53544144u;
-    DIAG_STATUS->version = 7u;
-    DIAG_STATUS->digprog = REG32(0x400D8260u);
-    DIAG_STATUS->ocotp_cfg5 = REG32(0x401F4460u);
-    DIAG_STATUS->ticks = 0u;
-    g_smoke_stage = 4u;
-    smoke_buzz(5u, 30000000u, 30000000u);
-    delay_cycles(180000000u);
-
-    g_ux_timer_ready = (uint8_t)ux_timer_init();
-    g_smoke_stage = 5u;
-    smoke_buzz(6u, 30000000u, 30000000u);
-    delay_cycles(180000000u);
-
-    disable_watchdogs();
-    g_smoke_stage = 6u;
-    smoke_buzz(7u, 30000000u, 30000000u);
-    for (;;) {
-        smoke_kick_watchdogs();
-        usb_cdc_poll();
-    }
-#endif
 #endif
 
     watchdog_boot_account();
     disable_watchdogs();
-#if STADIA_STARTUP_WATCHDOG_MODEL
-    startup_watchdog_init(&watchdog_model);
-#endif
 
     /* Enable peripheral clocks: LPUART3, ADC1, GPIO1-4, IOMUXC, XBARA1, FlexPWM4, and LPI2C1-4 */
     CCM_CCGR0 |= (3u << 12);
@@ -6715,16 +6227,6 @@ static void __attribute__((used, noinline)) app_entry(void) {
     CCM_CCGR6 |= (3u << 24);
     __asm__ volatile("dsb sy");
 
-#if STADIA_NOR_TRACE
-    /* Trace build: haptics are our stage reporter through the full init.
-     * Must run after IOMUXC/FlexPWM4 are clocked: touching those blocks with
-     * the gate off stalls the AHB and kills the whole beacon. */
-    haptics_gpio_safe_off();
-    haptics_pwm_init();
-    g_smoke_stage = 1u;
-    smoke_buzz(1u, 6000000u, 6000000u); /* step 1: clocks + haptics up */
-    delay_cycles(30000000u);
-#endif
 
     DIAG_STATUS->magic = 0x53544144u; /* "STAD" */
     DIAG_STATUS->version = 7u;
@@ -6732,18 +6234,8 @@ static void __attribute__((used, noinline)) app_entry(void) {
     DIAG_STATUS->ocotp_cfg5 = REG32(0x401F4460u);
     DIAG_STATUS->ticks = 0u;
     g_ux_timer_ready = (uint8_t)ux_timer_init();
-#if STADIA_NOR_TRACE
-    g_smoke_stage = 2u;
-    smoke_buzz(1u, 6000000u, 6000000u); /* step 2: GPT1 timer up */
-    delay_cycles(30000000u);
-#endif
 
     haptics_gpio_safe_off();
-#if STADIA_NOR_TRACE
-    g_smoke_stage = 3u;
-    smoke_buzz(1u, 6000000u, 6000000u); /* step 3: haptics safe-off done */
-    delay_cycles(30000000u);
-#endif
 #if STADIA_NOR
     /* Restore the persisted profile and bonds before USB descriptors and the
      * radio identity are chosen.  A blank/CRC-bad sector leaves RAM defaults. */
@@ -6757,32 +6249,7 @@ static void __attribute__((used, noinline)) app_entry(void) {
     host_mirrors_refresh();
 #endif
     usb_clock_init();
-#if STADIA_NOR_TRACE
-    g_smoke_stage = 4u;
-    smoke_buzz(1u, 6000000u, 6000000u); /* step 4: USB PLL/clock init done */
-    delay_cycles(30000000u);
-#endif
     usb_cdc_init();
-#if STADIA_NOR_SMOKE
-    /* NOR bring-up checkpoint: prove XIP, scatter initialization and USB
-     * independently of the Bluetooth/I2C/audio startup path. */
-    while (1) {
-        usb_cdc_poll();
-    }
-#endif
-#if STADIA_NOR_TRACE
-    g_smoke_stage = 5u;
-    smoke_buzz(1u, 6000000u, 6000000u); /* step 5: USB controller init done */
-    delay_cycles(30000000u);
-    for (uint32_t i = 0u; i < 15u; ++i) { /* ~1.5 s: let the host enumerate */
-        smoke_kick_watchdogs();
-        usb_cdc_poll();
-        delay_cycles(60000000u);
-    }
-    g_smoke_stage = 6u;
-    smoke_buzz(1u, 6000000u, 6000000u); /* step 6: enumerate window over */
-    delay_cycles(30000000u);
-#endif
     /* Decide the session type as early as possible, while the host can still
      * be serviced: usb_cdc_poll() is the only thing that answers enumeration,
      * and nothing below this point polls USB until the main loop.  A real
@@ -6814,20 +6281,10 @@ static void __attribute__((used, noinline)) app_entry(void) {
 
     uint32_t idle_psr[4] = {0};
     configure_button_gpios(idle_psr);
-#if STADIA_NOR_TRACE
-    g_smoke_stage = 7u;
-    smoke_buzz(1u, 6000000u, 6000000u); /* step 7: gauge wake + buttons */
-    delay_cycles(30000000u);
-#endif
 
     uint32_t i2c_base = 0u;
     uint8_t lp_addr = 0u;
     int has_led = (probe_lp5562(&i2c_base, &lp_addr) == 0);
-#if STADIA_NOR_TRACE
-    g_smoke_stage = 8u;
-    smoke_buzz(1u, 6000000u, 6000000u); /* step 8: LED probe done */
-    delay_cycles(30000000u);
-#endif
     int has_bt = 0;
     if (g_usb_powered_mode) {
         if (g_usb_dtr)
@@ -6850,22 +6307,12 @@ static void __attribute__((used, noinline)) app_entry(void) {
         usb_cdc_put_u32((uint32_t)g_nvm_last_save_rc);
         usb_cdc_puts("\r\n");
     }
-#if STADIA_NOR_TRACE
-    g_smoke_stage = 9u;
-    smoke_buzz(1u, 6000000u, 6000000u); /* step 9: Bluetooth boot done */
-    delay_cycles(30000000u);
-#endif
 
     uint16_t idle_sticks[6] = {0};
     adc1_init_sticks(idle_sticks);
 #if STADIA_A20
     a20_capture_baseline(g_a20_adc_baseline, idle_sticks);
     a20_restore_centers(idle_sticks, g_stick_center_cal, g_stick_center_calibrated);
-#endif
-#if STADIA_NOR_TRACE
-    g_smoke_stage = 10u;
-    smoke_buzz(1u, 6000000u, 6000000u); /* step 10: ADC done */
-    delay_cycles(30000000u);
 #endif
 
     haptics_pwm_init();
@@ -6874,18 +6321,15 @@ static void __attribute__((used, noinline)) app_entry(void) {
     i2c_ensure_bus(0u);
     battery_poll_and_update(0);
     ux_rearm_from_buttons();
-#if STADIA_NOR_TRACE
-    g_smoke_stage = 11u;
-    smoke_buzz(1u, 6000000u, 6000000u); /* step 11: entering main loop */
-    delay_cycles(30000000u);
-#endif
 
     pro_input_t in = {.lx = 2048u, .ly = 2048u, .rx = 2048u, .ry = 2048u};
     uint16_t stick_val[6] = {idle_sticks[0], idle_sticks[1], idle_sticks[2],
                              idle_sticks[3], idle_sticks[4], idle_sticks[5]};
     uint32_t last_led_state = 0xFFu;
     uint8_t printed_banner = 0u;
+#if !STADIA_A20
     uint32_t poweroff_hold = 0u;
+#endif
 #if STADIA_A20
     uint32_t calibration_chord_at = 0u, calibration_sum[4] = {0};
     uint8_t calibration_count[4] = {0};
@@ -6938,7 +6382,9 @@ static void __attribute__((used, noinline)) app_entry(void) {
                 stick_val[i] = idle_sticks[i];
             last_led_state = 0xFFu;
             printed_banner = 0u;
+#if !STADIA_A20
             poweroff_hold = 0u;
+#endif
             idle_ticks = 0u;
             if (has_bt && g_last_peer_valid) {
                 bt_start_reconnect();
@@ -7166,90 +6612,9 @@ static void __attribute__((used, noinline)) app_entry(void) {
             }
             usb_cdc_puts("\r\n");
 #endif
-// clang-format off: deeply nested BUILD banner #if chain
-#if STADIA_TRIMODE
+            usb_cdc_puts("BUILD=stadia-plus\r\n");
 #if STADIA_XBOX_A2DP
-#if STADIA_JACK_AUDIO
-#if STADIA_JACK_ROUTE
-#if STADIA_START_RECONNECT
-#if STADIA_BLE_PROFILE
-#if STADIA_BLE_STOCK_REPORT
-#if STADIA_BLE_SC
-#if STADIA_BLE_RECONNECT_FIX
-#if STADIA_ASSISTANT_BRIGHTNESS
-            usb_cdc_puts(
-#if STADIA_XBOX_BLE
-#if STADIA_DS_PC
-#if STADIA_MODE_DIAG
-#if STADIA_A15
-#if STADIA_A16
-#if STADIA_A17
-#if STADIA_A18
-#if STADIA_A19
-                "BUILD=quad-audio-a19 (0.10 radial stick deadzone)\r\n"
-#elif STADIA_A20
-                "BUILD=quad-audio-a20 (no stick deadzone, Assistant+Capture+Stadia calibration)\r\n"
-#else
-                "BUILD=quad-audio-a18 (5 percent radial stick deadzone)\r\n"
-#endif
-#else
-                "BUILD=quad-audio-a17 (unified wired Stadia, rumble OUT)\r\n"
-#endif
-#else
-                "BUILD=quad-audio-a16 (wired profiles, UAC1 playback)\r\n"
-#endif
-#else
-                "BUILD=quad-audio-a15 (Stadia default, Xbox BLE, DS feedback)\r\n"
-#endif
-#else
-                "BUILD=quad-audio-a14 (j: current mode + diagnostics)\r\n"
-#endif
-#else
-                "BUILD=quad-audio-a13 (PC USB XUSB all modes; Right+B: DualSense basic + A2DP)\r\n"
-#endif
-#else
-                "BUILD=quad-audio-a12 (selector Right+X: Xbox BLE for Windows; RAM-only)\r\n"
-#endif
-#else
-                "BUILD=quad-audio-a11 (Assistant+Dpad brightness; BLE SC/Start resume; RAM-only)\r\n"
-#endif
-            );
-#else
-            usb_cdc_puts("BUILD=quad-audio-a10 (BLE Start resume + no advertising before sleep; RAM-only)\r\n");
-#endif
-#else
-            usb_cdc_puts("BUILD=quad-audio-a9 (BLE SC Just Works experiment; no MITM; RAM-only)\r\n");
-#endif
-#else
-            usb_cdc_puts("BUILD=quad-audio-a8 (BLE stock HID map; Legacy SMP only, SC=0; RAM-only)\r\n");
-#endif
-#else
-            usb_cdc_puts("BUILD=quad-audio-a7 (4th Stadia BLE/HOGP, BLE has NO AUDIO; RAM-only)\r\n");
-#endif
-#else
-            usb_cdc_puts("BUILD=classic-audio-a6 (Start reconnect Xbox/Stadia; jack A2DP; RAM-only)\r\n");
-#endif
-#else
-            usb_cdc_puts("BUILD=classic-audio-a5 (jack connects/disconnects A2DP only; experimental; RAM-only)\r\n");
-#endif
-#else
-            usb_cdc_puts("BUILD=classic-audio-a4r1 (START ordering + no-media recovery; no microphone; RAM-only)\r\n");
-#endif
-#else
-            usb_cdc_puts("BUILD=xbox-audio-a3 (experimental A2DP SBC 44.1/48k stereo; RAM-only)\r\n");
-#endif
-            usb_cdc_puts("AUDIO: j=status, q=stop; select Stadia Xbox Audio as BT audio output; no microphone\r\n");
-#elif STADIA_XBOX_AUDIO_TONE
-            usb_cdc_puts("BUILD=xbox-audio-a2 (explicit local tone test; NO A2DP; RAM-only)\r\n");
-            usb_cdc_puts("AUDIO: j=diagnostics; disconnect BT, then t=quiet local L/R tone, q=abort during test\r\n");
-#elif STADIA_XBOX_AUDIO_PROBE
-            usb_cdc_puts("BUILD=xbox-audio-a1 (UART/codec probe ONLY; no A2DP or audio playback; RAM-only)\r\n");
-            usb_cdc_puts("AUDIO: Xbox starts by default; console j dumps codec/jack/UART diagnostics\r\n");
-#else
-            usb_cdc_puts("BUILD=trimode-6 (Xbox default; triple-click disconnect retains pairing; RAM-only)\r\n");
-#endif
-#elif STADIA_PC_GENERIC
-            usb_cdc_puts("BUILD=dualmode-pc-hid-1 (generic BT, not native XInput)\r\n");
+            usb_cdc_puts("AUDIO: j=status, q=stop; no microphone\r\n");
 #endif
             usb_cdc_puts("PROFILE=");
             usb_cdc_puts(controller_profile_name());
@@ -7304,9 +6669,8 @@ static void __attribute__((used, noinline)) app_entry(void) {
         uint32_t act3 = button_debounce(&btn_debounce[2], (idle_psr[2] & ~p3) & BTN_MASK_GPIO3);
         uint32_t act4 = button_debounce(&btn_debounce[3], (idle_psr[3] & ~p4) & BTN_MASK_GPIO4);
 
-        /* Assistant is now reserved for the non-blocking UX gesture state
-         * machine. Old Assistant re-pair, Stadia+Assistant sleep and Stadia+X
-         * mode cycling are removed. Keep the distinct emergency hard-off. */
+        /* Assistant belongs to the non-blocking UX gesture state machine;
+         * the emergency hard-off chord below stays distinct from it. */
         int stadia_held = (act2 & (1u << 11)) != 0u;
         int asst_held = (act2 & (1u << 14)) != 0u;
         int capture_held = (act2 & (1u << 15)) != 0u;
@@ -7373,8 +6737,8 @@ static void __attribute__((used, noinline)) app_entry(void) {
             haptics_stop_all();
             last_led_state = 0xffu;
         }
-        /* Long Assistant+Capture+Stadia is reserved for center calibration in
-         * A20. Sample only the four stick axes; released trigger zero points and
+        /* Long Assistant+Capture+Stadia enters center calibration.
+         * Sample only the four stick axes; released trigger zero points and
          * their digital hysteresis are deliberately left unchanged. */
         int calibration_chord =
             asst_held && capture_held && stadia_held && !tournament_locked();
@@ -7383,8 +6747,7 @@ static void __attribute__((used, noinline)) app_entry(void) {
                 calibration_chord_at = loop_now;
             else if (!g_stick_calibrating &&
                      (uint32_t)(loop_now - calibration_chord_at) >= 1000000u) {
-                /* A20 consumes the former three-button hard-off chord as an
-                 * explicit calibration entry; learned centers stay RAM-only. */
+                /* Learned centers stay RAM-only until explicitly saved. */
                 g_stick_calibrating = 1u;
                 calibration_count[0] = calibration_count[1] = calibration_count[2] =
                     calibration_count[3] = 0u;
@@ -7503,8 +6866,6 @@ static void __attribute__((used, noinline)) app_entry(void) {
             }
         } else
             poweroff_hold = 0u;
-#else
-        poweroff_hold = 0u;
 #endif
 
         if (reset_event || g_req_pair_reset) {
@@ -7569,7 +6930,10 @@ static void __attribute__((used, noinline)) app_entry(void) {
             in = (pro_input_t){.lx = 2048u, .ly = 2048u, .rx = 2048u, .ry = 2048u};
             printed_banner = 0u;
             last_led_state = 0xffu;
-            poweroff_hold = idle_ticks = prev_btn_packed = 0u;
+#if !STADIA_A20
+            poweroff_hold = 0u;
+#endif
+            idle_ticks = prev_btn_packed = 0u;
             continue;
         }
 
@@ -7714,7 +7078,7 @@ static void __attribute__((used, noinline)) app_entry(void) {
             in.btn_shared |= (1u << 4); /* Home */
         if (act2 & (1u << 15) && !(asst_held && stadia_held))
             in.btn_shared |= (1u << 5); /* Capture */
-        /* Assistant UX consumes its gestures before optional A20 remapping. */
+        /* Assistant UX consumes its gestures before button remapping. */
 
         in.btn_left = 0u;
         if (act3 & (1u << 1))
@@ -7911,10 +7275,6 @@ static void __attribute__((used, noinline)) app_entry(void) {
             }
             lp5562_render(i2c_base, lp_addr, now_us, 0);
         }
-#if STADIA_STARTUP_WATCHDOG_MODEL
-        if (g_ux_timer_ready)
-            watchdog_model_poll(loop_now);
-#endif
         delay_cycles(5000u);
     }
 }

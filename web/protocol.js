@@ -23,7 +23,7 @@ export const CAP = {
   MACROS: 1 << 11, AUDIO_RUMBLE: 1 << 12,
 };
 
-export const OPTION = { BATTERY_ALERT: 1, DEBUG: 2, TOURNAMENT_LOCK: 4 };
+export const OPTION = { BATTERY_ALERT: 1, DEBUG: 2, TOURNAMENT_LOCK: 4, AUDIO_RUMBLE: 8 };
 
 export const TUNING_LEN = 25;
 export const LEGACY_RECORD_LEN = 36;
@@ -44,7 +44,6 @@ export const KEY = {
 };
 
 export const EXPONENT_MIN = 8;
-export const EXPONENT_LINEAR = 16;
 export const EXPONENT_MAX = 48;
 
 export const DEFAULT_TUNING = [
@@ -56,13 +55,6 @@ export const DEFAULT_RECORD = new Uint8Array(
   [...DEFAULT_TUNING, ...DEFAULT_EXTENSION, ...DEFAULT_V2_EXTENSION]);
 
 export const PROFILES = ['Switch Pro', 'Xbox', 'Stadia Classic', 'Stadia BLE', 'DualSense'];
-export const PROFILE_DETAILS = [
-  'Switch Pro layout · classic Bluetooth · no USB audio',
-  'Xbox BLE identity · XUSB input · BLE settings',
-  'Stadia Classic HID · wired settings · USB audio',
-  'Stadia BLE HID · BLE settings · USB audio',
-  'DualSense-compatible USB input · USB audio',
-];
 
 // Known profile VID/PIDs from desktop/src/hid.rs
 // is_configuration_interface(), narrowed to the vendor collection.
@@ -431,7 +423,6 @@ export const MACRO_SLOTS = 4;
 export const MACRO_MAX_STEPS = 32;
 export const MACRO_SLOT_BYTES = 8 + MACRO_MAX_STEPS * 10 + 4;
 export const MACRO_FORBIDDEN_BITS = (1 << 10) | (1 << 16); // Stadia, Assistant
-export const OPTION_AUDIO_RUMBLE = 8;
 
 function macroCrc32(data) {
   let crc = 0xFFFFFFFF;

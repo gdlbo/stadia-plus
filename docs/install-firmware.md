@@ -1,7 +1,7 @@
 # Installing firmware
 
 How to unlock a Stadia Controller once and install Stadia+ firmware from
-the desktop app.
+the desktop or web app.
 
 > **Use at your own risk.** Unlocking is permanent, installing firmware
 > can brick the controller, and the warranty is gone. Nobody is
@@ -34,20 +34,23 @@ stock, skip to [Install](#2-install-the-firmware).
 
 Checking the fuse state works everywhere — desktop, Android and web
 all show whether a controller is locked. Burning the fuse is a
-**desktop-only step**: it is done from the Stadia+ desktop app, and
-the Android app and the web version only check the state and point
-you to the desktop app. The whole unlock is one sequence, in this
-order:
+**desktop-only step**, and no Stadia+ app does it itself yet: the
+desktop app runs the checks and guides you, a third-party tool on a
+Windows or Linux computer does the actual unlock, and the Android app
+and the web version only check the state and point you to a computer.
+The whole unlock is one sequence, in this order:
 
 1. **Check** — in any Stadia+ app, the checks below must pass first
-2. **Desktop app** — burn the fuse from the desktop app (below)
+2. **Desktop computer** — burn the fuse with a third-party tool (below)
 3. **Check the result** — in any Stadia+ app, only `FR Blank` in
    update mode confirms it worked
 
 Do not skip step 1 or 3: the checks keep an engineering sample or a
 half-charged controller away from an irreversible step, and the
 result check is how you know the unlock actually took before you try
-to install custom firmware.
+to install custom firmware. The tools in step 2 are third-party
+projects, not part of Stadia+; use them at your own risk, the same as
+everything else on this page.
 
 ### Step 1 — check in the app
 
@@ -60,16 +63,19 @@ locked or its state is unknown. If any check fails, fix that first and
 do not burn the fuse yet. The Android app and the web version show
 the same checks (**Bootloader status** / **Check status** re-reads
 the controller); they cover steps 1 and 3 only. For step 2 they send
-you to the desktop app — neither Android nor web burns the fuse.
+you to a computer — neither Android nor web burns the fuse, and
+neither does the desktop app itself.
 
-### Step 2 — burn the fuse from the desktop app
+### Step 2 — burn the fuse on a desktop computer
 
 Once the checks pass, keep the same controller in update mode and do
-the unlock from the Stadia+ desktop app on a Windows or Linux
-computer. This step exists only on desktop: if you checked the state
-on Android or in the web version, move the controller to the computer
-now — those versions cannot burn the fuse. The desktop guide shows
-the link to this page with a **Copy guide link** button.
+the unlock on a Windows or Linux computer with one of the third-party
+tools below. This step exists only on desktop, and it is not built
+into the Stadia+ desktop app: the app checks and guides (its guide
+shows the link to this page with a **Copy guide link** button), the
+tool burns the fuse. If you checked the state on Android or in the
+web version, move the controller to the computer now — those versions
+cannot burn the fuse.
 
 No WSL is needed for any of this. What you need depends on the tool:
 
@@ -78,7 +84,6 @@ No WSL is needed for any of this. What you need depends on the tool:
 | Windows | [stadia-fuse-tool](https://github.com/wxl0055/stadia-fuse-tool) | Windows 10/11. One-time install of a WinUSB driver for the controller in update mode — the tool has an **Install USB driver** button (asks for administrator rights; installing it manually with Zadig also works). Windows may warn that the program is unsigned |
 | Windows | [stadia-hab-unlock](https://github.com/nihong2077/stadia-hab-unlock) | VirtualBox 7.x. Unlocks from a small Linux virtual machine, so no driver is replaced |
 | Linux | [Stadia-Xbox-Firmware](https://github.com/TommyLiu06/Stadia-Xbox-Firmware) | Linux scripts, needs sudo. No driver install |
-| macOS | — | No ready-made unlock tool, and no Stadia+ desktop app either. Use a Windows or Linux computer |
 
 All of them work the same way: put the controller into update mode
 (below), confirm the warning, and the tool unlocks it. The controller
@@ -112,7 +117,7 @@ one of:
 - **Result unknown** — in update mode, but the name matches neither
   family. Power the controller off fully, re-enter update mode, and
   check again; do not install custom firmware on an unknown state
-- **Not reconnected in update mode** — no controller found in SDP.
+- **Not reconnected in update mode** — no controller found in SDP
   Reconnect it and enter update mode, then check again. A controller
   running stock or custom firmware says nothing about the fuse
 - **Different controller** — the serial number is not the one checked
@@ -146,14 +151,18 @@ desktop app enters update mode by itself.
 ## 2. Install the firmware
 
 Use the desktop app ([build it](../docs/building.md) or take a CI
-artifact). Flashing works on Windows and Linux; the controller must be
-connected by USB — Bluetooth cannot be used for flashing.
+artifact) or the [web version](../web/README.md) in Chromium.
+Flashing works on Windows and Linux; the controller must be connected
+by USB — Bluetooth cannot be used for flashing. In the web version
+the flashloader files are not bundled: you pick them from
+`firmware/tools/stadiatool/data/` in this repository when the page
+asks.
 
 Flashing itself needs no WSL, no Python and no extra driver: the app
 talks to the controller in update mode as a plain USB device, the way
 Windows and Linux already see it. On Linux, install the udev rule from
 `desktop/packaging/linux/` first so the app can open the controller
-without root.
+without root; the web version needs the same rule for hidraw.
 
 One Windows exception: if you unlocked with stadia-fuse-tool or Zadig,
 the WinUSB driver it installed can hide the controller from the app in
@@ -169,8 +178,11 @@ its standard driver again.
 3. Press **Install firmware** and confirm. Keep the cable connected
    until it finishes
 4. What happens next depends on the current state:
-   - Stadia+ firmware over USB: the app switches the controller into
-     update mode itself and continues automatically
+   - Stadia+ firmware over USB: the desktop app switches the
+     controller into update mode itself and continues automatically;
+     the web version asks you to pick the controller again at each
+     stage, because the browser requires a click for each new USB
+     device
    - Stock or unknown firmware: the app waits while you enter update
      mode by hand (steps above)
    - Locked controller (`SP Blank`) with a custom image: the app stops
@@ -182,7 +194,7 @@ its standard driver again.
 
 ## 3. After installing
 
-- **Delete the old Bluetooth pairing** on every host and pair again.
+- **Delete the old Bluetooth pairing** on every host and pair again
   Hosts cache the old profile; with a stale pairing, buttons can be
   mixed up and rumble may not work
 - Check buttons, sticks, triggers and rumble, wired and over

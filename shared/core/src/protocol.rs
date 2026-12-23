@@ -482,16 +482,8 @@ pub const PROFILES: [&str; 5] = [
     "DualSense",
 ];
 
-/// English profile descriptions; profile names themselves are not translated.
-pub const PROFILE_DETAILS: [&str; 5] = [
-    "Switch Pro layout · classic Bluetooth · no USB audio",
-    "Xbox BLE identity · XUSB input · BLE settings",
-    "Stadia Classic HID · wired settings · USB audio",
-    "Stadia BLE HID · BLE settings · USB audio",
-    "DualSense-compatible USB input · USB audio",
-];
-
 /// Profile descriptions in the current language, in [`PROFILES`] order.
+/// Profile names themselves are not translated.
 pub fn profile_details() -> [String; 5] {
     [
         t("Switch Pro layout · classic Bluetooth · no USB audio"),

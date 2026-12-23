@@ -10,19 +10,24 @@ Windows and Linux.
   switching, battery and pairing diagnostics
 - **Tuning** — the full per-profile setting set: per-stick deadzones and
   curves, trigger windows and hair trigger, remap of all 17 buttons,
-  turbo, LED brightness, rumble strength, idle timers, stick center and
-  range calibration, export/import of settings as a code
+  turbo, macro editor (4 slots of up to 32 steps), LED brightness,
+  rumble strength, audio vibration, idle timers, stick center and
+  range calibration, export/import of settings as a code. Macros and
+  audio vibration are new and not yet verified on hardware
 - **Input** — live pad visualization, raw vs tuned values, observed
   report rate, stick drift diagnostics
-- **Firmware** — check the bootloader status, do the one-time unlock
-  (desktop-only; Android and web only check the status) and install
-  firmware over USB, with a file check before writing and
-  step-by-step progress. See
+- **Firmware** — check the bootloader status, run the checks and guide
+  for the one-time unlock (a desktop-only step done by a third-party
+  tool; no Stadia+ app burns the fuse itself yet, and Android and web
+  only check the status) and install firmware over USB, with a file
+  check before writing and step-by-step progress. See
   [Installing firmware](../docs/install-firmware.md)
 - **Log** — activity log with copy/clear, also written to a file
 
 Settings apply immediately and are stored on the controller when you
-save; each of the five profiles keeps its own record.
+save; each of the five profiles keeps its own record (LED brightness
+is shared by all profiles). The interface is available in English,
+Russian and Simplified Chinese.
 
 ## CLI
 

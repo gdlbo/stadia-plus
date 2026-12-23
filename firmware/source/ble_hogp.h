@@ -432,7 +432,7 @@ static void ble_clear_peer(void) {
     g_ble_bond_dirty = 1u;
 }
 
-/* ATT database. Handles are stable for this separate experimental BLE identity.
+/* ATT database. Handles are stable for the BLE identity.
  * Characteristic declaration read values are built from the following value.
  * Only SIG services: GAP/GATT/Device Information/Battery/HID. */
 typedef struct {

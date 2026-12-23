@@ -10,7 +10,7 @@ internal data class SavedUiPreferences(
     val language: Int,
 )
 
-/** Retains the same preference file and value encoding as the Java bridge. */
+/** UI preferences in the "ui" SharedPreferences file. */
 internal class UiPreferences(
     context: Context,
 ) {

@@ -313,9 +313,9 @@ static void usb_cdc_init(void) {
 
 #if STADIA_A16
 /* Stall EP0, recording the refusal when it was addressed to the gamepad
- * interface. Those stalls used to be a blind spot: a host whose
- * SET_REPORT/GET_REPORT we refuse (wrong length, undeclared report)
- * looked exactly like a host that never sent anything. The record is
+ * interface, so a refused SET_REPORT/GET_REPORT (wrong length,
+ * undeclared report) is distinguishable from a host that sent nothing.
+ * The record is
  * the setup packet fields: bmRequestType, bRequest, wValue, wIndex,
  * wLength, little-endian. */
 static void usb_ep0_stall_gamepad(uint8_t bmReq, uint8_t bReq, uint16_t wVal, uint16_t wIndex,
@@ -427,7 +427,7 @@ static void usb_handle_setup(void) {
                                       : "A16B"; /* reuse enumerated Windows instance */
 #endif
             if (usb_no_cdc() && (wVal & 255) == 3)
-                s = "A16P"; /* new identity: interfaces moved after CDC removal */
+                s = "A16P"; /* no-CDC layout: own Windows instance */
             if (!usb_no_cdc() && STADIA_PRODUCTION_NO_CDC && (wVal & 255) == 3)
                 s = "A16G"; /* debug mode: own Windows instance */
             if ((wVal & 255) == 3) {
@@ -550,8 +550,8 @@ static void usb_handle_setup(void) {
              * rumble output report 0x10) to this collection instead of
              * the gamepad interface: both share the profile VID/PID, so
              * a host that picks the wrong HID collection sends its
-             * packets here, where they used to vanish silently. Log
-             * report id + type so the host log can tell that apart
+             * packets here. Log report id + type so the host log can
+             * tell that apart
              * from a host that never sends rumble at all. */
             uint8_t pkt[2] = {(uint8_t)wVal, (uint8_t)(wVal >> 8)};
             host_log_add(HOST_LOG_USB_EP0, g_controller_profile, HOST_LOG_REJECTED, pkt,
@@ -876,8 +876,7 @@ static void usb_cdc_poll(void) {
                  * our magic: a host speaking the gamepad protocol to
                  * the wrong collection (Steam/SDL rumble is also
                  * report 0x10, and both collections share the profile
-                 * VID/PID). This used to vanish into the config error
-                 * reply; log it as rejected so the host log can tell
+                 * VID/PID). Log it as rejected so the host log can tell
                  * "sent to the wrong collection" from "never sent".
                  * The packet still reaches the config handler, which
                  * answers with its usual error frame. */

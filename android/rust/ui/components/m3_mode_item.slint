@@ -6,14 +6,13 @@ import { Icon, M3Icon } from "../../../../shared/ui/m3_icon.slint";
 // morphs into a rounded pill.
 export component M3ModeItem inherits M3Control {
     in property <string> label;
-    in property <string> description;
     in property <bool> selected;
     in property <bool> first;
     in property <bool> last;
     private property <length> top-radius: root.selected || root.first ? M3Shape.radius-lg : M3Shape.radius-xs;
     private property <length> bottom-radius: root.selected || root.last ? M3Shape.radius-lg : M3Shape.radius-xs;
 
-    height: root.description == "" ? 56px : 68px;
+    height: 56px;
     border-top-left-radius: root.top-radius;
     border-top-right-radius: root.top-radius;
     border-bottom-left-radius: root.bottom-radius;
@@ -22,8 +21,8 @@ export component M3ModeItem inherits M3Control {
         duration: M3Motion.spatial-fast;
         easing: M3Motion.spring;
     }
-    background: !root.enabled ? M3Theme.surface-container-low :
-        root.selected ? M3Theme.secondary-container : M3Theme.surface-container-low;
+    background: root.enabled && root.selected ? M3Theme.secondary-container
+        : M3Theme.surface-container-low;
     hover-layer: root.ink.with-alpha(0.08);
     ink: !root.enabled ? M3Theme.disabled-label :
         root.selected ? M3Theme.on-secondary-container : M3Theme.on-surface;
@@ -45,12 +44,6 @@ export component M3ModeItem inherits M3Control {
                 color: root.ink;
                 font-size: M3Type.title-small;
                 font-weight: root.selected ? 700 : 500;
-                overflow: elide;
-            }
-            if root.description != "" : Text {
-                text: root.description;
-                color: root.selected ? M3Theme.on-secondary-container : M3Theme.on-surface-variant;
-                font-size: M3Type.label-medium;
                 overflow: elide;
             }
         }

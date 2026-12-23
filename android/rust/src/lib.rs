@@ -23,7 +23,6 @@ use uuid::Uuid;
 
 mod activity_log;
 mod host_log;
-#[allow(dead_code)]
 mod i18n;
 use activity_log::Log;
 use host_log::{clear_host_log, read_host_log};
@@ -546,17 +545,17 @@ struct BleInfo {
 }
 
 enum BleOutcome {
-    Connected(BleInfo, &'static str, Option<[u8; 25]>, String, String),
-    Profile(i32, String, Option<[u8; 25]>, String, String),
+    Connected(BleInfo, &'static str, Option<[u8; 25]>, String),
+    Profile(i32, String, Option<[u8; 25]>, String),
     Diagnostics(String),
     /// Host packet log text, a short summary for the toast, and whether it
     /// is an error. Errors travel as an outcome, not `Err`, so that old
     /// firmware without the log does not drop the connected state.
     HostLog(String, String, bool),
-    /// Summary, confirmed record, and its profile: a coalesced flush may
-    /// confirm a profile the UI has since left, and that record must not
+    /// Confirmed record and its profile: a coalesced flush may confirm
+    /// a profile the UI has since left, and that record must not
     /// overwrite the current tuning model.
-    Tuning(String, Option<[u8; 25]>, Option<i32>),
+    Tuning(Option<[u8; 25]>, Option<i32>),
     /// A coalesced tuning flush failed; unconfirmed entries are parked
     /// back in the queue. An outcome, not `Err`: the generic error path
     /// drops the connected state, and reconnecting would cancel the
@@ -564,19 +563,6 @@ enum BleOutcome {
     TuningFailed(String),
     Log(String),
     Reverted([u8; 25]),
-}
-
-fn tuning_summary(profile: i32, bytes: [u8; 25]) -> String {
-    tf(
-        "{} · deadzone {}% · curve {} · trigger range {}–{}",
-        &[
-            &PROFILES[profile as usize],
-            &bytes[1],
-            &bytes[2],
-            &bytes[3],
-            &bytes[4],
-        ],
-    )
 }
 
 fn get_profile_tuning(
@@ -1134,10 +1120,6 @@ fn ble_set_profile(idx: i32) -> Result<BleOutcome, String> {
         return Err(format!("status {}", r.status));
     }
     let tuning = get_profile_tuning(|op, p| b.cmd(op, p), idx as u8);
-    let tuning_text = tuning
-        .as_ref()
-        .map(|v| tuning_summary(idx, *v))
-        .unwrap_or_else(|e| tf("Tuning unavailable: {}", &[&e]));
     let diagnostics = read_diagnostics(|op, p| b.cmd(op, p))
         .unwrap_or_else(|e| tf("Diagnostics unavailable: {}", &[&e]));
     Ok(BleOutcome::Profile(
@@ -1147,7 +1129,6 @@ fn ble_set_profile(idx: i32) -> Result<BleOutcome, String> {
             &[&PROFILES.get(idx as usize).copied().unwrap_or("?")],
         ),
         tuning.ok(),
-        tuning_text,
         diagnostics,
     ))
 }
@@ -1211,10 +1192,6 @@ fn usb_set_profile(idx: i32) -> Result<BleOutcome, String> {
         return Err(format!("status {}", r.status));
     }
     let tuning = get_profile_tuning(usb_cmd, idx as u8);
-    let tuning_text = tuning
-        .as_ref()
-        .map(|v| tuning_summary(idx, *v))
-        .unwrap_or_else(|e| tf("Tuning unavailable: {}", &[&e]));
     let diagnostics =
         read_diagnostics(usb_cmd).unwrap_or_else(|e| tf("Diagnostics unavailable: {}", &[&e]));
     Ok(BleOutcome::Profile(
@@ -1224,7 +1201,6 @@ fn usb_set_profile(idx: i32) -> Result<BleOutcome, String> {
             &[&PROFILES.get(idx as usize).copied().unwrap_or("?")],
         ),
         tuning.ok(),
-        tuning_text,
         diagnostics,
     ))
 }
@@ -1422,13 +1398,11 @@ where
             let Some(ui) = weak.upgrade() else { return };
             ui.set_ble_busy(false);
             match res {
-                Ok(BleOutcome::Connected(b, transport, tuning, tuning_text, diagnostics)) => {
+                Ok(BleOutcome::Connected(b, transport, tuning, diagnostics)) => {
                     ui.set_connected(true);
                     ui.set_transport(transport.into());
-                    ui.set_status_text(tf("connected ({})", &[&transport]).into());
                     ui.set_info_text(b.info.into());
                     ui.set_current_profile(b.profile);
-                    ui.set_tuning_text(tuning_text.into());
                     ui.set_tuning_values(ModelRc::new(VecModel::from(
                         tuning
                             .map(|values| values.into_iter().map(i32::from).collect::<Vec<_>>())
@@ -1441,9 +1415,8 @@ where
                     toast(&ui, &message, false);
                     activity_log::push(&ui, &log, message, false);
                 }
-                Ok(BleOutcome::Profile(idx, msg, tuning, tuning_text, diagnostics)) => {
+                Ok(BleOutcome::Profile(idx, msg, tuning, diagnostics)) => {
                     ui.set_current_profile(idx);
-                    ui.set_tuning_text(tuning_text.into());
                     ui.set_tuning_values(ModelRc::new(VecModel::from(
                         tuning
                             .map(|values| values.into_iter().map(i32::from).collect::<Vec<_>>())
@@ -1468,11 +1441,10 @@ where
                     // actions then copy the whole host packet log at once.
                     activity_log::push(&ui, &log, text, error);
                 }
-                Ok(BleOutcome::Tuning(text, tuning, profile)) => {
-                    // A stale profile's record/summary must not
-                    // overwrite the current profile's tuning view.
+                Ok(BleOutcome::Tuning(tuning, profile)) => {
+                    // A stale profile's record must not overwrite the
+                    // current profile's tuning view.
                     if profile.is_none_or(|p| p == ui.get_current_profile()) {
-                        ui.set_tuning_text(text.into());
                         if let Some(values) = tuning {
                             ui.set_tuning_values(ModelRc::new(VecModel::from(
                                 values.into_iter().map(i32::from).collect::<Vec<_>>(),
@@ -1507,7 +1479,6 @@ where
                         ui.set_transport("".into());
                         BATTERY_PERCENT.store(-1, Ordering::Relaxed);
                         sync_battery(&ui);
-                        ui.set_status_text(t("Not connected").into());
                     }
                     toast(&ui, &e, true);
                     activity_log::push(&ui, &log, e, true);
@@ -1659,14 +1630,9 @@ fn android_main(app: slint::android::AndroidApp) {
             if let Some(entries) = take_expired_tuning(ui.get_ble_busy()) {
                 spawn_ble(&ui, &timer_log, move || {
                     match flush_pending_tuning(entries) {
-                        Ok((profile, record)) => Ok(BleOutcome::Tuning(
-                            tf(
-                                "{} · use Save to persist",
-                                &[&tuning_summary(profile, record)],
-                            ),
-                            Some(record),
-                            Some(profile),
-                        )),
+                        Ok((profile, record)) => {
+                            Ok(BleOutcome::Tuning(Some(record), Some(profile)))
+                        }
                         Err(error) => Ok(BleOutcome::TuningFailed(error)),
                     }
                 });
@@ -1733,7 +1699,6 @@ fn android_main(app: slint::android::AndroidApp) {
             ui.set_pad_left(buttons & (1 << 13) != 0);
             ui.set_pad_right(buttons & (1 << 14) != 0);
             ui.set_pad_capture(buttons & (1 << 15) != 0);
-            ui.set_pad_assistant(buttons & (1 << 16) != 0);
             let names = [
                 "A",
                 "B",
@@ -1800,17 +1765,12 @@ fn android_main(app: slint::android::AndroidApp) {
                     usb_open()?;
                     let b = usb_read_info()?;
                     let tuning = get_profile_tuning(usb_cmd, b.profile as u8);
-                    let tuning_text = tuning
-                        .as_ref()
-                        .map(|v| tuning_summary(b.profile, *v))
-                        .unwrap_or_else(|e| tf("Tuning unavailable: {}", &[&e]));
                     let diagnostics = read_diagnostics(usb_cmd)
                         .unwrap_or_else(|e| tf("Diagnostics unavailable: {}", &[&e]));
                     Ok(BleOutcome::Connected(
                         b,
                         "USB HID",
                         tuning.ok(),
-                        tuning_text,
                         diagnostics,
                     ))
                 },
@@ -1832,17 +1792,12 @@ fn android_main(app: slint::android::AndroidApp) {
                     let c = ble_open()?;
                     let b = ble_read_info(&c)?;
                     let tuning = get_profile_tuning(|op, p| c.cmd(op, p), b.profile as u8);
-                    let tuning_text = tuning
-                        .as_ref()
-                        .map(|v| tuning_summary(b.profile, *v))
-                        .unwrap_or_else(|e| tf("Tuning unavailable: {}", &[&e]));
                     let diagnostics = read_diagnostics(|op, p| c.cmd(op, p))
                         .unwrap_or_else(|e| tf("Diagnostics unavailable: {}", &[&e]));
                     Ok(BleOutcome::Connected(
                         b,
                         "BLE",
                         tuning.ok(),
-                        tuning_text,
                         diagnostics,
                     ))
                 },
@@ -2196,14 +2151,7 @@ fn android_main(app: slint::android::AndroidApp) {
                     )?);
                 }
                 let record = record.ok_or_else(|| t("firmware INFO unavailable"))?;
-                Ok(BleOutcome::Tuning(
-                    tf(
-                        "{} · use Save to persist",
-                        &[&tuning_summary(profile, record)],
-                    ),
-                    Some(record),
-                    Some(profile),
-                ))
+                Ok(BleOutcome::Tuning(Some(record), Some(profile)))
             });
         }
     });
@@ -2237,14 +2185,7 @@ fn android_main(app: slint::android::AndroidApp) {
                     (button + 8) as u8,
                     target as u8,
                 )?;
-                Ok(BleOutcome::Tuning(
-                    tf(
-                        "{} · button {} -> target {} · use Save to persist",
-                        &[&tuning_summary(profile, record), &(button + 1), &target],
-                    ),
-                    Some(record),
-                    Some(profile),
-                ))
+                Ok(BleOutcome::Tuning(Some(record), Some(profile)))
             });
         }
     });

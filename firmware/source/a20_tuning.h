@@ -457,7 +457,7 @@ static uint32_t a20_shape(uint32_t x, uint32_t span, uint8_t curve, uint8_t exp1
 static void a20_stick(uint16_t *x, uint16_t *y, uint32_t span, uint8_t dead_pct, uint8_t curve,
                       uint8_t outer_pct, uint8_t anti_pct, uint8_t square, uint8_t exp16) {
     if (square) {
-        /* Per-axis mode keeps the previous behaviour for players who want it. */
+        /* Per-axis (square) mode: deadzone and outer zone per axis. */
         uint16_t *axes[2] = {x, y};
         for (unsigned a = 0; a < 2; ++a) {
             int32_t d = (int32_t)*axes[a] - 2048;

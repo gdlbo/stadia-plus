@@ -2,7 +2,7 @@ use std::io::{self, Write};
 
 use stadia_hid_config::hid::Controller;
 use stadia_hid_config::i18n::{self, t, tf};
-use stadia_hid_config::protocol::{status_message, OP_GET, PROFILES};
+use stadia_hid_config::protocol::{status_message, OP_GET, OP_NVM_DIAGNOSTICS, PROFILES};
 
 fn usage() {
     // Command names are not translated; only their descriptions are.
@@ -227,38 +227,6 @@ fn run(args: &[String]) -> Result<(), String> {
             }
             Ok(())
         }
-        "pad-thread" => {
-            use std::sync::atomic::{AtomicBool, Ordering};
-            let secs: u64 = args.get(1).and_then(|s| s.parse().ok()).unwrap_or(3);
-            let stop = std::sync::Arc::new(AtomicBool::new(false));
-            let s2 = stop.clone();
-            let h = std::thread::spawn(move || {
-                let Some(g) = stadia_hid_config::gamepad::open() else {
-                    eprintln!("pad-thread: open failed");
-                    return;
-                };
-                eprintln!("pad-thread: opened {}", g.desc);
-                let mut n = 0u32;
-                while !s2.load(Ordering::Relaxed) {
-                    match g.read_state() {
-                        Ok(Some(st)) => {
-                            n += 1;
-                            println!("{n}: {} {}", st.kind, stadia_hid_config::gamepad::values_text(&st));
-                        }
-                        Ok(None) => eprintln!("pad-thread: idle"),
-                        Err(()) => {
-                            eprintln!("pad-thread: read error");
-                            break;
-                        }
-                    }
-                }
-                eprintln!("pad-thread: reports={n}");
-            });
-            std::thread::sleep(std::time::Duration::from_secs(secs));
-            stop.store(true, Ordering::Relaxed);
-            let _ = h.join();
-            Ok(())
-        }
         "pad" => {
             let secs: u64 = args.get(1).and_then(|s| s.parse().ok()).unwrap_or(10);
             let Some(g) = stadia_hid_config::gamepad::open() else {
@@ -320,7 +288,7 @@ fn run(args: &[String]) -> Result<(), String> {
                     Ok(())
                 }
                 "bonds" => {
-                    let r = c.command(0x70, &[])?;
+                    let r = c.command(OP_NVM_DIAGNOSTICS, &[])?;
                     if r.status != 0 {
                         return Err(format!("status {}", r.status));
                     }

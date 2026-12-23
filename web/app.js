@@ -9,8 +9,8 @@ import {
   MIN_FLASH_BATTERY_PERCENT, flashBatteryCheck,
   MACRO_SLOTS, MACRO_MAX_STEPS, MACRO_SLOT_BYTES, MACRO_FORBIDDEN_BITS,
   macroSlotValid, encodeMacroSlot, decodeMacroSlot, macroWritePayloads,
-} from './protocol.js?v=20261222q';
-import { WebHidTransport, loadFlashloader, Flashloader, sdpUnlockState, pickHidDevice, outputReportSizes } from './flasher.js?v=20261222q';
+} from './protocol.js?v=20261223c';
+import { WebHidTransport, loadFlashloader, Flashloader, sdpUnlockState, pickHidDevice, outputReportSizes } from './flasher.js?v=20261223c';
 
 const $ = id => document.getElementById(id);
 const sleep = ms => new Promise(r => setTimeout(r, ms));
@@ -35,8 +35,6 @@ const ICONS = {
   sun: '<path d="M480-360q50 0 85-35t35-85q0-50-35-85t-85-35q-50 0-85 35t-35 85q0 50 35 85t85 35Zm0 80q-83 0-141.5-58.5T280-480q0-83 58.5-141.5T480-680q83 0 141.5 58.5T680-480q0 83-58.5 141.5T480-280ZM200-440H40v-80h160v80Zm720 0H760v-80h160v80ZM440-760v-160h80v160h-80Zm0 720v-160h80v160h-80ZM256-650l-101-97 57-59 96 100-52 56Zm492 496-97-101 53-55 101 97-57 59Zm-98-550 97-101 59 57-100 96-56-52ZM154-212l101-97 55 53-97 101-59-57Zm326-268Z"/>', // light_mode
   moon: '<path d="M480-120q-150 0-255-105T120-480q0-150 105-255t255-105q14 0 27.5 1t26.5 3q-41 29-65.5 75.5T444-660q0 90 63 153t153 63q55 0 101-24.5t75-65.5q2 13 3 26.5t1 27.5q0 150-105 255T480-120Zm0-80q88 0 158-48.5T740-375q-20 5-40 8t-40 3q-123 0-209.5-86.5T364-660q0-20 3-40t8-40q-78 32-126.5 102T200-480q0 116 82 198t198 82Zm-10-270Z"/>', // dark_mode
   file: '<path d="M320-240h320v-80H320v80Zm0-160h320v-80H320v80ZM240-80q-33 0-56.5-23.5T160-160v-640q0-33 23.5-56.5T240-880h320l240 240v480q0 33-23.5 56.5T720-80H240Zm280-520v-200H240v640h480v-440H520ZM240-800v200-200 640-640Z"/>', // description
-  globe: '<path d="M480-80q-82 0-155-31.5t-127.5-86Q143-252 111.5-325T80-480q0-83 31.5-155.5t86-127Q252-817 325-848.5T480-880q83 0 155.5 31.5t127 86q54.5 54.5 86 127T880-480q0 82-31.5 155t-86 127.5q-54.5 54.5-127 86T480-80Zm0-82q26-36 45-75t31-83H404q12 44 31 83t45 75Zm-104-16q-18-33-31.5-68.5T322-320H204q29 50 72.5 87t99.5 55Zm208 0q56-18 99.5-55t72.5-87H638q-9 38-22.5 73.5T584-178ZM170-400h136q-3-20-4.5-39.5T300-480q0-21 1.5-40.5T306-560H170q-5 20-7.5 39.5T160-480q0 21 2.5 40.5T170-400Zm216 0h188q3-20 4.5-39.5T580-480q0-21-1.5-40.5T574-560H386q-3 20-4.5 39.5T380-480q0 21 1.5 40.5T386-400Zm268 0h136q5-20 7.5-39.5T800-480q0-21-2.5-40.5T790-560H654q3 20 4.5 39.5T660-480q0 21-1.5 40.5T654-400Zm-16-240h118q-29-50-72.5-87T584-782q18 33 31.5 68.5T638-640Zm-234 0h152q-12-44-31-83t-45-75q-26 36-45 75t-31 83Zm-200 0h118q9-38 22.5-73.5T376-782q-56 18-99.5 55T204-640Z"/>', // language
-  download: '<path d="M480-320 280-520l56-58 104 104v-326h80v326l104-104 56 58-200 200ZM240-160q-33 0-56.5-23.5T160-240v-120h80v120h480v-120h80v120q0 33-23.5 56.5T720-160H240Z"/>', // download
   copy: '<path d="M360-240q-33 0-56.5-23.5T280-320v-480q0-33 23.5-56.5T360-880h360q33 0 56.5 23.5T800-800v480q0 33-23.5 56.5T720-240H360Zm0-80h360v-480H360v480ZM200-80q-33 0-56.5-23.5T120-160v-560h80v560h440v80H200Zm160-240v-480 480Z"/>', // content_copy
   terminal: '<path d="M160-160q-33 0-56.5-23.5T80-240v-480q0-33 23.5-56.5T160-800h640q33 0 56.5 23.5T880-720v480q0 33-23.5 56.5T800-160H160Zm0-80h640v-400H160v400Zm140-40-56-56 103-104-104-104 57-56 160 160-160 160Zm180 0v-80h240v80H480Z"/>', // terminal
   bluetooth: '<path d="M440-80v-304L256-200l-56-56 224-224-224-224 56-56 184 184v-304h40l228 228-172 172 172 172L480-80h-40Zm80-496 76-76-76-74v150Zm0 342 76-74-76-76v150Z"/>', // bluetooth
@@ -57,7 +55,7 @@ const STRINGS = {
     mobileBody:'The web version works only in browsers on a PC. To manage the controller from your phone, install the Stadia+ app — it works over Bluetooth and USB',
     mobileBodyIos:'The web version works only in browsers on a PC. The Stadia+ app is available for Android, Windows and Linux',
     mobileCta:'Download the app',
-    logBtn:'Log', logTitle:'Event log', logCopy:'Copy', logClear:'Clear', logCopied:'Log copied',
+    logTitle:'Event log', logCopy:'Copy', logClear:'Clear', logCopied:'Log copied',
     notConnected:'Not connected', inputOnly:'Input only', sdpMode:'Flashing mode (SDP)', connectedUsb:'Connected · USB HID',
     unsupportedTitle:'Open this page in Chrome, Edge, Opera or Brave',
     unsupportedBody:'This browser cannot talk to the controller over USB. Open the page in a desktop Chromium browser — Chrome, Edge, Opera or Brave — and connect the controller with a cable',
@@ -82,7 +80,7 @@ const STRINGS = {
     ccConnection:'Connection', ccPower:'Power', ccSettings:'Settings', ccCalibration:'Calibration',
     ccSettingsSaved:'Saved on controller', ccSettingsDefault:'Defaults',
     ccCalibDone:'Calibrated', ccCalibRange:'Range calibrated', ccCalibNone:'Not calibrated',
-    ccPowerUsb:'USB power', ccPowerBattery:'On battery', ccCharging:'charging',
+    ccPowerUsb:'USB power', ccPowerBattery:'On battery',
     reconnect:'Reconnect', disconnect:'Disconnect',
     charging:'charging',
     unlockCheckTitle:'Bootloader status',
@@ -105,7 +103,7 @@ const STRINGS = {
     dropFlashloaderBody:'or click to choose — files are recognised by name',
     flashloaderHintTitle:'Where do I get these files?',
     flashAdvancedBody:'They live in firmware/tools/stadiatool/data/ in the stadia-plus repository. The browser does not keep them between reloads, so keep them nearby',
-    fileLoaded:'Loaded', fileMissing:'Not chosen', replace:'Replace file', flashloaderReady:'Flashloader files ready (3/3)', editFiles:'Change', bytesUnit:'B', copySha:'Copy SHA-256', shaCopied:'SHA-256 copied',
+    fileMissing:'Not chosen', replace:'Replace file', flashloaderReady:'Flashloader files ready (3/3)', editFiles:'Change', bytesUnit:'B', copySha:'Copy SHA-256', shaCopied:'SHA-256 copied',
     customImage:'Custom image, not in the catalog', slot:'Slot', imageFile:'File', imageSize:'Size', imageBuild:'Build', imageBuilt:'Built',
     flashRisk:'I understand this is experimental and I flash at my own risk',
     missingImage:'firmware image', missingFlashloader:'flashloader files', missingRisk:'risk confirmation',
@@ -122,7 +120,7 @@ const STRINGS = {
     phaseBootloader:'Writing bootloader region', phaseRestarting:'Restarting',
     flashDone:'Done. The controller restarted — reconnect it from the overview',
     flashLoadingLoader:'Loading the flashloader…',
-    flashLoaderRunning:'Flashloader is running. Now pick it in the chooser.',
+    flashLoaderRunning:'Flashloader is running. Now pick it in the chooser',
     tuningProfile:'Profile', tuningLoad:'Load settings from the controller', tuningLoadShort:'Load', tuningDefaults:'Defaults',
     tuningCode:'Profile code', tuningDirty:'Edited',
     tuningCodeHint:'The code carries every setting of this profile — paste it here or in the app to copy the setup',
@@ -134,7 +132,6 @@ const STRINGS = {
     remapChanged:'Changed', remapReset:'Reset remap',
     groupFace:'Face buttons', groupDpad:'D-pad', groupBumpers:'Bumpers and sticks', groupSystem:'System',
     turboHint:'Hold a button and it presses itself over and over — handy for games that ask for rapid tapping. Pick the buttons below and how many presses per second',
-    turboButtonsHint:'Buttons that repeat while held',
     trigRangeHint:'The active part of the trigger travel: below the start nothing happens, past the end the trigger is fully pressed',
     trigDigitalHint:'Threshold for modes with digital triggers, such as Switch Pro',
     triggerLiveNote:'Press LT or RT to see the live travel marker',
@@ -153,12 +150,12 @@ const STRINGS = {
     curveLeft:'Left curve', curveRight:'Right curve',
     curveLinear:'Linear', curveSoft:'Soft', curveAggressive:'Aggressive',
     trigLow:'Travel start (low)', trigHigh:'Travel end (high)', trigDigital:'Digital actuation point',
-    led:'LED brightness', rumble:'Rumble strength', rumbleTest:'Check',
+    led:'LED brightness', rumble:'Rumble strength',
     idle:'Sleep when not connected', idleLinked:'Sleep while connected', idleUnit:'min',
-    turboRate:'Auto-repeat speed', turboButtons:'Buttons with auto-repeat', remap:'Button remap', stickFlags:'Stick options',
+    turboRate:'Auto-repeat speed', turboButtons:'Buttons with auto-repeat',
     invertLX:'Invert X', invertLY:'Invert Y', invertRX:'Invert X', invertRY:'Invert Y', swapSticks:'Swap sticks', leftStickShort:'Left stick', rightStickShort:'Right stick',
-    previewTitle:'Settings preview', previewSticks:'Stick preview', previewCurve:'Response curve', previewTrigger:'Trigger preview', trigLegendRange:'Active travel', trigLegendDigital:'Digital point',
-    tuningShareTitle:'Profile code', tuningExport:'Copy', tuningImport:'Apply code',
+    previewSticks:'Stick preview', previewCurve:'Response curve', previewTrigger:'Trigger preview', trigLegendRange:'Active travel', trigLegendDigital:'Digital point',
+    tuningImport:'Apply code',
     calibrate:'Calibrate center', rangeStart:'Start', rangeFinish:'Done', rangeCancel:'Cancel',
     optBattery:'Low-battery alert', optDebug:'Debug console',
     optAudio:'Audio vibration', optAudioHint:'USB headphone audio drives the motors while the game sends no vibration of its own. Not in DualSense mode',
@@ -171,7 +168,7 @@ const STRINGS = {
     optLockHint:'Locks profile switching, tuning and auto-repeat. Unlock with Capture + Options + Menu held 2 s on the controller',
     optLockOnHint:'Profile, tuning and auto-repeat are locked. Hold Capture + Options + Menu on the controller for 2 s to unlock',
     macroHint:'A macro plays its steps when the trigger buttons are pressed together. Any other button, stick or trigger cancels it. Press Save macro to write it to the controller',
-    macroSlot:'Slot', macroEnabled:'Macro enabled', macroTrigger:'Trigger buttons',
+    macroEnabled:'Macro enabled', macroTrigger:'Trigger buttons',
     macroForbidden:'Stadia and Assistant cannot be part of a macro: their chords belong to controller gestures',
     macroSteps:'Steps', macroNoSteps:'No steps yet. Pick buttons below and add the first step',
     macroNewStep:'New step buttons', macroAddStep:'Add step', macroClearSteps:'Clear steps',
@@ -197,7 +194,7 @@ const STRINGS = {
     cancel:'Cancel', resetConfirm:'Reset',
     testHint:'Press any button on the controller so the browser can see it',
     digitalButtons:'Digital buttons', leftStick:'Left stick', rightStick:'Right stick',
-    testStateTitle:'State', testNoPresses:'No buttons pressed', testPressed:'Pressed',
+    testStateTitle:'State', testNoPresses:'No buttons pressed',
     diagRumbleTitle:'Rumble test', diagRumbleHint:'Rumble motors via the browser or WebHID',
     diagWeak:'Weak', diagStrong:'Strong', diagStop:'Stop', diagRumbleUnavailable:'Rumble is not exposed by this browser or profile',
     diagRumbleViaGamepad:'Sent through the Gamepad API', diagRumbleViaWebHid:'Sent through WebHID', diagRumbleStopped:'Stopped',
@@ -230,7 +227,7 @@ const STRINGS = {
     mobileBody:'Веб-версия работает только в браузерах на ПК. Для управления контроллером с телефона установите приложение Stadia+ — оно работает по Bluetooth и USB',
     mobileBodyIos:'Веб-версия работает только в браузерах на ПК. Приложение Stadia+ доступно для Android, Windows и Linux',
     mobileCta:'Установить приложение',
-    logBtn:'Лог', logTitle:'Журнал событий', logCopy:'Копировать', logClear:'Очистить', logCopied:'Лог скопирован',
+    logTitle:'Журнал событий', logCopy:'Копировать', logClear:'Очистить', logCopied:'Лог скопирован',
     notConnected:'Не подключён', inputOnly:'Только ввод', sdpMode:'Режим прошивки (SDP)', connectedUsb:'Подключён · USB HID',
     unsupportedTitle:'Откройте страницу в Chrome, Edge, Opera или Brave',
     unsupportedBody:'Этот браузер не умеет общаться с контроллером по USB. Откройте страницу в десктопном Chromium-браузере — Chrome, Edge, Opera или Brave — и подключите контроллер кабелем',
@@ -255,7 +252,7 @@ const STRINGS = {
     ccConnection:'Подключение', ccPower:'Питание', ccSettings:'Настройки', ccCalibration:'Калибровка',
     ccSettingsSaved:'Сохранены на контроллере', ccSettingsDefault:'По умолчанию',
     ccCalibDone:'Откалиброван', ccCalibRange:'Диапазон откалиброван', ccCalibNone:'Не откалиброван',
-    ccPowerUsb:'Питание по USB', ccPowerBattery:'От батареи', ccCharging:'заряжается',
+    ccPowerUsb:'Питание по USB', ccPowerBattery:'От батареи',
     reconnect:'Переподключить', disconnect:'Отключить',
     charging:'заряжается',
     unlockCheckTitle:'Статус загрузчика',
@@ -278,7 +275,7 @@ const STRINGS = {
     dropFlashloaderBody:'или нажмите, чтобы выбрать — файлы распознаются по имени',
     flashloaderHintTitle:'Где взять эти файлы?',
     flashAdvancedBody:'Они лежат в firmware/tools/stadiatool/data/ в репозитории stadia-plus. Браузер не сохраняет их между перезагрузками, держите их под рукой',
-    fileLoaded:'Загружен', fileMissing:'Не выбран', replace:'Заменить файл', flashloaderReady:'Файлы flashloader готовы (3/3)', editFiles:'Изменить', bytesUnit:'Б', copySha:'Копировать SHA-256', shaCopied:'SHA-256 скопирован',
+    fileMissing:'Не выбран', replace:'Заменить файл', flashloaderReady:'Файлы flashloader готовы (3/3)', editFiles:'Изменить', bytesUnit:'Б', copySha:'Копировать SHA-256', shaCopied:'SHA-256 скопирован',
     customImage:'Свой образ, не из каталога', slot:'Слот', imageFile:'Файл', imageSize:'Размер', imageBuild:'Сборка', imageBuilt:'Дата сборки',
     flashRisk:'Понимаю, что это экспериментально, прошиваю на свой страх и риск',
     missingImage:'образ прошивки', missingFlashloader:'файлы flashloader', missingRisk:'подтверждение риска',
@@ -295,7 +292,7 @@ const STRINGS = {
     phaseBootloader:'Запись области загрузчика', phaseRestarting:'Перезапуск',
     flashDone:'Готово. Контроллер перезапустился — подключите его заново в обзоре',
     flashLoadingLoader:'Загружаю flashloader…',
-    flashLoaderRunning:'Flashloader запущен. Теперь выберите его в окне браузера.',
+    flashLoaderRunning:'Flashloader запущен. Теперь выберите его в окне браузера',
     tuningProfile:'Профиль', tuningLoad:'Загрузить настройки с контроллера', tuningLoadShort:'Загрузить', tuningDefaults:'По умолчанию',
     tuningCode:'Код профиля', tuningDirty:'Изменено',
     tuningCodeHint:'Код содержит все настройки этого профиля — вставьте его здесь или в приложении, чтобы перенести настройку',
@@ -307,7 +304,6 @@ const STRINGS = {
     remapChanged:'Изменено', remapReset:'Сбросить ремап',
     groupFace:'Лицевые', groupDpad:'Крестовина', groupBumpers:'Бамперы и стики', groupSystem:'Системные',
     turboHint:'Удерживайте кнопку — она будет нажиматься сама снова и снова, удобно в играх с быстрыми нажатиями. Выберите кнопки ниже и число нажатий в секунду',
-    turboButtonsHint:'Кнопки, которые повторяются при удержании',
     trigRangeHint:'Активная часть хода триггера: ниже начала ничего не происходит, после конца триггер нажат полностью',
     trigDigitalHint:'Порог для режимов с цифровыми триггерами, например Switch Pro',
     triggerLiveNote:'Нажмите LT или RT, чтобы увидеть живой маркер хода',
@@ -326,12 +322,12 @@ const STRINGS = {
     curveLeft:'Кривая слева', curveRight:'Кривая справа',
     curveLinear:'Линейная', curveSoft:'Мягкая', curveAggressive:'Агрессивная',
     trigLow:'Начало хода (низ)', trigHigh:'Конец хода (верх)', trigDigital:'Цифровая точка срабатывания',
-    led:'Яркость подсветки (LED)', rumble:'Сила вибрации', rumbleTest:'Проверить',
+    led:'Яркость подсветки (LED)', rumble:'Сила вибрации',
     idle:'Сон без подключения', idleLinked:'Сон при подключении', idleUnit:'мин',
-    turboRate:'Скорость автоповтора', turboButtons:'Кнопки с автоповтором', remap:'Переназначение кнопок', stickFlags:'Опции стиков',
+    turboRate:'Скорость автоповтора', turboButtons:'Кнопки с автоповтором',
     invertLX:'Инверсия X', invertLY:'Инверсия Y', invertRX:'Инверсия X', invertRY:'Инверсия Y', swapSticks:'Поменять стики местами', leftStickShort:'Левый стик', rightStickShort:'Правый стик',
-    previewTitle:'Предпросмотр настроек', previewSticks:'Предпросмотр стиков', previewCurve:'Кривая отклика', previewTrigger:'Предпросмотр триггера', trigLegendRange:'Активный ход', trigLegendDigital:'Цифровая точка',
-    tuningShareTitle:'Код профиля', tuningExport:'Копировать', tuningImport:'Применить код',
+    previewSticks:'Предпросмотр стиков', previewCurve:'Кривая отклика', previewTrigger:'Предпросмотр триггера', trigLegendRange:'Активный ход', trigLegendDigital:'Цифровая точка',
+    tuningImport:'Применить код',
     calibrate:'Калибровать центр', rangeStart:'Старт', rangeFinish:'Готово', rangeCancel:'Отмена',
     optBattery:'Оповещение о разряде', optDebug:'Отладочная консоль',
     optAudio:'Вибрация от звука', optAudioHint:'Звук USB-наушников крутит моторы, пока игра не шлёт свою вибрацию. Не в режиме DualSense',
@@ -344,7 +340,7 @@ const STRINGS = {
     optLockHint:'Блокирует смену профиля, тюнинг и автоповтор. Снятие: Capture + Options + Menu, удерживать 2 с на контроллере',
     optLockOnHint:'Профиль, тюнинг и автоповтор заблокированы. Удерживайте Capture + Options + Menu на контроллере 2 с, чтобы снять лок',
     macroHint:'Макрос играет шаги, когда кнопки-триггеры нажаты вместе. Любая другая кнопка, стик или триггер отменяет его. Нажмите «Сохранить макрос», чтобы записать его на контроллер',
-    macroSlot:'Слот', macroEnabled:'Макрос включён', macroTrigger:'Кнопки-триггеры',
+    macroEnabled:'Макрос включён', macroTrigger:'Кнопки-триггеры',
     macroForbidden:'Stadia и Assistant не могут входить в макрос: их аккорды заняты жестами контроллера',
     macroSteps:'Шаги', macroNoSteps:'Шагов пока нет. Выберите кнопки ниже и добавьте первый шаг',
     macroNewStep:'Кнопки нового шага', macroAddStep:'Добавить шаг', macroClearSteps:'Очистить шаги',
@@ -370,7 +366,7 @@ const STRINGS = {
     cancel:'Отмена', resetConfirm:'Сбросить',
     testHint:'Нажмите любую кнопку на контроллере, чтобы браузер его увидел',
     digitalButtons:'Цифровые кнопки', leftStick:'Левый стик', rightStick:'Правый стик',
-    testStateTitle:'Состояние', testNoPresses:'Нажатий нет', testPressed:'Нажато',
+    testStateTitle:'Состояние', testNoPresses:'Нажатий нет',
     diagRumbleTitle:'Проверка вибрации', diagRumbleHint:'Проверка вибромоторов через браузер или WebHID',
     diagWeak:'Слабая', diagStrong:'Сильная', diagStop:'Стоп', diagRumbleUnavailable:'Вибрация не отдаётся этим браузером или профилем',
     diagRumbleViaGamepad:'Отправлено через Gamepad API', diagRumbleViaWebHid:'Отправлено через WebHID', diagRumbleStopped:'Остановлено',
@@ -403,7 +399,7 @@ const STRINGS = {
     mobileBody:'网页版仅可在电脑浏览器中使用。如需用手机管理手柄，请安装 Stadia+ 应用 — 它支持蓝牙和 USB',
     mobileBodyIos:'网页版仅可在电脑浏览器中使用。Stadia+ 应用提供 Android、Windows 和 Linux 版本',
     mobileCta:'下载应用',
-    logBtn:'日志', logTitle:'事件日志', logCopy:'复制', logClear:'清空', logCopied:'日志已复制',
+    logTitle:'事件日志', logCopy:'复制', logClear:'清空', logCopied:'日志已复制',
     notConnected:'未连接', inputOnly:'仅输入', sdpMode:'刷机模式 (SDP)', connectedUsb:'已连接 · USB HID',
     unsupportedTitle:'请在 Chrome、Edge、Opera 或 Brave 中打开此页',
     unsupportedBody:'此浏览器无法通过 USB 与手柄通信。请在电脑上的 Chromium 浏览器（Chrome、Edge、Opera 或 Brave）中打开此页，并用线缆连接手柄',
@@ -428,7 +424,7 @@ const STRINGS = {
     ccConnection:'连接', ccPower:'电源', ccSettings:'设置', ccCalibration:'校准',
     ccSettingsSaved:'已保存在手柄上', ccSettingsDefault:'默认设置',
     ccCalibDone:'已校准', ccCalibRange:'行程已校准', ccCalibNone:'未校准',
-    ccPowerUsb:'USB 供电', ccPowerBattery:'电池供电', ccCharging:'充电中',
+    ccPowerUsb:'USB 供电', ccPowerBattery:'电池供电',
     reconnect:'重新连接', disconnect:'断开连接',
     charging:'充电中',
     unlockCheckTitle:'引导程序状态',
@@ -451,7 +447,7 @@ const STRINGS = {
     dropFlashloaderBody:'或点击选择 — 文件按名称识别',
     flashloaderHintTitle:'去哪里获取这些文件？',
     flashAdvancedBody:'它们位于 stadia-plus 仓库的 firmware/tools/stadiatool/data/ 中。浏览器不会在刷新后保留它们，请放在手边',
-    fileLoaded:'已加载', fileMissing:'未选择', replace:'替换文件', flashloaderReady:'flashloader 文件已就绪 (3/3)', editFiles:'更改', bytesUnit:'字节', copySha:'复制 SHA-256', shaCopied:'SHA-256 已复制',
+    fileMissing:'未选择', replace:'替换文件', flashloaderReady:'flashloader 文件已就绪 (3/3)', editFiles:'更改', bytesUnit:'字节', copySha:'复制 SHA-256', shaCopied:'SHA-256 已复制',
     customImage:'自定义镜像，不在目录中', slot:'槽位', imageFile:'文件', imageSize:'大小', imageBuild:'构建', imageBuilt:'构建时间',
     flashRisk:'我了解这是实验性功能，刷机风险自负',
     missingImage:'固件镜像', missingFlashloader:'flashloader 文件', missingRisk:'风险确认',
@@ -480,7 +476,6 @@ const STRINGS = {
     remapChanged:'已修改', remapReset:'重置映射',
     groupFace:'ABXY 按键', groupDpad:'十字键', groupBumpers:'肩键与摇杆', groupSystem:'系统按键',
     turboHint:'按住按键，它便会反复自动按下 — 适合需要快速连按的游戏。在下方选择按键和每秒按下次数',
-    turboButtonsHint:'按住时重复触发的按键',
     trigRangeHint:'扳机行程的有效部分：低于起点无任何动作，超过终点则视为完全按下',
     trigDigitalHint:'Switch Pro 等数字扳机模式的触发阈值',
     triggerLiveNote:'按下 LT 或 RT 可查看实时行程标记',
@@ -499,12 +494,12 @@ const STRINGS = {
     curveLeft:'左摇杆曲线', curveRight:'右摇杆曲线',
     curveLinear:'线性', curveSoft:'柔和', curveAggressive:'激进',
     trigLow:'行程起点（低）', trigHigh:'行程终点（高）', trigDigital:'数字触发点',
-    led:'指示灯亮度', rumble:'振动强度', rumbleTest:'测试',
+    led:'指示灯亮度', rumble:'振动强度',
     idle:'未连接时休眠', idleLinked:'连接时休眠', idleUnit:'分钟',
-    turboRate:'连发速度', turboButtons:'启用连发的按键', remap:'按键映射', stickFlags:'摇杆选项',
+    turboRate:'连发速度', turboButtons:'启用连发的按键',
     invertLX:'反转 X', invertLY:'反转 Y', invertRX:'反转 X', invertRY:'反转 Y', swapSticks:'交换左右摇杆', leftStickShort:'左摇杆', rightStickShort:'右摇杆',
-    previewTitle:'设置预览', previewSticks:'摇杆预览', previewCurve:'响应曲线', previewTrigger:'扳机预览', trigLegendRange:'有效行程', trigLegendDigital:'数字触发点',
-    tuningShareTitle:'配置代码', tuningExport:'复制', tuningImport:'应用代码',
+    previewSticks:'摇杆预览', previewCurve:'响应曲线', previewTrigger:'扳机预览', trigLegendRange:'有效行程', trigLegendDigital:'数字触发点',
+    tuningImport:'应用代码',
     calibrate:'校准中心', rangeStart:'开始', rangeFinish:'完成', rangeCancel:'取消',
     optBattery:'低电量提醒', optDebug:'调试控制台',
     optAudio:'音频振动', optAudioHint:'当游戏不发送自身振动时，USB 耳机音频驱动马达。DualSense 模式下不可用',
@@ -517,7 +512,7 @@ const STRINGS = {
     optLockHint:'锁定模式切换、调节和连发。在手柄上按住 Capture + Options + Menu 2 秒解锁',
     optLockOnHint:'模式、调节和连发已锁定。在手柄上按住 Capture + Options + Menu 2 秒解锁',
     macroHint:'同时按下触发按键时，宏会执行其步骤。按下其他任何按键、摇杆或扳机都会取消。按“保存宏”将其写入手柄',
-    macroSlot:'槽位', macroEnabled:'启用宏', macroTrigger:'触发按键',
+    macroEnabled:'启用宏', macroTrigger:'触发按键',
     macroForbidden:'Stadia 和 Assistant 不能加入宏：它们的组合键属于手柄手势',
     macroSteps:'步骤', macroNoSteps:'尚无步骤。在下方选择按键并添加第一步',
     macroNewStep:'新步骤的按键', macroAddStep:'添加步骤', macroClearSteps:'清空步骤',
@@ -543,7 +538,7 @@ const STRINGS = {
     cancel:'取消', resetConfirm:'重置',
     testHint:'按下手柄上的任意按键，让浏览器检测到它',
     digitalButtons:'数字按键', leftStick:'左摇杆', rightStick:'右摇杆',
-    testStateTitle:'状态', testNoPresses:'没有按键被按下', testPressed:'已按下',
+    testStateTitle:'状态', testNoPresses:'没有按键被按下',
     diagRumbleTitle:'振动测试', diagRumbleHint:'通过浏览器或 WebHID 测试振动马达',
     diagWeak:'弱', diagStrong:'强', diagStop:'停止', diagRumbleUnavailable:'此浏览器或配置不提供振动功能',
     diagRumbleViaGamepad:'已通过 Gamepad API 发送', diagRumbleViaWebHid:'已通过 WebHID 发送', diagRumbleStopped:'已停止',
@@ -621,7 +616,7 @@ const isMobile = navigator.userAgentData?.mobile === true
 const supported = !isMobile && 'hid' in navigator && window.isSecureContext;
 const state = {
   device: null, info: null, build: null, telemetryTimer: null, battery: null,
-  image: null, imageBytes: null,
+  image: null, imageBytes: null, imageError: null,
   files: { flashloader: null, fcbVendor: null, fcbW25q: null },
   flashing: false, flashBusy: false, wakeLock: null, flashStage: 'sdp', flashError: false,
   record: new Uint8Array(DEFAULT_RECORD), savedRecord: new Uint8Array(DEFAULT_RECORD), calibrationDirty: false, calibStatus: null,
@@ -731,10 +726,11 @@ $('lang-toggle').onclick = () => {
 
 // ------------------------------------------------------------------ caps
 function renderCapabilities() {
-  // Support is checked quietly: the landing shows no API names, and an
-  // unsuitable desktop browser gets the plain unsupported screen instead.
+  // The landing shows no API names; unsupported browsers get a plain screen.
   $('unsupported-test').hidden = !('getGamepads' in navigator);
 }
+
+let padVisible = false;
 
 // ------------------------------------------------------------------ navigation
 const TABS = ['overview', 'flash', 'tuning', 'profiles', 'test'];
@@ -766,8 +762,6 @@ function showTab(tab) {
 }
 document.querySelectorAll('[data-tab]').forEach(btn =>
   btn.onclick = () => showTab(btn.dataset.tab));
-document.querySelectorAll('[data-goto]').forEach(btn =>
-  btn.onclick = () => showTab(btn.dataset.goto));
 $('brand').onclick = e => { e.preventDefault(); if (!state.device && supported) showTab(null); };
 $('feature-test').onclick = () => showTab('test');
 $('nav-test').onclick = () => showTab('test');
@@ -802,7 +796,7 @@ function renderStatus() {
   } else if (state.awaitingUnlockCheck || state.flashStage !== 'update' && state.tab === 'flash' && state.unlockProduct) {
     dot.className = 'status-dot warn';
     text.textContent = t('sdpMode');
-  } else if (window.__padVisible) {
+  } else if (padVisible) {
     dot.className = 'status-dot ok';
     text.textContent = t('inputOnly');
   } else {
@@ -863,10 +857,8 @@ async function checked(op, payload, opts) {
 const supports = cap => !!state.build && (state.build.capabilities & cap) === cap;
 
 // OP.TEST_RUMBLE payload is a motor index (0 = left, 1 = right), not a
-// level: the firmware rejects anything above 1, runs that motor at 100%
-// (scaled by the rumble-strength tuning) and stops it with a ~0.25 s
-// watchdog. Sending a 0-255 level therefore did nothing in every profile,
-// Switch Pro included. Repeat the command to sustain the test.
+// level; the firmware runs it at 100% with a ~0.25 s watchdog, so repeat
+// the command to sustain the test.
 let rumbleRepeat = null;
 function stopRumbleRepeat() {
   if (rumbleRepeat) { clearInterval(rumbleRepeat); rumbleRepeat = null; }
@@ -939,10 +931,10 @@ async function refreshCard() {
     try {
       const options = parseOptions(await checked(OP.GET_OPTIONS));
       if (options) {
-        $('opt-battery').checked = (options.value & 1) !== 0;
-        $('opt-debug').checked = (options.value & 2) !== 0;
-        $('opt-audio-row').hidden = !(options.supported & 8);
-        $('opt-audio').checked = (options.value & 8) !== 0;
+        $('opt-battery').checked = (options.value & OPTION.BATTERY_ALERT) !== 0;
+        $('opt-debug').checked = (options.value & OPTION.DEBUG) !== 0;
+        $('opt-audio-row').hidden = !(options.supported & OPTION.AUDIO_RUMBLE);
+        $('opt-audio').checked = (options.value & OPTION.AUDIO_RUMBLE) !== 0;
         $('opt-lock-row').hidden = !(options.supported & OPTION.TOURNAMENT_LOCK);
         $('opt-lock').checked = (options.value & OPTION.TOURNAMENT_LOCK) !== 0;
         $('opt-lock-hint').textContent =
@@ -958,7 +950,6 @@ async function refreshCard() {
     try {
       const tel = parseTelemetry(await checked(OP.TELEMETRY));
       if (tel) {
-        state.telemetry = tel;
         if (tel.percent != null) {
           const verdictBefore = flashBatteryCheck(state.battery);
           state.battery = tel.percent;
@@ -1145,7 +1136,6 @@ function createDropdown(root, options, value, onChange) {
   return {
     setValue(v) { current = v; render(); },
     setOptions(o, v) { opts = o; if (v != null) current = v; render(); },
-    get value() { return current; },
   };
 }
 document.addEventListener('click', () =>
@@ -1160,7 +1150,6 @@ const profileDropdown = createDropdown($('tuning-profile-dd'), PROFILES, state.t
 // controller gestures, so it is neither remappable nor an output target.
 const BUTTON_COUNT = 16;
 const SLIDER_DEFS = {
-  led:     { key: KEY.LED, label: 'led', max: 4, unit: '' },
   dzL:     { key: KEY.DEADZONE, label: 'dzLeft', max: 40, unit: '%' },
   dzR:     { key: KEY.RIGHT_DEADZONE, label: 'dzRight', max: 40, unit: '%' },
   dzOuter: { key: KEY.OUTER_DEADZONE, label: 'dzOuter', max: 30, unit: '%' },
@@ -1501,7 +1490,7 @@ function curveValue(curve, x) {
   if (curve === 2) return Math.min(1, x * 1.35) ** 0.75;              // aggressive
   return x;                                                            // linear
 }
-function drawStickPreview(svg, dz, curve) {
+function drawStickPreview(svg, dz) {
   const r = state.record;
   const outer = 54, cx = 60, cy = 60;
   const dzR = outer * dz / 50, outerR = outer * (1 - r[KEY.OUTER_DEADZONE] / 100);
@@ -1520,8 +1509,8 @@ function drawStickPreview(svg, dz, curve) {
 }
 function drawPreview() {
   const r = state.record;
-  drawStickPreview($('preview-l'), r[KEY.DEADZONE], r[KEY.CURVE]);
-  drawStickPreview($('preview-r'), r[KEY.RIGHT_DEADZONE], r[KEY.RIGHT_CURVE]);
+  drawStickPreview($('preview-l'), r[KEY.DEADZONE]);
+  drawStickPreview($('preview-r'), r[KEY.RIGHT_DEADZONE]);
   const W = 260, H = 150, pad = 14;
   const path = curve => {
     let d = '';
@@ -1679,9 +1668,9 @@ $('range-finish').onclick = async () => {
 };
 $('range-cancel').onclick = async () => { await calibrate(3)(); setRangeActive(false); };
 $('calibration-reset').onclick = async () => {
-  const r = await calibrate(5)(); if (r === true) calibrationDone('calibResetDone', 'calibResetManual'); else if (r) calibrationDone('calibResetDone', 'calibResetManual');
+  if (await calibrate(5)()) calibrationDone('calibResetDone', 'calibResetManual');
 };
-for (const [id, bit] of [['opt-battery', 1], ['opt-debug', 2], ['opt-audio', 8], ['opt-lock', OPTION.TOURNAMENT_LOCK]]) {
+for (const [id, bit] of [['opt-battery', OPTION.BATTERY_ALERT], ['opt-debug', OPTION.DEBUG], ['opt-audio', OPTION.AUDIO_RUMBLE], ['opt-lock', OPTION.TOURNAMENT_LOCK]]) {
   $(id).onchange = async e => {
     try {
       await checked(OP.SET_OPTIONS, new Uint8Array([bit, e.target.checked ? bit : 0]));
@@ -1717,9 +1706,8 @@ function renderButtonsGrid() {
 }
 let gamepadRaf = null;
 
-// Diagnostics on the Test tab: rumble, drift, checklist, update rate, export.
-// Everything here is measured from what the browser actually exposes —
-// Battery/profile/firmware come from WebHID telemetry when connected.
+// Diagnostics are measured from what the browser exposes; battery,
+// profile and firmware come from WebHID telemetry when connected.
 const DIAG_BUTTONS = [
   ['A',0],['B',1],['X',2],['Y',3],['LB',4],['RB',5],['LT',6],['RT',7],
   ['Back',8],['Start',9],['L3',10],['R3',11],['↑',12],['↓',13],['←',14],['→',15],
@@ -1727,7 +1715,7 @@ const DIAG_BUTTONS = [
 ];
 const diag = {
   pad: null, seen: new Set(), drift: null, driftSamples: null, hostLog: null,
-  maxTravel: { lt: 0, rt: 0, l: 0, r: 0 }, stamps: [], lastStamp: null, rate: 0,
+  maxTravel: { lt: 0, rt: 0, l: 0, r: 0 }, lastStamp: null,
   // Latency samples: {at, interval, age} from Gamepad timestamp changes
   // observed in the rAF loop, plus direct WebHID report intervals for the
   // Switch Pro fallback (those arrive as events, not capped by rAF).
@@ -2033,11 +2021,9 @@ $('diag-download').onclick = () => {
 renderDiagChecklist();
 
 let webHidPad = null;
-// Switch Pro (057e:2009) fallback: Chromium's Gamepad API runs the Nintendo
-// init sequence (MAC, baud rate, SPI calibration reads) and may never expose
-// the pad if the emulation does not answer every subcommand, while Steam/SDL
-// and the desktop tester just read the streamed 0x30 report. Parse it here
-// the same way desktop decode_switch does, by physical button position.
+// Switch Pro (057e:2009) fallback: Chromium's Gamepad API may never expose
+// the pad if its Nintendo init sequence is not answered in full, so parse
+// the streamed 0x30 report here, by physical button position.
 function parseSwitchReport(data) {
   const v = new Uint8Array(data.buffer, data.byteOffset, data.byteLength);
   if (v.length < 11) return null;
@@ -2108,18 +2094,13 @@ function startGamepadLoop() {
     // frozen zero axes/buttons because Nintendo init never completed.
     const freshWebHid = webHidPad && performance.now() - webHidPad.timestamp < 1000 ? webHidPad : null;
     let pad = freshWebHid || [...navigator.getGamepads()].find(Boolean);
-    // Stadia stock report (BLE and USB): Capture is HID usage 18 and
-    // Assistant usage 17, so Chrome puts Assistant on button 17 and
-    // Capture on 18 — the reverse of every other profile, where Capture/
-    // Share is 17. Swap them back so the Capture chip means Capture and
-    // Assistant (reserved for gestures) lights nothing in the test.
+    // Stadia stock report swaps Capture/Assistant vs every other profile
+    // (HID usages 18/17); swap back so the Capture chip means Capture.
     if (pad && pad.buttons.length > 18 && /18d1/i.test(pad.id) && /9400/.test(pad.id)) {
       const buttons = [...pad.buttons];
       [buttons[17], buttons[18]] = [buttons[18], buttons[17]];
-      // Gamepad attributes are WebIDL getters on the prototype, not own
-      // properties: { ...pad } copies none of them, leaving id/axes/
-      // timestamp undefined and killing the loop on pad.axes[0]. Copy the
-      // fields the tester and diagnostics use explicitly.
+      // Gamepad attributes are WebIDL getters, so { ...pad } copies none
+      // of them; copy the fields the tester uses explicitly.
       pad = {
         id: pad.id, index: pad.index, connected: pad.connected,
         timestamp: pad.timestamp, mapping: pad.mapping,
@@ -2129,7 +2110,7 @@ function startGamepadLoop() {
       };
     }
     diag.pad = pad || null;
-    if (!!pad !== !!window.__padVisible) { window.__padVisible = !!pad; renderStatus(); }
+    if (!!pad !== padVisible) { padVisible = !!pad; renderStatus(); }
     if (pad) {
       let changed = false;
       pad.buttons.forEach((b, i) => {
@@ -2154,7 +2135,6 @@ function startGamepadLoop() {
         diag.lastStamp = stamp;
         if (interval > 0 && interval < 1000 && age >= -1 && age < 1000)
           diag.samples.push({ at: now, interval, age: Math.max(0, age) });
-        diag.rate = diagLatencyStats()?.rateHz || 0;
       }
       if (!tick._diagAt || performance.now() - tick._diagAt > 500) {
         tick._diagAt = performance.now();
@@ -2379,10 +2359,8 @@ function flashMissing() {
   if (!$('flash-risk').checked) missing.push(t('missingRisk'));
   return missing;
 }
-// flashReady must not depend on state.flashing: that flag stays true
-// for the whole multi-stage session (wake lock + unload warning), and
-// gating the stage buttons on it disabled step 2/3 after step 1.
-// flashBusy is the per-operation lock.
+// flashReady gates on flashBusy (per-operation), not state.flashing,
+// which stays true for the whole multi-stage session.
 const flashReady = () => flashMissing().length === 0 && !state.flashBusy;
 function refreshFlash() {
   renderUnlock();

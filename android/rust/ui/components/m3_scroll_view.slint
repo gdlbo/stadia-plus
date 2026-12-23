@@ -28,26 +28,16 @@
 // gesture. Horizontal drags (sliders) never capture: recognition
 // needs dy past the slop and dy > |dx| / 2.
 //
-// The public surface mirrors the ScrollView this replaced (content-x/y,
-// content-width/height, visible-width/height, page-scroll) so call
-// sites do not change. There is no scrollbar, as before.
+// There is no scrollbar.
 export component M3ScrollView inherits Rectangle {
-    in-out property <length> content-x: 0px;
     in-out property <length> content-y: 0px;
-    in property <length> content-width: root.width;
     in property <length> content-height: content.preferred-height;
     out property <length> visible-width: root.width;
-    out property <length> visible-height: root.height;
-    in property <bool> interactive: true;
     // Nested pull-down handoff for a parent sheet; see header comment.
     in property <bool> pull-down-enabled: false;
     callback pull-down-moved(length);
     callback pull-down-released(float);
     callback pull-down-cancelled();
-    // Accepted for ScrollView parity; there is never a scrollbar.
-    in property <ScrollBarPolicy> horizontal-scrollbar-policy: always-off;
-    in property <ScrollBarPolicy> vertical-scrollbar-policy: always-off;
-    callback flicked();
 
     clip: true;
 
@@ -204,7 +194,6 @@ export component M3ScrollView inherits Rectangle {
             root.content-y = clamped;
         }
         root.arm-finish();
-        root.flicked();
     }
 
     function end-drag() {
@@ -233,23 +222,9 @@ export component M3ScrollView inherits Rectangle {
         }
     }
 
-    public function page-scroll(key: string) -> EventResult {
-        if (key == Key.Home || key == Key.End
-            || key == Key.PageUp || key == Key.PageDown) {
-            root.freeze();
-            if (key == Key.Home) { root.content-y = 0px; return accept; }
-            if (key == Key.End) { root.content-y = root.min-y; return accept; }
-            let direction = key == Key.PageUp ? 1 : -1;
-            root.content-y = clamp(root.content-y + direction * root.visible-height,
-                root.min-y, 0px);
-            return accept;
-        }
-        return reject;
-    }
-
     wheel-area := TouchArea {
         scroll-event(event) => {
-            if (!root.interactive || !root.scrollable) { return reject; }
+            if (!root.scrollable) { return reject; }
             // delta-y is positive when scrolling up (content moves
             // down), matching Flickable's wheel convention; shift
             // swaps the axes, also like Flickable.
@@ -264,16 +239,14 @@ export component M3ScrollView inherits Rectangle {
             root.anim-easing = ease-out;
             root.content-y = clamped;
             root.arm-finish();
-            root.flicked();
-            return accept;
+                return accept;
         }
 
         gesture := SwipeGestureHandler {
             // Swipe-up only scrolls; swipe-down also pulls the sheet.
             handle-swipe-up: root.scrollable;
             handle-swipe-down: root.scrollable || root.pull-down-enabled;
-            enabled: root.interactive
-                && (root.scrollable || root.pull-down-enabled);
+            enabled: root.scrollable || root.pull-down-enabled;
 
             // A new press grabs the content wherever it currently is:
             // stop fling/wheel motion at the displayed value.
@@ -308,8 +281,7 @@ export component M3ScrollView inherits Rectangle {
                     root.pull-down-offset = max(raw, 0px);
                     root.pull-down-moved(root.pull-down-offset);
                 }
-                root.flicked();
-            }
+                    }
             swiped => {
                 root.push-sample(self.current-position.y);
                 root.end-drag();

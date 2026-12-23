@@ -1,12 +1,11 @@
 import { SmoothAxis } from "../../../../shared/ui/motion.slint";
-import { M3Theme, M3Shape, M3Motion, M3Label, M3Code } from "../theme.slint";
+import { M3Theme, M3Label, M3Code } from "../theme.slint";
 
 export component M3AxisBar inherits Rectangle {
     in property <string> label;
     in property <float> value;
     in property <bool> bipolar: true;
-    in property <bool> live: true;
-    private property <float> reading: root.live ? clamp(root.value, root.bipolar ? -1 : 0, 1) : 0;
+    private property <float> reading: clamp(root.value, root.bipolar ? -1 : 0, 1);
     // The bar glides to each sample; the percentage text stays exact.
     motion := SmoothAxis { target: root.reading; }
     private property <float> shown: motion.value;
@@ -46,7 +45,7 @@ export component M3AxisBar inherits Rectangle {
         }
         M3Code {
             width: 40px;
-            text: root.live ? round(root.reading * 100) + "%" : "—";
+            text: round(root.reading * 100) + "%";
             horizontal-alignment: right;
             vertical-alignment: center;
         }

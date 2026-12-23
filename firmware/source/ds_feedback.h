@@ -32,10 +32,8 @@ static uint8_t ds_battery_status(uint8_t percent, int charging) {
 /* Lightbar + player-indicator half of a DualSense output common block,
  * shared by the Bluetooth (0x31) and USB (0x02) paths. valid_flag1
  * (c[1]): bit2 lightbar RGB at c[44..46], bit3 release LEDs, bit4
- * player indicator at c[43]. The player byte was previously ignored
- * entirely, so a host-assigned slot (SDL/Steam set it on open) never
- * showed anywhere and the pad looked like whatever slot the host's
- * enumeration order happened to give it. */
+ * player indicator at c[43]. SDL/Steam assign the slot on open, so
+ * the player byte must reach the LEDs. */
 static void ds_apply_lights(const uint8_t *c) {
     if (c[1] & 8) {
         ds_fb.light = 0;

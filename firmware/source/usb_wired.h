@@ -5,7 +5,7 @@
 #include "hid_config.h"
 #include "switch_pro.h"
 #include "usb_cdc_off_desc.h"
-/* A16+ composite USB map: CDC 0/1, gamepad interface 2, optional UAC1 AC/AS
+/* Composite USB map: CDC 0/1, gamepad interface 2, optional UAC1 AC/AS
  * interfaces 3/4. The AudioStreaming alternate setting owns the shared SAI/WM8904. */
 static int wired_xbox(void) {
     return g_controller_profile == PROFILE_STADIA_BLE && g_xbox_ble;
@@ -39,8 +39,8 @@ static const uint8_t wired_ds_map[] = {
     0,    9,    2,    0x95, 53,   0x81, 2,    0x85, 2,    9,    3,    0x95, 47,   0x91, 2,
     0x85, 5,    9,    5,    0x95, 40,   0xb1, 2,    0x85, 9,    9,    9,    0x95, 19,   0xb1,
     2,    0x85, 0x20, 9,    0x20, 0x95, 63,   0xb1, 2,    0xc0};
-/* The A17 Stadia case intentionally shares the BLE stock-compatible USB map:
- * USB identity, descriptor, report size and analog+digital trigger bits match. */
+/* Wired Stadia shares the BLE stock-compatible USB map: USB identity,
+ * descriptor, report size and analog+digital trigger bits match. */
 static const uint8_t *wired_map(unsigned *n) {
 #define MAP(a)                                                                                     \
     do {                                                                                           \
@@ -297,8 +297,7 @@ static unsigned wired_input(uint8_t *p) {
         p[10] = s[8];
         p[27] = 0x20; /* accel Z 1g, as in ds_input_full */
         p[33] = p[37] = 0x80;
-        /* Charging while on USB (complete at 100%), connect byte says USB.
-         * This used to hardcode "complete" at any level with connect 0. */
+        /* Charging while on USB (complete at 100%), connect byte says USB. */
         p[53] = ds_battery_status(ble_battery(), 1);
         p[54] = 0x08;
         uint32_t t = ble_clock() * 3u;

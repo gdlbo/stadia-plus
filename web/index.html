@@ -20,7 +20,7 @@
 <meta name="twitter:description" content="Switch emulation modes, tune sticks and triggers, and update Stadia+ firmware in the browser over USB">
 <meta name="twitter:image" content="https://gdlbo.github.io/stadia-plus/assets/og.png">
 <link rel="icon" href="assets/logo.svg" type="image/svg+xml">
-<link rel="stylesheet" href="styles.css?v=20261223b">
+<link rel="stylesheet" href="styles.css?v=20261223c">
 <script>
   try {
     var t = localStorage.getItem('stadia-theme');
@@ -189,10 +189,10 @@
               <div><dt data-i18n="ccProfile"></dt><dd><span id="cc-profile">—</span><small class="meta-sub" id="cc-profile-sub"></small></dd></div>
               <div><dt data-i18n="ccFirmware"></dt><dd><span id="cc-firmware">—</span><small class="meta-sub mono" id="cc-firmware-sub"></small></dd></div>
               <div><dt data-i18n="ccBattery"></dt><dd id="cc-battery">—</dd></div>
-              <div id="cc-connection-row" hidden><dt data-i18n="ccConnection">Connection</dt><dd class="mono" id="cc-connection">—</dd></div>
-              <div id="cc-power-row" hidden><dt data-i18n="ccPower">Power</dt><dd id="cc-power">—</dd></div>
-              <div id="cc-settings-row" hidden><dt data-i18n="ccSettings">Settings</dt><dd id="cc-settings">—</dd></div>
-              <div id="cc-calibration-row" hidden><dt data-i18n="ccCalibration">Calibration</dt><dd id="cc-calibration">—</dd></div>
+              <div id="cc-connection-row" hidden><dt data-i18n="ccConnection"></dt><dd class="mono" id="cc-connection">—</dd></div>
+              <div id="cc-power-row" hidden><dt data-i18n="ccPower"></dt><dd id="cc-power">—</dd></div>
+              <div id="cc-settings-row" hidden><dt data-i18n="ccSettings"></dt><dd id="cc-settings">—</dd></div>
+              <div id="cc-calibration-row" hidden><dt data-i18n="ccCalibration"></dt><dd id="cc-calibration">—</dd></div>
             </dl>
           </div>
           <div class="row overview-actions">
@@ -483,7 +483,7 @@
     </linearGradient>
   </defs>
 
-  
+
   <g id="triggers">
     <rect id="lt-track" x="108" y="28" width="52" height="10" rx="5" fill="#3A404D"/>
     <rect id="lt-fill" x="108" y="28" width="0" height="10" rx="5" fill="#F05A38"/>
@@ -491,29 +491,29 @@
     <rect id="rt-fill" x="320" y="28" width="0" height="10" rx="5" fill="#F05A38"/>
   </g>
 
-  
+
   <g id="bumpers">
     <path id="btn-lb" d="M 157 62 C 136 62, 112 65, 94 78 C 91.5 79.5, 90 77.5, 91 74 C 97 60, 122 53, 155 53 C 159 53, 160 55, 160 58 C 160 60.5, 159 62, 157 62 Z" fill="#4A4D54" stroke="#2D3036" stroke-width="1"/>
     <path id="btn-rb" d="M 323 62 C 344 62, 368 65, 386 78 C 388.5 79.5, 390 77.5, 389 74 C 383 60, 358 53, 325 53 C 321 53, 320 55, 320 58 C 320 60.5, 321 62, 323 62 Z" fill="#4A4D54" stroke="#2D3036" stroke-width="1"/>
   </g>
 
-  
+
   <g id="shell">
     <path d="M 240.0 61.0 C 285.0 61.0, 325.0 61.0, 350.0 63.0 C 387.5 66.0, 404.0 96.0, 416.0 144.0 C 426.0 184.0, 442.0 248.0, 435.0 290.0 C 430.0 320.0, 386.0 323.0, 366.0 303.0 C 352.0 289.0, 346.0 272.0, 340.0 255.0 C 331.6 231.2, 304.0 228.0, 240.0 228.0 C 176.0 228.0, 148.4 231.2, 140.0 255.0 C 134.0 272.0, 128.0 289.0, 114.0 303.0 C 94.0 323.0, 50.0 320.0, 45.0 290.0 C 38.0 248.0, 54.0 184.0, 64.0 144.0 C 76.0 96.0, 92.5 66.0, 130.0 63.0 C 155.0 61.0, 195.0 61.0, 240.0 61.0 Z" fill="url(#shellGrad)" stroke="#CBD0DA" stroke-width="1.5"/>
   </g>
 
-  
+
   <circle cx="176" cy="182.5" r="30" fill="url(#stickWellGrad)"/>
   <circle cx="304" cy="182.5" r="30" fill="url(#stickWellGrad)"/>
 
-  
+
   <g id="dpad">
-    
+
     <rect x="113" y="94" width="24" height="68" rx="8.5" fill="#272A30"/>
     <rect x="91" y="116" width="68" height="24" rx="8.5" fill="#272A30"/>
-    
+
     <rect x="115" y="118" width="20" height="20" fill="#5B5D63"/>
-    
+
     <rect id="btn-up" x="115" y="96" width="20" height="24" rx="7" fill="url(#capGrad)"/>
     <rect id="btn-down" x="115" y="136" width="20" height="24" rx="7" fill="url(#capGrad)"/>
     <rect id="btn-left" x="93" y="118" width="24" height="20" rx="7" fill="url(#capGrad)"/>
@@ -521,7 +521,7 @@
     <circle cx="125" cy="128" r="4.5" fill="#505258"/>
   </g>
 
-  
+
   <g id="abxy">
     <g id="btn-y">
       <circle cx="355" cy="101.5" r="14.5" fill="#272A30"/>
@@ -545,7 +545,7 @@
     </g>
   </g>
 
-  
+
   <g id="btn-back">
     <rect x="181" y="92" width="24" height="13" rx="6.5" fill="#272A30"/>
     <rect x="182.3" y="93.3" width="21.4" height="10.4" rx="5.2" fill="url(#capGrad)"/>
@@ -561,7 +561,7 @@
     <rect x="282" y="100.1" width="10" height="1.2" rx="0.6" fill="#F4F5F7"/>
   </g>
 
-  
+
   <g id="btn-assistant">
     <circle cx="210.5" cy="128" r="8.5" fill="#272A30"/>
     <circle cx="210.5" cy="128" r="7.2" fill="url(#capGrad)"/>
@@ -579,7 +579,7 @@
     </g>
   </g>
 
-  
+
   <g id="btn-guide">
     <circle cx="240" cy="182.5" r="14.5" fill="#52565E"/>
     <circle cx="240" cy="182.5" r="13.4" fill="#F2F3F6"/>
@@ -588,7 +588,7 @@
     </g>
   </g>
 
-  
+
   <g id="stick-left">
     <circle cx="176" cy="182.5" r="24" fill="#F05A38"/>
     <circle cx="176" cy="182.5" r="21" fill="url(#thumbCapGrad)" stroke="#2A2C31" stroke-width="1"/>
@@ -731,6 +731,6 @@
 
 <div class="toasts" id="toasts" aria-live="polite"></div>
 
-<script type="module" src="app.js?v=20261223b"></script>
+<script type="module" src="app.js?v=20261223c"></script>
 </body>
 </html>
