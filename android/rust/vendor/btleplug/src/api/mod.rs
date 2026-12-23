@@ -16,10 +16,6 @@
 //! on any given platform. These implementations are in the [`platform`](crate::platform) module.
 //!
 //! You will may want to import both the traits and their implementations, like:
-//! ```
-//! use btleplug::api::{Central, Manager as _, Peripheral as _};
-//! use btleplug::platform::{Adapter, Manager, Peripheral};
-//! ```
 
 pub(crate) mod bdaddr;
 pub mod bleuuid;
@@ -580,16 +576,6 @@ pub trait Central: Send + Sync + Clone {
     /// not the portable adapter identity: callers should continue using the platform adapter
     /// handle and [`PeripheralId`] for identity and lookup.
     ///
-    /// ```no_run
-    /// # use btleplug::api::Central as _;
-    /// # async fn example(adapter: impl btleplug::api::Central) {
-    /// match adapter.adapter_address().await {
-    ///     Ok(Some(address)) => println!("adapter address: {address}"),
-    ///     Ok(None) => println!("adapter address is unavailable on this platform"),
-    ///     Err(error) => eprintln!("could not query adapter address: {error}"),
-    /// }
-    /// # }
-    /// ```
     async fn adapter_address(&self) -> Result<Option<BDAddr>> {
         Ok(None)
     }
@@ -598,73 +584,10 @@ pub trait Central: Send + Sync + Clone {
     async fn adapter_state(&self) -> Result<CentralState>;
 }
 
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn retrieve_options_default_is_explicit() {
-        assert_eq!(RetrievePeripheralsOptions::default().identifiers, None);
-        assert_eq!(RetrievePeripheralsOptions::default().services, None);
-    }
-
-    #[test]
-    fn retrieve_empty_identifier_selector_matches_nothing() {
-        assert!(!matches_identifier(&1_u8, &[]));
-    }
-
-    #[test]
-    fn retrieve_empty_service_selector_matches_nothing() {
-        assert!(!matches_service(&[Uuid::nil()], &[]));
-        assert!(!matches_service(&[], &[Uuid::nil()]));
-    }
-
-    #[test]
-    fn retrieve_selector_matching_uses_any_value() {
-        assert!(matches_identifier(&2_u8, &[1, 2, 3]));
-        assert!(matches_service(
-            &[Uuid::nil()],
-            &[Uuid::from_u128(1), Uuid::nil()],
-        ));
-    }
-
-    #[test]
-    fn retrieve_unknown_identifiers_are_omitted() {
-        let requested = [1_u8, 2_u8];
-        assert!(!matches_identifier(&3, &requested));
-    }
-
-    #[test]
-    fn retrieve_order_is_preserved() {
-        let merged = merge_retrieved_peripherals([3_u8, 1, 2], |value| *value);
-        assert_eq!(merged, vec![3, 1, 2]);
-    }
-
-    #[test]
-    fn retrieve_results_are_deduplicated() {
-        let merged = merge_retrieved_peripherals([1_u8, 2, 1, 3, 2], |value| *value);
-        assert_eq!(merged, vec![1, 2, 3]);
-    }
-}
-
 /// The Manager is the entry point for the library, providing access to all Bluetooth adapters on
 /// the system. You can obtain an instance from [`platform::Manager::new()`](crate::platform::Manager::new).
 ///
 /// ## Usage
-/// ```
-/// use btleplug::api::Manager as _;
-/// use btleplug::platform::Manager;
-/// # use std::error::Error;
-///
-/// # async fn example() -> Result<(), Box<dyn Error>> {
-/// let manager = Manager::new().await?;
-/// let adapter_list = manager.adapters().await?;
-/// if adapter_list.is_empty() {
-///    eprintln!("No Bluetooth adapters");
-/// }
-/// # Ok(())
-/// # }
-/// ```
 #[async_trait]
 pub trait Manager {
     /// The concrete type of the [`Central`] implementation.
@@ -674,30 +597,3 @@ pub trait Manager {
     async fn adapters(&self) -> Result<Vec<Self::Adapter>>;
 }
 
-#[cfg(all(test, feature = "serde"))]
-mod serde_tests {
-    use super::PeripheralProperties;
-
-    #[test]
-    fn peripheral_properties_round_trip_appearance() {
-        let properties = PeripheralProperties {
-            appearance: Some(0x0340),
-            ..PeripheralProperties::default()
-        };
-
-        let value = serde_json::to_value(&properties).unwrap();
-        assert_eq!(value["appearance"], 0x0340);
-
-        let decoded: PeripheralProperties = serde_json::from_value(value).unwrap();
-        assert_eq!(decoded.appearance, Some(0x0340));
-    }
-
-    #[test]
-    fn peripheral_properties_missing_appearance_defaults_to_none() {
-        let mut value = serde_json::to_value(PeripheralProperties::default()).unwrap();
-        value.as_object_mut().unwrap().remove("appearance").unwrap();
-
-        let properties: PeripheralProperties = serde_json::from_value(value).unwrap();
-        assert_eq!(properties.appearance, None);
-    }
-}

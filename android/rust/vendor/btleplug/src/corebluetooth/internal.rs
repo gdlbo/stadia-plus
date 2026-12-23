@@ -2073,5 +2073,3 @@ pub fn run_corebluetooth_thread(
     Ok(sender)
 }
 
-#[cfg(test)]
-mod tests;

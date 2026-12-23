@@ -741,5 +741,3 @@ impl From<PeripheralId> for BDAddr {
     }
 }
 
-#[cfg(test)]
-mod tests;

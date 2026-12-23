@@ -186,28 +186,3 @@ impl BLEWatcher {
     }
 }
 
-#[cfg(test)]
-mod tests {
-    use super::{CodedPhyScan, MATCH_CACHE_CAPACITY, MatchCache};
-
-    #[test]
-    fn coded_phy_requires_request_and_adapter_support() {
-        assert_eq!(CodedPhyScan::new(true, true), CodedPhyScan::Enabled);
-        assert_eq!(CodedPhyScan::new(false, true), CodedPhyScan::Unsupported);
-        assert_eq!(CodedPhyScan::new(true, false), CodedPhyScan::NotRequested);
-        assert_eq!(CodedPhyScan::new(false, false), CodedPhyScan::NotRequested);
-    }
-
-    #[test]
-    fn match_cache_is_bounded() {
-        let mut cache = MatchCache::default();
-        for address in 0..MATCH_CACHE_CAPACITY as u64 {
-            cache.record(address);
-        }
-        cache.record(MATCH_CACHE_CAPACITY as u64);
-
-        assert_eq!(cache.addresses.len(), MATCH_CACHE_CAPACITY);
-        assert!(cache.contains(0));
-        assert!(!cache.contains(MATCH_CACHE_CAPACITY as u64));
-    }
-}

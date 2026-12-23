@@ -463,22 +463,3 @@ fn is_no_notify_session(error: &dbus::Error) -> bool {
         && error.message() == Some("No notify session started")
 }
 
-#[cfg(test)]
-mod tests {
-    use super::is_no_notify_session;
-
-    #[test]
-    fn no_notify_session_error_is_recognised() {
-        let error = dbus::Error::new_custom("org.bluez.Error.Failed", "No notify session started");
-        assert!(is_no_notify_session(&error));
-    }
-
-    #[test]
-    fn other_bluez_failures_are_not_recognised() {
-        let error = dbus::Error::new_custom("org.bluez.Error.Failed", "Not connected");
-        assert!(!is_no_notify_session(&error));
-        let error =
-            dbus::Error::new_custom("org.bluez.Error.NotPermitted", "No notify session started");
-        assert!(!is_no_notify_session(&error));
-    }
-}

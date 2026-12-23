@@ -119,27 +119,3 @@ impl<T> Future for BtlePlugFuture<T> {
     }
 }
 
-#[cfg(test)]
-mod tests {
-    use super::*;
-    use std::task::{Context, Poll, Waker};
-
-    #[test]
-    fn late_duplicate_completion_after_poll_is_ignored() {
-        let mut future = BtlePlugFuture::<u8>::default();
-        let state = future.get_state_clone();
-        let waker = Waker::noop();
-        let mut context = Context::from_waker(waker);
-
-        state.lock().unwrap().set_reply(1);
-        assert_eq!(Pin::new(&mut future).poll(&mut context), Poll::Ready(1));
-
-        // A callback arriving after the reply was consumed must not resurrect
-        // the operation or replace its terminal result.
-        state.lock().unwrap().set_reply(2);
-        assert!(matches!(
-            Pin::new(&mut future).poll(&mut context),
-            Poll::Pending
-        ));
-    }
-}

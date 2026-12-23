@@ -22,34 +22,3 @@ pub fn byte_array_to_vec(env: &Env, array: &JByteArray) -> Result<Vec<u8>> {
     Ok(result)
 }
 
-#[cfg(test)]
-mod test {
-    use super::super::test_utils;
-
-    #[test]
-    fn test_slice_to_byte_array() {
-        test_utils::with_env(|env| {
-            let obj = super::slice_to_byte_array(env, &[1, 2, 3, 4, 5]).unwrap();
-            assert_eq!(obj.len(env).unwrap(), 5);
-
-            let mut bytes = [0i8; 5];
-            obj.get_region(env, 0, &mut bytes).unwrap();
-            assert_eq!(bytes, [1, 2, 3, 4, 5]);
-            Ok(())
-        })
-        .unwrap();
-    }
-
-    #[test]
-    fn test_byte_array_to_vec() {
-        test_utils::with_env(|env| {
-            let obj = env.new_byte_array(5).unwrap();
-            obj.set_region(env, 0, &[1, 2, 3, 4, 5]).unwrap();
-
-            let vec = super::byte_array_to_vec(env, &obj).unwrap();
-            assert_eq!(vec, vec![1, 2, 3, 4, 5]);
-            Ok(())
-        })
-        .unwrap();
-    }
-}

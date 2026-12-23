@@ -382,5 +382,3 @@ pub(crate) extern "C" fn fn_adapter_close_internal(mut env: EnvUnowned, obj: JOb
     .resolve::<ThrowRuntimeExAndDefault>();
 }
 
-#[cfg(test)]
-mod test;
