@@ -159,17 +159,21 @@ static int ble_sc_smp(const uint8_t *p, uint16_t n) {
 }
 static void ble_sc_bond(void) {
     if (g_ble.req[3] & 1u) {
-        /* Keep a single active SC LTK. The host rotates its RPA; a stale SC
-         * bond with the same EDIV/RAND would otherwise be selected first and
-         * break encryption on every reconnect. */
-        for (unsigned i = 0; i < 4; ++i)
-            if (g_ble_bonds[i].valid && g_ble_bonds[i].sc)
-                g_ble_bonds[i] = (ble_bond_t){0};
-        ble_bond_t *b = &g_ble_bonds[0];
+        /* One SC LTK per host slot. The host rotates its RPA, so an SC
+         * bond cannot be matched by peer address; the selected slot
+         * (with its own identity address) is the disambiguator, and
+         * ble_ltk_request only answers from the visible entry. Other
+         * slots' SC bonds are never evicted here. In the legacy slot
+         * this keeps the old single-SC-bond behaviour at entry 0. */
+        unsigned host_slot = host_current_slot();
+        if (host_slot)
+            g_host_dedicated_ble[g_xbox_ble ? 1u : 0u] |= (uint8_t)(1u << host_slot);
+        ble_bond_t *b = &g_ble_bonds[host_slot];
         *b = (ble_bond_t){.valid = 1, .type = g_ble.type, .sc = 1};
         ble_copy(b->peer, g_ble.peer, 6);
         ble_copy(b->ltk, g_sc.ltk, 16);
-        g_ble_bond_next = 1u;
+        if (!host_slot)
+            g_ble_bond_next = 1u;
         g_ble_last_valid = 1;
         g_ble_last_type = g_ble.type;
         ble_copy(g_ble_last_peer, g_ble.peer, 6);

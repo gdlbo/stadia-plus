@@ -2633,6 +2633,106 @@ static uint8_t g_profile_last_peer_valid[PROFILE_COUNT];
 #define g_last_peer_bd (g_profile_last_peer_bd[g_controller_profile])
 #define g_last_peer_valid (g_profile_last_peer_valid[g_controller_profile])
 
+/* Host-slot last-peer mirrors. g_profile_last_peer_* / ble_store last-peer
+ * always hold the *selected slot's* peer for the current profile/identity
+ * (that is what reconnect, disconnect and reset read), while the legacy
+ * slot-1 values are kept aside here so an NVM capture never persists a
+ * dedicated slot's peer as the legacy one. Ownership is tracked so a
+ * profile/slot switch can stash the mirror back to its own context. */
+static host_slot_led_t g_host_led;
+static uint8_t g_host_mirror_profile, g_host_mirror_ble;
+static uint8_t g_host_legacy_last_valid, g_host_legacy_last_bd[6];
+static uint8_t g_host_legacy_ble_valid, g_host_legacy_ble_type, g_host_legacy_ble_peer[6];
+static void host_mirrors_stash(void) {
+    uint8_t profile = g_host_mirror_profile;
+    uint8_t slot = profile < HOST_CLASSIC_CONTEXTS ? g_host_slot_classic[profile] : 0u;
+    if (slot && profile < PROFILE_COUNT) {
+        g_host_last_classic_valid[profile][slot - 1u] = g_profile_last_peer_valid[profile];
+        for (unsigned i = 0; i < 6; i++) {
+            g_host_last_classic[profile][slot - 1u][i] = g_profile_last_peer_bd[profile][i];
+            g_profile_last_peer_bd[profile][i] = g_host_legacy_last_bd[i];
+        }
+        g_profile_last_peer_valid[profile] = g_host_legacy_last_valid;
+    }
+#if STADIA_XBOX_BLE
+    uint8_t ble_id = g_host_mirror_ble ? 1u : 0u;
+    uint8_t ble_slot = g_host_slot_ble[ble_id];
+    if (ble_slot) {
+        g_host_last_ble_valid[ble_id][ble_slot - 1u] = ble_store[ble_id].valid;
+        g_host_last_ble_type[ble_id][ble_slot - 1u] = ble_store[ble_id].type;
+        for (unsigned i = 0; i < 6; i++) {
+            g_host_last_ble[ble_id][ble_slot - 1u][i] = ble_store[ble_id].peer[i];
+            ble_store[ble_id].peer[i] = g_host_legacy_ble_peer[i];
+        }
+        ble_store[ble_id].valid = g_host_legacy_ble_valid;
+        ble_store[ble_id].type = g_host_legacy_ble_type;
+    }
+#endif
+}
+static void host_mirrors_load(void) {
+    uint8_t profile = g_controller_profile;
+    g_host_mirror_profile = profile;
+    g_host_mirror_ble = g_xbox_ble ? 1u : 0u;
+    if (profile >= PROFILE_COUNT)
+        return;
+    g_host_legacy_last_valid = g_profile_last_peer_valid[profile];
+    for (unsigned i = 0; i < 6; i++)
+        g_host_legacy_last_bd[i] = g_profile_last_peer_bd[profile][i];
+    uint8_t slot = profile < HOST_CLASSIC_CONTEXTS ? g_host_slot_classic[profile] : 0u;
+    if (slot) {
+        g_profile_last_peer_valid[profile] = g_host_last_classic_valid[profile][slot - 1u];
+        for (unsigned i = 0; i < 6; i++)
+            g_profile_last_peer_bd[profile][i] = g_host_last_classic[profile][slot - 1u][i];
+    }
+#if STADIA_XBOX_BLE
+    uint8_t ble_id = g_host_mirror_ble;
+    g_host_legacy_ble_valid = ble_store[ble_id].valid;
+    g_host_legacy_ble_type = ble_store[ble_id].type;
+    for (unsigned i = 0; i < 6; i++)
+        g_host_legacy_ble_peer[i] = ble_store[ble_id].peer[i];
+    uint8_t ble_slot = g_host_slot_ble[ble_id];
+    if (ble_slot) {
+        ble_store[ble_id].valid = g_host_last_ble_valid[ble_id][ble_slot - 1u];
+        ble_store[ble_id].type = g_host_last_ble_type[ble_id][ble_slot - 1u];
+        for (unsigned i = 0; i < 6; i++)
+            ble_store[ble_id].peer[i] = g_host_last_ble[ble_id][ble_slot - 1u][i];
+    }
+#endif
+}
+static void host_mirrors_refresh(void) {
+    host_mirrors_stash();
+    host_mirrors_load();
+}
+/* Copy the live mirrors into the per-slot store without disturbing them,
+ * so nvm_capture can persist both the legacy and dedicated last peers. */
+static void host_mirrors_sync(void) {
+    uint8_t profile = g_host_mirror_profile;
+    uint8_t slot = profile < HOST_CLASSIC_CONTEXTS ? g_host_slot_classic[profile] : 0u;
+    if (slot && profile < PROFILE_COUNT) {
+        g_host_last_classic_valid[profile][slot - 1u] = g_profile_last_peer_valid[profile];
+        for (unsigned i = 0; i < 6; i++)
+            g_host_last_classic[profile][slot - 1u][i] = g_profile_last_peer_bd[profile][i];
+    }
+#if STADIA_XBOX_BLE
+    uint8_t ble_id = g_host_mirror_ble ? 1u : 0u;
+    uint8_t ble_slot = g_host_slot_ble[ble_id];
+    if (ble_slot) {
+        g_host_last_ble_valid[ble_id][ble_slot - 1u] = ble_store[ble_id].valid;
+        g_host_last_ble_type[ble_id][ble_slot - 1u] = ble_store[ble_id].type;
+        for (unsigned i = 0; i < 6; i++)
+            g_host_last_ble[ble_id][ble_slot - 1u][i] = ble_store[ble_id].peer[i];
+    }
+#endif
+}
+static int host_slot_occupied(void) {
+    uint8_t slot = host_current_slot();
+    if (!slot)
+        return bt_link_key_count() > 0u;
+    if (g_controller_profile == PROFILE_STADIA_BLE)
+        return g_ble_bonds[slot].valid;
+    return g_link_keys[slot].valid;
+}
+
 /* ---- Persistent record: profile + link keys + BLE bonds ------------------
  * Written to the unused tail of slot A (see nvm_flash.h).  Everything here is
  * fail-safe: a bad magic/CRC leaves RAM defaults untouched, and a failed
@@ -2791,23 +2891,31 @@ typedef struct {
     uint32_t options_magic;
     uint8_t options, options_pad[3];
     uint32_t options_crc;
-    /* Canonical tail order: tuning schema v2 first, then macros (MAC1).
-     * Each record is versioned with its own magic so a future schema can
-     * be told apart instead of guessed. Blobs written before a record
-     * end before it and read as erased flash, which migrates to
-     * defaults / empty slots; nvm_apply also relocates a MAC1 record
-     * written by an image that had only one of the two records. The
-     * alignment gap between profile_v2_crc and macro_magic (0 or 2
-     * bytes, by PROFILE_COUNT) is written as zeroes. */
+    /* Canonical tail order: tuning schema v2 first, then macros (MAC1),
+     * then host slots (HST1, below). Each record is versioned with its
+     * own magic so a future schema can be told apart instead of guessed.
+     * Blobs written before a record end before it and read as erased
+     * flash, which migrates to defaults / empty slots; nvm_apply also
+     * relocates a MAC1 (and an HST1 right after it) written by an image
+     * that had no v2 record. The alignment gap between profile_v2_crc
+     * and macro_magic (0 or 2 bytes, by PROFILE_COUNT) is written as
+     * zeroes. */
     uint32_t profile_v2_magic;
     uint8_t profile_v2_version, profile_v2_size, profile_v2_pad[2];
     uint8_t profile_v2[PROFILE_COUNT][A20_V2_SIZE];
     uint32_t profile_v2_crc;
-    /* Macro slots: own versioned tail, one CRC per slot. */
+    /* Macro slots: own versioned tail, one CRC per slot. Older blobs end
+     * before this record and read as erased flash, which is empty slots. */
     uint32_t macro_magic;
     uint8_t macro_version, macro_pad[3];
     macro_slot_t macros[MACRO_SLOTS];
 #endif
+    /* Host slots: own versioned tail after macros. Older blobs end
+     * before this record and read as erased flash = slot 1 everywhere,
+     * existing keys/bonds untouched. Downgrading to older firmware
+     * keeps the prefix (keys/bonds) valid; its next save drops this
+     * tail, so slot selection resets but no bond is lost. */
+    host_slot_record_t host_slots;
 } nvm_blob_t;
 _Static_assert(sizeof(nvm_blob_t) <= 4096u, "application settings exceed NVM sector");
 
@@ -2823,6 +2931,7 @@ static uint8_t a20_tuning_profile(uint8_t profile, uint8_t xbox_ble);
 #endif
 
 static void nvm_capture(void) {
+    host_mirrors_sync();
     g_nvm.magic = NVM_MAGIC;
     g_nvm.version = NVM_VERSION;
     g_nvm.profile_count = (uint32_t)PROFILE_COUNT;
@@ -2846,6 +2955,25 @@ static void nvm_capture(void) {
         for (uint32_t k = 0u; k < 4u; ++k)
             g_nvm.ble[s].bonds[k] = ble_store[s].bonds[k];
     }
+    /* The live last-peer fields hold the selected slot's peer; persist
+     * the legacy slot-1 values in the legacy fields. */
+    if (g_host_mirror_profile < PROFILE_COUNT &&
+        g_host_mirror_profile < HOST_CLASSIC_CONTEXTS &&
+        g_host_slot_classic[g_host_mirror_profile]) {
+        g_nvm.last_valid[g_host_mirror_profile] = g_host_legacy_last_valid;
+        for (uint32_t i = 0u; i < 6u; ++i)
+            g_nvm.last_peer[g_host_mirror_profile][i] = g_host_legacy_last_bd[i];
+    }
+#if STADIA_XBOX_BLE
+    if (g_host_slot_ble[g_host_mirror_ble ? 1u : 0u]) {
+        uint32_t s = g_host_mirror_ble ? 1u : 0u;
+        g_nvm.ble[s].valid = g_host_legacy_ble_valid;
+        g_nvm.ble[s].type = g_host_legacy_ble_type;
+        for (uint32_t i = 0u; i < 6u; ++i)
+            g_nvm.ble[s].peer[i] = g_host_legacy_ble_peer[i];
+    }
+#endif
+    host_slot_record_capture(&g_nvm.host_slots);
     for (uint32_t i = 0u; i < 6u; ++i)
         g_nvm.bt_base[i] = g_factory_bt_addr[i];
     g_nvm.bt_base_valid = 0x5Au;
@@ -2908,13 +3036,16 @@ static void nvm_apply(void) {
 #if STADIA_A20
     /* Relocate a MAC1 record written before both tail records existed,
      * to its canonical place after the v2 record; the next save writes
-     * both in canonical order. Two legacy layouts: the macro-only image
-     * put MAC1 where the v2 record belongs (the v2 check below then
-     * sees no v2 magic and migrates to defaults), and the v2-only image
-     * preserved MAC1 verbatim right after the v2 CRC, without the
-     * alignment gap the typed macro_magic needs when PROFILE_COUNT
-     * makes the v2 record end 2 bytes short of a 4-byte boundary.
-     * Copy backwards: the ranges overlap. */
+     * the tail in canonical v2 -> MAC1 -> HST1 order. Two legacy
+     * layouts: the macro-only image put MAC1 where the v2 record
+     * belongs (the v2 check below then sees no v2 magic and migrates
+     * to defaults), and the v2-only image preserved MAC1 verbatim right
+     * after the v2 CRC, without the alignment gap the typed
+     * macro_magic needs when PROFILE_COUNT makes the v2 record end 2
+     * bytes short of a 4-byte boundary. An HST1 record right after a
+     * legacy MAC1 (the multi-host image had no v2 record) moves with
+     * it: the MAC1 copy alone would overwrite it. Copy backwards: the
+     * ranges overlap. */
     {
         uint8_t *tail = (uint8_t *)&g_nvm.profile_v2_magic;
         unsigned macro_off =
@@ -2923,19 +3054,35 @@ static void nvm_apply(void) {
                                        offsetof(nvm_blob_t, profile_v2_magic)) +
                             (unsigned)sizeof(g_nvm.profile_v2_crc);
         unsigned macro_bytes = 8u + MACRO_SLOTS * MACRO_SLOT_BYTES;
-        if (tail[0] == 'M' && tail[1] == 'A' && tail[2] == 'C' && tail[3] == '1') {
+        unsigned legacy_off = macro_off; /* == canonical: nothing to move */
+        if (tail[0] == 'M' && tail[1] == 'A' && tail[2] == 'C' && tail[3] == '1')
+            legacy_off = 0u;
+        else if (g_nvm.profile_v2_magic == 0x33505441u && macro_off > v2_bytes &&
+                 tail[v2_bytes] == 'M' && tail[v2_bytes + 1u] == 'A' &&
+                 tail[v2_bytes + 2u] == 'C' && tail[v2_bytes + 3u] == '1')
+            legacy_off = v2_bytes;
+        if (legacy_off != macro_off) {
+            host_slot_record_t host_rec;
+            uint8_t *legacy_host = tail + legacy_off + macro_bytes;
+            int have_host = legacy_host[0] == 'H' && legacy_host[1] == 'S' &&
+                            legacy_host[2] == 'T' && legacy_host[3] == '1';
+            if (have_host)
+                memcpy(&host_rec, legacy_host, sizeof(host_rec));
             for (unsigned i = macro_bytes; i-- > 0u;)
-                tail[macro_off + i] = tail[i];
-            /* The copy overwrote the source tail; drop its magic so a
-             * second apply cannot relocate the shifted bytes again. */
-            g_nvm.profile_v2_magic = 0xFFFFFFFFu;
-        } else if (g_nvm.profile_v2_magic == 0x33505441u && macro_off > v2_bytes &&
-                   tail[v2_bytes] == 'M' && tail[v2_bytes + 1u] == 'A' &&
-                   tail[v2_bytes + 2u] == 'C' && tail[v2_bytes + 3u] == '1') {
-            for (unsigned i = macro_bytes; i-- > 0u;)
-                tail[macro_off + i] = tail[v2_bytes + i];
-            for (unsigned i = v2_bytes; i < macro_off; i++)
-                tail[i] = 0u;
+                tail[macro_off + i] = tail[legacy_off + i];
+            if (legacy_off == 0u) {
+                /* The copy overwrote the source tail; drop its magic so
+                 * a second apply cannot relocate the shifted bytes
+                 * again. */
+                g_nvm.profile_v2_magic = 0xFFFFFFFFu;
+            } else {
+                for (unsigned i = v2_bytes; i < macro_off; i++)
+                    tail[i] = 0u;
+            }
+            if (have_host)
+                g_nvm.host_slots = host_rec;
+            else
+                memset(&g_nvm.host_slots, 0, sizeof(g_nvm.host_slots));
         }
     }
     g_controller_profile = g_nvm.profile < PROFILE_COUNT ? g_nvm.profile : 0u;
@@ -3040,6 +3187,8 @@ static void nvm_apply(void) {
         g_factory_bt_addr_valid = 1u;
         g_bt_base_saved = 1u;
     }
+    (void)host_slot_record_apply(&g_nvm.host_slots);
+    host_mirrors_load();
 }
 
 /* CRC of the whole blob with the stored CRC field zeroed. The stored
@@ -3196,7 +3345,9 @@ static int a20_cfg_ble_paired(void) {
     if (g_ble.cfg_retained_bond == 1u)
         return 0;
     for (unsigned i = 0; i < 4; i++)
-        if (g_ble_bonds[i].valid && g_ble_bonds[i].type == g_ble.type &&
+        if (host_slot_entry_visible(host_current_slot(), i,
+                                    g_host_dedicated_ble[g_xbox_ble ? 1u : 0u]) &&
+            g_ble_bonds[i].valid && g_ble_bonds[i].type == g_ble.type &&
             ble_equal(g_ble_bonds[i].peer, g_ble.peer, 6))
             return 1;
 #endif
@@ -3640,9 +3791,7 @@ static void hid_cfg_poll(void) {
             hid_cfg_reply(op, 0, 0u, 7u);
             break;
         }
-        if (n != 2u ||
-            (c[3] & ~(STADIA_OPT_BATTERY_ALERT | STADIA_OPT_DEBUG |
-                      STADIA_OPT_TOURNAMENT_LOCK | STADIA_OPT_AUDIO_RUMBLE))) {
+        if (n != 2u || (c[3] & ~STADIA_OPTIONS_MASK)) {
             hid_cfg_reply(op, 0, 0u, 4u);
             break;
         }
@@ -3777,12 +3926,10 @@ static void hid_cfg_poll(void) {
         static uint8_t stage_slot = 0xFFu;
         static unsigned stage_len;
         if (g_hid_cfg_from_ble && !a20_cfg_ble_paired()) {
-            stage_slot = 0xFFu;
             hid_cfg_reply(op, 0, 0u, 7u);
             break;
         }
         if (macro_locked()) {
-            stage_slot = 0xFFu;
             hid_cfg_reply(op, 0, 0u, HID_CFG_STATUS_LOCKED);
             break;
         }
@@ -4644,23 +4791,35 @@ static int bd_addr_eq(const uint8_t a[6], const uint8_t b[6]) {
 
 static void bt_link_key_save(const uint8_t bd[6], const uint8_t key[16]) {
     int slot = -1;
-    for (int i = 0; i < 4; ++i) {
-        if (g_link_keys[i].valid && bd_addr_eq(g_link_keys[i].bd_addr, bd)) {
-            slot = i;
-            break;
-        }
-    }
-    if (slot < 0) {
+    uint8_t host_slot = host_current_slot();
+    uint8_t dedicated = g_controller_profile < HOST_CLASSIC_CONTEXTS
+                            ? g_host_dedicated_classic[g_controller_profile]
+                            : 0u;
+    if (host_slot) {
+        /* Dedicated slot: write only its own entry. */
+        slot = host_slot;
+        if (g_controller_profile < HOST_CLASSIC_CONTEXTS)
+            g_host_dedicated_classic[g_controller_profile] |= (uint8_t)(1u << host_slot);
+    } else {
+        /* Legacy slot: same peer keeps its entry, then first free, then
+         * round-robin eviction that never touches a dedicated bond. */
         for (int i = 0; i < 4; ++i) {
-            if (!g_link_keys[i].valid) {
+            if (!(dedicated & (uint8_t)(1u << i)) && g_link_keys[i].valid &&
+                bd_addr_eq(g_link_keys[i].bd_addr, bd)) {
                 slot = i;
                 break;
             }
         }
-    }
-    if (slot < 0) {
-        slot = (int)(g_link_key_next & 3u);
-        g_link_key_next++;
+        if (slot < 0) {
+            for (int i = 0; i < 4; ++i) {
+                if (!g_link_keys[i].valid) {
+                    slot = i;
+                    break;
+                }
+            }
+        }
+        if (slot < 0)
+            slot = (int)host_slot_evict_index(&g_link_key_next, dedicated);
     }
     g_link_keys[slot].valid = 1u;
     for (uint32_t i = 0u; i < 6u; ++i) {
@@ -4679,8 +4838,12 @@ static void bt_link_key_save(const uint8_t bd[6], const uint8_t key[16]) {
 }
 
 static int bt_link_key_find(const uint8_t bd[6], uint8_t key_out[16]) {
+    uint8_t dedicated = g_controller_profile < HOST_CLASSIC_CONTEXTS
+                            ? g_host_dedicated_classic[g_controller_profile]
+                            : 0u;
     for (int i = 0; i < 4; ++i) {
-        if (g_link_keys[i].valid && bd_addr_eq(g_link_keys[i].bd_addr, bd)) {
+        if (host_slot_entry_visible(host_current_slot(), (unsigned)i, dedicated) &&
+            g_link_keys[i].valid && bd_addr_eq(g_link_keys[i].bd_addr, bd)) {
             for (uint32_t j = 0u; j < 16u; ++j)
                 key_out[j] = g_link_keys[i].link_key[j];
             return 1;
@@ -4691,8 +4854,12 @@ static int bt_link_key_find(const uint8_t bd[6], uint8_t key_out[16]) {
 
 static void bt_link_key_clear_peer(const uint8_t bd[6]) {
     uint8_t changed = 0u;
+    uint8_t dedicated = g_controller_profile < HOST_CLASSIC_CONTEXTS
+                            ? g_host_dedicated_classic[g_controller_profile]
+                            : 0u;
     for (int i = 0; i < 4; ++i) {
-        if (g_link_keys[i].valid && bd_addr_eq(g_link_keys[i].bd_addr, bd)) {
+        if (host_slot_entry_visible(host_current_slot(), (unsigned)i, dedicated) &&
+            g_link_keys[i].valid && bd_addr_eq(g_link_keys[i].bd_addr, bd)) {
             g_link_keys[i].valid = 0u;
             for (uint32_t j = 0u; j < 16u; ++j)
                 g_link_keys[i].link_key[j] = 0u;
@@ -4703,6 +4870,9 @@ static void bt_link_key_clear_peer(const uint8_t bd[6]) {
         g_last_peer_valid = 0u;
         changed = 1u;
     }
+    if (changed && host_current_slot() && g_controller_profile < HOST_CLASSIC_CONTEXTS)
+        g_host_dedicated_classic[g_controller_profile] &=
+            (uint8_t)~(1u << host_current_slot());
     if (changed)
         g_bt_link_dirty = 1u;
 }
@@ -4779,6 +4949,10 @@ static void bt_user_disconnect_or_reset(int clear_key) {
         if (clear_key)
             bt_link_key_clear_peer(g_user_blocked_peer); /* current profile/current peer ONLY */
     }
+    if (clear_key && host_current_slot() && g_link_keys[host_current_slot()].valid)
+        /* Dedicated slot reset clears its entry even when the last-peer
+         * mirror is empty (e.g. a stranded legacy bond in that entry). */
+        bt_link_key_clear_peer(g_link_keys[host_current_slot()].bd_addr);
     if (g_bt.connected) {
         uint8_t disc[3] = {(uint8_t)g_bt.acl_handle, (uint8_t)((g_bt.acl_handle >> 8) & 15u),
                            0x13u};
@@ -4884,13 +5058,19 @@ static uint32_t bt_link_key_count(void) {
     if (g_controller_profile == PROFILE_STADIA_BLE) {
         unsigned keys = 0;
         for (unsigned i = 0; i < 4; ++i)
-            keys += g_ble_bonds[i].valid ? 1u : 0u;
+            if (host_slot_entry_visible(host_current_slot(), i,
+                                        g_host_dedicated_ble[g_xbox_ble ? 1u : 0u]))
+                keys += g_ble_bonds[i].valid ? 1u : 0u;
         return keys;
     }
 #endif
     uint32_t n = 0u;
+    uint8_t dedicated = g_controller_profile < HOST_CLASSIC_CONTEXTS
+                            ? g_host_dedicated_classic[g_controller_profile]
+                            : 0u;
     for (int i = 0; i < 4; ++i) {
-        if (g_link_keys[i].valid)
+        if (host_slot_entry_visible(host_current_slot(), (unsigned)i, dedicated) &&
+            g_link_keys[i].valid)
             n++;
     }
     return n;
@@ -5020,7 +5200,14 @@ static void bt_handle_hci_event(const uint8_t *buf, uint32_t len) {
             return;
         }
 #endif
-        if (bt_peer_blocked(p) || g_radio_muted) {
+        if (bt_peer_blocked(p) || g_radio_muted ||
+            !host_slot_classic_accept(host_current_slot(), host_slot_occupied(),
+                                      host_current_slot() &&
+                                          g_link_keys[host_current_slot()].valid &&
+                                          bd_addr_eq(g_link_keys[host_current_slot()].bd_addr,
+                                                     p))) {
+            /* Dedicated slot occupied by another host: reject instead of
+             * letting a second host pair over the slot's bond. */
             p[6] = 0x0fu;
             hci_send_cmd_nb(0x040au, p, 7u);
             return;
@@ -5554,6 +5741,8 @@ static void lp5562_render(uint32_t base, uint8_t addr, uint32_t now, int force) 
         uint8_t ph = (uint8_t)((now / 150000u) & 1u);
         orange = g_lock_led_locked && !ph ? 255u : 0u;
         white = !g_lock_led_locked && !ph ? 255u : 0u;
+        overlay = 1;
+    } else if (g_ux_timer_ready && host_slot_led_step(&g_host_led, now, &orange, &white)) {
         overlay = 1;
     } else if (player_blink) {
         overlay = 1;
@@ -6215,6 +6404,54 @@ static void disable_watchdogs(void) {
     watchdog_disable();
 }
 
+/* Switch the host slot of the current identity. Slots 2-4 are separate
+ * BD_ADDRs, so this reboots the radio exactly like a profile switch
+ * (full HCD download) but leaves USB alone: the wired identity, serial
+ * and Steam GUID do not change. Selection is persisted before the radio
+ * reboot; if that save fails the switch still applies in RAM and the
+ * old selection returns on the next boot. */
+static void host_slot_switch(int direction, int *has_bt, int has_led, uint32_t i2c_base,
+                             uint8_t lp_addr) {
+    uint8_t next = host_slot_step(host_current_slot(), direction);
+    host_mirrors_stash();
+    if (g_controller_profile == PROFILE_STADIA_BLE)
+        g_host_slot_ble[g_xbox_ble ? 1u : 0u] = next;
+    else if (g_controller_profile < HOST_CLASSIC_CONTEXTS)
+        g_host_slot_classic[g_controller_profile] = next;
+    host_mirrors_load();
+    g_user_block_valid = 0u;
+    g_user_block_until_reconnect = 0u;
+    assistant_ui_cancel(&g_assistant_ui);
+    haptics_stop_all();
+    if (g_ux_timer_ready)
+        host_slot_led_show(&g_host_led, ux_now_us(), next, host_slot_occupied());
+    if (g_usb_cfg && g_usb_dtr) {
+        usb_cdc_puts("HOST SLOT ");
+        usb_cdc_put_u32((uint32_t)next + 1u);
+        usb_cdc_puts(host_slot_occupied() ? " (occupied)\r\n" : " (empty, pairing)\r\n");
+    }
+    if (!*has_bt) {
+        /* USB-powered session: radio was never initialised. The new
+         * identity applies at the next radio boot. */
+#if STADIA_NOR
+        (void)nvm_save();
+#endif
+        return;
+    }
+    if (g_bt.connected) {
+        uint8_t disc[3] = {(uint8_t)g_bt.acl_handle, (uint8_t)((g_bt.acl_handle >> 8) & 15u),
+                           0x13u};
+        hci_send_cmd_nb(0x0406u, disc, sizeof(disc));
+    }
+#if STADIA_NOR
+    (void)nvm_save(); /* persist selection before the identity changes */
+#endif
+    *has_bt = bt_boot_and_advertise(has_led, i2c_base, lp_addr);
+    if (*has_bt && g_last_peer_valid)
+        bt_start_reconnect(); /* Classic pages the slot peer; BLE advertises */
+    ux_rearm_from_buttons();
+}
+
 static void controller_set_profile(uint8_t target, int *has_bt, int has_led, uint32_t i2c_base,
                                    uint8_t lp_addr) {
 #if STADIA_XBOX_A2DP
@@ -6261,10 +6498,12 @@ static void controller_set_profile(uint8_t target, int *has_bt, int has_led, uin
     if (g_controller_profile != target) {
         a20_profile_store_live(a20_tuning_profile(g_controller_profile, g_xbox_ble));
     }
+    host_mirrors_stash();
     g_controller_profile = target;
 #if STADIA_XBOX_BLE
     g_xbox_ble = target == PROFILE_STADIA_BLE && g_request_xbox_ble;
 #endif
+    host_mirrors_load();
 #if STADIA_A20
     uint8_t tuning_profile = a20_tuning_profile(g_controller_profile, g_xbox_ble);
     a20_profile_select(tuning_profile);
@@ -6515,6 +6754,7 @@ static void __attribute__((used, noinline)) app_entry(void) {
         if (nvm_snvs_rc == 0)
             g_controller_profile = sp;
     }
+    host_mirrors_refresh();
 #endif
     usb_clock_init();
 #if STADIA_NOR_TRACE
@@ -6655,6 +6895,7 @@ static void __attribute__((used, noinline)) app_entry(void) {
     uint8_t lock_chord_latched = 0u;
     uint32_t idle_ticks = 0u;
     led_chord_t light_chord = {0};
+    host_slot_chord_t host_chord = {0};
     pair_reset_chord_t reset_chord = {0};
 #if STADIA_START_RECONNECT
     start_reconnect_t start_reconnect = {0};
@@ -7026,6 +7267,8 @@ static void __attribute__((used, noinline)) app_entry(void) {
             usb_cdc_put_u32((uint32_t)has_bt);
             usb_cdc_puts(" KEYS=");
             usb_cdc_put_u32(bt_link_key_count());
+            usb_cdc_puts(" HOST_SLOT=");
+            usb_cdc_put_u32((uint32_t)host_current_slot() + 1u);
             usb_cdc_puts(" SLEEP_MODE=");
             usb_cdc_put_u32(g_sleep_mode);
             usb_cdc_puts(" BD=");
@@ -7071,6 +7314,8 @@ static void __attribute__((used, noinline)) app_entry(void) {
         int top_y_held = (act2 & (1u << 3)) != 0u;
         int up_held = (act3 & (1u << 0)) != 0u;
         int down_held = (act3 & (1u << 1)) != 0u;
+        int left_held = (act3 & (1u << 2)) != 0u;
+        int right_held = (act3 & (1u << 3)) != 0u;
 
         /* Quick power-off chord: Assistant + Options (Select/Minus) + Menu
          * (Start/Plus), held ~5 s.  Checked before the calibration chord and
@@ -7190,11 +7435,28 @@ static void __attribute__((used, noinline)) app_entry(void) {
         assistant_event_t gesture = {0};
         uint8_t was_selecting = g_assistant_ui.selecting;
         int brightness_blocks_gesture = 0;
+        /* Assistant+Left/Right: previous/next host slot of this identity.
+         * Blocked while selecting a profile or in the calibration /
+         * power-off chords, like the brightness chord, and by the
+         * tournament lock, like profile switching. */
+        int host_slot_step_dir = host_slot_chord_step(
+            &host_chord, asst_held, left_held, right_held,
+            stadia_held || capture_held || was_selecting || poweroff_chord ||
+                tournament_locked());
+        if (host_slot_step_dir) {
+            host_slot_switch(host_slot_step_dir, &has_bt, has_led, i2c_base, lp_addr);
+            in = (pro_input_t){.lx = 2048u, .ly = 2048u, .rx = 2048u, .ry = 2048u};
+            printed_banner = 0u;
+            last_led_state = 0xffu;
+            continue;
+        }
 #if STADIA_ASSISTANT_BRIGHTNESS
         int light_step = assistant_brightness_step(&light_chord, asst_held, stadia_held, up_held,
                                                    down_held, capture_held, x_held, was_selecting,
                                                    &brightness_blocks_gesture);
 #endif
+        if (host_chord.latched || host_chord.masked_directions)
+            brightness_blocks_gesture = 1;
         if (g_ux_timer_ready)
             gesture = assistant_ui_step(
                 &g_assistant_ui, loop_now, asst_held, (uint8_t)(act2 & 15u),
@@ -7463,7 +7725,7 @@ static void __attribute__((used, noinline)) app_entry(void) {
             in.btn_left |= (1u << 2); /* Right */
         if (act3 & (1u << 2))
             in.btn_left |= (1u << 3); /* Left */
-        in.btn_left &= (uint8_t)~light_chord.masked_directions;
+        in.btn_left &= (uint8_t)~(light_chord.masked_directions | host_chord.masked_directions);
         if (act4 & (1u << 0))
             in.btn_left |= (1u << 6); /* L (L1) */
         if (zl_pressed)
