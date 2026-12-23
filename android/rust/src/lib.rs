@@ -1612,12 +1612,12 @@ pub extern "system" fn Java_dev_stadia_hidconfig_platform_NativeBridge_initJavaB
 fn android_main(app: slint::android::AndroidApp) {
     slint::android::init(app).expect("slint android init");
 
-    // Kotlin resolved the choice before this thread started.
-    let language_choice = SAVED_LANG.load(Ordering::Relaxed).clamp(0, 2);
-    set_language_choice(language_choice);
-
     let ui = AppWindow::new().expect("ui");
     *UI_WEAK.lock().unwrap() = Some(ui.as_weak());
+    // Read after publishing the window so a concurrent Android locale
+    // update cannot be lost between startup's read and window creation.
+    let language_choice = SAVED_LANG.load(Ordering::Relaxed).clamp(0, 2);
+    set_language_choice(language_choice);
     // Slint requires a component to exist before a bundled language is selected.
     let _ = slint::select_bundled_translation(i18n::language());
     LAST_LANGUAGE_UI.store(language_choice, Ordering::Relaxed);

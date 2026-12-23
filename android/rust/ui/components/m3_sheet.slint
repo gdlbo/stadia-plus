@@ -178,6 +178,7 @@ export component M3Sheet inherits Rectangle {
             // even when content is scrolled. Absolute coordinates because
             // the panel moves with the finger.
             drag-strip := TouchArea {
+                y: 0px;
                 width: panel.width;
                 height: 72px;
                 enabled: root.open;
