@@ -55,14 +55,14 @@ import { Flashloader, loadFlashloader, sdpUnlocked, sdpUnlockState, WebHidTransp
 }
 // record write/parse + export/import
 {
-  assert.equal(DEFAULT_RECORD.length, 36);
+  assert.equal(DEFAULT_RECORD.length, 50);
   assert.equal(OP.GET_MACRO, 0x2F);
   assert.equal(OP.SET_MACRO, 0x30);
   assert.equal(CAP.MACROS, 1 << 11);
   assert.equal(CAP.AUDIO_RUMBLE, 1 << 12);
   const payload = recordWrite(2, 0, DEFAULT_RECORD);
-  assert.deepEqual([...payload.slice(0, 3)], [2, 0, 36]);
-  const reply = new Uint8Array([2, 36, ...DEFAULT_RECORD]);
+  assert.deepEqual([...payload.slice(0, 3)], [2, 0, 50]);
+  const reply = new Uint8Array([2, 50, ...DEFAULT_RECORD]);
   assert.deepEqual(parseRecord(reply).record, DEFAULT_RECORD);
   const text = exportRecord(DEFAULT_RECORD);
   assert.ok(text.startsWith('STADIA1-'));
