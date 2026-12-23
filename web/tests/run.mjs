@@ -511,16 +511,12 @@ for (const flashId of [0x17ef, 0x17c8]) {
   await assert.rejects(() => badFcb.flash(sampleImage(), () => {}), /512/);
 }
 
-// i18n: every language carries the same keys. app.js needs a DOM, so the
-// STRINGS literal is read from source and evaluated on its own.
+// i18n: every language carries the same keys.
 {
-  const src = readFileSync(new URL("../app.js", import.meta.url), "utf8");
-  const start = src.indexOf("const STRINGS =");
-  const end = src.indexOf("\n};", start);
-  assert.ok(start >= 0 && end > start, "STRINGS literal found");
-  const strings = eval(
-    `(${src.slice(start + "const STRINGS =".length, end + 2)})`,
-  );
+  const { en } = await import("../i18n_en.js");
+  const { ru } = await import("../i18n_ru.js");
+  const { zh } = await import("../i18n_zh.js");
+  const strings = { en, ru, zh };
   assert.deepEqual(Object.keys(strings).sort(), ["en", "ru", "zh"]);
   const keys = Object.keys(strings.en).sort();
   const placeholders = (v) =>
