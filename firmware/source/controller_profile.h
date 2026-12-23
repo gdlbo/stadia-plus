@@ -138,6 +138,17 @@ static uint8_t g_xbox_ble, g_request_xbox_ble;
 #else
 #define g_xbox_ble 0
 #endif
+#include "host_slots.h"
+/* Host slot of a profile's radio identity: BLE identities select by
+ * g_xbox_ble, Classic profiles by profile index. */
+static uint8_t host_slot_for_profile(uint8_t profile) {
+    if (profile == PROFILE_STADIA_BLE)
+        return host_slot_clamp(g_host_slot_ble[g_xbox_ble ? 1u : 0u]);
+    return host_slot_clamp(g_host_slot_classic[profile < HOST_CLASSIC_CONTEXTS ? profile : 0u]);
+}
+static uint8_t host_current_slot(void) {
+    return host_slot_for_profile(g_controller_profile);
+}
 
 /* The desktop protocol uses the profile list shown to the user. On A15 and
  * newer, the Xbox entry is a selector for the Xbox-shaped BLE identity, while
@@ -303,6 +314,9 @@ static void profile_bt_address(const uint8_t base[6], uint8_t profile, uint8_t o
     if (profile == PROFILE_STADIA)
         out[2] ^= 0x20u;
 #endif
+    /* Host slots 2-4 are separate identities; slot 1 keeps the address
+     * existing pairings were made under. */
+    host_slot_identity(out, host_slot_for_profile(profile));
 }
 
 static uint16_t profile_trigger(uint16_t raw, uint16_t idle) {
