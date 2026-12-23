@@ -39,7 +39,6 @@ static int battery_alert_update(battery_alert_t *a, uint16_t soc, int on_battery
     return 0;
 }
 
-/* Motor on/off for the running pattern; clears haptic when it is over. */
 static int battery_alert_motor(battery_alert_t *a, uint32_t now, int *done) {
     *done = 0;
     if (!a->haptic)
@@ -55,7 +54,6 @@ static int battery_alert_motor(battery_alert_t *a, uint32_t now, int *done) {
     return (t % slot) < BATTERY_ALERT_PULSE_US;
 }
 
-/* Amber flash state for the LED overlay; returns 1 while it owns the LED. */
 static int battery_alert_led(const battery_alert_t *a, uint32_t now, uint8_t *amber) {
     if (!a->level)
         return 0;

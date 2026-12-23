@@ -6,7 +6,6 @@ import { Icon, M3Icon } from "../../../../shared/ui/m3_icon.slint";
 export component M3ListItem inherits M3Control {
     in property <string> label;
     in property <string> supporting;
-    in property <string> trailing;
     in property <Icon> icon: Icon.none;
     in property <bool> destructive;
     in property <bool> chevron: true;
@@ -30,7 +29,7 @@ export component M3ListItem inherits M3Control {
         padding-left: 16px;
         padding-right: 12px;
         spacing: 16px;
-        if root.icon != Icon.none : Rectangle {
+        if root.icon != Icon.none: Rectangle {
             width: 24px;
             M3Icon {
                 y: (parent.height - self.height) / 2;
@@ -51,20 +50,16 @@ export component M3ListItem inherits M3Control {
                 font-weight: 500;
                 overflow: elide;
             }
-            if root.supporting != "" : Text {
+
+            if root.supporting != "": Text {
                 text: root.supporting;
                 color: M3Theme.on-surface-variant;
                 font-size: M3Type.label-medium;
                 overflow: elide;
             }
         }
-        if root.trailing != "" : Text {
-            text: root.trailing;
-            color: M3Theme.on-surface-variant;
-            font-size: M3Type.label-medium;
-            vertical-alignment: center;
-        }
-        if root.chevron : Rectangle {
+
+        if root.chevron: Rectangle {
             width: 24px;
             M3Icon {
                 y: (parent.height - self.height) / 2;
@@ -74,7 +69,7 @@ export component M3ListItem inherits M3Control {
                 ink: M3Theme.on-surface-variant;
             }
         }
-        if root.expandable : Rectangle {
+        if root.expandable: Rectangle {
             width: 24px;
             M3Icon {
                 y: (parent.height - self.height) / 2;

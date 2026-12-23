@@ -4,7 +4,10 @@ import { M3Theme, M3Shape, M3Motion, M3Type } from "../theme.slint";
 export component M3Card inherits Rectangle {
     border-radius: M3Shape.radius-card;
     background: M3Theme.surface-container-low;
-    animate background { duration: M3Motion.effects; easing: M3Motion.standard-ease; }
+    animate background {
+        duration: M3Motion.effects;
+        easing: M3Motion.standard-ease;
+    }
 }
 
 // A titled group. `boxed` puts it on its own card; otherwise the heading and
@@ -29,6 +32,7 @@ export component M3Section inherits Rectangle {
             height: 20px;
             vertical-alignment: center;
         }
+
         @children
     }
 }

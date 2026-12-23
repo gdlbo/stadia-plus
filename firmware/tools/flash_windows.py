@@ -245,7 +245,6 @@ def flash(fl: Flashloader, image: bytes) -> None:
     log("Detecting flash type...")
     fl.write_memory(0x2000, (DATA / "flashloader_fcb_get_vendor_id.bin").read_bytes())
     fl.configure_memory(9, 0x2000)
-    # Read Device ID using the get-vendor-id configuration block.
     fl.set32(0x402A8080, 0x80000000 | fl.read32(0x402A8080))
     fl.set32(0x402A8014, 0x1E | fl.read32(0x402A8014))
     fl.set32(0x402A80A0, 0)

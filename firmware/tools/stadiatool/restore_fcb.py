@@ -1,8 +1,13 @@
+#!/usr/bin/env python3
+"""Restore the 4 KiB FCB block at 0x60000000 from a dump file.
+
+Usage: python3 restore_fcb.py <dump.bin>
+The controller must already run the flashloader (15a2:0073). Only the
+first 0x1000 bytes of the dump are written, then verified and reset.
+"""
 import sys
 import usb.core
 import flashloader
-
-FCB = r'/mnt/c/Users/Kr3st1k/Videos/fdefd/low_256k_readonly.bin'
 
 
 def open_fl():
@@ -28,12 +33,15 @@ def setup(fl):
 
 
 def main():
+    if len(sys.argv) != 2:
+        print(__doc__)
+        return 2
     fl = open_fl()
     if fl is None:
         print('no flashloader (15a2:0073)')
         return 1
     setup(fl)
-    data = open(FCB, 'rb').read()[:0x1000]
+    data = open(sys.argv[1], 'rb').read()[:0x1000]
     print('fcb bytes', len(data), 'head', data[:16].hex())
     before = fl.read_memory(0x60000000, 16)
     print('before', before.hex())

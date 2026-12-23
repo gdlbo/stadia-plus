@@ -1,7 +1,7 @@
 /* Host tests for small firmware helpers: report pacing, low-battery alert,
  * the XUSB10 compatible-ID descriptor, gamepad polling intervals, the
  * host output-report log, the Switch Pro report descriptor and SPI
- * flash image, and the SDL-audit profile fixes (DualSense BT
+ * flash image, and profile report details (DualSense BT
  * framing/features, Xbox trigger rumble, XUSB control packets). */
 #include <assert.h>
 #include <stdint.h>
@@ -32,13 +32,13 @@ void bt_set_rumble(uint8_t left_pct, uint8_t right_pct) {
 static void pacer(void) {
     report_pacer_t p = {0};
     uint8_t a[3] = {1, 2, 3}, b[3] = {1, 2, 4};
-    assert(report_pacer_due(&p, 0, a, 3, 8000, 20000)); /* first report */
+    assert(report_pacer_due(&p, 0, a, 3, 8000, 20000));
     report_pacer_sent(&p, 0, a, 3);
-    assert(!report_pacer_due(&p, 5000, b, 3, 8000, 20000));           /* too soon */
-    assert(report_pacer_due(&p, 8000, b, 3, 8000, 20000));            /* changed */
-    assert(!report_pacer_due(&p, 15000, a, 3, 8000, 20000));          /* unchanged */
-    assert(report_pacer_due(&p, 20000, a, 3, 8000, 20000));           /* keepalive */
-    assert(report_pacer_due(&p, 0xFFFFFF00u + 0, a, 3, 8000, 20000)); /* wrap-safe */
+    assert(!report_pacer_due(&p, 5000, b, 3, 8000, 20000));
+    assert(report_pacer_due(&p, 8000, b, 3, 8000, 20000));
+    assert(!report_pacer_due(&p, 15000, a, 3, 8000, 20000));
+    assert(report_pacer_due(&p, 20000, a, 3, 8000, 20000));
+    assert(report_pacer_due(&p, 0xFFFFFF00u + 0, a, 3, 8000, 20000));
     report_pacer_sent(&p, 0xFFFFFF00u, a, 3);
     assert(!report_pacer_due(&p, 0x100u, a, 3, 8000, 20000));
     assert(report_pacer_due(&p, 0x100u + 20000u, a, 3, 8000, 20000));
@@ -51,17 +51,17 @@ static void battery(void) {
     int done;
     assert(!battery_alert_update(&a, 50, 1, 0) && a.level == 0);
     assert(battery_alert_update(&a, 15, 1, 100) && a.level == 1);
-    assert(!battery_alert_update(&a, 14, 1, 200));                      /* once per level */
-    assert(battery_alert_motor(&a, 100 + 1000, &done) == 1);            /* first pulse */
-    assert(battery_alert_motor(&a, 100 + 130000, &done) == 0 && !done); /* gap */
-    assert(battery_alert_motor(&a, 100 + 280000, &done) == 1);          /* second pulse */
+    assert(!battery_alert_update(&a, 14, 1, 200));
+    assert(battery_alert_motor(&a, 100 + 1000, &done) == 1);
+    assert(battery_alert_motor(&a, 100 + 130000, &done) == 0 && !done);
+    assert(battery_alert_motor(&a, 100 + 280000, &done) == 1);
     assert(battery_alert_motor(&a, 100 + 600000, &done) == 0 && done && !a.haptic);
     assert(battery_alert_update(&a, 5, 1, 1000000) && a.level == 2);
     uint8_t amber = 0;
     assert(battery_alert_led(&a, 16000000u + 10000u, &amber) && amber == 255u);
     assert(!battery_alert_led(&a, 16000000u + 2000000u, &amber));
-    assert(!battery_alert_update(&a, 5, 0, 2000000) && a.level == 0);      /* charging */
-    assert(!battery_alert_update(&a, 0xFFFF, 1, 2000000) && a.level == 0); /* unknown */
+    assert(!battery_alert_update(&a, 5, 0, 2000000) && a.level == 0);
+    assert(!battery_alert_update(&a, 0xFFFF, 1, 2000000) && a.level == 0);
 }
 
 static void descriptors(void) {
@@ -145,7 +145,7 @@ static void host_log(void) {
     assert(!memcmp(page + 16, rumble, sizeof(rumble)));
     n = host_log_page(3, 0, 0, page);
     assert(n == HOST_LOG_HEADER_WIRE + HOST_LOG_ENTRY_WIRE && page[3] == 1);
-    n = host_log_page(4, 0, 0, page); /* past the end: empty page */
+    n = host_log_page(4, 0, 0, page);
     assert(n == HOST_LOG_HEADER_WIRE && page[1] == 4 && page[2] == 4 && page[3] == 0);
     /* The ring keeps the newest 32 records, oldest first. */
     host_log_clear();
@@ -229,7 +229,8 @@ static void switch_descriptor(void) {
 static const uint8_t k_test_mac[6] = {0x66, 0x55, 0x44, 0x33, 0x22, 0x11};
 
 static unsigned spi_u16le(uint32_t addr) {
-    return switch_spi_byte(addr, k_test_mac) | ((unsigned)switch_spi_byte(addr + 1u, k_test_mac) << 8);
+    return switch_spi_byte(addr, k_test_mac) |
+           ((unsigned)switch_spi_byte(addr + 1u, k_test_mac) << 8);
 }
 
 /* Decode the emulated SPI image the way SDL/dekuNukem hosts do. */
@@ -238,7 +239,8 @@ static void switch_spi(void) {
     const char *want_serial = "XAW12233445566";
     for (unsigned i = 0; i < 14; i++)
         assert(switch_spi_byte(0x6000u + i, k_test_mac) == (uint8_t)want_serial[i]);
-    assert(switch_spi_byte(0x600Eu, k_test_mac) == 0u && switch_spi_byte(0x600Fu, k_test_mac) == 0u);
+    assert(switch_spi_byte(0x600Eu, k_test_mac) == 0u &&
+           switch_spi_byte(0x600Fu, k_test_mac) == 0u);
     assert(switch_spi_byte(0x6012u, k_test_mac) == 0x03u); /* Pro Controller */
     assert(switch_spi_byte(0x601Bu, k_test_mac) == 0x01u); /* colors present */
     /* IMU factory cal: zero origins, accel coeff 16384, gyro 13371. */
@@ -254,18 +256,22 @@ static void switch_spi(void) {
     for (unsigned stick = 0; stick < 2; stick++)
         for (unsigned group = 0; group < 3; group++) {
             uint32_t a = 0x603Du + 9u * stick + 3u * group;
-            unsigned x = switch_spi_byte(a, k_test_mac) | ((switch_spi_byte(a + 1u, k_test_mac) & 0x0Fu) << 8);
-            unsigned y = (switch_spi_byte(a + 1u, k_test_mac) >> 4) | (switch_spi_byte(a + 2u, k_test_mac) << 4);
+            unsigned x = switch_spi_byte(a, k_test_mac) |
+                         ((switch_spi_byte(a + 1u, k_test_mac) & 0x0Fu) << 8);
+            unsigned y = (switch_spi_byte(a + 1u, k_test_mac) >> 4) |
+                         (switch_spi_byte(a + 2u, k_test_mac) << 4);
             assert(x == want[stick][group] && y == want[stick][group]);
         }
     /* Stick parameters: 12-bit deadzone field is the Pro 0x096. */
     for (unsigned stick = 0; stick < 2; stick++) {
         uint32_t a = stick ? 0x6098u : 0x6086u;
-        unsigned dz = switch_spi_byte(a + 3u, k_test_mac) | ((switch_spi_byte(a + 4u, k_test_mac) & 0x0Fu) << 8);
+        unsigned dz = switch_spi_byte(a + 3u, k_test_mac) |
+                      ((switch_spi_byte(a + 4u, k_test_mac) & 0x0Fu) << 8);
         assert(dz == 0x096u);
     }
     /* User calibration banks stay erased so hosts use factory data. */
-    assert(switch_spi_byte(0x8010u, k_test_mac) == 0xFFu && switch_spi_byte(0x8026u, k_test_mac) == 0xFFu);
+    assert(switch_spi_byte(0x8010u, k_test_mac) == 0xFFu &&
+           switch_spi_byte(0x8026u, k_test_mac) == 0xFFu);
     /* Shared byte masks the Assistant bit; USB battery keeps the level
      * and charging bit and sets the connection-info nibble. */
     assert(switch_shared_byte(0xFFu) == 0xBFu && switch_shared_byte(0x40u) == 0u);
@@ -350,8 +356,8 @@ static void dualsense(void) {
     pkt[0] = 0x31;
     pkt[1] = 0x02;
     pkt[2] = 0x01;
-    pkt[4] = 255; /* right */
-    pkt[5] = 128; /* left */
+    pkt[4] = 255;
+    pkt[5] = 128;
     ds_sign(0xa2, pkt, sizeof(pkt));
     assert(ds_output(pkt, sizeof(pkt)) == HOST_LOG_ACCEPTED_RUMBLE);
     assert(stub_rumble_l == 50 && stub_rumble_r == 100);
@@ -366,8 +372,8 @@ static void dualsense(void) {
     pkt[1] = 0x30;
     pkt[2] = 0x10;
     pkt[3] = 0x01;
-    pkt[5] = 0;   /* right */
-    pkt[6] = 255; /* left */
+    pkt[5] = 0;
+    pkt[6] = 255;
     ds_sign(0xa2, pkt, sizeof(pkt));
     assert(ds_output(pkt, sizeof(pkt)) == HOST_LOG_ACCEPTED_RUMBLE);
     assert(stub_rumble_l == 100 && stub_rumble_r == 0);
@@ -376,10 +382,10 @@ static void dualsense(void) {
     ds_sign(0xa2, pkt, sizeof(pkt));
     assert(ds_output(pkt, sizeof(pkt)) == HOST_LOG_REJECTED);
     pkt[1] = 0x02;
-    assert(ds_output(pkt, sizeof(pkt)) == HOST_LOG_REJECTED); /* stale CRC */
+    assert(ds_output(pkt, sizeof(pkt)) == HOST_LOG_REJECTED);
     /* Player indicator: valid_flag1 bit4 + ucPadLights at common[43]
      * (pkt[45] in SDL framing). SDL assigns the slot on open and sends
-     * exactly this; it used to be dropped on the floor. */
+     * exactly this. */
     memset(pkt, 0, sizeof(pkt));
     pkt[0] = 0x31;
     pkt[1] = 0x02;
@@ -458,10 +464,10 @@ static void rumble_adapt(void) {
     assert(rumble_soft_or(0, 80) == 80 && rumble_soft_or(90, 40) == 94);
     /* Envelope: onset kick, settle, no re-kick on refresh. */
     rumble_env_t e = {0};
-    assert(rumble_env_set(&e, 20, 0) == 65);          /* kick past stiction */
-    assert(rumble_env_set(&e, 20, 5000) == 65);       /* refresh: same kick */
-    assert(rumble_env_poll(&e, 10000) == 0xFF);       /* kick still running */
-    assert(rumble_env_poll(&e, 40000) == 20);         /* settled to target */
+    assert(rumble_env_set(&e, 20, 0) == 65);
+    assert(rumble_env_set(&e, 20, 5000) == 65);
+    assert(rumble_env_poll(&e, 10000) == 0xFF);
+    assert(rumble_env_poll(&e, 40000) == 20);
     /* Sharp attack overshoots briefly; gentle change does not. */
     assert(rumble_env_set(&e, 80, 50000) == 100);
     assert(rumble_env_poll(&e, 70000) == 80);
@@ -470,7 +476,7 @@ static void rumble_adapt(void) {
     assert(rumble_env_set(&e, 0, 200000) == 0);
     /* Isolated short pulse stretches to the minimum on-time. */
     assert(rumble_env_set(&e, 60, 300000) == 100);
-    assert(rumble_env_set(&e, 0, 310000) == 100);     /* held, not cut */
+    assert(rumble_env_set(&e, 0, 310000) == 100);
     assert(rumble_env_poll(&e, 335000) == 0xFF);
     assert(rumble_env_poll(&e, 341000) == 0);
     /* Reset forgets everything. */
@@ -497,10 +503,10 @@ static void led_patterns(void) {
     /* Charging: REG08 CHG_STAT 2 (fast charge) + VBUS, pulse peak by SOC. */
     uint8_t charging = (uint8_t)((2u << 3) | 4u);
     assert(led_charge_indication(charging, 50, 1000000, 1, &orange, &white));
-    assert(orange > 100 && !white); /* pulse peak at half charge */
+    assert(orange > 100 && !white);
     uint8_t low_peak;
     assert(led_charge_indication(charging, 10, 1000000, 1, &low_peak, &white));
-    assert(low_peak < orange); /* emptier battery, dimmer peak */
+    assert(low_peak < orange);
     assert(led_charge_indication(charging, 50, 0, 1, &orange, &white) && orange == 16);
     /* Full on VBUS: steady white, no pulse. */
     uint8_t full = (uint8_t)((3u << 3) | 4u);
@@ -512,7 +518,7 @@ static void led_patterns(void) {
     assert(led_charge_indication(0, 10, 500000, 1, &orange, &white) && orange == 0);
     assert(!led_charge_indication(0, 10, 0, 0, &orange, &white));
     assert(!led_charge_indication(0, 80, 0, 1, &orange, &white));
-    assert(!led_charge_indication(0xFF, 10, 0, 1, &orange, &white)); /* unread */
+    assert(!led_charge_indication(0xFF, 10, 0, 1, &orange, &white));
     /* VBUS without charging: steady level by charge. */
     assert(led_charge_indication(4, 50, 0, 1, &orange, &white) && orange == 112 && !white);
 }
@@ -524,7 +530,7 @@ static void led_and_buttons(void) {
     assert(led_phase(&ph, 150000, 150000) == 1);
     assert(led_phase(&ph, 299999, 150000) == 1);
     assert(led_phase(&ph, 300000, 150000) == 0);
-    assert(led_phase(&ph, 10000000, 150000) == 0); /* resync after a gap */
+    assert(led_phase(&ph, 10000000, 150000) == 0);
     button_debounce_t db = {0};
     const uint32_t raw[] = {0, 1, 0, 1, 1, 1, 0, 0};
     const uint32_t want[] = {0, 0, 0, 0, 1, 1, 1, 0};

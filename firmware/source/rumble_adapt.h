@@ -79,11 +79,11 @@ static uint8_t rumble_curve_vca(uint8_t pct) {
 
 /* Per-motor envelope state. Times are microseconds, wrap-safe. */
 typedef struct {
-    uint8_t target;     /* authored level after curve/mixing, 0..100 */
-    uint8_t output;     /* level currently driven (kick/stretch aware) */
-    uint32_t onset_at;  /* when the motor last left rest */
-    uint32_t kick_until;/* overdrive deadline, 0 = no kick running */
-    uint8_t from_rest;  /* current pulse started from rest (stretchable) */
+    uint8_t target;      /* authored level after curve/mixing, 0..100 */
+    uint8_t output;      /* level currently driven (kick/stretch aware) */
+    uint32_t onset_at;   /* when the motor last left rest */
+    uint32_t kick_until; /* overdrive deadline, 0 = no kick running */
+    uint8_t from_rest;   /* current pulse started from rest (stretchable) */
 } rumble_env_t;
 
 #define RUMBLE_MIN_PULSE_US 40000u

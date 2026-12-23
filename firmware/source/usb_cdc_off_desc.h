@@ -23,7 +23,6 @@ static unsigned usb_cdc_off_config(uint8_t *out, unsigned cap, int xbox, unsigne
 
     unsigned p = 9u;
 
-    /* --- gamepad interface 0 --- */
     if (xbox) {
         static const uint8_t ifd[9] = {9, 4, 0, 0, 2, 0xff, 0x5d, 1, 0};
         static const uint8_t hid[17] = {17, 0x21, 0, 1,    1, 0x25, 0x83, 20, 0,
@@ -52,7 +51,6 @@ static unsigned usb_cdc_off_config(uint8_t *out, unsigned cap, int xbox, unsigne
             out[p++] = epo[i];
     }
 
-    /* --- UAC1 AC/AS interfaces 1 and 2 --- */
     if (channels) {
         const unsigned iface = 1u;
         const uint8_t audio[] = {
@@ -160,7 +158,6 @@ static unsigned usb_cdc_off_config(uint8_t *out, unsigned cap, int xbox, unsigne
             out[p++] = audio[i];
     }
 
-    /* --- vendor config HID interface --- */
     {
         unsigned cfgif = channels ? 3u : 1u;
         const uint8_t ifd[9] = {9, 4, (uint8_t)cfgif, 0, 1, 3, 0, 0, 0};

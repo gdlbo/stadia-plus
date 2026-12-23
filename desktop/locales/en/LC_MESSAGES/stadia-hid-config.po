@@ -1229,8 +1229,8 @@ msgstr "Tuning · {}"
 msgid "Connect the controller in the Controller tab to change its settings"
 msgstr "Connect the controller in the Controller tab to change its settings"
 
-msgid "This firmware has no tuning. Install the latest firmware from the Firmware tab"
-msgstr "This firmware has no tuning. Install the latest firmware from the Firmware tab"
+msgid "Tuning is not available on this controller yet. Install Stadia+ firmware from the Firmware tab"
+msgstr "Tuning is not available on this controller yet. Install Stadia+ firmware from the Firmware tab"
 
 msgid "Each mode keeps its own settings. Changes apply at once; Save keeps them after power off"
 msgstr "Each mode keeps its own settings. Changes apply at once; Save keeps them after power off"
@@ -1280,8 +1280,8 @@ msgstr "Paste"
 msgid "Apply"
 msgstr "Apply"
 
-msgid "Per-stick settings, click point, turbo, import and copy need the latest firmware"
-msgstr "Per-stick settings, click point, turbo, import and copy need the latest firmware"
+msgid "Per-stick settings, click point, turbo, import and copy are not available on this controller yet"
+msgstr "Per-stick settings, click point, turbo, import and copy are not available on this controller yet"
 
 msgid "Sticks"
 msgstr "Sticks"
@@ -1490,8 +1490,8 @@ msgstr "Recording · move both sticks around"
 msgid "Calibrated"
 msgstr "Calibrated"
 
-msgid "Update the controller firmware to use this setting"
-msgstr "Update the controller firmware to use this setting"
+msgid "This setting is not available on this controller yet. Update the firmware from the Firmware tab"
+msgstr "This setting is not available on this controller yet. Update the firmware from the Firmware tab"
 
 msgid "These settings are already applied"
 msgstr "These settings are already applied"
@@ -1668,8 +1668,8 @@ msgstr "Host packet log: {} entries · out {} · bad {}"
 msgid "Host packet log cleared"
 msgstr "Host packet log cleared"
 
-msgid "This firmware does not support the host packet log. Update the controller firmware"
-msgstr "This firmware does not support the host packet log. Update the controller firmware"
+msgid "The host packet log is not available on this controller yet. Update the firmware from the Firmware tab"
+msgstr "The host packet log is not available on this controller yet. Update the firmware from the Firmware tab"
 
 msgid "Invalid host packet log response from the controller"
 msgstr "Invalid host packet log response from the controller"
@@ -1723,117 +1723,6 @@ msgstr ""
 
 msgid "Battery {}% is below {}%: charge the controller before flashing"
 msgstr "Battery {}% is below {}%: charge the controller before flashing"
-
-msgid "100% is linear. Lower reacts faster, higher is finer at the start of the pull"
-msgstr "100% is linear. Lower reacts faster, higher is finer at the start of the pull"
-
-msgid "100% uses the preset above. Lower reacts faster, higher is finer near the center"
-msgstr "100% uses the preset above. Lower reacts faster, higher is finer near the center"
-
-msgid "Blinking white"
-msgstr "Blinking white"
-
-msgid "Both directions are sent as pressed"
-msgstr "Both directions are sent as pressed"
-
-msgid "Breathing orange"
-msgstr "Breathing orange"
-
-msgid "Breathing white"
-msgstr "Breathing white"
-
-msgid "Curve exponent"
-msgstr "Curve exponent"
-
-msgid "D-pad SOCD"
-msgstr "D-pad SOCD"
-
-msgid "Hair trigger"
-msgstr "Hair trigger"
-
-msgid "Last input"
-msgstr "Last input"
-
-msgid "Left anti-deadzone"
-msgstr "Left anti-deadzone"
-
-msgid "Left edge zone"
-msgstr "Left edge zone"
-
-msgid "Light pattern"
-msgstr "Light pattern"
-
-msgid "Locks profile switching, tuning and turbo. Unlock with Capture + Options + Menu held 2 s on the controller"
-msgstr "Locks profile switching, tuning and turbo. Unlock with Capture + Options + Menu held 2 s on the controller"
-
-msgid "Neutral"
-msgstr "Neutral"
-
-msgid "Opposite directions cancel each other"
-msgstr "Opposite directions cancel each other"
-
-msgid "Output snaps to full at the click point and back to zero on release"
-msgstr "Output snaps to full at the click point and back to zero on release"
-
-msgid "Profile, tuning and turbo are locked. Hold Capture + Options + Menu on the controller for 2 s to unlock"
-msgstr "Profile, tuning and turbo are locked. Hold Capture + Options + Menu on the controller for 2 s to unlock"
-
-msgid "Replaces the status light in this mode. Calibration, charging and low battery still show over it"
-msgstr "Replaces the status light in this mode. Calibration, charging and low battery still show over it"
-
-msgid "Right anti-deadzone"
-msgstr "Right anti-deadzone"
-
-msgid "Right edge zone"
-msgstr "Right edge zone"
-
-msgid "Round deadzone keeps diagonals smooth; per axis makes straight lines easier to hold, at the cost of diagonals"
-msgstr "Round deadzone keeps diagonals smooth; per axis makes straight lines easier to hold, at the cost of diagonals"
-
-msgid "Shared by all modes. Also Assistant + D-pad up/down on the controller. While charging, the light shows the charge instead"
-msgstr "Shared by all modes. Also Assistant + D-pad up/down on the controller. While charging, the light shows the charge instead"
-
-msgid "Software stop: full output from here, before the end of travel. There is no physical stop"
-msgstr "Software stop: full output from here, before the end of travel. There is no physical stop"
-
-msgid "Solid orange"
-msgstr "Solid orange"
-
-msgid "Solid white"
-msgstr "Solid white"
-
-msgid "Status light"
-msgstr "Status light"
-
-msgid "The direction pressed last wins; releasing it brings back the other"
-msgstr "The direction pressed last wins; releasing it brings back the other"
-
-msgid "Tournament lock"
-msgstr "Tournament lock"
-
-msgid "Trigger curve exponent"
-msgstr "Trigger curve exponent"
-
-msgid "Up priority"
-msgstr "Up priority"
-
-msgid "Up wins over Down; Left and Right cancel each other"
-msgstr "Up wins over Down; Left and Right cancel each other"
-
-msgid "What happens when opposite D-pad directions are held together, as fighting games expect"
-msgstr "What happens when opposite D-pad directions are held together, as fighting games expect"
-
-msgid "Where the trigger counts as pressed for games that read it as a button"
-msgstr "Where the trigger counts as pressed for games that read it as a button"
-
-msgid "Tournament lock is on: hold Capture + Options + Menu on the controller to unlock"
-msgstr "Tournament lock is on: hold Capture + Options + Menu on the controller to unlock"
-
-msgid "Capture + Options + Menu 2 s"
-msgstr "Capture + Options + Menu 2 s"
-
-msgid "Tournament lock: profile, tuning and turbo stay locked until the same chord"
-msgstr "Tournament lock: profile, tuning and turbo stay locked until the same chord"
 
 msgid "Macros"
 msgstr "Macros"

@@ -117,8 +117,7 @@ static void macro_slot_clear(macro_slot_t *s) {
 /* Canonical mask of the physical input, before remapping. Bank and bit
  * tables match a20_remap/a20_turbo in a20_tuning.h. */
 static uint32_t macro_physical_mask(const pro_input_t *in) {
-    static const uint8_t bank[MACRO_BUTTONS] = {0, 0, 0, 0, 2, 0, 1, 1, 1,
-                                                1, 1, 2, 2, 2, 2, 1, 1};
+    static const uint8_t bank[MACRO_BUTTONS] = {0, 0, 0, 0, 2, 0, 1, 1, 1, 1, 1, 2, 2, 2, 2, 1, 1};
     static const uint8_t mask[MACRO_BUTTONS] = {8, 4,  2, 1, 64, 64, 8,  4, 2,
                                                 1, 16, 2, 1, 8,  4,  32, 64};
     uint8_t banks[3] = {in->btn_right, in->btn_shared, in->btn_left};
@@ -130,11 +129,11 @@ static uint32_t macro_physical_mask(const pro_input_t *in) {
 }
 
 typedef struct {
-    int8_t active;      /* slot index, -1 idle */
+    int8_t active; /* slot index, -1 idle */
     uint8_t step;
     uint32_t step_end_us;
-    uint32_t prev_mask;   /* physical mask last pass, for trigger edges */
-    uint8_t prev_shared;  /* btn_shared last pass (Stadia/Assistant) */
+    uint32_t prev_mask;  /* physical mask last pass, for trigger edges */
+    uint8_t prev_shared; /* btn_shared last pass (Stadia/Assistant) */
 } macro_state_t;
 
 static void macro_state_init(macro_state_t *st) {
@@ -173,8 +172,8 @@ static int macro_apply(macro_state_t *st, const macro_slot_t slots[MACRO_SLOTS],
          * profile; swap back so a trigger names the same printed button
          * in every profile (steps already swap on output below). */
         uint32_t face = phys & 0xFu;
-        phys = (phys & ~0xFu) | ((face & 1u) << 1) | ((face & 2u) >> 1) |
-               ((face & 4u) << 1) | ((face & 8u) >> 1);
+        phys = (phys & ~0xFu) | ((face & 1u) << 1) | ((face & 2u) >> 1) | ((face & 4u) << 1) |
+               ((face & 8u) >> 1);
     }
     /* Stadia (btn_shared bit 4) and Assistant (bit 6) are not canonical
      * buttons, so the mask above cannot see them; a fresh press of either
@@ -192,7 +191,7 @@ static int macro_apply(macro_state_t *st, const macro_slot_t slots[MACRO_SLOTS],
         while (!cancel && (int32_t)(now_us - st->step_end_us) >= 0) {
             st->step++;
             if (st->step >= s->step_count)
-                cancel = 1; /* finished */
+                cancel = 1;
             else
                 st->step_end_us += (uint32_t)s->steps[st->step][9] * 10000u;
         }

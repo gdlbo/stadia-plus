@@ -58,7 +58,6 @@ export component AppWindow inherits Window {
     in property <string> flash-status;
     in property <string> flash-target;
     in property <string> firmware-mode: "none";
-    // FIELD_RETURN unlock checks (checks here; the fuse burn is a desktop-only step).
     in property <string> unlock-checks: "";
     in property <string> unlock-verdict: "not_in_sdp";
     in-out property <bool> unlock-acknowledged: false;
@@ -210,8 +209,7 @@ export component AppWindow inherits Window {
         }
     }
 
-    private property <string> input-source: !root.pad-connected ? @tr("No HID input") :
-        root.pad-kind == "Xbox (XUSB)" ? @tr("Xbox XInput") : @tr("{} HID", root.pad-kind);
+    private property <string> input-source: !root.pad-connected ? @tr("No HID input") : root.pad-kind == "Xbox (XUSB)" ? @tr("Xbox XInput") : @tr("{} HID", root.pad-kind);
     private property <DeviceAction> pending-action: DeviceAction.none;
     private property <bool> device-ready: root.connected && !root.ble-busy && !root.flash-busy;
     // The polling thread may retain its last report after unplugging the controller.
@@ -250,18 +248,23 @@ export component AppWindow inherits Window {
     }
 
     function finish-confirmation(proceed: bool) {
-        let action = root.pending-action;
-        if (action != DeviceAction.none) {
+        let
+        action = root.pending-action;
+        if (action != DeviceAction.none){
             confirmation.close();
             root.pending-action = DeviceAction.none;
             if (proceed && root.device-ready) {
-                if (action == DeviceAction.reset) { root.reset-clicked(); }
-                else if (action == DeviceAction.defaults) { root.tools-default-settings(); }
-                else { root.sdp-clicked(); }
+            if (action == DeviceAction.reset) {
+                root.reset-clicked();
+            } else if (action == DeviceAction.defaults) {
+                root.tools-default-settings();
+            } else {
+                root.sdp-clicked();
             }
-            if (action != DeviceAction.defaults) {
-                settings.focus-action(action);
-            }
+        }
+        if (action != DeviceAction.defaults) {
+            settings.focus-action(action);
+        }
         }
     }
 

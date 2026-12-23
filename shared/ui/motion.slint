@@ -1,5 +1,3 @@
-// Motion shared by the desktop and Android apps.
-//
 // Timings follow Material 3 Expressive: effects (colour, opacity) are quick and
 // do not overshoot, spatial changes (position, size, shape) are longer and may
 // spring. Live input (sticks, triggers, bars) is smoothed with the Smooth*
@@ -14,8 +12,6 @@ export global M3Motion {
     out property <duration> press: 45ms;
     /// ...and eases back out a little slower, so a tap is still visible.
     out property <duration> release: 150ms;
-    /// Legacy alias for `press`.
-    out property <duration> input: 60ms;
     /// Analog input: follow the sample, then settle.
     out property <duration> follow: 90ms;
     out property <duration> settle: 170ms;

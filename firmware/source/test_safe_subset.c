@@ -40,7 +40,8 @@ void bt_log_acl_tx(uint16_t cid, const uint8_t *payload, uint16_t plen) {
     (void)payload;
     (void)plen;
 }
-void bt_acl_completed(void) {}
+void bt_acl_completed(void) {
+}
 void bt_set_rumble(uint8_t left_pct, uint8_t right_pct) {
     (void)left_pct;
     (void)right_pct;

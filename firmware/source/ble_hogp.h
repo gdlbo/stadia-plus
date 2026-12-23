@@ -288,7 +288,7 @@ static void ble_ltk_request(const uint8_t rand[8], uint16_t ediv) {
 #endif
     for (unsigned i = 0; i < 4; ++i) {
         if (!host_slot_entry_visible(host_current_slot(), i,
-                                        g_host_dedicated_ble[g_xbox_ble ? 1u : 0u]))
+                                     g_host_dedicated_ble[g_xbox_ble ? 1u : 0u]))
             continue;
         ble_bond_t *b = &g_ble_bonds[i];
         /* SC bonds use EDIV=0/RAND=0 and the central may rotate its RPA, so
@@ -347,7 +347,6 @@ static void ble_encryption(int enabled) {
             ble_send(6, out, 11);
             unsigned slot = host_current_slot();
             if (slot) {
-                /* Dedicated slot: write only its own entry. */
                 g_host_dedicated_ble[g_xbox_ble ? 1u : 0u] |= (uint8_t)(1u << slot);
             } else {
                 /* Legacy slot: same peer keeps its entry, then first
@@ -368,8 +367,8 @@ static void ble_encryption(int enabled) {
                             break;
                         }
                 if (slot == HOST_SLOTS)
-                    slot = host_slot_evict_index(
-                        &g_ble_bond_next, g_host_dedicated_ble[g_xbox_ble ? 1u : 0u]);
+                    slot = host_slot_evict_index(&g_ble_bond_next,
+                                                 g_host_dedicated_ble[g_xbox_ble ? 1u : 0u]);
             }
             ble_bond_t *b = &g_ble_bonds[slot];
             *b = (ble_bond_t){.valid = 1, .type = g_ble.type};
@@ -387,8 +386,8 @@ static void ble_encryption(int enabled) {
     int cccd_restored = 0;
     for (unsigned i = 0; i < 4; ++i)
         if (host_slot_entry_visible(host_current_slot(), i,
-                                        g_host_dedicated_ble[g_xbox_ble ? 1u : 0u]) && g_ble_bonds[i].valid &&
-            g_ble_bonds[i].type == g_ble.type &&
+                                    g_host_dedicated_ble[g_xbox_ble ? 1u : 0u]) &&
+            g_ble_bonds[i].valid && g_ble_bonds[i].type == g_ble.type &&
             ble_equal(g_ble_bonds[i].peer, g_ble.peer, 6)) {
             g_ble.cccd_input = g_ble_bonds[i].cccd;
             cccd_restored = 1;
@@ -396,8 +395,8 @@ static void ble_encryption(int enabled) {
     if (!cccd_restored)
         for (unsigned i = 0; i < 4; ++i)
             if (host_slot_entry_visible(host_current_slot(), i,
-                                        g_host_dedicated_ble[g_xbox_ble ? 1u : 0u]) && g_ble_bonds[i].valid &&
-                g_ble_bonds[i].sc) {
+                                        g_host_dedicated_ble[g_xbox_ble ? 1u : 0u]) &&
+                g_ble_bonds[i].valid && g_ble_bonds[i].sc) {
                 g_ble.cccd_input = g_ble_bonds[i].cccd;
                 break;
             }
@@ -432,7 +431,7 @@ static void ble_clear_peer(void) {
     g_ble_bond_dirty = 1u;
 }
 
-/* ATT database. Handles are stable for this separate experimental BLE identity.
+/* ATT database. Handles are stable for the BLE identity.
  * Characteristic declaration read values are built from the following value.
  * Only SIG services: GAP/GATT/Device Information/Battery/HID. */
 typedef struct {
@@ -646,7 +645,6 @@ static uint16_t ble_attr_value(uint16_t h, uint8_t *out) {
     }
     return 0;
 }
-/* Notify the vendor config reply (handle 39, ATT opcode 0x1B). */
 static void ble_cfg_notify(const uint8_t *data, unsigned len) {
     if (!g_ble.connected || !g_ble_cfg_cccd)
         return;
@@ -841,14 +839,13 @@ static void ble_att(const uint8_t *p, uint16_t n) {
                 g_ble.cccd_battery = c;
                 if (c == 1u)
                     g_ble.battery_notified = 0xff; /* initial notify from ble_poll */
-            }
-            else {
+            } else {
                 g_ble.cccd_input = c;
                 int stored = 0;
                 for (unsigned i = 0; i < 4; ++i)
                     if (host_slot_entry_visible(host_current_slot(), i,
-                                        g_host_dedicated_ble[g_xbox_ble ? 1u : 0u]) && g_ble_bonds[i].valid &&
-                        g_ble_bonds[i].type == g_ble.type &&
+                                                g_host_dedicated_ble[g_xbox_ble ? 1u : 0u]) &&
+                        g_ble_bonds[i].valid && g_ble_bonds[i].type == g_ble.type &&
                         ble_equal(g_ble_bonds[i].peer, g_ble.peer, 6)) {
                         g_ble_bonds[i].cccd = c;
                         stored = 1;
@@ -856,7 +853,7 @@ static void ble_att(const uint8_t *p, uint16_t n) {
                 if (!stored)
                     for (unsigned i = 0; i < 4; ++i)
                         if (host_slot_entry_visible(host_current_slot(), i,
-                                        g_host_dedicated_ble[g_xbox_ble ? 1u : 0u]) &&
+                                                    g_host_dedicated_ble[g_xbox_ble ? 1u : 0u]) &&
                             g_ble_bonds[i].valid && g_ble_bonds[i].sc) {
                             g_ble_bonds[i].cccd = c;
                             break;
@@ -892,7 +889,7 @@ static void ble_att(const uint8_t *p, uint16_t n) {
                     if (valid && !g_ble.suspended)
                         bt_set_rumble(l, v);
                     host_log_add(HOST_LOG_BLUETOOTH, 1,
-                                 !valid ? HOST_LOG_REJECTED
+                                 !valid            ? HOST_LOG_REJECTED
                                  : g_ble.suspended ? HOST_LOG_ACCEPTED
                                                    : host_log_result_motor(),
                                  p + 3, value_len);
@@ -910,7 +907,7 @@ static void ble_att(const uint8_t *p, uint16_t n) {
                 if (valid && !g_ble.suspended)
                     bt_set_rumble(left, right);
                 host_log_add(HOST_LOG_BLUETOOTH, 3,
-                             !valid ? HOST_LOG_REJECTED
+                             !valid            ? HOST_LOG_REJECTED
                              : g_ble.suspended ? HOST_LOG_ACCEPTED
                                                : host_log_result_motor(),
                              p + 3, value_len);
@@ -988,8 +985,8 @@ static void ble_poll(void) {
     if (!g_ble.connected)
         changed_sent = 0;
     else if (!changed_sent && g_ble.encrypted && g_ble.cccd_changed == 2) {
-        uint8_t ind[7] = {0x1d, 10, 0, 1, 0, (uint8_t)BLE_LAST_HANDLE,
-                          (uint8_t)(BLE_LAST_HANDLE >> 8)};
+        uint8_t ind[7] = {
+            0x1d, 10, 0, 1, 0, (uint8_t)BLE_LAST_HANDLE, (uint8_t)(BLE_LAST_HANDLE >> 8)};
         ble_send(4, ind, sizeof(ind));
         changed_sent = 1;
     }

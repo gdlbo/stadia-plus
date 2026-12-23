@@ -22,8 +22,6 @@ fn chinese_catalog_translates_rust_strings() {
     assert_eq!(super::t("Settings"), "Settings");
 }
 
-/// Every catalog carries the same msgids in the same order, Russian and
-/// Chinese translate all of them, and `{}` placeholders survive.
 #[test]
 fn catalogs_have_msgid_parity() {
     const EN: &str = include_str!("../../locales/en/LC_MESSAGES/stadia-hid-config.po");

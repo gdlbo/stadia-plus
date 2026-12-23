@@ -1,5 +1,5 @@
 use stadia_core::protocol::{key, record_valid, DEFAULT_RECORD, STICK_SWAP};
-use stadia_core::shaping::{stick, sticks, trigger, trigger_digital, turbo_enabled, with_turbo};
+use stadia_core::shaping::{stick, sticks, trigger, trigger_digital};
 
 fn close(a: f32, b: f32) -> bool {
     (a - b).abs() < 0.0005
@@ -54,9 +54,8 @@ fn swap_invert_and_triggers() {
 
 #[test]
 fn turbo_bits() {
-    let record = with_turbo(DEFAULT_RECORD, 16, true);
-    assert_eq!(record[key::TURBO + 2], 1);
-    assert!(turbo_enabled(&record, 16) && !turbo_enabled(&record, 0));
+    // Output 16 is bit 0 of the third turbo byte.
+    let mut record = DEFAULT_RECORD;
+    record[key::TURBO + 2] = 1;
     assert!(record_valid(&record));
-    assert!(!turbo_enabled(&with_turbo(record, 16, false), 16));
 }

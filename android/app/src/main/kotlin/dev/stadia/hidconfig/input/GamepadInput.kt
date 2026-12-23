@@ -49,7 +49,8 @@ internal class GamepadInput(
 
     fun onMotion(event: MotionEvent): Boolean {
         val device = event.device ?: return false
-        if (!device.isGamepad() || !hasSource(event.source, InputDevice.SOURCE_JOYSTICK) ||
+        if (!device.isGamepad() ||
+            !hasSource(event.source, InputDevice.SOURCE_JOYSTICK) ||
             event.actionMasked != MotionEvent.ACTION_MOVE
         ) {
             return false
@@ -111,7 +112,10 @@ internal class GamepadInput(
         }
     }
 
-    private fun observe(eventTime: Long, countAge: Boolean) {
+    private fun observe(
+        eventTime: Long,
+        countAge: Boolean,
+    ) {
         lastEventTime?.let { previous ->
             val interval = eventTime - previous
             if (interval in 1..999) {
@@ -129,8 +133,7 @@ internal class GamepadInput(
         }
     }
 
-    private fun median(values: ArrayDeque<Long>): Float =
-        if (values.size < 10) -1f else values.sorted()[values.size / 2].toFloat()
+    private fun median(values: ArrayDeque<Long>): Float = if (values.size < 10) -1f else values.sorted()[values.size / 2].toFloat()
 
     private fun reset() {
         val wasConnected = selectedDevice != null

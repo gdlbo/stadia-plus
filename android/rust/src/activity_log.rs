@@ -53,7 +53,6 @@ pub(crate) fn push(
         message: message.into(),
         error,
     };
-    eprintln!("ui-log: {}", format_entry(&entry));
     {
         let mut entries = log.lock().unwrap();
         entries.push_front(entry);

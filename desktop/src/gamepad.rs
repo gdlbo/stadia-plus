@@ -308,7 +308,6 @@ pub fn name_text(info: &DeviceInfo) -> String {
     }
 }
 
-/// Transport name for display.
 pub fn transport_text(transport: &str) -> String {
     match transport {
         "USB" => t("USB"),
@@ -388,7 +387,7 @@ pub fn list() -> Vec<DeviceInfo> {
     if let Ok(api) = HidApi::new() {
         result.extend(api.device_list().filter_map(hid_info));
     }
-    // Preserve the historical Stadia-first preference of open().
+    // Stadia first: open() takes the first entry.
     result.sort_by_key(|i| {
         if i.vid == Some(0x18d1) && i.pid == Some(0x9400) {
             0
@@ -441,7 +440,6 @@ pub fn open_selected(key: &str) -> Option<Gamepad> {
     None
 }
 
-/// Open the first available pad using the existing preference order.
 pub fn open() -> Option<Gamepad> {
     list().into_iter().find_map(|info| open_selected(&info.key))
 }
@@ -642,10 +640,10 @@ fn decode_switch(v: &[u8], s: &mut PadState) -> Option<()> {
     s.ry = -axis12(ry);
     // Switch right-byte bits: Y=1, B=2, A=4, X=8. Map by physical position to
     // the same preview as Stadia: X=left, Y=top, B=right, A=bottom.
-    s.x = br & 0x01 != 0; // Y (left)
-    s.a = br & 0x02 != 0; // B (bottom)
-    s.b = br & 0x04 != 0; // A (right)
-    s.y = br & 0x08 != 0; // X (top)
+    s.x = br & 0x01 != 0;
+    s.a = br & 0x02 != 0;
+    s.b = br & 0x04 != 0;
+    s.y = br & 0x08 != 0;
     s.rb = br & 0x40 != 0;
     s.lb = bl & 0x40 != 0;
     s.rt_digital = br & 0x80 != 0;

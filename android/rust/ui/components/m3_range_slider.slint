@@ -20,10 +20,8 @@ export component M3RangeSlider inherits Rectangle {
     private property <float> low-ratio: 0;
     private property <float> high-ratio: 1;
     private property <float> span: max(1, root.maximum - root.minimum);
-    private property <float> shown-low: root.dragging || root.holding ? root.low-ratio :
-        clamp((root.low - root.minimum) / root.span, 0, 1);
-    private property <float> shown-high: root.dragging || root.holding ? root.high-ratio :
-        clamp((root.high - root.minimum) / root.span, 0, 1);
+    private property <float> shown-low: root.dragging || root.holding ? root.low-ratio : clamp((root.low - root.minimum) / root.span, 0, 1);
+    private property <float> shown-high: root.dragging || root.holding ? root.high-ratio : clamp((root.high - root.minimum) / root.span, 0, 1);
     private property <length> usable: track.width - 6px;
     private property <length> low-center: 3px + root.shown-low * root.usable;
     private property <length> high-center: 3px + root.shown-high * root.usable;
@@ -35,48 +33,67 @@ export component M3RangeSlider inherits Rectangle {
     private property <int> page-step: max(1, round(root.span / 10));
     private property <bool> keyboard-focus: (low-focus.has-focus || high-focus.has-focus) && !root.pointer-focus;
 
-    changed low => { root.holding = false; }
-    changed high => { root.holding = false; }
-    changed enabled => { root.holding = false; }
+    changed low => {
+        root.holding = false;
+    }
+    changed high => {
+        root.holding = false;
+    }
+    changed enabled => {
+        root.holding = false;
+    }
 
-    function ratio-at(x: length) -> float { return clamp((x - 3px) / max(1px, root.usable), 0, 1); }
+    function ratio-at(x: length) -> float {
+        return clamp((x - 3px) / max(1px, root.usable), 0, 1);
+    }
     function begin(x: length) {
         root.low-ratio = clamp((root.low - root.minimum) / root.span, 0, 1);
         root.high-ratio = clamp((root.high - root.minimum) / root.span, 0, 1);
-        let r = root.ratio-at(x);
+        let
+        r = root.ratio-at(x);
         root.active = abs(r - root.low-ratio) <= abs(r - root.high-ratio) ? 0 : 1;
         root.dragging = true;
         root.move(x);
     }
-    function move(x: length) {
-        let gap = 1 / root.span;
+        function move(x: length) {
+            let
+            gap = 1 / root.span;
         let r = root.ratio-at(x);
-        if (root.active == 0) { root.low-ratio = min(r, root.high-ratio - gap); }
-        else { root.high-ratio = max(r, root.low-ratio + gap); }
-    }
+        if (root.active == 0) {
+                root.low-ratio = min(r, root.high-ratio - gap);
+            } else {
+                root.high-ratio = max(r, root.low-ratio + gap);
+            }
+            }
 
     // One keyboard step: emit a single `released`; steps clamped to the
     // current value emit nothing, so a held arrow cannot spam writes.
     function step-by(which: int, delta: int) {
-        root.low-ratio = root.shown-low;
-        root.high-ratio = root.shown-high;
-        root.active = which;
-        if (which == 0) {
-            let target = clamp(root.low-value + delta, root.minimum, root.high-value - 1);
-            if (target != root.low-value) {
-                root.low-ratio = (target - root.minimum) / root.span;
-                root.holding = true;
-                root.released(0, target);
-            }
-        } else {
-            let target = clamp(root.high-value + delta, root.low-value + 1, root.maximum);
-            if (target != root.high-value) {
+                root.low-ratio = root.shown-low;
+                root.high-ratio = root.shown-high;
+                root.active = which;
+                if (which == 0) {
+                    let
+                    target = clamp(root.low-value + delta, root.minimum, root.high-value - 1);
+                    if (target != root.low-value) {
+                        root.low-ratio = (target - root.minimum) / root.span;
+                        root.holding = true;
+                        root.released(0, target);
+                    }
+                }
+                else {
+                    let target = clamp(root
+                    .high-value + delta, root.low-value + 1, root.maximum);
+            if (target != root.high-value){
                 root.high-ratio = (target - root.minimum) / root.span;
                 root.holding = true;
-                root.released(1, target);
+                root.released(1
+                    , target);
+            
+                }
             }
-        }
-    }
+
+            }
 
     // Shared by both focus stops; reject lets Tab keep traversing.
     function handle-key(which: int, text: string) -> EventResult {
@@ -174,7 +191,6 @@ export component M3RangeSlider inherits Rectangle {
                 background: root.enabled ? M3Theme.secondary-container : M3Theme.disabled-container;
                 animate x { duration: root.dragging ? 0ms : M3Motion.spatial-fast; easing: M3Motion.spring-soft; }
             }
-            // End-stops, inset by the track corner, in the active colour.
             Rectangle {
                 width: 4px;
                 height: 4px;

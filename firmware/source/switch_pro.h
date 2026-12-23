@@ -19,33 +19,33 @@
  * validates the collection against the reports it expects (Windows
  * hidusb, WebHID) saw a device that could not be a Pro Controller. */
 static const uint8_t k_switch_pro_report_desc[203] __attribute__((unused)) = {
-    0x05, 0x01, /* Usage Page (Generic Desktop) */
-    0x15, 0x00, /* Logical Minimum (0) */
-    0x09, 0x04, /* Usage (Joystick) */
-    0xA1, 0x01, /* Collection (Application) */
-    0x85, 0x30, /*   Report ID (0x30) */
-    0x05, 0x01, /*   Usage Page (Generic Desktop) */
-    0x05, 0x09, /*   Usage Page (Button) */
-    0x19, 0x01, /*   Usage Minimum (1) */
-    0x29, 0x0A, /*   Usage Maximum (10) */
-    0x15, 0x00, /*   Logical Minimum (0) */
-    0x25, 0x01, /*   Logical Maximum (1) */
-    0x75, 0x01, /*   Report Size (1) */
-    0x95, 0x0A, /*   Report Count (10) */
-    0x55, 0x00, /*   Unit Exponent (0) */
-    0x65, 0x00, /*   Unit (None) */
-    0x81, 0x02, /*   Input (Data,Var,Abs) */
-    0x05, 0x09, /*   Usage Page (Button) */
-    0x19, 0x0B, /*   Usage Minimum (11) */
-    0x29, 0x0E, /*   Usage Maximum (14) */
-    0x15, 0x00, /*   Logical Minimum (0) */
-    0x25, 0x01, /*   Logical Maximum (1) */
-    0x75, 0x01, /*   Report Size (1) */
-    0x95, 0x04, /*   Report Count (4) */
-    0x81, 0x02, /*   Input (Data,Var,Abs) */
-    0x75, 0x01, /*   Report Size (1) */
-    0x95, 0x02, /*   Report Count (2) */
-    0x81, 0x03, /*   Input (Const,Var,Abs) */
+    0x05, 0x01,                   /* Usage Page (Generic Desktop) */
+    0x15, 0x00,                   /* Logical Minimum (0) */
+    0x09, 0x04,                   /* Usage (Joystick) */
+    0xA1, 0x01,                   /* Collection (Application) */
+    0x85, 0x30,                   /*   Report ID (0x30) */
+    0x05, 0x01,                   /*   Usage Page (Generic Desktop) */
+    0x05, 0x09,                   /*   Usage Page (Button) */
+    0x19, 0x01,                   /*   Usage Minimum (1) */
+    0x29, 0x0A,                   /*   Usage Maximum (10) */
+    0x15, 0x00,                   /*   Logical Minimum (0) */
+    0x25, 0x01,                   /*   Logical Maximum (1) */
+    0x75, 0x01,                   /*   Report Size (1) */
+    0x95, 0x0A,                   /*   Report Count (10) */
+    0x55, 0x00,                   /*   Unit Exponent (0) */
+    0x65, 0x00,                   /*   Unit (None) */
+    0x81, 0x02,                   /*   Input (Data,Var,Abs) */
+    0x05, 0x09,                   /*   Usage Page (Button) */
+    0x19, 0x0B,                   /*   Usage Minimum (11) */
+    0x29, 0x0E,                   /*   Usage Maximum (14) */
+    0x15, 0x00,                   /*   Logical Minimum (0) */
+    0x25, 0x01,                   /*   Logical Maximum (1) */
+    0x75, 0x01,                   /*   Report Size (1) */
+    0x95, 0x04,                   /*   Report Count (4) */
+    0x81, 0x02,                   /*   Input (Data,Var,Abs) */
+    0x75, 0x01,                   /*   Report Size (1) */
+    0x95, 0x02,                   /*   Report Count (2) */
+    0x81, 0x03,                   /*   Input (Const,Var,Abs) */
     0x0B, 0x01, 0x00, 0x01, 0x00, /*   Usage (0x010001) */
     0xA1, 0x00,                   /*   Collection (Physical) */
     0x0B, 0x30, 0x00, 0x01, 0x00, /*     Usage (X) */
@@ -182,7 +182,7 @@ static inline uint8_t switch_spi_byte(uint32_t addr, const uint8_t bd_addr[6]) {
     static const uint8_t k_imu_offset[6] = {0x50u, 0xFDu, 0x00u, 0x00u, 0xC6u, 0x0Fu};
     /* Factory stick parameters (0x6086 left, 0x6098 right). The
      * deadzone is the 12-bit field at bytes 3..4: 0x096 (150), the Pro
-     * Controller value, not the Joy-Con 0x0AE this used to return. */
+     * Controller value, not the Joy-Con 0x0AE. */
     static const uint8_t k_stick_params[18] = {0x0Fu, 0x30u, 0x61u, 0x96u, 0x90u, 0xD9u,
                                                0xD4u, 0x14u, 0x54u, 0x41u, 0x15u, 0x54u,
                                                0xC7u, 0x79u, 0x9Cu, 0x33u, 0x36u, 0x63u};

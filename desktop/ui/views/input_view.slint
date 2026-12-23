@@ -248,7 +248,9 @@ export component InputView inherits M3ScrollView {
                         control-height: 28px;
                         horizontal-stretch: 0;
                         ink: M3Theme.primary;
-                        clicked => { root.tuning-open = !root.tuning-open; }
+                        clicked => {
+                            root.tuning-open = !root.tuning-open;
+                        }
                     }
                 }
 
@@ -318,18 +320,24 @@ export component InputView inherits M3ScrollView {
 
                 StickSettings {
                     settings: root.preview-settings;
-                    change-setting(key, value) => { root.preview-change-setting(key, value); }
+                    change-setting(key, value) => {
+                        root.preview-change-setting(key, value);
+                    }
                 }
 
                 TriggerSettings {
                     settings: root.preview-settings;
-                    change-setting(key, value) => { root.preview-change-setting(key, value); }
+                    change-setting(key, value) => {
+                        root.preview-change-setting(key, value);
+                    }
                 }
 
                 M3Button {
                     label: @tr("Reset preview");
                     variant: ButtonVariant.outlined;
-                    clicked => { root.preview-reset(); }
+                    clicked => {
+                        root.preview-reset();
+                    }
                 }
             }
         }

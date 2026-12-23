@@ -67,9 +67,7 @@ fn tf_substitutes_placeholders_in_order() {
     let _guard = test_language_guard();
     assert_eq!(tf("Profile {} of {}", &[&2, &5]), "Profile 2 of 5");
     assert_eq!(tf("No placeholders", &[&1]), "No placeholders");
-    // Missing arguments leave the placeholder visible instead of panicking.
     assert_eq!(tf("{} and {}", &[&"only"]), "only and {}");
-    // Substituted values are not rescanned for placeholders.
     assert_eq!(tf("Value: {}", &[&"{}"]), "Value: {}");
 }
 

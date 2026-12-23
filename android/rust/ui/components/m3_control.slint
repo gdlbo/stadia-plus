@@ -20,17 +20,25 @@ export component M3Control inherits Rectangle {
     Timer {
         running: root.suppress-click-after-long-press && pointer.pressed && !root.long-pressed;
         interval: 500ms;
-        triggered => { root.long-pressed = true; }
+        triggered => {
+            root.long-pressed = true;
+        }
     }
+
     private property <bool> pointer-focus;
     private property <length> ripple-x;
     private property <length> ripple-y;
     private property <length> ripple-size: 0px;
     private property <bool> ripple-on;
-    animate ripple-size { duration: 450ms; easing: M3Motion.emphasized; }
+    animate ripple-size {
+        duration: 450ms;
+        easing: M3Motion.emphasized;
+    }
 
     function start-ripple(x: length, y: length) {
-        if (!root.state-layer-enabled) { return; }
+        if (!root.state-layer-enabled) {
+            return;
+        }
         root.ripple-x = x;
         root.ripple-y = y;
         root.ripple-on = true;
@@ -50,18 +58,25 @@ export component M3Control inherits Rectangle {
             root.ripple-size = max(root.width, root.height) * 2.4;
         }
     }
+
     out property <bool> keyboard-focus: root.has-focus && !root.pointer-focus;
 
     callback clicked();
-    callback navigation-key(string) -> EventResult;
 
     forward-focus: focus-target;
     accessible-role: button;
     accessible-enabled: root.enabled;
-    accessible-action-default => { if (root.enabled) { root.clicked(); } }
+    accessible-action-default => {
+        if (root.enabled) {
+            root.clicked();
+        }
+    }
     border-width: root.keyboard-focus ? 2px : root.outlined && root.enabled ? 1px : 0px;
     border-color: root.keyboard-focus ? M3Theme.focus-indicator : M3Theme.outline;
-    animate background { duration: M3Motion.effects; easing: M3Motion.standard-ease; }
+    animate background {
+        duration: M3Motion.effects;
+        easing: M3Motion.standard-ease;
+    }
 
     Rectangle {
         width: parent.width;
@@ -71,10 +86,11 @@ export component M3Control inherits Rectangle {
         border-bottom-left-radius: root.border-bottom-left-radius;
         border-bottom-right-radius: root.border-bottom-right-radius;
         clip: true;
-        background: !root.enabled || !root.state-layer-enabled ? transparent
-            : root.is-pressed ? root.ink.with-alpha(0.10)
-            : root.is-hovered ? root.hover-layer : transparent;
-        animate background { duration: M3Motion.effects; easing: M3Motion.standard-ease; }
+        background: !root.enabled || !root.state-layer-enabled ? transparent : root.is-pressed ? root.ink.with-alpha(0.10) : root.is-hovered ? root.hover-layer : transparent;
+        animate background {
+            duration: M3Motion.effects;
+            easing: M3Motion.standard-ease;
+        }
         Rectangle {
             x: root.ripple-x - root.ripple-size / 2;
             y: root.ripple-y - root.ripple-size / 2;
@@ -101,8 +117,7 @@ export component M3Control inherits Rectangle {
             if (event.kind == PointerEventKind.down) {
                 root.long-pressed = false;
                 root.start-ripple(self.mouse-x, self.mouse-y);
-            } else if (event.kind == PointerEventKind.up
-                || event.kind == PointerEventKind.cancel) {
+            } else if (event.kind == PointerEventKind.up || event.kind == PointerEventKind.cancel) {
                 root.end-ripple();
             }
         }
@@ -141,7 +156,7 @@ export component M3Control inherits Rectangle {
                 root.start-ripple(root.width / 2, root.height / 2);
                 return accept;
             }
-            return root.navigation-key(event.text);
+            return reject;
         }
         key-released(event) => {
             if (root.key-down && (event.text == Key.Space || event.text == Key.Return)) {

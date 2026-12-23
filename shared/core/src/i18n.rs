@@ -48,7 +48,6 @@ pub fn register_catalog_for(code: &str, po: &'static str) {
     }
 }
 
-/// Register the application's Russian `.po` text. Only the first call counts.
 pub fn register_catalog(po: &'static str) {
     register_catalog_for("ru", po);
 }
@@ -130,7 +129,6 @@ fn catalog(language: usize) -> Option<&'static HashMap<String, String>> {
     Some(parsed.get_or_init(|| parse_po(po)))
 }
 
-/// Translate a message id into the current language.
 pub fn t(msgid: &str) -> String {
     catalog(LANGUAGE.load(Ordering::Relaxed))
         .and_then(|catalog| catalog.get(msgid))
@@ -238,7 +236,6 @@ fn strip_keyword<'a>(line: &'a str, keyword: &str) -> Option<&'a str> {
 fn parse_po_string(literal: &str) -> String {
     let mut out = String::new();
     let mut chars = literal.chars();
-    // Skip up to the opening quote.
     for ch in chars.by_ref() {
         if ch == '"' {
             break;

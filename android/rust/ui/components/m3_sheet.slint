@@ -24,13 +24,13 @@ export component M3Sheet inherits Rectangle {
     private property <length> pull-base: 0px;
     private property <length> panel-height: panel.height;
     private property <length> dismiss-offset: max(root.drag-offset, 0px);
-    private property <float> dismiss-fraction: root.panel-height > 0px
-        ? clamp(root.dismiss-offset / root.panel-height, 0, 1) : 0;
+    private property <float> dismiss-fraction: root.panel-height > 0px ? clamp(root.dismiss-offset / root.panel-height, 0, 1) : 0;
     // Crossing the dismiss distance ticks once.
-    private property <bool> past-threshold: root.dragging
-        && root.drag-offset > root.panel-height * 0.35;
+    private property <bool> past-threshold: root.dragging && root.drag-offset > root.panel-height * 0.35;
     changed past-threshold => {
-        if (root.dragging) { M3Haptics.perform(6); }
+        if (root.dragging) {
+            M3Haptics.perform(6);
+        }
     }
 
     visible: root.open || scrim.opacity > 0.01;
@@ -54,15 +54,17 @@ export component M3Sheet inherits Rectangle {
     // Release decision (header and body): fling past 500px/s with minimum
     // travel, or drag past 35% of the panel, closes; else spring back.
     function finish-drag(velocity: float) {
-        let fling = velocity > 500 && root.drag-offset > 24px;
+        let
+        fling = velocity > 500 && root.drag-offset > 24px;
         let far-enough = root.drag-offset > root.panel-height * 0.35;
         root.dragging = false;
         root.body-dragging = false;
         // Reset first either way: the slide-down continues from the
         // dragged position, and without closing this is the spring-back.
         root.drag-offset = 0px;
-        if (fling || far-enough) { root.closed(); }
+        if (fling || far-enough){ root.closed(); }
         root.drag-velocity = 0;
+    
     }
 
     // No easing lag while the finger drives the offset.
@@ -114,7 +116,6 @@ export component M3Sheet inherits Rectangle {
                 return reject;
             }
 
-            // Swallow taps on the sheet body.
             TouchArea { }
 
             panel-scroll := M3ScrollView {
@@ -208,7 +209,6 @@ export component M3Sheet inherits Rectangle {
                         }
                         root.drag-last-y = now-y;
                         root.drag-last-tick = now;
-                        // Follow the finger down; never above rest.
                         root.drag-offset = max(now-y - root.drag-start-y, 0px);
                     }
                 }

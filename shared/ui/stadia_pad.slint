@@ -25,16 +25,19 @@ component PadKey inherits Rectangle {
 
     border-radius: self.width / 2;
     background: root.down ? PadColors.accent : root.idle;
-    animate background, ink { duration: root.down ? M3Motion.press : M3Motion.release; easing: ease-out; }
+    animate background, ink {
+        duration: root.down ? M3Motion.press : M3Motion.release;
+        easing: ease-out;
+    }
 
-    if root.glyph != PadGlyphKind.none : PadGlyph {
+    if root.glyph != PadGlyphKind.none: PadGlyph {
         width: root.icon-size;
         height: self.width;
         kind: root.glyph;
         ink: root.ink;
     }
 
-    if root.label != "" : Text {
+    if root.label != "": Text {
         text: root.label;
         color: root.ink;
         font-size: clamp(round(6 * (root.unit / 1px)) * 2px, 8px, 24px);
@@ -52,7 +55,9 @@ component PadShoulder inherits Rectangle {
     in property <image> artwork;
     in property <color> label-ink;
 
-    trigger-motion := SmoothLevel { target: root.trigger; }
+    trigger-motion := SmoothLevel {
+        target: root.trigger;
+    }
 
     width: 120 * root.unit;
     height: 80 * root.unit;
@@ -66,6 +71,7 @@ component PadShoulder inherits Rectangle {
         font-weight: 700;
         color: root.label-ink;
     }
+
     Rectangle {
         y: 28 * root.unit;
         width: 52 * root.unit;
@@ -80,6 +86,7 @@ component PadShoulder inherits Rectangle {
             background: PadColors.accent;
         }
     }
+
     Image {
         x: 0px;
         y: 0px;
@@ -88,6 +95,7 @@ component PadShoulder inherits Rectangle {
         source: root.artwork;
         image-fit: fill;
     }
+
     Image {
         x: 0px;
         y: 0px;
@@ -97,7 +105,10 @@ component PadShoulder inherits Rectangle {
         image-fit: fill;
         colorize: PadColors.accent;
         opacity: root.bumper ? 1 : 0;
-        animate opacity { duration: root.bumper ? M3Motion.press : M3Motion.release; easing: ease-out; }
+        animate opacity {
+            duration: root.bumper ? M3Motion.press : M3Motion.release;
+            easing: ease-out;
+        }
     }
 }
 
@@ -112,8 +123,14 @@ component PadStick inherits Rectangle {
     /// Platforms report the vertical axis with opposite signs.
     in property <bool> down-is-positive: false;
 
-    x-motion := SmoothAxis { target: root.horizontal; }
-    y-motion := SmoothAxis { target: root.vertical; }
+    x-motion := SmoothAxis {
+        target: root.horizontal;
+    }
+
+    y-motion := SmoothAxis {
+        target: root.vertical;
+    }
+
     private property <float> axis-x: x-motion.value;
     private property <float> axis-y: y-motion.value;
     // Limit the cap to circular travel within the well, even at full diagonal input.
@@ -140,7 +157,10 @@ component PadStick inherits Rectangle {
             background: root.down ? PadColors.accent : #45474D;
             border-width: root.unit;
             border-color: PadColors.bezel;
-            animate background { duration: root.down ? M3Motion.press : M3Motion.release; easing: ease-out; }
+            animate background {
+                duration: root.down ? M3Motion.press : M3Motion.release;
+                easing: ease-out;
+            }
 
             Rectangle {
                 width: 29 * root.unit;
@@ -149,7 +169,10 @@ component PadStick inherits Rectangle {
                 background: root.down ? PadColors.accent : PadColors.cap;
                 border-width: 1.2 * root.unit;
                 border-color: root.down ? PadColors.on-accent : #36383E;
-                animate background { duration: root.down ? M3Motion.press : M3Motion.release; easing: ease-out; }
+                animate background {
+                    duration: root.down ? M3Motion.press : M3Motion.release;
+                    easing: ease-out;
+                }
             }
         }
     }
@@ -205,6 +228,7 @@ export component StadiaPad inherits Rectangle {
             label-ink: root.label-ink;
             artwork: @image-url("assets/stadia-bumper-left.png");
         }
+
         PadShoulder {
             x: 286 * root.unit;
             y: 0px;
@@ -227,7 +251,7 @@ export component StadiaPad inherits Rectangle {
         }
 
         // Two overlapping recesses give the four D-pad arms a continuous bezel.
-        for inset in [{ x: 113, y: 94, w: 24, h: 68 }, { x: 91, y: 116, w: 68, h: 24 }] : Rectangle {
+        for inset in [{ x: 113, y: 94, w: 24, h: 68 }, { x: 91, y: 116, w: 68, h: 24 }]: Rectangle {
             x: inset.x * root.unit;
             y: inset.y * root.unit;
             width: inset.w * root.unit;
@@ -242,12 +266,13 @@ export component StadiaPad inherits Rectangle {
             height: self.width;
             background: PadColors.cap;
         }
+
         for direction in [
             { x: 115, y: 96, w: 20, h: 24, down: root.press-up },
             { x: 115, y: 136, w: 20, h: 24, down: root.press-down },
             { x: 93, y: 118, w: 24, h: 20, down: root.press-left },
             { x: 133, y: 118, w: 24, h: 20, down: root.press-right }
-        ] : PadKey {
+        ]: PadKey {
             x: direction.x * root.unit;
             y: direction.y * root.unit;
             width: direction.w * root.unit;
@@ -270,7 +295,7 @@ export component StadiaPad inherits Rectangle {
             { x: 340.5, y: 87, down: root.press-y, label: "Y" },
             { x: 367, y: 113.5, down: root.press-b, label: "B" },
             { x: 340.5, y: 140, down: root.press-a, label: "A" }
-        ] : PadKey {
+        ]: PadKey {
             x: button.x * root.unit;
             y: button.y * root.unit;
             width: 29 * root.unit;
@@ -285,7 +310,7 @@ export component StadiaPad inherits Rectangle {
         for button in [
             { x: 181, down: root.press-back, glyph: PadGlyphKind.options },
             { x: 275, down: root.press-start, glyph: PadGlyphKind.menu }
-        ] : PadKey {
+        ]: PadKey {
             x: button.x * root.unit;
             y: 92 * root.unit;
             width: 24 * root.unit;
@@ -316,7 +341,7 @@ export component StadiaPad inherits Rectangle {
         for button in [
             { x: 202, down: root.press-assistant, glyph: PadGlyphKind.assistant },
             { x: 261, down: root.press-capture, glyph: PadGlyphKind.capture }
-        ] : PadKey {
+        ]: PadKey {
             x: button.x * root.unit;
             y: 119.5 * root.unit;
             width: 17 * root.unit;
@@ -339,6 +364,7 @@ export component StadiaPad inherits Rectangle {
             travel-units: root.stick-travel;
             down-is-positive: root.down-is-positive;
         }
+
         PadStick {
             x: 274 * root.unit;
             y: 152.5 * root.unit;

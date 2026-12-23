@@ -21,11 +21,11 @@ pub fn preview(input: &PadState, tuning: &[u8; RECORD_LEN]) -> PadState {
     let mut out = input.clone();
     let [lx, ly, rx, ry] = shaping::sticks([input.lx, input.ly, input.rx, input.ry], tuning);
     (out.lx, out.ly, out.rx, out.ry) = (lx, ly, rx, ry);
-    out.lt = shaping::trigger_side(input.lt, tuning, false);
-    out.rt = shaping::trigger_side(input.rt, tuning, true);
+    out.lt = shaping::trigger(input.lt, tuning);
+    out.rt = shaping::trigger(input.rt, tuning);
     // A single frame has no history: judge the press point from rest.
-    out.lt_digital = shaping::trigger_digital_side(out.lt, false, tuning, false);
-    out.rt_digital = shaping::trigger_digital_side(out.rt, false, tuning, true);
+    out.lt_digital = shaping::trigger_digital(out.lt, false, tuning);
+    out.rt_digital = shaping::trigger_digital(out.rt, false, tuning);
     let src = [
         input.a,
         input.b,
@@ -67,13 +67,6 @@ pub fn preview(input: &PadState, tuning: &[u8; RECORD_LEN]) -> PadState {
     out.right = dst[14];
     out.capture = dst[15];
     out.assistant = dst[16];
-    (out.up, out.down, out.left, out.right) = shaping::socd(
-        out.up,
-        out.down,
-        out.left,
-        out.right,
-        tuning[crate::protocol::key::SOCD],
-    );
     out
 }
 
@@ -207,7 +200,6 @@ pub fn flavor_text(flavor: &str) -> String {
     }
 }
 
-/// Known-image label for display (a catalog flavor or the stock label).
 fn known_text(known: &str) -> String {
     match known {
         "Official Google-signed stock image: Bruce PVT A" => {
@@ -251,7 +243,6 @@ pub struct FlashImage {
 }
 
 impl FlashImage {
-    /// Short description for the confirmation dialog.
     pub fn target(&self) -> String {
         tf(
             "{} → {} (slot {}, {})",
@@ -407,7 +398,6 @@ pub fn catalog() -> Vec<CatalogEntry> {
     }
     catalog_in(&roots)
 }
-/// As catalog(), using caller-provided starting directories; useful for previews/tests.
 pub fn catalog_in(roots: &[PathBuf]) -> Vec<CatalogEntry> {
     FILES
         .iter()

@@ -16,7 +16,10 @@ export component M3StatusPill inherits M3Control {
     background: M3Theme.surface-container-high;
     ink: M3Theme.on-surface;
     accessible-label: root.label;
-    animate width { duration: M3Motion.spatial-fast; easing: M3Motion.standard-ease; }
+    animate width {
+        duration: M3Motion.spatial-fast;
+        easing: M3Motion.standard-ease;
+    }
 
     Rectangle {
         x: 10px;
@@ -28,6 +31,7 @@ export component M3StatusPill inherits M3Control {
         border-width: root.connected ? 0px : 2px;
         border-color: M3Theme.outline;
     }
+
     caption := Text {
         x: 26px;
         y: (parent.height - self.height) / 2;
@@ -38,18 +42,21 @@ export component M3StatusPill inherits M3Control {
     }
 }
 
-// Expressive loading indicator: morphs through the seven Material shapes
-// every 650ms (quarter turn per morph, full turn per 4666ms). Slint has no
-// polygon morph, so shapes are parametric radius functions sampled at 72
-// angles, at Compose's 38/48 scale inside the box.
+// Expressive loading indicator, following Compose's LoadingIndicator:
+// one shape morphs through the seven Material shapes (soft burst,
+// 9-sided cookie, pentagon, pill, sunny, 4-sided cookie, oval) every
+// 650ms on an overshooting spring, turning a quarter turn per morph on
+// top of a steady full turn every 4666ms. Slint has no polygon morph
+// engine, so each shape is a parametric radius function and the morph
+// interpolates the radius at 72 sampled angles; the active shape keeps
+// Compose's 38/48 scale inside the box.
 export component M3LoadingIndicator inherits Rectangle {
     private property <float> elapsed: animation-tick() / 1ms;
     private property <int> morph-index: floor(root.elapsed / 650);
     private property <float> phase: mod(root.elapsed, 650) / 650;
     // Ease-out-back stand-in for Compose's morph spring (damping ratio
     // 0.6, stiffness 200): fast rise, ~10% overshoot, settle by 650ms.
-    private property <float> morph: 1 + 2.70158 * (root.phase - 1) * (root.phase - 1) * (root.phase - 1)
-        + 1.70158 * (root.phase - 1) * (root.phase - 1);
+    private property <float> morph: 1 + 2.70158 * (root.phase - 1) * (root.phase - 1) * (root.phase - 1) + 1.70158 * (root.phase - 1) * (root.phase - 1);
     private property <int> shape-a: mod(root.morph-index, 7);
     private property <int> shape-b: mod(root.morph-index + 1, 7);
     private property <float> rotation: mod(root.elapsed / 4666 * 360 + 90 * (mod(root.morph-index, 4) + root.morph), 360);
@@ -80,10 +87,16 @@ export component M3LoadingIndicator inherits Rectangle {
     }
 
     function point-radius(angle: float) -> float {
-        let from = root.radius(root.shape-a, angle - root.rotation);
-        let to = root.radius(root.shape-b, angle - root.rotation);
-        return (from + (to - from) * root.morph) * 38 / 48 / 2 * 32;
+        let
+        from = root.radius(root
+        .shape-a, angle - root.rotation);
+        let to = root.radius(root
+        .shape-b, angle - root.rotation);
+        return(from+ (to - from) * root.morph
+        ) * 38 / 48 / 2 * 32;
+    
     }
+
     function point-x(angle: float) -> float {
         return 16 + cos(angle * 1deg) * root.point-radius(angle);
     }
@@ -142,7 +155,6 @@ export component M3LoadingIndicator inherits Rectangle {
     }
 }
 
-// Indeterminate linear progress for a pending controller operation.
 export component M3LinearProgress inherits Rectangle {
     in property <bool> active;
     height: 4px;

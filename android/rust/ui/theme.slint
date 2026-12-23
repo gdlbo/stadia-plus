@@ -1,6 +1,5 @@
 import { Palette } from "std-widgets.slint";
 
-// Material 3 Expressive tokens for the Android app.
 // Tonal palette seeded from the Stadia orange; roles follow the M3 naming.
 export global M3Theme {
     // Theme mode: 0 = follow the system, 1 = light, 2 = dark.
@@ -16,7 +15,9 @@ export global M3Theme {
     out property <bool> dynamic-available: self.system-accents.length == 40;
     out property <bool> dynamic: self.use-system-colors && self.dynamic-available;
     out property <bool> is-dark: self.mode == 2 || (self.mode == 0 && self.system-dark);
-    changed is-dark => { Palette.color-scheme = self.is-dark ? ColorScheme.dark : ColorScheme.light; }
+    changed is-dark => {
+        Palette.color-scheme = self.is-dark ? ColorScheme.dark : ColorScheme.light;
+    }
 
     // Android exposes only coarse HCT tones (100/99/95/90/80/.../0); the
     // in-between tones below are sRGB mixes weighted for the target L*.
@@ -37,18 +38,12 @@ export global M3Theme {
 
     // Dynamic surface roles use Compose's tonal mapping (surface 98/6,
     // containers 100/96/94/92/90 light, 4/10/12/17/22 dark).
-    out property <color> surface: dynamic ? (is-dark ? n1-10.mix(n1-0, 0.70) : n1-99.mix(n1-95, 0.75)) :
-        is-dark ? #111318 : #F5F6FA;
-    out property <color> surface-container-lowest: dynamic ? (is-dark ? n1-10.mix(n1-0, 0.51) : n1-100) :
-        is-dark ? #0C0E12 : #FFFFFF;
-    out property <color> surface-container-low: dynamic ? (is-dark ? n1-10 : n1-95.mix(n1-99, 0.75)) :
-        is-dark ? #181B22 : #FFFFFF;
-    out property <color> surface-container: dynamic ? (is-dark ? n1-10.mix(n1-20, 0.81) : n1-95.mix(n1-90, 0.80)) :
-        is-dark ? #1F232C : #ECEFF5;
-    out property <color> surface-container-high: dynamic ? (is-dark ? n1-10.mix(n1-20, 0.31) : n1-95.mix(n1-90, 0.40)) :
-        is-dark ? #272C37 : #E2E6EF;
-    out property <color> surface-container-highest: dynamic ? (is-dark ? n1-20.mix(n1-30, 0.80) : n1-90) :
-        is-dark ? #313745 : #D8DDE8;
+    out property <color> surface: dynamic ? (is-dark ? n1-10.mix(n1-0, 0.70) : n1-99.mix(n1-95, 0.75)) : is-dark ? #111318 : #F5F6FA;
+    out property <color> surface-container-lowest: dynamic ? (is-dark ? n1-10.mix(n1-0, 0.51) : n1-100) : is-dark ? #0C0E12 : #FFFFFF;
+    out property <color> surface-container-low: dynamic ? (is-dark ? n1-10 : n1-95.mix(n1-99, 0.75)) : is-dark ? #181B22 : #FFFFFF;
+    out property <color> surface-container: dynamic ? (is-dark ? n1-10.mix(n1-20, 0.81) : n1-95.mix(n1-90, 0.80)) : is-dark ? #1F232C : #ECEFF5;
+    out property <color> surface-container-high: dynamic ? (is-dark ? n1-10.mix(n1-20, 0.31) : n1-95.mix(n1-90, 0.40)) : is-dark ? #272C37 : #E2E6EF;
+    out property <color> surface-container-highest: dynamic ? (is-dark ? n1-20.mix(n1-30, 0.80) : n1-90) : is-dark ? #313745 : #D8DDE8;
     out property <color> on-surface: dynamic ? (is-dark ? n1-90 : n1-10) : is-dark ? #E6E8EE : #161920;
     out property <color> on-surface-variant: dynamic ? (is-dark ? nv-80 : nv-30) : is-dark ? #929AA8 : #5B6372;
     out property <color> outline: dynamic ? (is-dark ? nv-60 : nv-50) : is-dark ? #5C6575 : #7A8292;
@@ -132,22 +127,10 @@ export global M3Type {
 
 export { M3Motion } from "../../../shared/ui/motion.slint";
 
-export component M3Display inherits Text {
-    color: M3Theme.on-surface;
-    font-size: M3Type.display-small;
-    font-weight: M3Type.display-small-weight;
-}
-
 export component M3Headline inherits Text {
     color: M3Theme.on-surface;
     font-size: M3Type.headline-small;
     font-weight: M3Type.headline-small-weight;
-}
-
-export component M3Title inherits Text {
-    color: M3Theme.on-surface;
-    font-size: M3Type.title-medium;
-    font-weight: M3Type.title-medium-weight;
 }
 
 export component M3Label inherits Text {

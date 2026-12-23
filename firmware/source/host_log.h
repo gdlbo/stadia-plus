@@ -48,7 +48,7 @@ typedef struct {
 } host_log_entry_t;
 
 static host_log_entry_t g_host_log[HOST_LOG_CAPACITY] __attribute__((unused));
-static uint8_t g_host_log_head __attribute__((unused)); /* oldest record */
+static uint8_t g_host_log_head __attribute__((unused));
 static uint8_t g_host_log_count __attribute__((unused));
 static uint16_t g_host_log_next_seq __attribute__((unused));
 
@@ -113,7 +113,6 @@ static inline void host_log_add(uint8_t transport, uint8_t profile, uint8_t resu
     }
 }
 
-/* Record `index` counting from the oldest, or NULL past the end. */
 static inline const host_log_entry_t *host_log_entry_at(unsigned index) {
     if (index >= g_host_log_count)
         return NULL;

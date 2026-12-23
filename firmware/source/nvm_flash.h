@@ -12,7 +12,6 @@
 /* FlexSPI IP commands take a flash offset, not the AHB address. */
 #define NVM_FSPI_OFF(a) (((a) >= 0x60000000u) ? ((a) - 0x60000000u) : (a))
 
-/* ---- Raw FlexSPI path (diagnostics / fallback) --------------------------- */
 #define FSPI_BASE 0x402A8000u
 #define FSPI_INTR REG32(FSPI_BASE + 0x14u)
 #define FSPI_IPCR0 REG32(FSPI_BASE + 0xA0u)
@@ -192,36 +191,6 @@ static int nvm_ip_read(uint32_t addr, uint8_t *out, uint32_t len) {
     return 0;
 }
 
-/* Legacy raw writer, kept only so the diagnostics can compare paths. */
-static int nvm_flash_write(const void *data, uint32_t len) {
-    if (len == 0u || len > 4096u)
-        return -1;
-    int we = nvm_find_seq(0x06u);
-    int er = nvm_find_erase_seq();
-    int pg = nvm_find_program_seq();
-    if (we < 0 || er < 0 || pg < 0)
-        return -2;
-    FSPI_IPCR2 = 0u;
-    if (nvm_run_seq((uint32_t)we, 0u, 0u, 0) != 0)
-        return -3;
-    if (nvm_run_seq((uint32_t)er, NVM_SECTOR_ADDR, 0u, 0) != 0)
-        return -4;
-    const uint8_t *src = (const uint8_t *)data;
-    for (uint32_t off = 0u; off < len; off += 256u) {
-        uint32_t chunk = len - off;
-        if (chunk > 256u)
-            chunk = 256u;
-        if (nvm_run_seq((uint32_t)we, 0u, 0u, 0) != 0)
-            return -5;
-        FSPI_IPTXFCR = 0x1u;
-        FSPI_IPTXFCR = 0x0u;
-        if (nvm_run_seq((uint32_t)pg, NVM_SECTOR_ADDR + off, chunk, src + off) != 0) {
-            return -6;
-        }
-    }
-    return 0;
-}
-
 /* Flash program/erase executed from DTCM.  Running this from XIP is exactly
  * what made the IP commands complete without reaching the NOR: the controller
  * starves them while the core keeps fetching from the same flash.  Placing the
@@ -241,7 +210,6 @@ __attribute__((section(".data"), used)) static int nvm_hw_write(uint32_t we, uin
 
     *IPCR2 = 0u;
 
-    /* wait for an IP command slot */
     for (uint32_t t = 0u; t < 20000000u; ++t) {
         if (*INTR & 1u) {
             *INTR = 1u;
@@ -334,7 +302,7 @@ __attribute__((section(".data"), used)) static int nvm_hw_write(uint32_t we, uin
                 return -2;
         }
 
-        *IPTXFCR = 1u; /* flush TX FIFO */
+        *IPTXFCR = 1u;
         *IPTXFCR = 0u;
 
         *IPCR0 = NVM_FSPI_OFF(NVM_SECTOR_ADDR + off);
@@ -481,7 +449,6 @@ static void nvm_cpu_peek(uint32_t addr, uint8_t *out, uint32_t len) {
         out[i] = p[i];
 }
 
-/* Does this 64-byte window start like a KVS sector header (0xABCD)? */
 static int nvm_looks_kvs(const uint8_t *w) {
     return (w[0] == 0xCDu && w[1] == 0xABu);
 }

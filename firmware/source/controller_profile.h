@@ -10,9 +10,6 @@
 #ifndef STADIA_XBOX_AUDIO_PROBE
 #define STADIA_XBOX_AUDIO_PROBE 0
 #endif
-#ifndef STADIA_XBOX_AUDIO_TONE
-#define STADIA_XBOX_AUDIO_TONE 0
-#endif
 #ifndef STADIA_XBOX_A2DP
 #define STADIA_XBOX_A2DP 0
 #endif
@@ -93,10 +90,7 @@ static int profile_has_audio(uint8_t profile) {
 #else
 #define AUDIO_RAM
 #endif
-#if STADIA_XBOX_AUDIO_TONE && !STADIA_XBOX_AUDIO_PROBE
-#error "Local audio tone requires the separately opted-in audio probe build"
-#endif
-/* PROFILE_XBOX is retained as the selector's Xbox token; A15+ redirects it to
+/* PROFILE_XBOX is the selector's Xbox token: it redirects to
  * PROFILE_STADIA_BLE with g_xbox_ble set. Xbox Classic is not selectable. */
 enum {
     PROFILE_SWITCH = 0u,
@@ -107,20 +101,18 @@ enum {
     : STADIA_BLE_PROFILE         ? 4u
                                  : (STADIA_TRIMODE ? 3u : 2u)
 };
-/* Test trimode images start in the original Microsoft-ID Xbox profile.
- * Legacy dualmode/PC builds keep their existing Switch startup behavior. */
+/* Without a saved profile, start in Stadia Classic (or Xbox in the
+ * reduced profile sets). */
 static uint8_t g_controller_profile = STADIA_A15 ? PROFILE_STADIA
                                       : (STADIA_TRIMODE || STADIA_XBOX_AUDIO_PROBE)
                                           ? PROFILE_XBOX
                                           : PROFILE_SWITCH;
 /* Firmware version reported to hosts in the emulated profiles, as BCD
- * 99.99: the
- * highest value the BCD fields can carry, so no host ever offers a
- * "firmware update" for an emulated pad (Steam compares the DualSense
- * feature-report version against Sony's latest, 0x0641 in 2026, and
- * prompted at our old 0x0224; Xbox's latest is 5.23.6, Switch Pro's
- * device-info version is in the 4.x range). SDL's only version gate is
- * DualSense enhanced rumble at >= 0x0224, which this clears. The one
+ * 99.99: the highest value the BCD fields can carry, so no host ever
+ * offers a "firmware update" for an emulated pad (Steam compares the
+ * DualSense feature-report version against Sony's latest). SDL's only
+ * version gate is DualSense enhanced rumble at >= 0x0224, which this
+ * clears. The one
  * deliberate exception is USB bcdDevice (0x0316 in usb_cdc.h): it is
  * part of the SDL joystick GUID, so raising it would churn every
  * user's Steam configs/mappings, and no update prompt reads it --
@@ -150,8 +142,8 @@ static uint8_t host_current_slot(void) {
     return host_slot_for_profile(g_controller_profile);
 }
 
-/* The desktop protocol uses the profile list shown to the user. On A15 and
- * newer, the Xbox entry is a selector for the Xbox-shaped BLE identity, while
+/* The desktop protocol uses the profile list shown to the user. The Xbox
+ * entry is a selector for the Xbox-shaped BLE identity, while
  * PROFILE_STADIA_BLE selects the same transport with the Stadia identity. */
 static uint8_t profile_config_target(uint8_t requested) {
 #if STADIA_XBOX_BLE && STADIA_A15
@@ -626,7 +618,6 @@ static int profile_stadia_rumble(const uint8_t *data, uint32_t len, uint8_t *lef
     return 1;
 }
 
-/* Full Classic HIDP DATA(input) frame for a non-Switch profile. */
 static uint8_t profile_bt_input_frame(const pro_input_t *in, uint8_t out[18]) {
     out[0] = 0xa1u;
 #if STADIA_DS_PC

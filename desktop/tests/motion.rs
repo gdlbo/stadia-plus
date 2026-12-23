@@ -1,5 +1,4 @@
 #![cfg(feature = "gui")]
-//! The shared smoothing helpers glide to new samples instead of stepping.
 
 use std::cell::Cell;
 use std::rc::Rc;
@@ -66,7 +65,6 @@ fn analog_values_glide_to_each_sample_and_settle() {
     assert_eq!(ui.get_axis_value(), 1.0);
     assert_eq!(ui.get_level_value(), 1.0);
 
-    // Releasing glides back instead of snapping.
     ui.set_axis(0.0);
     ui.set_level(0.0);
     advance(1);
@@ -76,7 +74,6 @@ fn analog_values_glide_to_each_sample_and_settle() {
     assert_eq!(ui.get_axis_value(), 0.0);
     assert_eq!(ui.get_level_value(), 0.0);
 
-    // Out-of-range samples are clamped.
     ui.set_axis(3.0);
     ui.set_level(-2.0);
     advance(400);

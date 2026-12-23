@@ -114,7 +114,8 @@ internal class WindowAppearance(
         label: String,
         color: Int,
     ): ActivityManager.TaskDescription =
-        ActivityManager.TaskDescription.Builder()
+        ActivityManager.TaskDescription
+            .Builder()
             .setLabel(label)
             .setIcon(R.mipmap.ic_launcher)
             .setPrimaryColor(color)
@@ -150,11 +151,13 @@ internal class WindowAppearance(
             val display = activity.display
             val mode = display?.mode
             val fastest =
-                display?.supportedModes
+                display
+                    ?.supportedModes
                     ?.filter { it.physicalWidth == mode?.physicalWidth && it.physicalHeight == mode?.physicalHeight }
                     ?.maxByOrNull { it.refreshRate }
             val window = activity.window
-            if (fastest != null && fastest.refreshRate > 60f &&
+            if (fastest != null &&
+                fastest.refreshRate > 60f &&
                 window.attributes.preferredRefreshRate != fastest.refreshRate
             ) {
                 window.attributes =
@@ -165,7 +168,10 @@ internal class WindowAppearance(
         activity.findViewById<View>(android.R.id.content).requestApplyInsets()
         publishNightMode(systemDark())
         // System font size, clamped to what fixed-height rows survive.
-        publishFontScale(activity.resources.configuration.fontScale.coerceIn(0.85f, 1.3f))
+        publishFontScale(
+            activity.resources.configuration.fontScale
+                .coerceIn(0.85f, 1.3f),
+        )
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
             // Material You palette in the order theme.slint reads it:
             // accent pairs, then neutral1/neutral2 ramps. Android tone

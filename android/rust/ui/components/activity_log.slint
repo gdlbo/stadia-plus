@@ -18,7 +18,7 @@ import { M3Dialog } from "m3_dialog.slint";
 import { M3Snackbar } from "m3_snackbar.slint";
 import { M3Tooltip } from "m3_tooltip.slint";
 
-export struct LogEntry { time: string, message: string, error: bool }
+export struct LogEntry { time: string, message: string, error: bool}
 export enum LogFilter { all, events, errors }
 
 component EntryRow inherits VerticalLayout {
@@ -62,7 +62,9 @@ component EntryRow inherits VerticalLayout {
         M3IconButton {
             icon: Icon.copy;
             label: @tr("Copy entry");
-            clicked => { root.copy(); }
+            clicked => {
+                root.copy();
+            }
         }
     }
 
@@ -84,9 +86,7 @@ export component ActivityLog inherits FocusScope {
     in-out property <LogFilter> filter;
     private property <bool> confirming-clear;
     private property <bool> filtered: root.query != "" || root.filter != LogFilter.all;
-    private property <length> content-bottom: root.keyboard-top > 0px
-        ? min(root.height - root.insets.bottom, root.keyboard-top)
-        : root.height - root.insets.bottom;
+    private property <length> content-bottom: root.keyboard-top > 0px ? min(root.height - root.insets.bottom, root.keyboard-top) : root.height - root.insets.bottom;
 
     callback close();
     callback copy-entry(LogEntry);
@@ -106,8 +106,12 @@ export component ActivityLog inherits FocusScope {
             root.confirming-clear = false;
         }
     }
-    changed query => { results.content-y = 0px; }
-    changed filter => { results.content-y = 0px; }
+    changed query => {
+        results.content-y = 0px;
+    }
+    changed filter => {
+        results.content-y = 0px;
+    }
 
     public function go-back() {
         if (root.confirming-clear) {
@@ -159,7 +163,9 @@ export component ActivityLog inherits FocusScope {
                     suppress-click-after-long-press: true;
                     icon: Icon.chevron_left;
                     label: @tr("Back");
-                    clicked => { root.go-back(); }
+                    clicked => {
+                        root.go-back();
+                    }
                 }
             }
 
@@ -180,7 +186,9 @@ export component ActivityLog inherits FocusScope {
                     icon: Icon.copy;
                     label: @tr("Copy results");
                     enabled: root.entries.length > 0;
-                    clicked => { root.copy-results(); }
+                    clicked => {
+                        root.copy-results();
+                    }
                 }
             }
 
@@ -193,7 +201,9 @@ export component ActivityLog inherits FocusScope {
                     icon: Icon.trash;
                     label: @tr("Clear log");
                     enabled: root.total > 0;
-                    clicked => { root.confirming-clear = true; }
+                    clicked => {
+                        root.confirming-clear = true;
+                    }
                 }
             }
         }
@@ -225,7 +235,9 @@ export component ActivityLog inherits FocusScope {
                 font-size: M3Type.body-large;
                 vertical-alignment: center;
                 accessible-label: @tr("Search log");
-                accepted => { root.focus(); }
+                accepted => {
+                    root.focus();
+                }
             }
 
             clear-search := M3Button {
@@ -260,15 +272,16 @@ export component ActivityLog inherits FocusScope {
             M3Label {
                 horizontal-stretch: 1;
                 vertical-alignment: center;
-                text: root.filtered ? @tr("Entries: {0} of {1}", root.entries.length, root.total)
-                    : @tr("Entries: {}", root.total);
+                text: root.filtered ? @tr("Entries: {0} of {1}", root.entries.length, root.total) : @tr("Entries: {}", root.total);
             }
 
             M3Button {
                 label: @tr("Share results");
                 variant: ButtonVariant.text;
                 enabled: root.entries.length > 0;
-                clicked => { root.share-results(); }
+                clicked => {
+                    root.share-results();
+                }
             }
         }
 
@@ -287,7 +300,9 @@ export component ActivityLog inherits FocusScope {
                     if index > 0: M3Divider { }
                     EntryRow {
                         entry: entry;
-                        copy => { root.copy-entry(entry); }
+                        copy => {
+                            root.copy-entry(entry);
+                        }
                     }
                 }
             }
@@ -388,15 +403,15 @@ export component ActivityLog inherits FocusScope {
         // Anchor above the keyboard while it is up; otherwise the sheet
         // extends into the bottom inset.
         height: root.keyboard-top > 0px ? root.keyboard-top : root.height;
-        insets: root.keyboard-top > 0px
-            ? { top: root.insets.top, bottom: 0px, left: root.insets.left, right: root.insets.right }
-            : root.insets;
+        insets: root.keyboard-top > 0px ? { top: root.insets.top, bottom: 0px, left: root.insets.left, right: root.insets.right } : root.insets;
         heading: @tr("Clear activity log?");
         detail: @tr("All entries will be deleted, including those hidden by filters");
         confirm-label: @tr("Clear");
         icon: Icon.trash;
         destructive: true;
-        cancelled => { root.go-back(); }
+        cancelled => {
+            root.go-back();
+        }
         confirmed => {
             root.confirming-clear = false;
             root.focus();

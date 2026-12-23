@@ -1,8 +1,6 @@
 use super::*;
 use std::collections::VecDeque;
 
-/// A flashloader stand-in that acknowledges every command and records
-/// memory writes.
 #[derive(Default)]
 struct Fake {
     queue: VecDeque<Vec<u8>>,

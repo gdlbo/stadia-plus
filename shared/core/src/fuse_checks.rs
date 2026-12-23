@@ -43,7 +43,6 @@ pub const MIN_BATTERY_PERCENT: u8 = 30;
 /// through SDP, a failed fuse burn is not.
 pub const MIN_FLASH_BATTERY_PERCENT: u8 = 10;
 
-/// Battery verdict for starting a firmware flash.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum FlashBatteryVerdict {
     /// Known level at or above [`MIN_FLASH_BATTERY_PERCENT`].
@@ -56,7 +55,6 @@ pub enum FlashBatteryVerdict {
     Unknown,
 }
 
-/// Judge a battery reading for flashing. Pure: no I/O.
 pub fn flash_battery_check(percent: Option<u8>) -> FlashBatteryVerdict {
     match percent {
         Some(percent) if percent >= MIN_FLASH_BATTERY_PERCENT => FlashBatteryVerdict::Ok,
@@ -65,7 +63,6 @@ pub fn flash_battery_check(percent: Option<u8>) -> FlashBatteryVerdict {
     }
 }
 
-/// FIELD_RETURN fuse state as far as it can be known right now.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum UnlockState {
     /// `SP Blank` / `SE Blank` in SDP: secure boot on, fuse not burned.
@@ -87,8 +84,6 @@ impl UnlockState {
     }
 }
 
-/// Parse the lock state from an SDP product string.
-///
 /// Only call this for an SDP device: the same words elsewhere (a cached
 /// Windows device name, say) do not prove anything. A string carrying both
 /// families is contradictory and parses as unknown, never as unlocked.
@@ -103,7 +98,6 @@ pub fn unlock_state_from_product(product: Option<&str>) -> UnlockState {
     }
 }
 
-/// Which USB identity the controller currently presents.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum DeviceKind {
     Sdp,
@@ -139,7 +133,6 @@ impl ObservedDevice {
         device_kind(self.vendor_id, self.product_id)
     }
 
-    /// Fuse state, known only in SDP mode.
     pub fn unlock_state(&self) -> UnlockState {
         if self.kind() == DeviceKind::Sdp {
             unlock_state_from_product(self.product_string.as_deref())
@@ -149,7 +142,6 @@ impl ObservedDevice {
     }
 }
 
-/// Whether a serial number may be unlocked at all.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum SerialVerdict {
     /// Prefix is present and not an engineering-sample prefix.
@@ -194,9 +186,7 @@ pub enum CheckId {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum CheckStatus {
     Pass,
-    /// Proceeding is not blocked, but the user should see this first.
     Warn,
-    /// Blocks any burn attempt.
     Fail,
     /// Meaningless in the current state (e.g. serial of an already
     /// unlocked controller).
@@ -216,7 +206,6 @@ impl Check {
     }
 }
 
-/// Overall answer of the preflight: what a burn step may do next.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum PreflightVerdict {
     /// Locked, every check passes (warnings allowed): a burn may be
@@ -224,7 +213,6 @@ pub enum PreflightVerdict {
     Ready,
     /// `FR Blank`: fuse already burned, skip the unlock entirely.
     AlreadyUnlocked,
-    /// At least one check failed: do not burn.
     Blocked,
     /// No controller, or not in SDP: the fuse state cannot be read yet.
     NotInSdpMode,
@@ -271,7 +259,6 @@ pub struct PreflightInput {
     pub irreversibility_acknowledged: bool,
 }
 
-/// Run every pre-burn check. Pure: no I/O, no fuse access.
 pub fn preflight(input: &PreflightInput) -> PreflightReport {
     let state = input
         .device
@@ -304,22 +291,16 @@ pub fn preflight(input: &PreflightInput) -> PreflightReport {
             UnlockState::Unlocked => CheckStatus::NotApplicable,
             UnlockState::Unknown => CheckStatus::Fail,
         },
-        input
-            .device
-            .as_ref()
-            .and_then(|d| d.product_string.clone()),
+        input.device.as_ref().and_then(|d| d.product_string.clone()),
     ));
 
     // The serial guard only matters for a burn that could still happen.
-    let serial = input
-        .serial_number
-        .as_deref()
-        .or_else(|| {
-            input
-                .device
-                .as_ref()
-                .and_then(|d| d.serial_number.as_deref())
-        });
+    let serial = input.serial_number.as_deref().or_else(|| {
+        input
+            .device
+            .as_ref()
+            .and_then(|d| d.serial_number.as_deref())
+    });
     checks.push(Check::new(
         CheckId::Serial,
         match (state, classify_serial(serial)) {
@@ -385,7 +366,6 @@ pub enum PostCheck {
     /// Back in SDP still `SP/SE Blank`: the burn did not take; the
     /// desktop unlock step may be retried, nothing was damaged by checking.
     StillLocked,
-    /// In SDP but the product string matches neither family.
     UnknownState,
     /// Not seen in SDP (absent, stock/custom, flashloader): re-enter SDP
     /// to verify. SDP survives a USB replug and ends only when power is
@@ -411,10 +391,7 @@ impl PostCheck {
 /// Compare the controller seen before the attempt with the one seen after.
 /// Serials are compared only when both are known; an unreadable serial on
 /// either side does not block confirmation by product string.
-pub fn post_check(
-    serial_before: Option<&str>,
-    after: Option<&ObservedDevice>,
-) -> PostCheck {
+pub fn post_check(serial_before: Option<&str>, after: Option<&ObservedDevice>) -> PostCheck {
     let Some(after) = after else {
         return PostCheck::NotReconnectedInSdp;
     };

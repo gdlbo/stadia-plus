@@ -11,7 +11,6 @@ fn register() {
     stadia_core::i18n::register_catalog_for("zh_CN", ZH_CATALOG_PO);
 }
 
-/// Pick the initial language from the environment (see `stadia-core`).
 pub fn init() {
     register();
     stadia_core::i18n::init();

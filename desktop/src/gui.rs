@@ -1,5 +1,3 @@
-//! Slint desktop GUI and input tester.
-
 use std::collections::VecDeque;
 use std::io::Write;
 use std::path::PathBuf;
@@ -350,7 +348,6 @@ impl ReportRate {
         Some(sorted[(sorted.len() - 1) / 2])
     }
 
-    /// Short line for the tester card, where the user actually looks.
     fn short_summary(&self) -> String {
         let (Some(hz), Some(median)) = (self.hz, self.median_interval_us()) else {
             return t("Latency estimate: measuring… move a stick");
@@ -661,7 +658,6 @@ pub fn run() -> Result<(), slint::PlatformError> {
         .renderer_name("skia".into())
         .select()?;
     let ui = AppWindow::new()?;
-    // Bundled @tr translations follow the same language as the Rust strings.
     let _ = slint::select_bundled_translation(i18n::language());
     ui.set_language_index(i18n::language_index());
     if !cfg!(windows) {
@@ -731,7 +727,6 @@ pub fn run() -> Result<(), slint::PlatformError> {
                             (tf("{}\nNot installable: {}", &[&name, &err]), String::new())
                         }
                     };
-                    // Skip if another file was checked in the meantime.
                     if checked_image.lock().unwrap().as_ref() == Some(&path) {
                         post(&weak, move |ui| {
                             ui.set_file_report(report.into());

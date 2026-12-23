@@ -29,14 +29,8 @@ export component M3Button inherits M3Control {
         easing: ease-out;
     }
 
-    background: !root.enabled ? M3Theme.disabled-container :
-        root.variant == ButtonVariant.filled ? M3Theme.primary :
-        root.variant == ButtonVariant.tonal ? M3Theme.secondary-container :
-        root.variant == ButtonVariant.danger ? M3Theme.error-container : transparent;
-    ink: !root.enabled ? M3Theme.disabled-label :
-        root.variant == ButtonVariant.filled ? M3Theme.on-primary :
-        root.variant == ButtonVariant.tonal ? M3Theme.on-secondary-container :
-        root.variant == ButtonVariant.danger ? M3Theme.on-error-container : M3Theme.on-surface;
+    background: !root.enabled ? M3Theme.disabled-container : root.variant == ButtonVariant.filled ? M3Theme.primary : root.variant == ButtonVariant.tonal ? M3Theme.secondary-container : root.variant == ButtonVariant.danger ? M3Theme.error-container : transparent;
+    ink: !root.enabled ? M3Theme.disabled-label : root.variant == ButtonVariant.filled ? M3Theme.on-primary : root.variant == ButtonVariant.tonal ? M3Theme.on-secondary-container : root.variant == ButtonVariant.danger ? M3Theme.on-error-container : M3Theme.on-surface;
     outlined: root.variant == ButtonVariant.outlined;
 
     if root.show-icon: M3Icon {

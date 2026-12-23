@@ -9,13 +9,12 @@ import android.view.MotionEvent
 import dev.stadia.hidconfig.appearance.WindowAppearance
 import dev.stadia.hidconfig.bluetooth.BluetoothController
 import dev.stadia.hidconfig.input.GamepadInput
+import dev.stadia.hidconfig.platform.BackHandler
 import dev.stadia.hidconfig.platform.NativeBridge
 import dev.stadia.hidconfig.platform.PlatformActions
-import dev.stadia.hidconfig.platform.BackHandler
 import dev.stadia.hidconfig.settings.AppLanguage
 import dev.stadia.hidconfig.settings.UiPreferences
 
-/** Adapts Android lifecycle and input events to the native Slint application. */
 class MainActivity : NativeActivity() {
     private lateinit var appearance: WindowAppearance
     private lateinit var bluetooth: BluetoothController

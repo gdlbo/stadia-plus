@@ -103,11 +103,6 @@ export global PadGuide {
         return root.physical-names;
     }
 
-    // Outputs the profile can send. Assistant is never one of them.
-    pure public function output-count(profile: int) -> int {
-        return 16;
-    }
-
     out property <[Hotkey]> hotkeys: [
         {
             chord: @tr("Hold Assistant 1 s"),
