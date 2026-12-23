@@ -1717,6 +1717,117 @@ msgstr "延迟估计：~{} ms 是等待下一个报告的平均时间（间隔�
 msgid "Battery {}% is below {}%: charge the controller before flashing"
 msgstr "电池 {}% 低于 {}%：刷机前请为手柄充电"
 
+msgid "100% is linear. Lower reacts faster, higher is finer at the start of the pull"
+msgstr "100% 为线性。数值越小响应越快，越大在扳机行程开始时越精细"
+
+msgid "100% uses the preset above. Lower reacts faster, higher is finer near the center"
+msgstr "100% 使用上面的预设。数值越小响应越快，越大在中心附近越精细"
+
+msgid "Blinking white"
+msgstr "白色闪烁"
+
+msgid "Both directions are sent as pressed"
+msgstr "两个方向都作为按下发送"
+
+msgid "Breathing orange"
+msgstr "橙色呼吸"
+
+msgid "Breathing white"
+msgstr "白色呼吸"
+
+msgid "Curve exponent"
+msgstr "曲线指数"
+
+msgid "D-pad SOCD"
+msgstr "十字键 SOCD"
+
+msgid "Hair trigger"
+msgstr "Hair-trigger"
+
+msgid "Last input"
+msgstr "最后输入"
+
+msgid "Left anti-deadzone"
+msgstr "左侧反死区"
+
+msgid "Left edge zone"
+msgstr "左侧外死区"
+
+msgid "Light pattern"
+msgstr "灯光模式"
+
+msgid "Locks profile switching, tuning and turbo. Unlock with Capture + Options + Menu held 2 s on the controller"
+msgstr "锁定模式切换、调节和连发。在手柄上按住 Capture + Options + Menu 2 秒解锁"
+
+msgid "Neutral"
+msgstr "中立"
+
+msgid "Opposite directions cancel each other"
+msgstr "相反方向相互抵消"
+
+msgid "Output snaps to full at the click point and back to zero on release"
+msgstr "输出在点击点跳至满值，松开时回到零"
+
+msgid "Profile, tuning and turbo are locked. Hold Capture + Options + Menu on the controller for 2 s to unlock"
+msgstr "模式、调节和连发已锁定。在手柄上按住 Capture + Options + Menu 2 秒解锁"
+
+msgid "Replaces the status light in this mode. Calibration, charging and low battery still show over it"
+msgstr "在此模式下替代状态灯。校准、充电和低电量仍会优先显示"
+
+msgid "Right anti-deadzone"
+msgstr "右侧反死区"
+
+msgid "Right edge zone"
+msgstr "右侧外死区"
+
+msgid "Round deadzone keeps diagonals smooth; per axis makes straight lines easier to hold, at the cost of diagonals"
+msgstr "圆形死区使斜向移动平滑；按轴死区更容易保持直线，但斜向会受影响"
+
+msgid "Shared by all modes. Also Assistant + D-pad up/down on the controller. While charging, the light shows the charge instead"
+msgstr "所有模式共用。也可用手柄上的 Assistant + 十字键上/下。充电时灯光改为显示电量"
+
+msgid "Software stop: full output from here, before the end of travel. There is no physical stop"
+msgstr "软件限位：从此处起输出满值，无需走完行程。没有物理限位"
+
+msgid "Solid orange"
+msgstr "橙色常亮"
+
+msgid "Solid white"
+msgstr "白色常亮"
+
+msgid "Status light"
+msgstr "状态灯"
+
+msgid "The direction pressed last wins; releasing it brings back the other"
+msgstr "最后按下的方向优先；松开后恢复另一个方向"
+
+msgid "Tournament lock"
+msgstr "锦标赛锁"
+
+msgid "Trigger curve exponent"
+msgstr "扳机曲线指数"
+
+msgid "Up priority"
+msgstr "上优先"
+
+msgid "Up wins over Down; Left and Right cancel each other"
+msgstr "上优先于下；左右相互抵消"
+
+msgid "What happens when opposite D-pad directions are held together, as fighting games expect"
+msgstr "当十字键相反方向同时按住时的处理方式，符合格斗游戏的预期"
+
+msgid "Where the trigger counts as pressed for games that read it as a button"
+msgstr "对于将扳机读作按键的游戏，扳机在此处视为按下"
+
+msgid "Tournament lock is on: hold Capture + Options + Menu on the controller to unlock"
+msgstr "锦标赛锁已开启：在手柄上按住 Capture + Options + Menu 解锁"
+
+msgid "Capture + Options + Menu 2 s"
+msgstr "Capture + Options + Menu 2 秒"
+
+msgid "Tournament lock: profile, tuning and turbo stay locked until the same chord"
+msgstr "锦标赛锁：模式、调节和连发将保持锁定，直到再次按下同一组合键"
+
 msgid "Macros"
 msgstr "宏"
 
