@@ -20,7 +20,7 @@
 <meta name="twitter:description" content="Switch emulation modes, tune sticks and triggers, and update Stadia+ firmware in the browser over USB">
 <meta name="twitter:image" content="https://gdlbo.github.io/stadia-plus/assets/og.png">
 <link rel="icon" href="assets/logo.svg" type="image/svg+xml">
-<link rel="stylesheet" href="styles.css?v=20261223a">
+<link rel="stylesheet" href="styles.css?v=20261223b">
 <script>
   try {
     var t = localStorage.getItem('stadia-theme');
@@ -428,6 +428,8 @@
                 <input type="checkbox" id="opt-debug" class="switch"></label>
               <label class="option-row" id="opt-audio-row" hidden><span><span data-i18n="optAudio"></span><small data-i18n="optAudioHint"></small></span>
                 <input type="checkbox" id="opt-audio" class="switch"></label>
+              <label class="option-row" id="opt-lock-row" hidden><span><span data-i18n="optLock"></span><small id="opt-lock-hint" data-i18n="optLockHint"></small></span>
+                <input type="checkbox" id="opt-lock" class="switch"></label>
             </div>
           </div>
         </div>
@@ -729,6 +731,6 @@
 
 <div class="toasts" id="toasts" aria-live="polite"></div>
 
-<script type="module" src="app.js?v=20261223a"></script>
+<script type="module" src="app.js?v=20261223b"></script>
 </body>
 </html>

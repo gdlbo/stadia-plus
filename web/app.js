@@ -1,5 +1,5 @@
 import {
-  OP, CAP, KEY, DEFAULT_RECORD, PROFILES,
+  OP, CAP, KEY, OPTION, DEFAULT_RECORD, PROFILES,
   CONFIG_FILTERS, SDP_ID, FLASHLOADER_ID, REPORT_ID,
   requestFrame, parseResponse, responseMatches, parseInfo, parseBuild,
   parseBuildStamp, parseTelemetry, parseRecord, recordWrite, recordValid,
@@ -162,6 +162,14 @@ const STRINGS = {
     calibrate:'Calibrate center', rangeStart:'Start', rangeFinish:'Done', rangeCancel:'Cancel',
     optBattery:'Low-battery alert', optDebug:'Debug console',
     optAudio:'Audio vibration', optAudioHint:'USB headphone audio drives the motors while the game sends no vibration of its own. Not in DualSense mode',
+    cardSocd:'D-pad SOCD', socdHint:'What happens when opposite D-pad directions are held together, as fighting games expect',
+    socdOff:'Off', socdNeutral:'Neutral', socdLast:'Last input', socdUp:'Up priority',
+    socdMode0:'Both directions are sent as pressed', socdMode1:'Opposite directions cancel each other',
+    socdMode2:'The direction pressed last wins; releasing it brings back the other',
+    socdMode3:'Up wins over Down; Left and Right cancel each other',
+    optLock:'Tournament lock',
+    optLockHint:'Locks profile switching, tuning and auto-repeat. Unlock with Capture + Options + Menu held 2 s on the controller',
+    optLockOnHint:'Profile, tuning and auto-repeat are locked. Hold Capture + Options + Menu on the controller for 2 s to unlock',
     macroHint:'A macro plays its steps when the trigger buttons are pressed together. Any other button, stick or trigger cancels it. Press Save macro to write it to the controller',
     macroSlot:'Slot', macroEnabled:'Macro enabled', macroTrigger:'Trigger buttons',
     macroForbidden:'Stadia and Assistant cannot be part of a macro: their chords belong to controller gestures',
@@ -327,6 +335,14 @@ const STRINGS = {
     calibrate:'Калибровать центр', rangeStart:'Старт', rangeFinish:'Готово', rangeCancel:'Отмена',
     optBattery:'Оповещение о разряде', optDebug:'Отладочная консоль',
     optAudio:'Вибрация от звука', optAudioHint:'Звук USB-наушников крутит моторы, пока игра не шлёт свою вибрацию. Не в режиме DualSense',
+    cardSocd:'SOCD крестовины', socdHint:'Что происходит, когда противоположные направления крестовины нажаты вместе, как ждут файтинги',
+    socdOff:'Выкл', socdNeutral:'Нейтраль', socdLast:'Последний ввод', socdUp:'Приоритет вверх',
+    socdMode0:'Оба направления отправляются как нажатые', socdMode1:'Противоположные направления отменяют друг друга',
+    socdMode2:'Побеждает направление, нажатое последним; при его отпускании возвращается другое',
+    socdMode3:'Вверх побеждает вниз; влево и вправо отменяют друг друга',
+    optLock:'Турнирный лок',
+    optLockHint:'Блокирует смену профиля, тюнинг и автоповтор. Снятие: Capture + Options + Menu, удерживать 2 с на контроллере',
+    optLockOnHint:'Профиль, тюнинг и автоповтор заблокированы. Удерживайте Capture + Options + Menu на контроллере 2 с, чтобы снять лок',
     macroHint:'Макрос играет шаги, когда кнопки-триггеры нажаты вместе. Любая другая кнопка, стик или триггер отменяет его. Нажмите «Сохранить макрос», чтобы записать его на контроллер',
     macroSlot:'Слот', macroEnabled:'Макрос включён', macroTrigger:'Кнопки-триггеры',
     macroForbidden:'Stadia и Assistant не могут входить в макрос: их аккорды заняты жестами контроллера',
@@ -492,6 +508,14 @@ const STRINGS = {
     calibrate:'校准中心', rangeStart:'开始', rangeFinish:'完成', rangeCancel:'取消',
     optBattery:'低电量提醒', optDebug:'调试控制台',
     optAudio:'音频振动', optAudioHint:'当游戏不发送自身振动时，USB 耳机音频驱动马达。DualSense 模式下不可用',
+    cardSocd:'十字键 SOCD', socdHint:'当十字键相反方向同时按住时的处理方式，符合格斗游戏的预期',
+    socdOff:'关闭', socdNeutral:'中立', socdLast:'最后输入', socdUp:'上优先',
+    socdMode0:'两个方向都作为按下发送', socdMode1:'相反方向相互抵消',
+    socdMode2:'最后按下的方向优先；松开后恢复另一个方向',
+    socdMode3:'上优先于下；左右相互抵消',
+    optLock:'锦标赛锁',
+    optLockHint:'锁定模式切换、调节和连发。在手柄上按住 Capture + Options + Menu 2 秒解锁',
+    optLockOnHint:'模式、调节和连发已锁定。在手柄上按住 Capture + Options + Menu 2 秒解锁',
     macroHint:'同时按下触发按键时，宏会执行其步骤。按下其他任何按键、摇杆或扳机都会取消。按“保存宏”将其写入手柄',
     macroSlot:'槽位', macroEnabled:'启用宏', macroTrigger:'触发按键',
     macroForbidden:'Stadia 和 Assistant 不能加入宏：它们的组合键属于手柄手势',
@@ -760,6 +784,8 @@ $('unsupported-test').onclick = () => {
 
 function syncTuningAvailability() {
   const off = !state.device;
+  const socd = $('socd-card');
+  if (socd) socd.hidden = !supports(CAP.TUNING_V2);
   for (const id of ['tuning-load', 'calibrate-btn', 'range-start', 'calibration-reset']) {
     const el = document.getElementById(id);
     if (el) el.disabled = off;
@@ -917,6 +943,10 @@ async function refreshCard() {
         $('opt-debug').checked = (options.value & 2) !== 0;
         $('opt-audio-row').hidden = !(options.supported & 8);
         $('opt-audio').checked = (options.value & 8) !== 0;
+        $('opt-lock-row').hidden = !(options.supported & OPTION.TOURNAMENT_LOCK);
+        $('opt-lock').checked = (options.value & OPTION.TOURNAMENT_LOCK) !== 0;
+        $('opt-lock-hint').textContent =
+          t($('opt-lock').checked ? 'optLockOnHint' : 'optLockHint');
       }
     } catch (e) { log(`options: ${e.message}`); }
   }
@@ -1165,7 +1195,7 @@ function sliderRow(def) {
 function connectedGroup(labelKey, key, optionKeys, extraClass = '') {
   const wrap = document.createElement('div');
   wrap.className = 'select-block ' + extraClass;
-  wrap.innerHTML = `<span>${t(labelKey)}</span>`;
+  if (labelKey) wrap.innerHTML = `<span>${t(labelKey)}</span>`;
   const group = document.createElement('div');
   group.className = 'connected-group small';
   group.dataset.groupKey = key;
@@ -1352,6 +1382,17 @@ function buildTuningControls() {
   turboLabel.innerHTML = `<span>${t('turboButtons')}</span>`;
   btnHost.append(card('cardTurbo', [hintEl('turboHint'), turboRateRow, turboLabel, turboGrid]));
 
+  const socdMode = hintEl('socdMode0');
+  socdMode.id = 'socd-mode-hint';
+  const socdCard = card('cardSocd', [
+    hintEl('socdHint'),
+    connectedGroup(null, KEY.SOCD, ['socdOff', 'socdNeutral', 'socdLast', 'socdUp']),
+    socdMode,
+  ]);
+  socdCard.id = 'socd-card';
+  socdCard.hidden = !supports(CAP.TUNING_V2);
+  btnHost.append(socdCard);
+
   // --- power: rumble + LED, sleep sliders go to the options card in HTML
   const powerHost = $('tuning-power');
   powerHost.innerHTML = '';
@@ -1414,6 +1455,8 @@ function syncTuningControls() {
     item.querySelector('.remap-clear').hidden = !changed;
     item._dropdown.setValue(state.record[KEY.REMAP + i]);
   });
+  const socdHint = $('socd-mode-hint');
+  if (socdHint) socdHint.textContent = t(`socdMode${state.record[KEY.SOCD]}`);
   const count = $('remap-count');
   if (count) count.textContent = `${t('remapChanged')}: ${remapChanged}`;
   const reset = $('remap-reset');
@@ -1638,11 +1681,14 @@ $('range-cancel').onclick = async () => { await calibrate(3)(); setRangeActive(f
 $('calibration-reset').onclick = async () => {
   const r = await calibrate(5)(); if (r === true) calibrationDone('calibResetDone', 'calibResetManual'); else if (r) calibrationDone('calibResetDone', 'calibResetManual');
 };
-for (const [id, bit] of [['opt-battery', 1], ['opt-debug', 2], ['opt-audio', 8]]) {
+for (const [id, bit] of [['opt-battery', 1], ['opt-debug', 2], ['opt-audio', 8], ['opt-lock', OPTION.TOURNAMENT_LOCK]]) {
   $(id).onchange = async e => {
     try {
       await checked(OP.SET_OPTIONS, new Uint8Array([bit, e.target.checked ? bit : 0]));
       log(`option ${bit} -> ${e.target.checked}`);
+      if (bit === OPTION.TOURNAMENT_LOCK) {
+        $('opt-lock-hint').textContent = t(e.target.checked ? 'optLockOnHint' : 'optLockHint');
+      }
     } catch (err) { log(`options: ${err.message}`); e.target.checked = !e.target.checked; }
   };
 }
