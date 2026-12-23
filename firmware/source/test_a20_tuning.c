@@ -155,6 +155,153 @@ static void extended_tests(void) {
     a20_reset();
 }
 
+static void schema_v2_tests(void) {
+    const uint32_t span = 1344;
+    a20_reset();
+    /* Defaults: linear exponents, new modes off, record valid whole. */
+    assert(g_a20_tuning[A20_K_L_EXPONENT] == 16 && g_a20_tuning[A20_K_RT_EXPONENT] == 16);
+    assert(g_a20_tuning[A20_K_SOCD] == 0 && g_a20_tuning[A20_K_LED_PATTERN] == 0);
+    assert(g_a20_tuning[A20_K_TRIG_HAIR] == 0 && a20_valid(g_a20_tuning));
+    /* Validation bounds, including the exponent floor and reserved key. */
+    assert(!a20_set(A20_K_L_EXPONENT, 7));
+    assert(!a20_set(A20_K_L_EXPONENT, 49));
+    assert(a20_set(A20_K_L_EXPONENT, 8) && a20_set(A20_K_L_EXPONENT, 48));
+    assert(a20_set(A20_K_L_EXPONENT, 16));
+    assert(!a20_set(A20_K_R_OUTER, 31) && !a20_set(A20_K_R_ANTI, 41));
+    assert(!a20_set(A20_K_R_DZ_SHAPE, 2) && !a20_set(A20_K_TRIG_HAIR, 4));
+    assert(!a20_set(A20_K_SOCD, 4) && !a20_set(A20_K_LED_PATTERN, 7));
+    assert(!a20_set(A20_K_R_TRIG_DIGITAL, 0) && !a20_set(A20_K_V2_RESERVED, 1));
+    assert(a20_set(A20_K_R_TRIG_LO, 50));
+    assert(!a20_set(A20_K_R_TRIG_HI, 50)); /* stop must stay past deadzone */
+    assert(a20_set(A20_K_R_TRIG_HI, 60));
+    a20_reset();
+
+    /* Migration: a v1 record's shared values become the right side's own. */
+    uint8_t rec[A20_TUNING_SIZE] = {A20_DEFAULT_VALUES};
+    rec[A20_K_OUTER] = 12;
+    rec[A20_K_ANTI] = 9;
+    rec[A20_K_DZ_SHAPE] = 1;
+    rec[A20_K_TRIG_LO] = 5;
+    rec[A20_K_TRIG_HI] = 80;
+    rec[A20_K_TRIG_DIGITAL] = 45;
+    a20_v2_defaults(rec);
+    assert(rec[A20_K_R_OUTER] == 12 && rec[A20_K_R_ANTI] == 9 && rec[A20_K_R_DZ_SHAPE] == 1);
+    assert(rec[A20_K_R_TRIG_LO] == 5 && rec[A20_K_R_TRIG_HI] == 80);
+    assert(rec[A20_K_R_TRIG_DIGITAL] == 45 && rec[A20_K_L_EXPONENT] == 16);
+    assert(a20_valid(rec));
+    /* A damaged v2 tail is rejected as a whole. */
+    rec[A20_K_SOCD] = 9;
+    assert(!a20_v2_valid(rec + A20_V1_SIZE) && !a20_valid(rec));
+    a20_reset();
+
+    /* Exponent shape: exact ends, known midpoints, monotonic. */
+    assert(a20_pow_shape(0, span, 8) == 0 && a20_pow_shape(span, span, 8) == span);
+    assert(a20_pow_shape(0, span, 48) == 0 && a20_pow_shape(span, span, 48) == span);
+    assert(near((int)a20_pow_shape(span / 4, span, 8), (int)span / 2, 2));  /* sqrt */
+    assert(near((int)a20_pow_shape(span / 2, span, 32), (int)span / 4, 2)); /* square */
+    assert(near((int)a20_pow_shape(span / 2, span, 48), (int)span / 8, 2)); /* cube */
+    assert(a20_pow_shape(span / 2, span, 16) == span / 2);
+    for (unsigned e = 8; e <= 48; e += 5) {
+        uint32_t prev = 0;
+        for (uint32_t x = 0; x <= span; x += 37) {
+            uint32_t y = a20_pow_shape(x, span, (uint8_t)e);
+            assert(y >= prev && y <= span);
+            prev = y;
+        }
+    }
+    /* Exponent 1.00 keeps the curve preset; another exponent replaces it. */
+    assert(a20_shape(span / 2, span, 1, 16) == span / 4);
+    assert(near((int)a20_shape(span / 2, span, 1, 8), (int)(span * 0.7071), 3));
+
+    /* Per-stick outer/anti/shape/exponent act independently. */
+    assert(a20_set(A20_K_R_OUTER, 50 - 20)); /* 30: full at 70 % travel */
+    pro_input_t in = {.lx = 2048 + (int)(span * 70 / 100),
+                      .ly = 2048,
+                      .rx = 2048 + (int)(span * 70 / 100),
+                      .ry = 2048};
+    a20_sticks(&in, span);
+    assert(in.lx - 2048 < (int)span - 100);          /* left: no outer zone */
+    assert(near(in.rx - 2048, (int)span, 3));        /* right: saturated */
+    a20_reset();
+    assert(a20_set(A20_K_R_EXPONENT, 32));
+    in = (pro_input_t){.lx = 2048 + (int)span / 2, .ly = 2048, .rx = 2048 + (int)span / 2, .ry = 2048};
+    a20_sticks(&in, span);
+    assert(near(in.lx - 2048, (int)span / 2, 1));
+    assert(near(in.rx - 2048, (int)span / 4, 2));
+    a20_reset();
+    assert(a20_set(A20_K_R_DZ_SHAPE, 1));
+    assert(a20_set(A20_K_R_DEADZONE, 10));
+    in = (pro_input_t){.lx = 2048, .ly = 2048, .rx = 2048 + 200, .ry = 2048 + 50};
+    a20_sticks(&in, span);
+    assert(in.rx > 2048 && in.ry == 2048); /* right square, left radial */
+    a20_reset();
+
+    /* Per-trigger deadzone, software stop and curve. */
+    assert(a20_trigger_ex(0, 10, 50, 16) == 0);
+    assert(a20_trigger_ex(102, 10, 50, 16) == 0);       /* at the deadzone */
+    assert(a20_trigger_ex(511, 10, 50, 16) == 1023);    /* at the stop */
+    assert(a20_trigger_ex(1023, 10, 50, 16) == 1023);
+    assert(near(a20_trigger_ex(306, 10, 50, 16), 511, 3));
+    assert(a20_trigger_ex(306, 10, 50, 32) < 300);      /* exponent bends down */
+    assert(a20_trigger_ex(306, 10, 50, 8) > 700);       /* and up */
+    /* Hair trigger snaps at the press point, releases at two thirds. */
+    uint8_t latched = 0;
+    assert(a20_hair_trigger(200, 30, &latched) == 0 && !latched);
+    assert(a20_hair_trigger(400, 30, &latched) == 1023 && latched);
+    assert(a20_hair_trigger(250, 30, &latched) == 1023 && latched);
+    assert(a20_hair_trigger(150, 30, &latched) == 0 && !latched);
+
+    /* SOCD modes. Bits: Down 1, Up 2, Right 4, Left 8. */
+    a20_socd_t socd = {0};
+    pro_input_t d = {.btn_left = 1 | 2 | 64};
+    assert(a20_set(A20_K_SOCD, 0));
+    a20_socd(&d, &socd);
+    assert(d.btn_left == (1 | 2 | 64)); /* off: both pass, L untouched */
+    assert(a20_set(A20_K_SOCD, 1));
+    d = (pro_input_t){.btn_left = 1 | 2 | 4 | 8};
+    a20_socd(&d, &socd);
+    assert(d.btn_left == 0); /* neutral */
+    d = (pro_input_t){.btn_left = 2 | 4};
+    a20_socd(&d, &socd);
+    assert(d.btn_left == (2 | 4)); /* no conflict, no change */
+    assert(a20_set(A20_K_SOCD, 3));
+    d = (pro_input_t){.btn_left = 1 | 2 | 4 | 8};
+    a20_socd(&d, &socd);
+    assert(d.btn_left == 2); /* up wins, horizontal neutral */
+    /* Last input: press order decides, release falls back. */
+    assert(a20_set(A20_K_SOCD, 2));
+    socd = (a20_socd_t){0};
+    d = (pro_input_t){.btn_left = 8};
+    a20_socd(&d, &socd);
+    assert(d.btn_left == 8);
+    d = (pro_input_t){.btn_left = 8 | 4};
+    a20_socd(&d, &socd);
+    assert(d.btn_left == 4); /* Right pressed last */
+    d = (pro_input_t){.btn_left = 8 | 4};
+    a20_socd(&d, &socd);
+    assert(d.btn_left == 4); /* held: winner sticks */
+    d = (pro_input_t){.btn_left = 8};
+    a20_socd(&d, &socd);
+    assert(d.btn_left == 8); /* Right released: Left again */
+    d = (pro_input_t){.btn_left = 1};
+    a20_socd(&d, &socd);
+    assert(d.btn_left == 1);
+    d = (pro_input_t){.btn_left = 1 | 2};
+    a20_socd(&d, &socd);
+    assert(d.btn_left == 2);
+    d = (pro_input_t){.btn_left = 0};
+    a20_socd(&d, &socd);
+    assert(d.btn_left == 0);
+    /* Both at once from rest: no winner until one is re-pressed. */
+    d = (pro_input_t){.btn_left = 4 | 8};
+    a20_socd(&d, &socd);
+    assert(d.btn_left == 0);
+    d = (pro_input_t){.btn_left = 4};
+    a20_socd(&d, &socd);
+    assert(d.btn_left == 4);
+    a20_reset();
+}
+
 int main(void) {
     const uint8_t defaults[A20_TUNING_SIZE] = {A20_DEFAULT_VALUES};
     assert(!memcmp(g_a20_tuning, defaults, 25));
@@ -176,7 +323,7 @@ int main(void) {
     assert(a20_set(3, 75));
     assert(!a20_set(4, 75));
     assert(a20_set(4, 80));
-    assert(a20_trigger(0) == 0 && a20_trigger(1023) == 1023);
+    assert(a20_trigger_ex(0, 75, 80, 16) == 0 && a20_trigger_ex(1023, 75, 80, 16) == 1023);
     assert(a20_set(3, 0));
     assert(a20_set(4, 100));
     assert(a20_set(1, 40));
@@ -209,5 +356,6 @@ int main(void) {
     a20_profile_select(1);
     assert(!memcmp(g_a20_tuning, defaults, 25));
     extended_tests();
+    schema_v2_tests();
     return 0;
 }

@@ -2,8 +2,8 @@
 // mirroring desktop/tests/unit/flasher.rs. Run: node tests/run.mjs
 import assert from 'node:assert';
 import {
-  OP, CAP, frame, requestFrame, parseResponse, responseMatches, parseInfo,
-  parseRecord, recordWrite, exportRecord, importRecord, DEFAULT_RECORD,
+  OP, CAP, KEY, OPTION, frame, requestFrame, parseResponse, responseMatches, parseInfo,
+  parseRecord, recordWrite, recordValid, exportRecord, importRecord, DEFAULT_RECORD, statusName,
   validateImage, IMAGE_SIZE,
   HOST_LOG_CLEAR, parseHostLogPage, formatHostLog, formatHostLogEntry,
   MIN_FLASH_BATTERY_PERCENT, flashBatteryCheck,
@@ -53,14 +53,47 @@ import { Flashloader, loadFlashloader, sdpUnlocked, sdpUnlockState, WebHidTransp
 }
 // record write/parse + export/import
 {
+  assert.equal(DEFAULT_RECORD.length, 50);
+  assert.equal(OP.GET_PROFILE_RECORD_V2, 0x2D);
+  assert.equal(OP.SET_PROFILE_RECORD_V2, 0x2E);
+  assert.equal(CAP.TUNING_V2, 1 << 10);
+  assert.equal(OPTION.TOURNAMENT_LOCK, 4);
+  assert.match(statusName(8), /Tournament lock/);
   const payload = recordWrite(2, 0, DEFAULT_RECORD);
-  assert.deepEqual([...payload.slice(0, 3)], [2, 0, 36]);
-  const reply = new Uint8Array([2, 36, ...DEFAULT_RECORD]);
+  assert.deepEqual([...payload.slice(0, 3)], [2, 0, 50]);
+  const reply = new Uint8Array([2, 50, ...DEFAULT_RECORD]);
   assert.deepEqual(parseRecord(reply).record, DEFAULT_RECORD);
   const text = exportRecord(DEFAULT_RECORD);
   assert.ok(text.startsWith('STADIA1-'));
   assert.deepEqual(importRecord(text), DEFAULT_RECORD);
   assert.equal(importRecord(text.slice(0, -2) + '00'), null);
+
+  // A v1 record migrates with the shared values copied to the right side,
+  // so updating firmware does not change the feel.
+  const legacy = new Uint8Array(DEFAULT_RECORD.slice(0, 36));
+  legacy[KEY.OUTER_DEADZONE] = 12;
+  legacy[KEY.ANTI_DEADZONE] = 9;
+  legacy[KEY.DEADZONE_SHAPE] = 1;
+  legacy[KEY.TRIGGER_LOW] = 7;
+  legacy[KEY.TRIGGER_HIGH] = 88;
+  legacy[KEY.TRIGGER_DIGITAL] = 44;
+  const migrated = parseRecord(new Uint8Array([1, 36, ...legacy])).record;
+  assert.equal(migrated[KEY.RIGHT_OUTER_DEADZONE], 12);
+  assert.equal(migrated[KEY.RIGHT_ANTI_DEADZONE], 9);
+  assert.equal(migrated[KEY.RIGHT_DEADZONE_SHAPE], 1);
+  assert.equal(migrated[KEY.RIGHT_TRIGGER_LOW], 7);
+  assert.equal(migrated[KEY.RIGHT_TRIGGER_HIGH], 88);
+  assert.equal(migrated[KEY.RIGHT_TRIGGER_DIGITAL], 44);
+  assert.equal(migrated[KEY.LEFT_EXPONENT], 16);
+  assert.equal(migrated[KEY.SOCD], 0);
+  assert.deepEqual(importRecord(exportRecord(legacy)), migrated);
+
+  const invalid = new Uint8Array(DEFAULT_RECORD);
+  invalid[KEY.LEFT_EXPONENT] = 7;
+  assert.equal(recordValid(invalid), false);
+  invalid[KEY.LEFT_EXPONENT] = 16;
+  invalid[KEY.RIGHT_TRIGGER_LOW] = 100;
+  assert.equal(recordValid(invalid), false);
 }
 // host packet log page parse/format
 {

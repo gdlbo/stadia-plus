@@ -144,11 +144,23 @@ const STRINGS = {
     calibFailed:'Calibration failed — see the log', saveFailed:'Save failed — see the log',
     ledOff:'Off', rumbleCheck:'Check',
     optBatteryHint:'Signal when the battery runs low', optDebugHint:'Detailed technical messages in the log',
-    dzLeft:'Left deadzone', dzRight:'Right deadzone', dzOuter:'Outer deadzone', dzAnti:'Anti-deadzone',
-    dzShape:'Deadzone shape', shapeRadial:'Radial', shapeAxial:'Axial',
+    dzLeft:'Left deadzone', dzRight:'Right deadzone', dzOuter:'Left outer deadzone', dzOuterRight:'Right outer deadzone', dzAnti:'Left anti-deadzone', dzAntiRight:'Right anti-deadzone',
+    dzShape:'Deadzone shape', dzShapeLeft:'Left deadzone shape', dzShapeRight:'Right deadzone shape', shapeRadial:'Radial', shapeAxial:'Axial',
     curveLeft:'Left curve', curveRight:'Right curve',
-    curveLinear:'Linear', curveSoft:'Soft', curveAggressive:'Aggressive',
-    trigLow:'Travel start (low)', trigHigh:'Travel end (high)', trigDigital:'Digital actuation point',
+    curveLinear:'Linear', curveSoft:'Precision', curveAggressive:'Fast',
+    exponentLeft:'Left curve exponent', exponentRight:'Right curve exponent',
+    exponentHint:'100% uses the curve preset. Lower reacts faster, higher is finer near the center',
+    trigLow:'LT travel start', trigHigh:'LT full press (software stop)', trigDigital:'LT digital point',
+    trigLowRight:'RT travel start', trigHighRight:'RT full press (software stop)', trigDigitalRight:'RT digital point',
+    trigExponentLeft:'LT curve exponent', trigExponentRight:'RT curve exponent',
+    trigExponentHint:'100% is linear. Lower reacts faster, higher is finer at the start of the pull',
+    hairLeft:'LT hair trigger', hairRight:'RT hair trigger',
+    hairHint:'Output snaps to full at the digital point and back to zero on release. There is no physical stop',
+    cardSocd:'D-pad SOCD', socdHint:'What happens when opposite D-pad directions are held together, as fighting games expect',
+    socdOff:'Off', socdNeutral:'Neutral', socdLast:'Last input', socdUp:'Up priority',
+    ledPattern:'LED pattern', ledPatternHint:'Replaces the status light in this mode. Calibration, charging and low battery still show over it; while charging the manual brightness is off',
+    patternStatus:'Status', patternWhite:'White', patternOrange:'Orange', patternBreatheWhite:'Breathe white', patternBreatheOrange:'Breathe orange', patternBlinkWhite:'Blink white',
+    optTournament:'Tournament lock', optTournamentHint:'Locks profile switching, tuning and turbo. Unlock with Capture + Options + Menu held 2 s on the controller',
     led:'LED brightness', rumble:'Rumble strength', rumbleTest:'Check',
     idle:'Sleep when not connected', idleLinked:'Sleep while connected', idleUnit:'min',
     turboRate:'Auto-repeat speed', turboButtons:'Buttons with auto-repeat', remap:'Button remap', stickFlags:'Stick options',
@@ -297,10 +309,24 @@ const STRINGS = {
     calibFailed:'Калибровка не удалась — посмотрите журнал', saveFailed:'Не удалось сохранить — посмотрите журнал',
     ledOff:'Выкл', rumbleCheck:'Проверить',
     optBatteryHint:'Сигнал при низком заряде батареи', optDebugHint:'Подробные технические сообщения в журнале',
-    dzLeft:'Мёртвая зона слева', dzRight:'Мёртвая зона справа', dzOuter:'Внешняя мёртвая зона', dzAnti:'Анти-мёртвая зона',
+    dzLeft:'Мёртвая зона слева', dzRight:'Мёртвая зона справа', dzOuter:'Внешняя мёртвая зона слева', dzOuterRight:'Внешняя мёртвая зона справа', dzAnti:'Анти-мёртвая зона слева', dzAntiRight:'Анти-мёртвая зона справа',
+    dzShapeLeft:'Форма мёртвой зоны слева', dzShapeRight:'Форма мёртвой зоны справа',
+    exponentLeft:'Экспонента кривой слева', exponentRight:'Экспонента кривой справа',
+    exponentHint:'100% — пресет кривой выше. Меньше — быстрее отклик, больше — точнее у центра',
+    trigLow:'Начало хода LT', trigHigh:'Полное нажатие LT (программный стоп)', trigDigital:'Цифровая точка LT',
+    trigLowRight:'Начало хода RT', trigHighRight:'Полное нажатие RT (программный стоп)', trigDigitalRight:'Цифровая точка RT',
+    trigExponentLeft:'Экспонента кривой LT', trigExponentRight:'Экспонента кривой RT',
+    trigExponentHint:'100% — линейно. Меньше — быстрее отклик, больше — точнее в начале хода',
+    hairLeft:'Hair-trigger LT', hairRight:'Hair-trigger RT',
+    hairHint:'Выход скачком становится полным в цифровой точке и нулём при отпускании. Физического упора нет',
+    cardSocd:'SOCD крестовины', socdHint:'Что происходит, когда противоположные направления крестовины нажаты вместе, как ждут файтинги',
+    socdOff:'Выкл', socdNeutral:'Нейтраль', socdLast:'Последний ввод', socdUp:'Приоритет вверх',
+    ledPattern:'Паттерн подсветки', ledPatternHint:'Заменяет статусный свет в этом режиме. Калибровка, зарядка и низкая батарея показываются поверх; при зарядке ручная яркость отключена',
+    patternStatus:'Статус', patternWhite:'Белый', patternOrange:'Оранжевый', patternBreatheWhite:'Дыхание белым', patternBreatheOrange:'Дыхание оранжевым', patternBlinkWhite:'Мигание белым',
+    optTournament:'Турнирный лок', optTournamentHint:'Блокирует смену профиля, тюнинг и турбо. Снятие: Capture + Options + Menu, удерживать 2 с на контроллере',
     dzShape:'Форма мёртвой зоны', shapeRadial:'Радиальная', shapeAxial:'Осевая',
     curveLeft:'Кривая слева', curveRight:'Кривая справа',
-    curveLinear:'Линейная', curveSoft:'Мягкая', curveAggressive:'Агрессивная',
+    curveLinear:'Линейная', curveSoft:'Точная', curveAggressive:'Быстрая',
     trigLow:'Начало хода (низ)', trigHigh:'Конец хода (верх)', trigDigital:'Цифровая точка срабатывания',
     led:'Яркость подсветки (LED)', rumble:'Сила вибрации', rumbleTest:'Проверить',
     idle:'Сон без подключения', idleLinked:'Сон при подключении', idleUnit:'мин',
@@ -558,6 +584,8 @@ $('unsupported-test').onclick = () => {
 
 function syncTuningAvailability() {
   const off = !state.device;
+  const v2Off = !!state.device && !supports(CAP.TUNING_V2);
+  document.querySelectorAll('[data-v2]').forEach(el => { el.hidden = v2Off; });
   for (const id of ['tuning-load', 'calibrate-btn', 'range-start', 'calibration-reset']) {
     const el = document.getElementById(id);
     if (el) el.disabled = off;
@@ -713,6 +741,8 @@ async function refreshCard() {
       if (options) {
         $('opt-battery').checked = (options.value & 1) !== 0;
         $('opt-debug').checked = (options.value & 2) !== 0;
+        $('opt-tournament-row').hidden = (options.supported & 4) === 0;
+        $('opt-tournament').checked = (options.value & 4) !== 0;
       }
     } catch (e) { log(`options: ${e.message}`); }
   }
@@ -929,34 +959,49 @@ const SLIDER_DEFS = {
   dzL:     { key: KEY.DEADZONE, label: 'dzLeft', max: 40, unit: '%' },
   dzR:     { key: KEY.RIGHT_DEADZONE, label: 'dzRight', max: 40, unit: '%' },
   dzOuter: { key: KEY.OUTER_DEADZONE, label: 'dzOuter', max: 30, unit: '%' },
+  dzOuterR:{ key: KEY.RIGHT_OUTER_DEADZONE, label: 'dzOuterRight', max: 30, unit: '%', v2: true },
   dzAnti:  { key: KEY.ANTI_DEADZONE, label: 'dzAnti', max: 40, unit: '%' },
+  dzAntiR: { key: KEY.RIGHT_ANTI_DEADZONE, label: 'dzAntiRight', max: 40, unit: '%', v2: true },
+  expL:    { key: KEY.LEFT_EXPONENT, label: 'exponentLeft', min: 50, max: 300, unit: '%', exponent: true, v2: true },
+  expR:    { key: KEY.RIGHT_EXPONENT, label: 'exponentRight', min: 50, max: 300, unit: '%', exponent: true, v2: true },
   trigLow: { key: KEY.TRIGGER_LOW, label: 'trigLow', max: 99, unit: '%' },
   trigHigh:{ key: KEY.TRIGGER_HIGH, label: 'trigHigh', max: 100, unit: '%' },
-  trigDig: { key: KEY.TRIGGER_DIGITAL, label: 'trigDigital', max: 100, unit: '%' },
+  trigDig: { key: KEY.TRIGGER_DIGITAL, label: 'trigDigital', min: 1, max: 100, unit: '%' },
+  trigLowR:{ key: KEY.RIGHT_TRIGGER_LOW, label: 'trigLowRight', max: 99, unit: '%', v2: true },
+  trigHighR:{ key: KEY.RIGHT_TRIGGER_HIGH, label: 'trigHighRight', max: 100, unit: '%', v2: true },
+  trigDigR:{ key: KEY.RIGHT_TRIGGER_DIGITAL, label: 'trigDigitalRight', min: 1, max: 100, unit: '%', v2: true },
+  trigExpL:{ key: KEY.LEFT_TRIGGER_EXPONENT, label: 'trigExponentLeft', min: 50, max: 300, unit: '%', exponent: true, v2: true },
+  trigExpR:{ key: KEY.RIGHT_TRIGGER_EXPONENT, label: 'trigExponentRight', min: 50, max: 300, unit: '%', exponent: true, v2: true },
   rumble:  { key: KEY.RUMBLE, label: 'rumble', max: 100, unit: '%' },
   idle:    { key: KEY.IDLE, label: 'idle', max: 60, unit: ' min' },
   idleLinked:{ key: KEY.IDLE_LINKED, label: 'idleLinked', max: 60, unit: ' min' },
-  turboRate:{ key: KEY.TURBO_RATE, label: 'turboRate', max: 30, unit: ' Hz' },
+  turboRate:{ key: KEY.TURBO_RATE, label: 'turboRate', min: 2, max: 30, unit: ' Hz' },
 };
 const unitText = u => u === ' Hz' ? (lang === 'ru' ? ' Гц' : ' Hz') : u === ' min' ? ' ' + t('idleUnit') : u;
 function sliderRow(def) {
   const row = document.createElement('div');
   row.className = 'slider-row';
+  if (def.v2) row.dataset.v2 = '1';
   const id = `slider-${def.key}`;
   row.innerHTML = `<label for="${id}">${t(def.label)}</label><output></output>`;
   const input = document.createElement('input');
-  input.type = 'range'; input.id = id; input.min = 0; input.max = def.max;
+  input.type = 'range'; input.id = id; input.min = def.min || 0; input.max = def.max;
   input.dataset.key = def.key; input.dataset.unit = def.unit;
+  if (def.exponent) input.dataset.exponent = '1';
   if (def.max <= 4) input.step = 1;
   input.oninput = () => {
-    input.style.setProperty('--fill', `${input.value / def.max * 100}%`);
-    state.record[def.key] = +input.value;
+    const min = def.min || 0;
+    input.style.setProperty('--fill', `${(input.value - min) / (def.max - min) * 100}%`);
+    state.record[def.key] = def.exponent
+      ? Math.min(48, Math.max(8, Math.round(input.value * 16 / 100)))
+      : +input.value;
     row.querySelector('output').textContent = input.value + unitText(def.unit);
     onRecordEdited();
   };
   row.append(input);
   return row;
 }
+const v2El = el => { el.dataset.v2 = '1'; return el; };
 function connectedGroup(labelKey, key, optionKeys, extraClass = '') {
   const wrap = document.createElement('div');
   wrap.className = 'select-block ' + extraClass;
@@ -997,9 +1042,17 @@ const pair = (a, b) => {
 function curvePair() {
   const el = document.createElement('div');
   el.className = 'curve-pair';
+  const preset = (label, key, exponentKey) => {
+    const group = connectedGroup(label, key, ['curveLinear', 'curveSoft', 'curveAggressive']);
+    group.querySelectorAll('button').forEach(btn => {
+      const pick = btn.onclick;
+      btn.onclick = () => { pick(); state.record[exponentKey] = 16; syncTuningControls(); onRecordEdited(); };
+    });
+    return group;
+  };
   el.append(
-    connectedGroup('curveLeft', KEY.CURVE, ['curveLinear', 'curveSoft', 'curveAggressive']),
-    connectedGroup('curveRight', KEY.RIGHT_CURVE, ['curveLinear', 'curveSoft', 'curveAggressive']));
+    preset('curveLeft', KEY.CURVE, KEY.LEFT_EXPONENT),
+    preset('curveRight', KEY.RIGHT_CURVE, KEY.RIGHT_EXPONENT));
   return el;
 }
 const REMAP_GROUPS = [
@@ -1021,10 +1074,17 @@ function buildTuningControls() {
   // --- sticks
   const sticksHost = $('tuning-sticks');
   sticksHost.innerHTML = '';
+  const shapePair = document.createElement('div');
+  shapePair.className = 'curve-pair';
+  shapePair.append(
+    connectedGroup('dzShapeLeft', KEY.DEADZONE_SHAPE, ['shapeRadial', 'shapeAxial'], 'shape-block'),
+    v2El(connectedGroup('dzShapeRight', KEY.RIGHT_DEADZONE_SHAPE, ['shapeRadial', 'shapeAxial'], 'shape-block')));
   sticksHost.append(card('cardSticks', [
-    pair('dzL', 'dzR'), pair('dzOuter', 'dzAnti'),
-    connectedGroup('dzShape', KEY.DEADZONE_SHAPE, ['shapeRadial', 'shapeAxial'], 'shape-block'),
+    pair('dzL', 'dzR'), pair('dzOuter', 'dzOuterR'), pair('dzAnti', 'dzAntiR'),
+    shapePair,
     curvePair(),
+    pair('expL', 'expR'),
+    v2El(hintEl('exponentHint')),
   ]));
   const flagChip = (label, bit) => {
     const wrap = document.createElement('label');
@@ -1072,12 +1132,32 @@ function buildTuningControls() {
   trigHost.innerHTML = '';
   const divider = document.createElement('div');
   divider.className = 'option-divider';
+  const hairRow = (label, bit) => {
+    const wrap = document.createElement('label');
+    wrap.className = 'option-row';
+    wrap.innerHTML = `<span>${t(label)}</span>`;
+    const input = document.createElement('input');
+    input.type = 'checkbox'; input.className = 'switch'; input.dataset.hair = bit;
+    input.onchange = () => {
+      state.record[KEY.TRIGGER_HAIR] = input.checked
+        ? state.record[KEY.TRIGGER_HAIR] | bit : state.record[KEY.TRIGGER_HAIR] & ~bit;
+      onRecordEdited();
+    };
+    wrap.append(input);
+    return v2El(wrap);
+  };
   trigHost.append(card('cardTriggers', [
     hintEl('trigRangeHint'),
     pair('trigLow', 'trigHigh'),
+    pair('trigLowR', 'trigHighR'),
     divider,
-    sliderRow(SLIDER_DEFS.trigDig),
+    pair('trigDig', 'trigDigR'),
     hintEl('trigDigitalHint'),
+    pair('trigExpL', 'trigExpR'),
+    v2El(hintEl('trigExponentHint')),
+    hairRow('hairLeft', 1),
+    hairRow('hairRight', 2),
+    v2El(hintEl('hairHint')),
   ]));
 
   // --- buttons: remap + turbo
@@ -1146,6 +1226,11 @@ function buildTuningControls() {
   turboLabel.className = 'select-block';
   turboLabel.innerHTML = `<span>${t('turboButtons')}</span>`;
   btnHost.append(card('cardTurbo', [hintEl('turboHint'), turboRateRow, turboLabel, turboGrid]));
+  const socdCard = card('cardSocd', [
+    hintEl('socdHint'),
+    connectedGroup('cardSocd', KEY.SOCD, ['socdOff', 'socdNeutral', 'socdLast', 'socdUp'], 'shape-block'),
+  ]);
+  btnHost.append(v2El(socdCard));
 
   // --- power: rumble + LED, sleep sliders go to the options card in HTML
   const powerHost = $('tuning-power');
@@ -1175,7 +1260,12 @@ function buildTuningControls() {
     ledSeg.append(btn);
   });
   ledGroup.append(ledSeg);
-  powerHost.append(card('cardResponse', [rumbleRow, ledGroup]));
+  const patternGroup = connectedGroup('ledPattern', KEY.LED_PATTERN,
+    ['patternStatus', 'patternWhite', 'patternOrange', 'patternBreatheWhite',
+     'patternBreatheOrange', 'patternBlinkWhite', 'ledOff'], 'shape-block');
+  powerHost.append(card('cardResponse', [
+    rumbleRow, ledGroup, v2El(patternGroup), v2El(hintEl('ledPatternHint')),
+  ]));
 
   const sleepHost = $('tuning-power-sliders');
   sleepHost.innerHTML = '';
@@ -1184,9 +1274,15 @@ function buildTuningControls() {
 }
 function syncTuningControls() {
   document.querySelectorAll('#tab-tuning input[type=range]').forEach(input => {
-    input.value = state.record[+input.dataset.key];
-    input.style.setProperty('--fill', `${input.value / input.max * 100}%`);
+    input.value = input.dataset.exponent
+      ? Math.round(state.record[+input.dataset.key] * 100 / 16)
+      : state.record[+input.dataset.key];
+    input.style.setProperty('--fill',
+      `${(input.value - input.min) / (input.max - input.min) * 100}%`);
     input.closest('.slider-row').querySelector('output').textContent = input.value + unitText(input.dataset.unit);
+  });
+  document.querySelectorAll('[data-hair]').forEach(input => {
+    input.checked = (state.record[KEY.TRIGGER_HAIR] & +input.dataset.hair) !== 0;
   });
   document.querySelectorAll('[data-group-key]').forEach(group => {
     const key = +group.dataset.groupKey;
@@ -1248,9 +1344,10 @@ function calibrationDone(autoKey, manualKey) {
 }
 
 // preview: stick circles, response curve, trigger range
-function curveValue(curve, x) {
-  if (curve === 1) return x * x * (3 - 2 * x) * 0.7 + x * 0.3;      // soft
-  if (curve === 2) return Math.min(1, x * 1.35) ** 0.75;              // aggressive
+function curveValue(curve, x, exponent = 16) {
+  if (exponent !== 16) return x ** (exponent / 16);
+  if (curve === 1) return x * x;                                      // precision
+  if (curve === 2) return 1 - (1 - x) * (1 - x);                      // fast
   return x;                                                            // linear
 }
 function drawStickPreview(svg, dz, curve) {
@@ -1275,10 +1372,10 @@ function drawPreview() {
   drawStickPreview($('preview-l'), r[KEY.DEADZONE], r[KEY.CURVE]);
   drawStickPreview($('preview-r'), r[KEY.RIGHT_DEADZONE], r[KEY.RIGHT_CURVE]);
   const W = 260, H = 150, pad = 14;
-  const path = curve => {
+  const path = (curve, exponent) => {
     let d = '';
     for (let i = 0; i <= 24; i++) {
-      const x = i / 24, y = curveValue(curve, x);
+      const x = i / 24, y = curveValue(curve, x, exponent);
       d += `${i ? 'L' : 'M'}${(pad + x * (W - pad * 2)).toFixed(1)} ${(H - pad - y * (H - pad * 2)).toFixed(1)}`;
     }
     return d;
@@ -1286,8 +1383,8 @@ function drawPreview() {
   $('preview-curve').innerHTML = `
     <path d="M${pad} ${pad}V${H - pad}H${W - pad}" fill="none" stroke="var(--outline-variant)"/>
     <path d="M${pad} ${H - pad}L${W - pad} ${pad}" fill="none" stroke="var(--outline-variant)" stroke-dasharray="3 4"/>
-    <path d="${path(r[KEY.RIGHT_CURVE])}" fill="none" stroke="var(--on-surface-variant)" stroke-width="2"/>
-    <path d="${path(r[KEY.CURVE])}" fill="none" stroke="var(--primary)" stroke-width="2.5"/>`;
+    <path d="${path(r[KEY.RIGHT_CURVE], r[KEY.RIGHT_EXPONENT])}" fill="none" stroke="var(--on-surface-variant)" stroke-width="2"/>
+    <path d="${path(r[KEY.CURVE], r[KEY.LEFT_EXPONENT])}" fill="none" stroke="var(--primary)" stroke-width="2.5"/>`;
   const range = document.querySelector('#preview-trigger .trigger-range');
   range.style.left = `${r[KEY.TRIGGER_LOW]}%`;
   range.style.width = `${Math.max(0, r[KEY.TRIGGER_HIGH] - r[KEY.TRIGGER_LOW])}%`;
@@ -1299,7 +1396,8 @@ function drawPreview() {
 async function loadRecord() {
   const profile = state.tuningProfile;
   if (!supports(CAP.RECORD)) throw new Error('firmware does not expose profile records (CAP_RECORD)');
-  const parsed = parseRecord(await checked(OP.GET_PROFILE_RECORD, new Uint8Array([profile])));
+  const getOp = supports(CAP.TUNING_V2) ? OP.GET_PROFILE_RECORD_V2 : OP.GET_PROFILE_RECORD;
+  const parsed = parseRecord(await checked(getOp, new Uint8Array([profile])));
   if (!parsed) throw new Error('invalid record reply');
   state.record = parsed.record;
   state.savedRecord = new Uint8Array(parsed.record);
@@ -1333,8 +1431,10 @@ $('tuning-revert').onclick = () => {
 $('tuning-apply').onclick = async () => {
   try {
     if (!recordValid(state.record)) throw new Error('record is out of range (check trigger low < high)');
+    const v2 = supports(CAP.TUNING_V2);
     const parsed = parseRecord(await checked(
-      OP.SET_PROFILE_RECORD, recordWrite(state.tuningProfile, 0, state.record)));
+      v2 ? OP.SET_PROFILE_RECORD_V2 : OP.SET_PROFILE_RECORD,
+      recordWrite(state.tuningProfile, 0, v2 ? state.record : state.record.slice(0, 36))));
     if (!parsed) throw new Error('invalid record reply');
     state.record = parsed.record;
     state.savedRecord = new Uint8Array(parsed.record);
@@ -1433,7 +1533,7 @@ $('range-cancel').onclick = async () => { await calibrate(3)(); setRangeActive(f
 $('calibration-reset').onclick = async () => {
   const r = await calibrate(5)(); if (r === true) calibrationDone('calibResetDone', 'calibResetManual'); else if (r) calibrationDone('calibResetDone', 'calibResetManual');
 };
-for (const [id, bit] of [['opt-battery', 1], ['opt-debug', 2]]) {
+for (const [id, bit] of [['opt-battery', 1], ['opt-debug', 2], ['opt-tournament', 4]]) {
   $(id).onchange = async e => {
     try {
       await checked(OP.SET_OPTIONS, new Uint8Array([bit, e.target.checked ? bit : 0]));

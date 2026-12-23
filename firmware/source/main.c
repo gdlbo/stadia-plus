@@ -1262,16 +1262,35 @@ static void battery_apply(const battery_reading_t *rd, int log_now) {
             g_a20_battery_flags |= 32u;
     }
 #endif
-    if (soc_ok)
+    static uint8_t soc_failures;
+    if (soc_ok) {
         g_bat_soc = soc;
+        soc_failures = 0u;
+    } else {
+        if (++soc_failures >= 3u) {
+            soc_failures = 0u;
+            g_bat_soc = 0xFFFFu; /* unknown, not a stale percent */
+        }
+    }
     if (mv_ok)
         g_bat_mv = mv;
     if (ma_ok) {
         g_bat_ma = ma;
         g_bat_ma_ok = 1u;
     }
-    if (chg_ok)
+    static uint8_t chg_failures;
+    if (chg_ok) {
         g_chg_reg08 = reg08;
+        chg_failures = 0u;
+    } else {
+        /* A charger that stops answering must not leave a stale
+         * "charging" state owning the LED (and the battery alert)
+         * forever; three failed polls (~16 s) mark it unread. */
+        if (++chg_failures >= 3u) {
+            chg_failures = 0u;
+            g_chg_reg08 = 0xFFu;
+        }
+    }
 
     uint8_t level_nibble = 0x80u; /* Full default */
     if (soc_ok) {
@@ -2087,7 +2106,8 @@ static void hall_probe_poll(void) {
         } else if (ch == 'B') {
             nvm_diag_readonly();
         } else if (ch == 'W') {
-            nvm_diag_write_test();
+            if (!tournament_locked())
+                nvm_diag_write_test();
         } else if (ch == 'E') {
             nvm_diag_bee_enable();
         } else if (ch == 'D') {
@@ -2095,11 +2115,13 @@ static void hall_probe_poll(void) {
         } else if (ch == 'K') {
             nvm_diag_dump_kvs();
         } else if (ch == 'S') {
-            nvm_diag_enter_sdp();
+            if (!tournament_locked())
+                nvm_diag_enter_sdp();
         } else if (ch == 'R') {
             nvm_diag_dump_rom();
         } else if (ch == 'T') {
-            nvm_diag_test_bump();
+            if (!tournament_locked())
+                nvm_diag_test_bump();
         } else if (ch == 'N') {
             nvm_diag_status();
         } else if (ch == 'Y') {
@@ -2759,6 +2781,20 @@ typedef struct {
     uint32_t options_magic;
     uint8_t options, options_pad[3];
     uint32_t options_crc;
+    /* Tuning schema v2 (keys 36..), versioned so a future schema can be
+     * told apart instead of guessed. Appended last: blobs written before
+     * it end here and read as erased flash, which migrates to defaults;
+     * older firmware ignores the tail and its next save drops it. */
+    uint32_t profile_v2_magic;
+    uint8_t profile_v2_version, profile_v2_size, profile_v2_pad[2];
+    uint8_t profile_v2[PROFILE_COUNT][A20_V2_SIZE];
+    uint32_t profile_v2_crc;
+    /* Macro tail ("MAC1", separate change), appended after the v2 record:
+     * this is the canonical order when both changes are present. This
+     * image does not interpret the record; it preserves it verbatim in
+     * g_nvm across saves so flashing this image does not erase macros.
+     * Size: 8-byte header + 4 slots of 8 + 32*10 + 4 bytes. */
+    uint8_t macro_tail[8u + 4u * (8u + 32u * 10u + 4u)];
 #endif
 } nvm_blob_t;
 _Static_assert(sizeof(nvm_blob_t) <= 4096u, "application settings exceed NVM sector");
@@ -2831,12 +2867,45 @@ static void nvm_capture(void) {
     g_nvm.options = g_options;
     g_nvm.options_pad[0] = g_nvm.options_pad[1] = g_nvm.options_pad[2] = 0u;
     g_nvm.options_crc = nvm_crc32(&g_nvm.options_magic, 8u);
+    g_nvm.profile_v2_magic = 0x33505441u;
+    g_nvm.profile_v2_version = 1u;
+    g_nvm.profile_v2_size = A20_V2_SIZE;
+    g_nvm.profile_v2_pad[0] = g_nvm.profile_v2_pad[1] = 0u;
+    for (unsigned p = 0; p < PROFILE_COUNT; p++)
+        for (unsigned i = 0; i < A20_V2_SIZE; i++)
+            g_nvm.profile_v2[p][i] = g_a20_committed_profiles[p][A20_V1_SIZE + i];
+    g_nvm.profile_v2_crc =
+        nvm_crc32(&g_nvm.profile_v2_magic,
+                  (uint32_t)(offsetof(nvm_blob_t, profile_v2_crc) -
+                             offsetof(nvm_blob_t, profile_v2_magic)));
+    /* Preserve a loaded macro tail verbatim; anything else (erased flash,
+     * a pre-macro blob, RAM zeroes before the first load) is written back
+     * as erased flash so the signature stays stable. */
+    if (!(g_nvm.macro_tail[0] == 'M' && g_nvm.macro_tail[1] == 'A' &&
+          g_nvm.macro_tail[2] == 'C' && g_nvm.macro_tail[3] == '1'))
+        for (unsigned i = 0; i < sizeof(g_nvm.macro_tail); i++)
+            g_nvm.macro_tail[i] = 0xFFu;
 #endif
     g_nvm.crc = nvm_crc32(&g_nvm, (uint32_t)offsetof(nvm_blob_t, crc));
 }
 
 static void nvm_apply(void) {
 #if STADIA_A20
+    /* A blob written by the macro-only image carries MAC1 where the v2
+     * record belongs here (both were appended after options). Move it to
+     * its canonical place after the v2 record; the v2 check below then
+     * sees no v2 magic and migrates to defaults, and the next save writes
+     * both records in canonical order. Copy backwards: the ranges overlap. */
+    if (g_nvm.profile_v2_magic != 0x33505441u) {
+        const uint8_t *legacy = (const uint8_t *)&g_nvm.profile_v2_magic;
+        if (legacy[0] == 'M' && legacy[1] == 'A' && legacy[2] == 'C' && legacy[3] == '1') {
+            for (unsigned i = sizeof(g_nvm.macro_tail); i-- > 0u;)
+                g_nvm.macro_tail[i] = legacy[i];
+            /* The copy overwrote the source tail; drop its magic so a
+             * second apply cannot relocate the shifted bytes again. */
+            g_nvm.profile_v2_magic = 0xFFFFFFFFu;
+        }
+    }
     g_controller_profile = g_nvm.profile < PROFILE_COUNT ? g_nvm.profile : 0u;
 #if STADIA_XBOX_BLE
     g_xbox_ble = g_nvm.xbox_ble ? 1u : 0u;
@@ -2851,6 +2920,13 @@ static void nvm_apply(void) {
     int ext_records_ok =
         profile_records_ok && g_nvm.profile_ext_magic == 0x32505441u &&
         g_nvm.profile_ext_crc == nvm_crc32(g_nvm.profile_ext, sizeof(g_nvm.profile_ext));
+    int v2_records_ok =
+        profile_records_ok && g_nvm.profile_v2_magic == 0x33505441u &&
+        g_nvm.profile_v2_version == 1u && g_nvm.profile_v2_size == A20_V2_SIZE &&
+        g_nvm.profile_v2_crc ==
+            nvm_crc32(&g_nvm.profile_v2_magic,
+                      (uint32_t)(offsetof(nvm_blob_t, profile_v2_crc) -
+                                 offsetof(nvm_blob_t, profile_v2_magic)));
     for (unsigned p = 0; p < PROFILE_COUNT; p++) {
         static const uint8_t defaults[A20_TUNING_SIZE] = {A20_DEFAULT_VALUES};
         uint8_t rec[A20_TUNING_SIZE];
@@ -2862,6 +2938,11 @@ static void nvm_apply(void) {
                 rec[A20_BASE_SIZE + i] = g_nvm.profile_ext[p][i];
         else
             a20_ext_defaults(rec);
+        if (v2_records_ok && a20_v2_valid(g_nvm.profile_v2[p]))
+            for (unsigned i = 0; i < A20_V2_SIZE; i++)
+                rec[A20_V1_SIZE + i] = g_nvm.profile_v2[p][i];
+        else
+            a20_v2_defaults(rec);
         const uint8_t *use = a20_valid(rec) ? rec : defaults;
         for (unsigned i = 0; i < A20_TUNING_SIZE; i++)
             g_a20_profile_tuning[p][i] = use[i];
@@ -3140,7 +3221,7 @@ static void hid_cfg_reply(uint8_t op, const uint8_t *payload, uint8_t len, uint8
     }
     b[0] = HID_CFG_MAGIC;
 #if STADIA_A20
-    if (op == 0x05u || (op >= 0x20u && op <= 0x2Cu))
+    if (op == 0x05u || (op >= 0x20u && op <= 0x2Eu))
         b[62] = g_a20_transaction;
 #endif
     for (uint32_t i = 0u; i < 63u; ++i)
@@ -3230,10 +3311,11 @@ static void hid_cfg_poll(void) {
         }
         /* Caps: tuning, telemetry, calibration, rumble, per-profile tuning,
          * extended record (0x28/0x29), range calibration, options (0x2A/0x2B),
-         * host output log (0x2C, bit 8), calibration autosave (bit 9). */
+         * host output log (0x2C, bit 8), calibration autosave (bit 9),
+         * tuning schema v2 record (0x2D/0x2E, bit 10). */
         r[0] = 1u;
         r[1] = 0xFFu;
-        r[2] = 0x03u;
+        r[2] = 0x07u;
         unsigned len = sizeof(STADIA_BUILD_ID) - 1u;
         if (len > 56u)
             len = 56u;
@@ -3251,6 +3333,10 @@ static void hid_cfg_poll(void) {
         hid_cfg_reply(op, g_a20_tuning, A20_BASE_SIZE, 0u);
         break;
     case 0x22u:
+        if (tournament_locked()) {
+            hid_cfg_reply(op, 0, 0u, HID_CFG_STATUS_LOCKED);
+            break;
+        }
         if (g_hid_cfg_from_ble && !a20_cfg_ble_paired()) {
             hid_cfg_reply(op, 0, 0u, 7u);
             break;
@@ -3290,6 +3376,10 @@ static void hid_cfg_poll(void) {
         hid_cfg_reply(op, r, 16u, 0u);
         break;
     case 0x24u:
+        if (tournament_locked()) {
+            hid_cfg_reply(op, 0, 0u, HID_CFG_STATUS_LOCKED);
+            break;
+        }
         if (g_hid_cfg_from_ble && !a20_cfg_ble_paired()) {
             hid_cfg_reply(op, 0, 0u, 7u);
             break;
@@ -3386,6 +3476,10 @@ static void hid_cfg_poll(void) {
         hid_cfg_reply(op, r, (uint8_t)(A20_BASE_SIZE + 1u), 0u);
         break;
     case 0x27u: /* SET_PROFILE_TUNING: UI index, key, value. */
+        if (tournament_locked()) {
+            hid_cfg_reply(op, 0, 0u, HID_CFG_STATUS_LOCKED);
+            break;
+        }
         if (g_hid_cfg_from_ble && !a20_cfg_ble_paired()) {
             hid_cfg_reply(op, 0, 0u, 7u);
             break;
@@ -3419,7 +3513,137 @@ static void hid_cfg_poll(void) {
             hid_cfg_reply(op, r, (uint8_t)(A20_BASE_SIZE + 1u), 0u);
             break;
         }
-    case 0x28u: /* GET_PROFILE_RECORD: UI index -> index, size, whole record. */
+    case 0x28u: /* GET_PROFILE_RECORD: UI index -> index, size, record. The size stays
+     * the 36-key v1 record; schema v2 lives behind 0x2D/0x2E. */
+        if (n != 1u || c[3] >= 5u) {
+            hid_cfg_reply(op, 0, 0u, 4u);
+            break;
+        }
+        if (c[3] == a20_tuning_profile(g_controller_profile, g_xbox_ble)) {
+            g_a20_tuning[0] = g_led_level;
+            a20_profile_store_live(c[3]);
+        }
+        r[0] = c[3];
+        r[1] = A20_V1_SIZE;
+        for (unsigned i = 0; i < A20_V1_SIZE; i++)
+            r[2u + i] = g_a20_profile_tuning[c[3]][i];
+        hid_cfg_reply(op, r, (uint8_t)(A20_V1_SIZE + 2u), 0u);
+        break;
+    case 0x29u: { /* SET_PROFILE_RECORD: UI index, first key, count, values.
+                   * Applied only if the whole resulting record is valid, so a
+                   * preset or an import never leaves a half-written profile. */
+        if (tournament_locked()) {
+            hid_cfg_reply(op, 0, 0u, HID_CFG_STATUS_LOCKED);
+            break;
+        }
+        if (g_hid_cfg_from_ble && !a20_cfg_ble_paired()) {
+            hid_cfg_reply(op, 0, 0u, 7u);
+            break;
+        }
+        uint8_t ui = c[3], first = c[4], count = c[5];
+        if (n < 3u || ui >= 5u || count == 0u || (unsigned)count + 3u != n ||
+            (unsigned)first + count > A20_V1_SIZE) {
+            hid_cfg_reply(op, 0, 0u, 4u);
+            break;
+        }
+        uint8_t rec[A20_TUNING_SIZE];
+        for (unsigned i = 0; i < A20_TUNING_SIZE; i++)
+            rec[i] = g_a20_profile_tuning[ui][i];
+        for (unsigned i = 0; i < count; i++)
+            rec[first + i] = c[6u + i];
+        if (!a20_valid(rec)) {
+            hid_cfg_reply(op, 0, 0u, 4u);
+            break;
+        }
+        for (unsigned i = 0; i < A20_TUNING_SIZE; i++)
+            g_a20_profile_tuning[ui][i] = rec[i];
+        if (first == 0u) {
+            g_led_level = rec[0];
+            g_req_led_level = g_led_level;
+            for (unsigned p = 0; p < PROFILE_COUNT; p++)
+                g_a20_profile_tuning[p][0] = g_led_level;
+        }
+        if (ui == a20_tuning_profile(g_controller_profile, g_xbox_ble)) {
+            a20_profile_select(ui);
+            g_a20_tuning[0] = g_led_level;
+        }
+        r[0] = ui;
+        r[1] = A20_V1_SIZE;
+        for (unsigned i = 0; i < A20_V1_SIZE; i++)
+            r[2u + i] = g_a20_profile_tuning[ui][i];
+        hid_cfg_reply(op, r, (uint8_t)(A20_V1_SIZE + 2u), 0u);
+        break;
+    }
+    case 0x2Au: /* GET_OPTIONS: options, options the image supports. */
+        if (n != 0u) {
+            hid_cfg_reply(op, 0, 0u, 4u);
+            break;
+        }
+        r[0] = g_options;
+        r[1] = (uint8_t)(STADIA_OPT_BATTERY_ALERT | STADIA_OPT_TOURNAMENT_LOCK |
+                         (STADIA_PRODUCTION_NO_CDC ? STADIA_OPT_DEBUG : 0u));
+        r[2] = usb_no_cdc() ? 0u : 1u; /* CDC console enumerated right now */
+        hid_cfg_reply(op, r, 3u, 0u);
+        break;
+    case 0x2Bu: { /* SET_OPTIONS: mask, value. Saved at once; a debug-mode
+                   * change re-enumerates USB after the reply is read. While
+                   * the tournament lock is on, options are read-only here:
+                   * the lock chord is the only way out. */
+        if (tournament_locked()) {
+            hid_cfg_reply(op, 0, 0u, HID_CFG_STATUS_LOCKED);
+            break;
+        }
+        if (g_hid_cfg_from_ble && !a20_cfg_ble_paired()) {
+            hid_cfg_reply(op, 0, 0u, 7u);
+            break;
+        }
+        /* Only the bits this image implements are writable; a reserved
+         * bit loaded from NVM (audio-to-rumble) is preserved, not set. */
+        if (n != 2u ||
+            (c[3] & ~(STADIA_OPT_BATTERY_ALERT | STADIA_OPT_DEBUG |
+                      STADIA_OPT_TOURNAMENT_LOCK))) {
+            hid_cfg_reply(op, 0, 0u, 4u);
+            break;
+        }
+        uint8_t before = g_options;
+        g_options = (uint8_t)((g_options & ~c[3]) | (c[4] & c[3]));
+        if (!STADIA_PRODUCTION_NO_CDC)
+            g_options &= (uint8_t)~STADIA_OPT_DEBUG;
+        int rc = nvm_save_options();
+        if ((before ^ g_options) & STADIA_OPT_DEBUG) {
+            g_usb_restart_req = 1u;
+            g_usb_restart_wait = 400u;
+        }
+        r[0] = g_options;
+        hid_cfg_reply(op, r, 1u, rc == 0 ? 0u : 5u);
+        break;
+    }
+    case 0x2Cu: { /* HOST_LOG: start index from the oldest record, or
+                   * 0xFF to clear. Reply page format: host_log.h. */
+        if (n != 1u) {
+            hid_cfg_reply(op, 0, 0u, 4u);
+            break;
+        }
+        uint8_t start = c[3];
+        if (start == 0xFFu) {
+            if (tournament_locked()) {
+                hid_cfg_reply(op, 0, 0u, HID_CFG_STATUS_LOCKED);
+                break;
+            }
+            /* Clearing is a write, so it takes the paired-BLE gate the
+             * other writes have; reading the log does not. */
+            if (g_hid_cfg_from_ble && !a20_cfg_ble_paired()) {
+                hid_cfg_reply(op, 0, 0u, 7u);
+                break;
+            }
+            host_log_clear();
+            start = 0u;
+        }
+        unsigned len = host_log_page(start, wired_out_count, wired_bad, r);
+        hid_cfg_reply(op, r, (uint8_t)len, 0u);
+        break;
+    }
+    case 0x2Du: /* GET_PROFILE_RECORD_V2: as 0x28, whole schema v2 record. */
         if (n != 1u || c[3] >= 5u) {
             hid_cfg_reply(op, 0, 0u, 4u);
             break;
@@ -3434,9 +3658,11 @@ static void hid_cfg_poll(void) {
             r[2u + i] = g_a20_profile_tuning[c[3]][i];
         hid_cfg_reply(op, r, (uint8_t)(A20_TUNING_SIZE + 2u), 0u);
         break;
-    case 0x29u: { /* SET_PROFILE_RECORD: UI index, first key, count, values.
-                   * Applied only if the whole resulting record is valid, so a
-                   * preset or an import never leaves a half-written profile. */
+    case 0x2Eu: { /* SET_PROFILE_RECORD_V2: as 0x29, keys up to schema v2. */
+        if (tournament_locked()) {
+            hid_cfg_reply(op, 0, 0u, HID_CFG_STATUS_LOCKED);
+            break;
+        }
         if (g_hid_cfg_from_ble && !a20_cfg_ble_paired()) {
             hid_cfg_reply(op, 0, 0u, 7u);
             break;
@@ -3475,61 +3701,6 @@ static void hid_cfg_poll(void) {
         hid_cfg_reply(op, r, (uint8_t)(A20_TUNING_SIZE + 2u), 0u);
         break;
     }
-    case 0x2Au: /* GET_OPTIONS: options, options the image supports. */
-        if (n != 0u) {
-            hid_cfg_reply(op, 0, 0u, 4u);
-            break;
-        }
-        r[0] = g_options;
-        r[1] = (uint8_t)(STADIA_OPT_BATTERY_ALERT |
-                         (STADIA_PRODUCTION_NO_CDC ? STADIA_OPT_DEBUG : 0u));
-        r[2] = usb_no_cdc() ? 0u : 1u; /* CDC console enumerated right now */
-        hid_cfg_reply(op, r, 3u, 0u);
-        break;
-    case 0x2Bu: { /* SET_OPTIONS: mask, value. Saved at once; a debug-mode
-                   * change re-enumerates USB after the reply is read. */
-        if (g_hid_cfg_from_ble && !a20_cfg_ble_paired()) {
-            hid_cfg_reply(op, 0, 0u, 7u);
-            break;
-        }
-        if (n != 2u || (c[3] & ~STADIA_OPTIONS_MASK)) {
-            hid_cfg_reply(op, 0, 0u, 4u);
-            break;
-        }
-        uint8_t before = g_options;
-        g_options = (uint8_t)((g_options & ~c[3]) | (c[4] & c[3]));
-        if (!STADIA_PRODUCTION_NO_CDC)
-            g_options &= (uint8_t)~STADIA_OPT_DEBUG;
-        int rc = nvm_save_options();
-        if ((before ^ g_options) & STADIA_OPT_DEBUG) {
-            g_usb_restart_req = 1u;
-            g_usb_restart_wait = 400u;
-        }
-        r[0] = g_options;
-        hid_cfg_reply(op, r, 1u, rc == 0 ? 0u : 5u);
-        break;
-    }
-    case 0x2Cu: { /* HOST_LOG: start index from the oldest record, or
-                   * 0xFF to clear. Reply page format: host_log.h. */
-        if (n != 1u) {
-            hid_cfg_reply(op, 0, 0u, 4u);
-            break;
-        }
-        uint8_t start = c[3];
-        if (start == 0xFFu) {
-            /* Clearing is a write, so it takes the paired-BLE gate the
-             * other writes have; reading the log does not. */
-            if (g_hid_cfg_from_ble && !a20_cfg_ble_paired()) {
-                hid_cfg_reply(op, 0, 0u, 7u);
-                break;
-            }
-            host_log_clear();
-            start = 0u;
-        }
-        unsigned len = host_log_page(start, wired_out_count, wired_bad, r);
-        hid_cfg_reply(op, r, (uint8_t)len, 0u);
-        break;
-    }
 #endif
     case 0x01u: /* GET_INFO */
         r[0] = 1u;
@@ -3548,6 +3719,10 @@ static void hid_cfg_poll(void) {
         hid_cfg_reply(op, r, 10u, 0u);
         break;
     case 0x03u: /* SET_PROFILE */
+        if (tournament_locked()) {
+            hid_cfg_reply(op, 0, 0u, HID_CFG_STATUS_LOCKED);
+            break;
+        }
         if (n < 1u || c[3] >= (uint8_t)PROFILE_COUNT) {
             hid_cfg_reply(op, 0, 0u, 4u);
             break;
@@ -3561,7 +3736,9 @@ static void hid_cfg_poll(void) {
             hid_cfg_reply(op, 0, 0u, 4u);
             break;
         }
-        if (c[3] == 0x01u && c[4] < (uint8_t)PROFILE_COUNT) {
+        if (c[3] == 0x01u && tournament_locked()) {
+            hid_cfg_reply(op, 0, 0u, HID_CFG_STATUS_LOCKED);
+        } else if (c[3] == 0x01u && c[4] < (uint8_t)PROFILE_COUNT) {
             g_hid_profile_req = (int8_t)profile_config_target(c[4]);
             g_hid_profile_wait = 200u;
             hid_cfg_reply(op, 0, 0u, 0u);
@@ -3570,6 +3747,10 @@ static void hid_cfg_poll(void) {
         }
         break;
     case 0x05u: { /* SAVE */
+        if (tournament_locked()) {
+            hid_cfg_reply(op, 0, 0u, HID_CFG_STATUS_LOCKED);
+            break;
+        }
 #if STADIA_A20
         int rc;
         if (g_hid_cfg_from_ble && !a20_cfg_ble_paired()) {
@@ -3587,6 +3768,10 @@ static void hid_cfg_poll(void) {
         break;
     }
     case 0x06u: { /* RESET_DEFAULTS */
+        if (tournament_locked()) {
+            hid_cfg_reply(op, 0, 0u, HID_CFG_STATUS_LOCKED);
+            break;
+        }
         int rc = nvm_erase_sector();
         if (rc == 0) {
             uint8_t before = g_options;
@@ -3609,6 +3794,8 @@ static void hid_cfg_poll(void) {
             g_range_capture.active = 0u;
             g_stick_range.valid = 0u;
             g_stick_range_committed.valid = 0u;
+            for (unsigned i = 0; i < sizeof(g_nvm.macro_tail); i++)
+                g_nvm.macro_tail[i] = 0xFFu; /* factory reset drops macros too */
             g_a20_reset_centers = 1u;
             a20_snapshot_live(&g_a20_committed, g_stick_center_cal, 0u);
         }
@@ -3618,6 +3805,10 @@ static void hid_cfg_poll(void) {
         break;
     }
     case 0x0Au: /* ENTER_SDP: reboot into ROM serial download (update mode) */
+        if (tournament_locked()) {
+            hid_cfg_reply(op, 0, 0u, HID_CFG_STATUS_LOCKED);
+            break;
+        }
         g_hid_sdp_req = 1u;
         g_hid_sdp_wait = 400u;
         hid_cfg_reply(op, 0, 0u, 0u);
@@ -5160,6 +5351,10 @@ stop:
 #endif
 
 static uint8_t g_led_logical[4], g_led_written[4], g_led_written_valid = 0u;
+/* Tournament lock toggle feedback: blink until this time, orange when the
+ * lock just engaged, white when it released. */
+static uint32_t g_lock_led_until;
+static uint8_t g_lock_led_locked;
 static uint32_t g_led_written_base;
 static uint8_t g_led_written_addr;
 static uint8_t g_led_retry_wait = 0u;
@@ -5180,6 +5375,8 @@ static void lp5562_render(uint32_t base, uint8_t addr, uint32_t now, int force) 
     }
     uint8_t desired[4], orange = 0u, white = 0u;
     int overlay = 0;
+    int overlay_final = 0; /* levels are final: manual brightness is off */
+    int overlay_min_visible = 1;
     /* Host-assigned player slot: blink white that many times whenever
      * it changes (DualSense pad lights, Switch player LEDs and the
      * Xbox guide-LED mode all land in g_player_index). The slot is the
@@ -5218,17 +5415,41 @@ static void lp5562_render(uint32_t base, uint8_t addr, uint32_t now, int force) 
         overlay = 1;
     } else
 #endif
-        if ((g_options & STADIA_OPT_BATTERY_ALERT) && g_ux_timer_ready &&
-            battery_alert_led(&g_battery_alert, now, &orange)) {
-        white = 0u;
+        if (g_ux_timer_ready && (int32_t)(g_lock_led_until - now) > 0) {
+        uint8_t ph = (uint8_t)((now / 150000u) & 1u);
+        orange = g_lock_led_locked && !ph ? 255u : 0u;
+        white = !g_lock_led_locked && !ph ? 255u : 0u;
         overlay = 1;
     } else if (player_blink) {
         overlay = 1;
-    } else
-        overlay = assistant_ui_led(&g_assistant_ui, now, &orange, &white);
+    } else if (g_ux_timer_ready &&
+               led_charge_indication(g_chg_reg08, g_bat_soc, now,
+                                     (g_options & STADIA_OPT_BATTERY_ALERT) != 0u, &orange,
+                                     &white)) {
+        /* Charging (or a low battery) owns the light at its own levels:
+         * the manual brightness setting does not dim it. */
+        overlay = 1;
+        overlay_final = 1;
+    } else if ((g_options & STADIA_OPT_BATTERY_ALERT) && g_ux_timer_ready &&
+               battery_alert_led(&g_battery_alert, now, &orange)) {
+        white = 0u;
+        overlay = 1;
+    } else if (assistant_ui_led(&g_assistant_ui, now, &orange, &white)) {
+        overlay = 1;
+#if STADIA_A20
+    } else if (g_ux_timer_ready &&
+               led_pattern(g_a20_tuning[A20_K_LED_PATTERN], now, &orange, &white)) {
+        /* A chosen pattern is ambient light: manual brightness, including
+         * zero, applies in full. */
+        overlay = 1;
+        overlay_min_visible = 0;
+#endif
+    }
     if (overlay) {
-        uint32_t scale = g_led_level < LED_LEVEL_COUNT ? k_led_pwm[g_led_level] : 0u;
-        if (scale < 64u)
+        uint32_t scale = overlay_final
+                             ? 255u
+                             : (g_led_level < LED_LEVEL_COUNT ? k_led_pwm[g_led_level] : 0u);
+        if (overlay_min_visible && scale < 64u)
             scale = 64u; /* Explicit UX stays visible at ordinary brightness 0. */
         desired[0] = desired[2] = 0u;
         desired[1] = (uint8_t)(((uint32_t)orange * scale + 127u) / 255u);
@@ -6295,6 +6516,8 @@ static void __attribute__((used, noinline)) app_entry(void) {
     uint8_t calibration_count[4] = {0};
 #endif
     uint32_t poweroff_chord_at = 0u;
+    uint32_t lock_chord_at = 0u;
+    uint8_t lock_chord_latched = 0u;
     uint32_t idle_ticks = 0u;
     led_chord_t light_chord = {0};
     pair_reset_chord_t reset_chord = {0};
@@ -6729,6 +6952,34 @@ static void __attribute__((used, noinline)) app_entry(void) {
             }
         } else
             poweroff_chord_at = 0u;
+        /* Tournament lock chord: Capture + Options + Menu held 2 s toggles
+         * the lock. Saved at once with the other options; the LED blinks
+         * orange for locked, white for unlocked. Latched until the chord
+         * is released so one hold toggles once. */
+        {
+            int lock_chord = capture_held && (act2 & (1u << 13)) != 0u &&
+                             (act2 & (1u << 12)) != 0u && !asst_held && !stadia_held;
+            if (!lock_chord) {
+                lock_chord_at = 0u;
+                lock_chord_latched = 0u;
+            } else if (!lock_chord_latched) {
+                if (!lock_chord_at)
+                    lock_chord_at = loop_now;
+                else if ((uint32_t)(loop_now - lock_chord_at) >= 2000000u) {
+                    lock_chord_latched = 1u;
+                    g_options ^= STADIA_OPT_TOURNAMENT_LOCK;
+                    (void)nvm_save_options();
+                    assistant_ui_cancel(&g_assistant_ui);
+                    g_assistant_ui.consume_inputs = 1u;
+                    g_lock_led_locked = tournament_locked() ? 1u : 0u;
+                    g_lock_led_until = loop_now + 900000u;
+                    last_led_state = 0xffu;
+                    if (g_usb_cfg && g_usb_dtr)
+                        usb_cdc_puts(g_lock_led_locked ? "TOURNAMENT LOCK ON\r\n"
+                                                       : "TOURNAMENT LOCK OFF\r\n");
+                }
+            }
+        }
 #if STADIA_A20
         if (g_a20_cal_request) {
             g_a20_cal_request = 0u;
@@ -6745,7 +6996,8 @@ static void __attribute__((used, noinline)) app_entry(void) {
         /* Long Assistant+Capture+Stadia is reserved for center calibration in
          * A20. Sample only the four stick axes; released trigger zero points and
          * their digital hysteresis are deliberately left unchanged. */
-        int calibration_chord = asst_held && capture_held && stadia_held;
+        int calibration_chord =
+            asst_held && capture_held && stadia_held && !tournament_locked();
         if (calibration_chord && !poweroff_chord) {
             if (!calibration_chord_at)
                 calibration_chord_at = loop_now;
@@ -6811,17 +7063,23 @@ static void __attribute__((used, noinline)) app_entry(void) {
         if (g_ux_timer_ready)
             gesture = assistant_ui_step(
                 &g_assistant_ui, loop_now, asst_held, (uint8_t)(act2 & 15u),
-                stadia_held || capture_held || brightness_blocks_gesture, g_controller_profile);
+                stadia_held || capture_held || brightness_blocks_gesture || tournament_locked(),
+                g_controller_profile);
         int reset_event = 0;
         if (g_ux_timer_ready)
             reset_event = pair_reset_chord_step(&reset_chord, loop_now, stadia_held, top_y_held,
                                                 asst_held || capture_held || was_selecting ||
-                                                    g_assistant_ui.selecting);
+                                                    g_assistant_ui.selecting ||
+                                                    tournament_locked());
 #if !STADIA_ASSISTANT_BRIGHTNESS
         int light_step =
             led_chord_step(&light_chord, stadia_held, up_held, down_held,
                            asst_held || capture_held || x_held || g_assistant_ui.selecting);
 #endif
+        if (tournament_locked()) {
+            light_step = 0;
+            g_req_led_level = 0xffu;
+        }
         if (light_step || g_req_led_level != 0xffu) {
             if (g_req_led_level != 0xffu) {
                 g_led_level = g_req_led_level;
@@ -6877,6 +7135,11 @@ static void __attribute__((used, noinline)) app_entry(void) {
         if (gesture.flags & UX_SELECT_CANCEL) {
             if (g_ux_timer_ready)
                 assistant_ui_show(&g_assistant_ui, loop_now, g_controller_profile);
+        }
+        if (tournament_locked()) {
+            g_req_profile_toggle = 0u;
+            g_req_pair_reset = 0u;
+            g_hid_profile_req = -1;
         }
         if ((gesture.flags & UX_SELECT_COMMIT) || g_req_profile_toggle ||
             (g_hid_profile_req >= 0 && g_hid_profile_wait == 0)) {
@@ -7101,19 +7364,36 @@ static void __attribute__((used, noinline)) app_entry(void) {
         /* Switch reports have no Assistant button; do not set reserved bits. */
         if (g_controller_profile == PROFILE_SWITCH)
             in.btn_shared &= (uint8_t)~64u;
+        {
+            static a20_socd_t socd_state;
+            a20_socd(&in, &socd_state);
+        }
         a20_sticks(&in, XBOX_STICK_SPAN);
-        in.lt = a20_trigger(in.lt);
-        in.rt = a20_trigger(in.rt);
-        /* Digital LT/RT from the processed analog value and the player's press
-         * point; this replaces the fixed raw-count hysteresis above. */
+        in.lt = a20_trigger_ex(in.lt, g_a20_tuning[A20_K_TRIG_LO], g_a20_tuning[A20_K_TRIG_HI],
+                               g_a20_tuning[A20_K_LT_EXPONENT]);
+        in.rt = a20_trigger_ex(in.rt, g_a20_tuning[A20_K_R_TRIG_LO],
+                               g_a20_tuning[A20_K_R_TRIG_HI], g_a20_tuning[A20_K_RT_EXPONENT]);
+        /* Digital LT/RT from the processed analog value and the player's
+         * per-trigger press point; this replaces the fixed raw-count
+         * hysteresis above. A hair trigger snaps the analog value to the
+         * same press and release points. */
         {
             static uint8_t lt_digital, rt_digital;
-            lt_digital = a20_trigger_digital(in.lt, lt_digital);
-            rt_digital = a20_trigger_digital(in.rt, rt_digital);
+            if (g_a20_tuning[A20_K_TRIG_HAIR] & 1u)
+                in.lt = a20_hair_trigger(in.lt, g_a20_tuning[A20_K_TRIG_DIGITAL], &lt_digital);
+            else
+                lt_digital = a20_trigger_digital(in.lt, lt_digital);
+            if (g_a20_tuning[A20_K_TRIG_HAIR] & 2u)
+                in.rt =
+                    a20_hair_trigger(in.rt, g_a20_tuning[A20_K_R_TRIG_DIGITAL], &rt_digital);
+            else
+                rt_digital = a20_trigger_digital_ex(in.rt, rt_digital,
+                                                    g_a20_tuning[A20_K_R_TRIG_DIGITAL]);
             in.btn_left = (uint8_t)((in.btn_left & 0x7fu) | (lt_digital ? 0x80u : 0u));
             in.btn_right = (uint8_t)((in.btn_right & 0x7fu) | (rt_digital ? 0x80u : 0u));
         }
-        if (g_ux_timer_ready) {
+        /* Turbo is a macro-class feature: the tournament lock disables it. */
+        if (g_ux_timer_ready && !tournament_locked()) {
             a20_turbo(&in, loop_now, g_controller_profile);
         }
 #endif

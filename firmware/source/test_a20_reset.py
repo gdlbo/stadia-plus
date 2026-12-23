@@ -37,6 +37,7 @@ static volatile uint8_t g_usb_restart_req;
 static volatile uint16_t g_usb_restart_wait;
 static int g_hid_profile_req,erase_result; static uint8_t status;
 static int nvm_erase_sector(void){return erase_result;}
+static struct { uint8_t macro_tail[1336]; } g_nvm;
 static void hid_cfg_reply(uint8_t op,const uint8_t *data,uint8_t len,uint8_t s)
 {(void)op;(void)data;(void)len;status=s;}
 static void reset_command(void){uint8_t op=6;switch(op){

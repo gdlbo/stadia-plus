@@ -24,8 +24,12 @@ __attribute__((used, section(".rodata.buildstamp"))) const char stadia_build_sta
     STADIA_BUILD_STAMP_MARKER STADIA_BUILD_ID;
 
 /* Tuning record keys. 0..24 are the original record (A20_BASE_SIZE): legacy
- * ops 0x21/0x22/0x26 and the old NVM fields carry exactly these. 25.. is the
- * extension, read and written whole with ops 0x28/0x29 (CAP bit 5). */
+ * ops 0x21/0x22/0x26 and the old NVM fields carry exactly these. 25..35 is
+ * the first extension, read and written whole with ops 0x28/0x29 (CAP bit 5);
+ * those ops keep the 36-key size so older apps keep working. 36.. is the
+ * second extension (schema v2), carried by ops 0x2D/0x2E (CAP bit 10) and its
+ * own versioned NVM record. Keys 27/28/31 and 3/4/30 describe the left
+ * stick and LT; the v2 keys give the right stick and RT their own values. */
 enum {
     A20_K_LED = 0,
     A20_K_DEADZONE = 1,
@@ -45,18 +49,38 @@ enum {
     A20_K_DZ_SHAPE = 31,     /* 0 radial (round), 1 per axis (square) */
     A20_K_TURBO = 32,        /* 3 bytes: bit per output button (A20_BUTTONS) */
     A20_K_TURBO_RATE = 35,   /* turbo presses per second (2..30) */
+    A20_K_R_OUTER = 36,      /* right stick outer deadzone, % (0..30) */
+    A20_K_R_ANTI = 37,       /* right stick anti-deadzone, % (0..40) */
+    A20_K_R_DZ_SHAPE = 38,   /* right stick deadzone shape, as key 31 */
+    A20_K_L_EXPONENT = 39,   /* left stick exponent x16 (8..48 = 0.50..3.00) */
+    A20_K_R_EXPONENT = 40,   /* right stick exponent x16 */
+    A20_K_R_TRIG_LO = 41,    /* RT deadzone, % of travel (0..99) */
+    A20_K_R_TRIG_HI = 42,    /* RT software stop, % of travel (1..100) */
+    A20_K_LT_EXPONENT = 43,  /* LT curve exponent x16 (8..48) */
+    A20_K_RT_EXPONENT = 44,  /* RT curve exponent x16 */
+    A20_K_TRIG_HAIR = 45,    /* hair trigger bits: 1 LT, 2 RT */
+    A20_K_SOCD = 46,         /* 0 off, 1 neutral, 2 last input, 3 up priority */
+    A20_K_LED_PATTERN = 47,  /* status LED pattern, see led_control.h */
+    A20_K_R_TRIG_DIGITAL = 48, /* RT digital press point, % (1..100) */
+    A20_K_V2_RESERVED = 49,  /* must stay 0 in schema v2 */
 };
 enum {
     A20_BASE_SIZE = 25,
     A20_EXT_SIZE = 11,
-    A20_TUNING_SIZE = A20_BASE_SIZE + A20_EXT_SIZE,
-    A20_BUTTONS = 17
+    A20_V1_SIZE = A20_BASE_SIZE + A20_EXT_SIZE,
+    A20_V2_SIZE = 14,
+    A20_TUNING_SIZE = A20_V1_SIZE + A20_V2_SIZE,
+    A20_BUTTONS = 17,
+    A20_EXPONENT_MIN = 8,
+    A20_EXPONENT_LINEAR = 16,
+    A20_EXPONENT_MAX = 48
 };
 #define A20_STICK_FLAGS_MASK 0x1Fu
 #define A20_EXT_DEFAULT_VALUES 0, 0, 0, 0, 0, 30, 0, 0, 0, 0, 10
+#define A20_V2_DEFAULT_VALUES 0, 0, 0, 16, 16, 0, 100, 16, 16, 0, 0, 0, 30, 0
 #define A20_DEFAULT_VALUES                                                                         \
     4, 0, 0, 0, 100, 100, 3, 10, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16,         \
-        A20_EXT_DEFAULT_VALUES
+        A20_EXT_DEFAULT_VALUES, A20_V2_DEFAULT_VALUES
 static uint8_t g_a20_tuning[A20_TUNING_SIZE] = {A20_DEFAULT_VALUES};
 /* Each profile owns a committed tuning record. The live legacy-sized array
  * remains the hot-path view for existing input processing. */
@@ -307,8 +331,32 @@ static int a20_ext_valid(const uint8_t *e) {
            e[10] >= 2 && e[10] <= 30;
 }
 
+/* Schema v2 bytes as stored (key - A20_V1_SIZE). */
+static int a20_v2_valid(const uint8_t *e) {
+    return e[0] <= 30 && e[1] <= 40 && e[2] <= 1 && e[3] >= A20_EXPONENT_MIN &&
+           e[3] <= A20_EXPONENT_MAX && e[4] >= A20_EXPONENT_MIN && e[4] <= A20_EXPONENT_MAX &&
+           e[5] <= 99 && e[6] >= 1 && e[6] <= 100 && e[5] < e[6] && e[7] >= A20_EXPONENT_MIN &&
+           e[7] <= A20_EXPONENT_MAX && e[8] >= A20_EXPONENT_MIN && e[8] <= A20_EXPONENT_MAX &&
+           e[9] <= 3 && e[10] <= 3 && e[11] <= 6 && e[12] >= 1 && e[12] <= 100 && e[13] == 0;
+}
+
 static int a20_valid(const uint8_t *v) {
-    return a20_base_valid(v) && a20_ext_valid(v + A20_BASE_SIZE);
+    return a20_base_valid(v) && a20_ext_valid(v + A20_BASE_SIZE) && a20_v2_valid(v + A20_V1_SIZE);
+}
+
+/* Records saved before schema v2: the right stick and RT inherit the values
+ * that used to be shared, exponents stay linear and the new modes stay off,
+ * so the pad behaves exactly as it did before the update. */
+static void a20_v2_defaults(uint8_t *v) {
+    static const uint8_t ext[A20_V2_SIZE] = {A20_V2_DEFAULT_VALUES};
+    for (unsigned i = 0; i < A20_V2_SIZE; ++i)
+        v[A20_V1_SIZE + i] = ext[i];
+    v[A20_K_R_OUTER] = v[A20_K_OUTER];
+    v[A20_K_R_ANTI] = v[A20_K_ANTI];
+    v[A20_K_R_DZ_SHAPE] = v[A20_K_DZ_SHAPE];
+    v[A20_K_R_TRIG_LO] = v[A20_K_TRIG_LO];
+    v[A20_K_R_TRIG_HI] = v[A20_K_TRIG_HI];
+    v[A20_K_R_TRIG_DIGITAL] = v[A20_K_TRIG_DIGITAL];
 }
 
 /* Records saved before the extension existed get extension defaults, with the
@@ -319,6 +367,7 @@ static void a20_ext_defaults(uint8_t *v) {
         v[A20_BASE_SIZE + i] = ext[i];
     v[A20_K_R_DEADZONE] = v[A20_K_DEADZONE];
     v[A20_K_R_CURVE] = v[A20_K_CURVE];
+    a20_v2_defaults(v);
 }
 
 static int a20_set(uint8_t key, uint8_t value) {
@@ -360,7 +409,40 @@ static uint32_t a20_isqrt(uint32_t v) {
     return r;
 }
 
-static uint32_t a20_shape(uint32_t x, uint32_t span, uint8_t curve) {
+/* (x/span)^(exp16/16) in fixed point: repeated square roots give the
+ * fractional powers 1/2, 1/4, 1/8, 1/16, the integer part multiplies by
+ * x/span directly. Exact at both ends, monotonic in between. */
+static uint32_t a20_pow_shape(uint32_t x, uint32_t span, uint8_t exp16) {
+    if (x == 0u || span == 0u)
+        return 0u;
+    if (x >= span)
+        return span;
+    if (exp16 == A20_EXPONENT_LINEAR)
+        return x; /* the default: no 64-bit divide, no roots, per pass */
+    uint32_t q = (uint32_t)(((uint64_t)x << 16) / span); /* Q16 fraction */
+    uint64_t acc = 65536u;
+    for (unsigned i = 0; i < (unsigned)(exp16 >> 4); ++i)
+        acc = acc * q >> 16;
+    /* Only the roots the fractional bits actually use: exponent 1.50
+     * needs one square root, not the whole chain. */
+    uint32_t root = q;
+    for (unsigned i = 0; i < 4; ++i) {
+        if (!(exp16 & (0xFu >> i)))
+            break;
+        root = a20_isqrt(root << 16);
+        if (exp16 & (8u >> i))
+            acc = acc * root >> 16;
+    }
+    uint32_t out = (uint32_t)(acc * span >> 16);
+    return out > span ? span : out;
+}
+
+/* A non-linear exponent replaces the curve preset; at exponent 1.00 the
+ * preset applies unchanged, so records from before schema v2 shape the
+ * same way they always did. */
+static uint32_t a20_shape(uint32_t x, uint32_t span, uint8_t curve, uint8_t exp16) {
+    if (exp16 != A20_EXPONENT_LINEAR)
+        return a20_pow_shape(x, span, exp16);
     if (curve == 1)
         return x * x / span;
     if (curve == 2)
@@ -373,7 +455,7 @@ static uint32_t a20_shape(uint32_t x, uint32_t span, uint8_t curve) {
  * full deflection in every direction. span is the usable raw travel
  * (XBOX_STICK_SPAN); the result keeps the centred 12-bit convention. */
 static void a20_stick(uint16_t *x, uint16_t *y, uint32_t span, uint8_t dead_pct, uint8_t curve,
-                      uint8_t outer_pct, uint8_t anti_pct, uint8_t square) {
+                      uint8_t outer_pct, uint8_t anti_pct, uint8_t square, uint8_t exp16) {
     if (square) {
         /* Per-axis mode keeps the previous behaviour for players who want it. */
         uint16_t *axes[2] = {x, y};
@@ -388,7 +470,7 @@ static void a20_stick(uint16_t *x, uint16_t *y, uint32_t span, uint8_t dead_pct,
             if (top <= dead)
                 top = dead + 1u;
             uint32_t t = m >= top ? span : (m - dead) * span / (top - dead);
-            t = a20_shape(t, span, curve);
+            t = a20_shape(t, span, curve, exp16);
             uint32_t anti = span * anti_pct / 100u;
             t = anti + t * (span - anti) / span;
             *axes[a] = (uint16_t)(d < 0 ? 2048 - (int32_t)t : 2048 + (int32_t)t);
@@ -408,7 +490,7 @@ static void a20_stick(uint16_t *x, uint16_t *y, uint32_t span, uint8_t dead_pct,
     if (top <= dead)
         top = dead + 1u;
     uint32_t t = m >= top ? span : (m - dead) * span / (top - dead);
-    t = a20_shape(t, span, curve);
+    t = a20_shape(t, span, curve, exp16);
     uint32_t anti = span * anti_pct / 100u;
     t = anti + t * (span - anti) / span;
     int32_t ox = 2048 + (int32_t)((int64_t)dx * (int32_t)t / (int32_t)m);
@@ -443,20 +525,33 @@ static void a20_sticks(pro_input_t *in, uint32_t span) {
     if (f & 8u)
         in->ry = a20_flip(in->ry);
     a20_stick(&in->lx, &in->ly, span, t[A20_K_DEADZONE], t[A20_K_CURVE], t[A20_K_OUTER],
-              t[A20_K_ANTI], t[A20_K_DZ_SHAPE]);
-    a20_stick(&in->rx, &in->ry, span, t[A20_K_R_DEADZONE], t[A20_K_R_CURVE], t[A20_K_OUTER],
-              t[A20_K_ANTI], t[A20_K_DZ_SHAPE]);
+              t[A20_K_ANTI], t[A20_K_DZ_SHAPE], t[A20_K_L_EXPONENT]);
+    a20_stick(&in->rx, &in->ry, span, t[A20_K_R_DEADZONE], t[A20_K_R_CURVE], t[A20_K_R_OUTER],
+              t[A20_K_R_ANTI], t[A20_K_R_DZ_SHAPE], t[A20_K_R_EXPONENT]);
 }
 
 /* Digital LT/RT follow the analog press point the player chose, with a
  * release point two thirds of the way down so a resting finger cannot
  * chatter. value is the processed 0..1023 trigger. */
-static uint8_t a20_trigger_digital(uint16_t value, uint8_t pressed) {
-    uint32_t on = (uint32_t)g_a20_tuning[A20_K_TRIG_DIGITAL] * 1023u / 100u;
+static uint8_t a20_trigger_digital_ex(uint16_t value, uint8_t pressed, uint8_t pct) {
+    uint32_t on = (uint32_t)pct * 1023u / 100u;
     uint32_t off = on * 2u / 3u;
     if (on == 0u)
         on = 1u;
     return pressed ? (uint8_t)(value > off) : (uint8_t)(value >= on);
+}
+
+static uint8_t a20_trigger_digital(uint16_t value, uint8_t pressed) {
+    return a20_trigger_digital_ex(value, pressed, g_a20_tuning[A20_K_TRIG_DIGITAL]);
+}
+
+/* Hair trigger: the analog output snaps to full at the digital press point
+ * and back to zero at the release point, for games that only read the
+ * trigger as a button. There is no physical stop; the travel past the
+ * press point simply stops mattering. */
+static uint16_t a20_hair_trigger(uint16_t value, uint8_t pct, uint8_t *latched) {
+    *latched = a20_trigger_digital_ex(value, *latched, pct);
+    return *latched ? 1023u : 0u;
 }
 
 /* Turbo: an enabled output button held down alternates pressed/released at
@@ -485,14 +580,68 @@ static void a20_turbo(pro_input_t *in, uint32_t now_us, uint8_t profile) {
     }
 }
 
-static uint16_t a20_trigger(uint16_t value) {
-    uint32_t lo = (uint32_t)g_a20_tuning[3] * 1023u / 100u;
-    uint32_t hi = (uint32_t)g_a20_tuning[4] * 1023u / 100u;
+/* Deadzone (lo), software stop (hi: full output from there on) and the
+ * curve exponent, per trigger. */
+static uint16_t a20_trigger_ex(uint16_t value, uint8_t lo_pct, uint8_t hi_pct, uint8_t exp16) {
+    uint32_t lo = (uint32_t)lo_pct * 1023u / 100u;
+    uint32_t hi = (uint32_t)hi_pct * 1023u / 100u;
     if (value <= lo)
         return 0;
     if (value >= hi)
         return 1023;
-    return (uint16_t)(((uint32_t)value - lo) * 1023u / (hi - lo));
+    uint32_t t = ((uint32_t)value - lo) * 1023u / (hi - lo);
+    return (uint16_t)a20_pow_shape(t, 1023u, exp16);
+}
+
+/* SOCD cleaning for the D-pad (btn_left bits: Down 1, Up 2, Right 4,
+ * Left 8), applied to the remapped output so a remapped D-pad is cleaned
+ * too. Last-input wins tracks press order per axis; up priority lets Up
+ * win vertically and neutralises Left+Right. */
+typedef struct {
+    uint8_t prev;      /* D-pad bits last pass */
+    uint8_t v_winner;  /* 0 none, 1 Down, 2 Up */
+    uint8_t h_winner;  /* 0 none, 4 Right, 8 Left */
+} a20_socd_t;
+
+static uint8_t a20_socd_axis(uint8_t bits, uint8_t prev, uint8_t neg, uint8_t pos,
+                             uint8_t *winner) {
+    uint8_t held = bits & (uint8_t)(neg | pos);
+    if (held != (uint8_t)(neg | pos)) {
+        *winner = held;
+        return held;
+    }
+    uint8_t fresh = held & (uint8_t)~prev;
+    if (fresh == neg || fresh == pos)
+        *winner = fresh;
+    if (*winner != neg && *winner != pos)
+        *winner = 0u;
+    return *winner;
+}
+
+static void a20_socd(pro_input_t *in, a20_socd_t *state) {
+    uint8_t mode = g_a20_tuning[A20_K_SOCD];
+    uint8_t bits = in->btn_left & 0x0Fu;
+    uint8_t out = bits;
+    if (mode == 1u) {
+        if ((bits & 3u) == 3u)
+            out &= (uint8_t)~3u;
+        if ((bits & 12u) == 12u)
+            out &= (uint8_t)~12u;
+        state->v_winner = state->h_winner = 0u;
+    } else if (mode == 2u) {
+        out = (uint8_t)(a20_socd_axis(bits, state->prev, 1u, 2u, &state->v_winner) |
+                        a20_socd_axis(bits, state->prev, 8u, 4u, &state->h_winner));
+    } else if (mode == 3u) {
+        if ((bits & 3u) == 3u)
+            out &= (uint8_t)~1u; /* Up wins over Down */
+        if ((bits & 12u) == 12u)
+            out &= (uint8_t)~12u;
+        state->v_winner = state->h_winner = 0u;
+    } else {
+        state->v_winner = state->h_winner = 0u;
+    }
+    state->prev = bits;
+    in->btn_left = (uint8_t)((in->btn_left & 0xF0u) | out);
 }
 
 /* Remap the canonical pre-profile bits, ORing repeated destinations. */

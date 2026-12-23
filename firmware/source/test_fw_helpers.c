@@ -479,6 +479,44 @@ static void rumble_adapt(void) {
     assert(e.target == 0 && e.output == 0 && rumble_env_poll(&e, 500000) == 0xFF);
 }
 
+static void led_patterns(void) {
+    uint8_t orange, white;
+    /* Pattern 0 leaves the status light alone. */
+    assert(!led_pattern(LED_PATTERN_STATUS, 0, &orange, &white));
+    assert(led_pattern(LED_PATTERN_SOLID_WHITE, 0, &orange, &white) && white == 255 && !orange);
+    assert(led_pattern(LED_PATTERN_SOLID_ORANGE, 0, &orange, &white) && orange == 255 && !white);
+    assert(led_pattern(LED_PATTERN_OFF, 123456, &orange, &white) && !orange && !white);
+    /* Breathing: dark at the period edges, bright in the middle. */
+    assert(led_pattern(LED_PATTERN_BREATHE_WHITE, 0, &orange, &white) && white == 0);
+    assert(led_pattern(LED_PATTERN_BREATHE_WHITE, 2000000, &orange, &white) && white >= 248);
+    assert(led_pattern(LED_PATTERN_BREATHE_ORANGE, 1000000, &orange, &white) && orange >= 120 &&
+           orange <= 136 && !white);
+    assert(led_pattern(LED_PATTERN_BLINK_WHITE, 0, &orange, &white) && white == 255);
+    assert(led_pattern(LED_PATTERN_BLINK_WHITE, 500000, &orange, &white) && white == 0);
+
+    /* Charging: REG08 CHG_STAT 2 (fast charge) + VBUS, pulse peak by SOC. */
+    uint8_t charging = (uint8_t)((2u << 3) | 4u);
+    assert(led_charge_indication(charging, 50, 1000000, 1, &orange, &white));
+    assert(orange > 100 && !white); /* pulse peak at half charge */
+    uint8_t low_peak;
+    assert(led_charge_indication(charging, 10, 1000000, 1, &low_peak, &white));
+    assert(low_peak < orange); /* emptier battery, dimmer peak */
+    assert(led_charge_indication(charging, 50, 0, 1, &orange, &white) && orange == 16);
+    /* Full on VBUS: steady white, no pulse. */
+    uint8_t full = (uint8_t)((3u << 3) | 4u);
+    assert(led_charge_indication(full, 100, 0, 1, &orange, &white) && white == 180 && !orange);
+    assert(led_charge_indication(full, 100, 777777, 1, &orange, &white) && white == 180);
+    assert(led_charge_indication(charging, 100, 0, 1, &orange, &white) && white == 180);
+    /* Low battery off the charger blinks; the option gates it. */
+    assert(led_charge_indication(0, 10, 0, 1, &orange, &white) && orange == 255);
+    assert(led_charge_indication(0, 10, 500000, 1, &orange, &white) && orange == 0);
+    assert(!led_charge_indication(0, 10, 0, 0, &orange, &white));
+    assert(!led_charge_indication(0, 80, 0, 1, &orange, &white));
+    assert(!led_charge_indication(0xFF, 10, 0, 1, &orange, &white)); /* unread */
+    /* VBUS without charging: steady level by charge. */
+    assert(led_charge_indication(4, 50, 0, 1, &orange, &white) && orange == 112 && !white);
+}
+
 static void led_and_buttons(void) {
     led_phase_t ph = {0};
     assert(led_phase(&ph, 0, 150000) == 0);
@@ -496,6 +534,7 @@ static void led_and_buttons(void) {
 
 int main(void) {
     pacer();
+    led_patterns();
     battery();
     descriptors();
     switch_rumble();

@@ -19,7 +19,7 @@ test = r'''
 #define PROFILE_SWITCH 0
 #define NVM_MAGIC 0x32445453u
 #define NVM_VERSION 1u
-#define STADIA_OPTIONS_MASK 3u
+#define STADIA_OPTIONS_MASK 15u
 static uint8_t g_options=1;
 typedef struct { uint8_t btn_right,btn_shared,btn_left; uint16_t lx,ly,rx,ry,lt,rt; } pro_input_t;
 #include "a20_tuning.h"
@@ -98,6 +98,54 @@ int main(void) {
     g_options=1; nvm_apply();
     assert(g_a20_tuning[1]==12 && g_a20_tuning[A20_K_R_DEADZONE]==12 && g_a20_tuning[A20_K_TURBO]==0);
     assert(g_options==1);
+
+    /* Schema v2 round-trip, including the tournament lock option. */
+    g_nvm=fake_flash; nvm_apply();
+    g_a20_tuning[A20_K_R_OUTER]=21; g_a20_tuning[A20_K_L_EXPONENT]=24;
+    g_a20_tuning[A20_K_SOCD]=2; g_a20_tuning[A20_K_LED_PATTERN]=3;
+    g_a20_tuning[A20_K_TRIG_HAIR]=3; g_options=1|4;
+    assert(nvm_save_a20_user()==0);
+    assert(fake_flash.profile_v2_version==1 && fake_flash.profile_v2_size==A20_V2_SIZE);
+    assert(fake_flash.profile_v2[2][A20_K_SOCD-A20_V1_SIZE]==2);
+    a20_reset(); g_options=1; g_nvm=fake_flash; nvm_apply();
+    assert(g_a20_tuning[A20_K_R_OUTER]==21 && g_a20_tuning[A20_K_L_EXPONENT]==24);
+    assert(g_a20_tuning[A20_K_SOCD]==2 && g_a20_tuning[A20_K_LED_PATTERN]==3);
+    assert(g_a20_tuning[A20_K_TRIG_HAIR]==3 && g_options==(1|4));
+    /* A blob from before schema v2: erased v2 tail migrates to defaults
+     * derived from the shared values, the rest of the record survives. */
+    g_nvm=fake_flash;
+    memset(&g_nvm.profile_v2_magic,0xff,sizeof(g_nvm)-offsetof(nvm_blob_t,profile_v2_magic));
+    g_nvm.profile_ext[2][2]=14; /* shared outer deadzone */
+    g_nvm.profile_ext_crc=nvm_crc32(g_nvm.profile_ext,sizeof(g_nvm.profile_ext));
+    a20_reset(); nvm_apply();
+    assert(g_a20_tuning[A20_K_OUTER]==14 && g_a20_tuning[A20_K_R_OUTER]==14);
+    assert(g_a20_tuning[A20_K_L_EXPONENT]==16 && g_a20_tuning[A20_K_SOCD]==0);
+    /* A corrupt v2 record falls back the same way, not to garbage. */
+    g_nvm=fake_flash; g_nvm.profile_v2_crc^=1; a20_reset(); nvm_apply();
+    assert(g_a20_tuning[A20_K_SOCD]==0 && g_a20_tuning[A20_K_R_DEADZONE]==17);
+
+    /* Joint tails: a MAC1 record after the v2 record is preserved
+     * verbatim across saves, and the audio-rumble option bit survives. */
+    g_nvm=fake_flash;
+    memcpy(g_nvm.macro_tail,"MAC1",4); g_nvm.macro_tail[4]=1; g_nvm.macro_tail[100]=0x5a;
+    g_nvm.options=1|4|8; g_nvm.options_crc=nvm_crc32(&g_nvm.options_magic,8u);
+    nvm_apply();
+    assert(g_options==(1|4|8));
+    assert(nvm_save()==0);
+    assert(!memcmp(fake_flash.macro_tail,"MAC1",4) && fake_flash.macro_tail[100]==0x5a);
+    assert(fake_flash.profile_v2_magic==0x33505441u && fake_flash.options==(1|4|8));
+    /* Legacy macro-only blob: MAC1 at the v2 offset moves after the v2
+     * record, v2 tuning migrates to defaults. */
+    g_nvm=fake_flash;
+    memset(&g_nvm.profile_v2_magic,0xff,sizeof(g_nvm)-offsetof(nvm_blob_t,profile_v2_magic));
+    memcpy(&g_nvm.profile_v2_magic,"MAC1",4);
+    ((uint8_t *)&g_nvm.profile_v2_magic)[4]=1;
+    ((uint8_t *)&g_nvm.profile_v2_magic)[100]=0x33;
+    a20_reset(); nvm_apply();
+    assert(g_a20_tuning[A20_K_SOCD]==0);
+    assert(nvm_save()==0);
+    assert(fake_flash.profile_v2_magic==0x33505441u);
+    assert(!memcmp(fake_flash.macro_tail,"MAC1",4) && fake_flash.macro_tail[100]==0x33);
     return 0;
 }
 '''

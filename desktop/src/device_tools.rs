@@ -172,8 +172,9 @@ struct Session {
     settings: Settings,
     build: Option<BuildInfo>,
     build_status: &'static str,
-    /// The edited profile's record. Without CAP_RECORD only the first
-    /// TUNING_LEN keys are real; the rest are the firmware's defaults.
+    /// The edited profile's record. Without CAP_TUNING_V2 the schema v2
+    /// keys are migrated defaults; without CAP_RECORD only the first
+    /// TUNING_LEN keys are real.
     tuning: Option<[u8; RECORD_LEN]>,
     /// Tuning as last read from the controller (connect or save): the Undo target.
     baseline: Option<[u8; RECORD_LEN]>,
@@ -222,12 +223,23 @@ impl Session {
             .is_some_and(|build| build.supports(capability))
     }
 
-    /// Keys the firmware accepts: the extension needs CAP_RECORD.
+    /// Keys the firmware accepts: schema v2 needs CAP_TUNING_V2, the v1
+    /// extension needs CAP_RECORD.
     fn record_len(&self) -> usize {
-        if self.supports(CAP_RECORD) {
+        if self.supports(CAP_TUNING_V2) {
             RECORD_LEN
+        } else if self.supports(CAP_RECORD) {
+            LEGACY_RECORD_LEN
         } else {
             TUNING_LEN
+        }
+    }
+
+    fn record_ops(&self) -> (u8, u8) {
+        if self.supports(CAP_TUNING_V2) {
+            (OP_GET_PROFILE_RECORD_V2, OP_SET_PROFILE_RECORD_V2)
+        } else {
+            (OP_GET_PROFILE_RECORD, OP_SET_PROFILE_RECORD)
         }
     }
 
@@ -259,7 +271,7 @@ impl Session {
     fn read_record(&self, profile: u8) -> Option<[u8; RECORD_LEN]> {
         let reply = self
             .transport
-            .command(OP_GET_PROFILE_RECORD, &[profile])
+            .command(self.record_ops().0, &[profile])
             .ok()?;
         let (confirmed, record) = parse_record(reply.checked_payload().ok()?)?;
         (confirmed == profile).then_some(record)
@@ -425,7 +437,7 @@ impl Session {
     ) -> Result<[u8; RECORD_LEN], String> {
         let reply = self
             .transport
-            .command(OP_SET_PROFILE_RECORD, &record_write(profile, first, values))?;
+            .command(self.record_ops().1, &record_write(profile, first, values))?;
         let (confirmed, record) =
             parse_record(reply.checked_payload()?).ok_or_else(|| t("Invalid settings readback"))?;
         if confirmed != profile {
@@ -450,10 +462,11 @@ impl Session {
             for &(key, value) in changes {
                 target[usize::from(key)] = value;
             }
-            let Some(first) = (0..RECORD_LEN).find(|&i| target[i] != confirmed[i]) else {
+            let len = self.record_len();
+            let Some(first) = (0..len).find(|&i| target[i] != confirmed[i]) else {
                 return Ok(());
             };
-            let last = (0..RECORD_LEN)
+            let last = (0..len)
                 .rfind(|&i| target[i] != confirmed[i])
                 .unwrap_or(first);
             let record = self.write_record(profile, first, &target[first..=last])?;
@@ -1355,7 +1368,8 @@ impl Worker {
                 let record = session
                     .tuning
                     .ok_or_else(|| t("Live settings unavailable"))?;
-                session.write_record(target, 1, &record[1..])
+                let len = session.record_len();
+                session.write_record(target, 1, &record[1..len])
             });
         let name = PROFILES.get(usize::from(target)).copied().unwrap_or("?");
         match result {
@@ -1452,6 +1466,10 @@ impl Worker {
             Err(err) => {
                 self.log(format!("Option: {err}"));
                 self.notify_error(err);
+                if let Some(session) = &mut self.session {
+                    session.read_options();
+                }
+                self.publish(false);
             }
         }
     }

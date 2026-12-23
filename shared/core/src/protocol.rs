@@ -31,6 +31,11 @@ pub const OP_SET_OPTIONS: u8 = 0x2B;
 /// Host output-report log page, CAP_HOST_LOG. Request `[start]`: record
 /// index counting from the oldest, or 0xFF to clear the log.
 pub const OP_HOST_LOG: u8 = 0x2C;
+/// Whole schema v2 tuning record of one profile, CAP_TUNING_V2. The v1 ops
+/// above keep their 36-key size so older apps keep working.
+pub const OP_GET_PROFILE_RECORD_V2: u8 = 0x2D;
+/// Atomic write of a key range of one schema v2 record, CAP_TUNING_V2.
+pub const OP_SET_PROFILE_RECORD_V2: u8 = 0x2E;
 pub const OP_NVM_DIAGNOSTICS: u8 = 0x70;
 
 pub const CAP_TUNING: u16 = 1 << 0;
@@ -42,9 +47,15 @@ pub const CAP_RECORD: u16 = 1 << 5;
 pub const CAP_RANGE_CALIBRATION: u16 = 1 << 6;
 pub const CAP_OPTIONS: u16 = 1 << 7;
 pub const CAP_HOST_LOG: u16 = 1 << 8;
+pub const CAP_CALIBRATION_AUTOSAVE: u16 = 1 << 9;
+/// Tuning schema v2: per-stick outer/anti/shape/exponent, per-trigger
+/// deadzone/stop/curve/hair, SOCD, LED pattern, tournament lock option.
+pub const CAP_TUNING_V2: u16 = 1 << 10;
 pub const TUNING_LEN: usize = 25;
-/// Full record: the 25 legacy keys plus the extension (keys 25..35).
-pub const RECORD_LEN: usize = 36;
+/// Schema v1 record: the 25 legacy keys plus the extension (keys 25..35).
+pub const LEGACY_RECORD_LEN: usize = 36;
+/// Full schema v2 record (keys 0..49).
+pub const RECORD_LEN: usize = 50;
 
 /// Tuning record keys (firmware `a20_tuning.h`).
 pub mod key {
@@ -70,7 +81,30 @@ pub mod key {
     /// Three bytes, one bit per output button.
     pub const TURBO: usize = 32;
     pub const TURBO_RATE: usize = 35;
+    // Schema v2. Keys 27/28/31 and 3/4/30 are the left stick and LT.
+    pub const RIGHT_OUTER_DEADZONE: usize = 36;
+    pub const RIGHT_ANTI_DEADZONE: usize = 37;
+    pub const RIGHT_DEADZONE_SHAPE: usize = 38;
+    /// Stick curve exponent x16 (8..48 = 0.50..3.00); 16 keeps the preset.
+    pub const LEFT_EXPONENT: usize = 39;
+    pub const RIGHT_EXPONENT: usize = 40;
+    pub const RIGHT_TRIGGER_LOW: usize = 41;
+    pub const RIGHT_TRIGGER_HIGH: usize = 42;
+    pub const LEFT_TRIGGER_EXPONENT: usize = 43;
+    pub const RIGHT_TRIGGER_EXPONENT: usize = 44;
+    /// Hair trigger bits: 1 LT, 2 RT.
+    pub const TRIGGER_HAIR: usize = 45;
+    /// 0 off, 1 neutral, 2 last input, 3 up priority.
+    pub const SOCD: usize = 46;
+    pub const LED_PATTERN: usize = 47;
+    pub const RIGHT_TRIGGER_DIGITAL: usize = 48;
+    pub const V2_RESERVED: usize = 49;
 }
+
+/// Exponent key encoding: value / 16, linear at 16.
+pub const EXPONENT_MIN: u8 = 8;
+pub const EXPONENT_LINEAR: u8 = 16;
+pub const EXPONENT_MAX: u8 = 48;
 
 /// Stick flag bits of [`key::STICK_FLAGS`].
 pub const STICK_INVERT_LX: u8 = 1;
@@ -82,6 +116,7 @@ pub const STICK_SWAP: u8 = 16;
 /// Global option bits.
 pub const OPTION_BATTERY_ALERT: u8 = 1;
 pub const OPTION_DEBUG: u8 = 2;
+pub const OPTION_TOURNAMENT_LOCK: u8 = 4;
 
 /// Calibration sub-commands of [`OP_CALIBRATE`]. An empty payload starts
 /// center calibration; these select the range steps and the full reset.
@@ -96,7 +131,11 @@ pub const DEFAULT_TUNING: [u8; TUNING_LEN] = [
     4, 0, 0, 0, 100, 100, 3, 10, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16,
 ];
 
-pub const DEFAULT_EXTENSION: [u8; RECORD_LEN - TUNING_LEN] = [0, 0, 0, 0, 0, 30, 0, 0, 0, 0, 10];
+pub const DEFAULT_EXTENSION: [u8; LEGACY_RECORD_LEN - TUNING_LEN] =
+    [0, 0, 0, 0, 0, 30, 0, 0, 0, 0, 10];
+
+pub const DEFAULT_V2_EXTENSION: [u8; RECORD_LEN - LEGACY_RECORD_LEN] =
+    [0, 0, 0, 16, 16, 0, 100, 16, 16, 0, 0, 0, 30, 0];
 
 pub const DEFAULT_RECORD: [u8; RECORD_LEN] = {
     let mut record = [0u8; RECORD_LEN];
@@ -105,8 +144,12 @@ pub const DEFAULT_RECORD: [u8; RECORD_LEN] = {
         record[i] = DEFAULT_TUNING[i];
         i += 1;
     }
-    while i < RECORD_LEN {
+    while i < LEGACY_RECORD_LEN {
         record[i] = DEFAULT_EXTENSION[i - TUNING_LEN];
+        i += 1;
+    }
+    while i < RECORD_LEN {
+        record[i] = DEFAULT_V2_EXTENSION[i - LEGACY_RECORD_LEN];
         i += 1;
     }
     record
@@ -116,15 +159,20 @@ pub const DEFAULT_RECORD: [u8; RECORD_LEN] = {
 pub fn key_maximum(key: usize) -> u8 {
     match key {
         key::LED => 4,
-        key::DEADZONE | key::RIGHT_DEADZONE | key::ANTI_DEADZONE => 40,
+        key::DEADZONE | key::RIGHT_DEADZONE | key::ANTI_DEADZONE | key::RIGHT_ANTI_DEADZONE => 40,
         key::CURVE | key::RIGHT_CURVE => 2,
-        key::TRIGGER_LOW => 99,
-        key::TRIGGER_HIGH | key::RUMBLE | key::TRIGGER_DIGITAL => 100,
+        key::TRIGGER_LOW | key::RIGHT_TRIGGER_LOW => 99,
+        key::TRIGGER_HIGH | key::RIGHT_TRIGGER_HIGH | key::RUMBLE | key::TRIGGER_DIGITAL
+        | key::RIGHT_TRIGGER_DIGITAL => 100,
         key::IDLE | key::IDLE_LINKED => 60,
         k if (key::REMAP..key::REMAP + 17).contains(&k) => 16,
-        key::OUTER_DEADZONE | key::TURBO_RATE => 30,
+        key::OUTER_DEADZONE | key::RIGHT_OUTER_DEADZONE | key::TURBO_RATE => 30,
         key::STICK_FLAGS => 31,
-        key::DEADZONE_SHAPE => 1,
+        key::DEADZONE_SHAPE | key::RIGHT_DEADZONE_SHAPE => 1,
+        key::LEFT_EXPONENT | key::RIGHT_EXPONENT | key::LEFT_TRIGGER_EXPONENT
+        | key::RIGHT_TRIGGER_EXPONENT => EXPONENT_MAX,
+        key::TRIGGER_HAIR | key::SOCD => 3,
+        key::LED_PATTERN => 6,
         k if k == key::TURBO || k == key::TURBO + 1 => 255,
         k if k == key::TURBO + 2 => 1,
         _ => 0,
@@ -141,6 +189,37 @@ pub fn record_valid(record: &[u8; RECORD_LEN]) -> bool {
         && record[key::TRIGGER_HIGH] >= 1
         && record[key::TRIGGER_DIGITAL] >= 1
         && record[key::TURBO_RATE] >= 2
+        && record[key::RIGHT_TRIGGER_LOW] < record[key::RIGHT_TRIGGER_HIGH]
+        && record[key::RIGHT_TRIGGER_HIGH] >= 1
+        && record[key::RIGHT_TRIGGER_DIGITAL] >= 1
+        && [
+            key::LEFT_EXPONENT,
+            key::RIGHT_EXPONENT,
+            key::LEFT_TRIGGER_EXPONENT,
+            key::RIGHT_TRIGGER_EXPONENT,
+        ]
+        .iter()
+        .all(|&k| record[k] >= EXPONENT_MIN)
+}
+
+/// Fill the schema v2 keys the way the firmware migrates a v1 record: the
+/// right stick and RT inherit the values that used to be shared, exponents
+/// stay linear and the new modes stay off.
+fn v2_defaults(record: &mut [u8; RECORD_LEN]) {
+    record[key::RIGHT_OUTER_DEADZONE] = record[key::OUTER_DEADZONE];
+    record[key::RIGHT_ANTI_DEADZONE] = record[key::ANTI_DEADZONE];
+    record[key::RIGHT_DEADZONE_SHAPE] = record[key::DEADZONE_SHAPE];
+    record[key::RIGHT_TRIGGER_LOW] = record[key::TRIGGER_LOW];
+    record[key::RIGHT_TRIGGER_HIGH] = record[key::TRIGGER_HIGH];
+    record[key::RIGHT_TRIGGER_DIGITAL] = record[key::TRIGGER_DIGITAL];
+}
+
+/// Extend a schema v1 record to schema v2 with migrated defaults.
+pub fn extend_record_v1(legacy: &[u8; LEGACY_RECORD_LEN]) -> [u8; RECORD_LEN] {
+    let mut record = DEFAULT_RECORD;
+    record[..LEGACY_RECORD_LEN].copy_from_slice(legacy);
+    v2_defaults(&mut record);
+    record
 }
 
 /// Extend a legacy 25-key record the way the firmware does: extension
@@ -150,19 +229,27 @@ pub fn extend_record(legacy: &[u8; TUNING_LEN]) -> [u8; RECORD_LEN] {
     record[..TUNING_LEN].copy_from_slice(legacy);
     record[key::RIGHT_DEADZONE] = legacy[key::DEADZONE];
     record[key::RIGHT_CURVE] = legacy[key::CURVE];
+    v2_defaults(&mut record);
     record
 }
 
-/// Reply of [`OP_GET_PROFILE_RECORD`] / [`OP_SET_PROFILE_RECORD`]:
-/// `[profile, size, record...]`.
+/// Reply of the record ops: `[profile, size, record...]`. A schema v1
+/// reply (36 keys, older firmware) is extended with migrated defaults.
 pub fn parse_record(payload: &[u8]) -> Option<(u8, [u8; RECORD_LEN])> {
     let [profile, size, rest @ ..] = payload else {
         return None;
     };
-    if usize::from(*size) != RECORD_LEN || rest.len() < RECORD_LEN || *profile >= 5 {
+    if *profile >= 5 || rest.len() < usize::from(*size) {
         return None;
     }
-    let record: [u8; RECORD_LEN] = rest[..RECORD_LEN].try_into().ok()?;
+    let record = match usize::from(*size) {
+        RECORD_LEN => rest[..RECORD_LEN].try_into().ok()?,
+        LEGACY_RECORD_LEN => {
+            let legacy: [u8; LEGACY_RECORD_LEN] = rest[..LEGACY_RECORD_LEN].try_into().ok()?;
+            extend_record_v1(&legacy)
+        }
+        _ => return None,
+    };
     record_valid(&record).then_some((*profile, record))
 }
 
@@ -188,8 +275,8 @@ pub fn export_record(record: &[u8; RECORD_LEN]) -> String {
     text
 }
 
-/// Parse [`export_record`] output (whitespace ignored). Legacy 25-key
-/// exports are extended like old NVM records.
+/// Parse [`export_record`] output (whitespace ignored). Legacy 25-key and
+/// schema v1 36-key exports are extended like old NVM records.
 pub fn import_record(text: &str) -> Option<[u8; RECORD_LEN]> {
     let compact: String = text.chars().filter(|c| !c.is_whitespace()).collect();
     let hex = compact.strip_prefix(EXPORT_PREFIX)?;
@@ -210,6 +297,7 @@ pub fn import_record(text: &str) -> Option<[u8; RECORD_LEN]> {
     }
     let record = match data.len() {
         RECORD_LEN => data.try_into().ok()?,
+        LEGACY_RECORD_LEN => extend_record_v1(&data.try_into().ok()?),
         TUNING_LEN => extend_record(&parse_tuning(data)?),
         _ => return None,
     };
@@ -409,15 +497,16 @@ pub fn status_name(s: u8) -> &'static str {
         5 => "BUSY",
         6 => "NOT_SUPPORTED",
         7 => "Pair the controller in Bluetooth settings, then reconnect",
+        8 => "Tournament lock is on: hold Capture + Options + Menu on the controller to unlock",
         _ => "ERROR",
     }
 }
 
-/// Status for display: machine-readable codes stay as-is, the one
-/// human-readable status (7) is translated.
+/// Status for display: machine-readable codes stay as-is, the
+/// human-readable statuses (7, 8) are translated.
 pub fn status_message(s: u8) -> String {
-    if s == 7 {
-        t("Pair the controller in Bluetooth settings, then reconnect")
+    if s == 7 || s == 8 {
+        t(status_name(s))
     } else {
         status_name(s).to_owned()
     }
@@ -450,7 +539,7 @@ pub fn request_frame(op: u8, payload: &[u8], tagged_save: bool) -> ([u8; REPORT_
 
     static NEXT_TAG: AtomicU8 = AtomicU8::new(0);
     let mut request = frame(op, payload);
-    let tag = if (OP_BUILD..=OP_HOST_LOG).contains(&op) || (op == OP_SAVE && tagged_save) {
+    let tag = if (OP_BUILD..=OP_SET_PROFILE_RECORD_V2).contains(&op) || (op == OP_SAVE && tagged_save) {
         loop {
             let tag = NEXT_TAG.fetch_add(1, Ordering::Relaxed).wrapping_add(1);
             if tag != 0 {

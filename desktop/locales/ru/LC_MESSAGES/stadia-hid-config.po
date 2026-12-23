@@ -1724,3 +1724,114 @@ msgstr "Оценка задержки: ~{} мс среднего ожидани�
 
 msgid "Battery {}% is below {}%: charge the controller before flashing"
 msgstr "Заряд {}% ниже {}%: зарядите контроллер перед прошивкой"
+
+msgid "100% is linear. Lower reacts faster, higher is finer at the start of the pull"
+msgstr "100% — линейно. Меньше — быстрее отклик, больше — точнее в начале хода"
+
+msgid "100% uses the preset above. Lower reacts faster, higher is finer near the center"
+msgstr "100% — пресет выше. Меньше — быстрее отклик, больше — точнее у центра"
+
+msgid "Blinking white"
+msgstr "Мигание белым"
+
+msgid "Both directions are sent as pressed"
+msgstr "Оба направления отправляются как нажатые"
+
+msgid "Breathing orange"
+msgstr "Дыхание оранжевым"
+
+msgid "Breathing white"
+msgstr "Дыхание белым"
+
+msgid "Curve exponent"
+msgstr "Экспонента кривой"
+
+msgid "D-pad SOCD"
+msgstr "SOCD крестовины"
+
+msgid "Hair trigger"
+msgstr "Hair-trigger"
+
+msgid "Last input"
+msgstr "Последний ввод"
+
+msgid "Left anti-deadzone"
+msgstr "Анти-мёртвая зона слева"
+
+msgid "Left edge zone"
+msgstr "Внешняя мёртвая зона слева"
+
+msgid "Light pattern"
+msgstr "Паттерн подсветки"
+
+msgid "Locks profile switching, tuning and turbo. Unlock with Capture + Options + Menu held 2 s on the controller"
+msgstr "Блокирует смену профиля, тюнинг и турбо. Снятие: Capture + Options + Menu, удерживать 2 с на контроллере"
+
+msgid "Neutral"
+msgstr "Нейтраль"
+
+msgid "Opposite directions cancel each other"
+msgstr "Противоположные направления отменяют друг друга"
+
+msgid "Output snaps to full at the click point and back to zero on release"
+msgstr "Выход скачком становится полным в точке клика и нулём при отпускании"
+
+msgid "Profile, tuning and turbo are locked. Hold Capture + Options + Menu on the controller for 2 s to unlock"
+msgstr "Профиль, тюнинг и турбо заблокированы. Удерживайте Capture + Options + Menu на контроллере 2 с, чтобы снять лок"
+
+msgid "Replaces the status light in this mode. Calibration, charging and low battery still show over it"
+msgstr "Заменяет статусный свет в этом режиме. Калибровка, зарядка и низкая батарея показываются поверх"
+
+msgid "Right anti-deadzone"
+msgstr "Анти-мёртвая зона справа"
+
+msgid "Right edge zone"
+msgstr "Внешняя мёртвая зона справа"
+
+msgid "Round deadzone keeps diagonals smooth; per axis makes straight lines easier to hold, at the cost of diagonals"
+msgstr "Круглая мёртвая зона сохраняет плавные диагонали; осевая облегчает прямые линии ценой диагоналей"
+
+msgid "Shared by all modes. Also Assistant + D-pad up/down on the controller. While charging, the light shows the charge instead"
+msgstr "Общая для всех режимов. Также Assistant + крестовина вверх/вниз на контроллере. При зарядке свет показывает заряд"
+
+msgid "Software stop: full output from here, before the end of travel. There is no physical stop"
+msgstr "Программный стоп: полный выход отсюда, до конца хода. Физического упора нет"
+
+msgid "Solid orange"
+msgstr "Оранжевый"
+
+msgid "Solid white"
+msgstr "Белый"
+
+msgid "Status light"
+msgstr "Статусный свет"
+
+msgid "The direction pressed last wins; releasing it brings back the other"
+msgstr "Побеждает направление, нажатое последним; при его отпускании возвращается другое"
+
+msgid "Tournament lock"
+msgstr "Турнирный лок"
+
+msgid "Trigger curve exponent"
+msgstr "Экспонента кривой триггера"
+
+msgid "Up priority"
+msgstr "Приоритет вверх"
+
+msgid "Up wins over Down; Left and Right cancel each other"
+msgstr "Вверх побеждает вниз; влево и вправо отменяют друг друга"
+
+msgid "What happens when opposite D-pad directions are held together, as fighting games expect"
+msgstr "Что происходит, когда противоположные направления крестовины нажаты вместе, как ждут файтинги"
+
+msgid "Where the trigger counts as pressed for games that read it as a button"
+msgstr "Где триггер считается нажатым для игр, читающих его как кнопку"
+
+msgid "Tournament lock is on: hold Capture + Options + Menu on the controller to unlock"
+msgstr "Турнирный лок включён: удерживайте Capture + Options + Menu на контроллере, чтобы снять его"
+
+msgid "Capture + Options + Menu 2 s"
+msgstr "Capture + Options + Menu, 2 с"
+
+msgid "Tournament lock: profile, tuning and turbo stay locked until the same chord"
+msgstr "Турнирный лок: профиль, тюнинг и турбо заблокированы до того же аккорда"

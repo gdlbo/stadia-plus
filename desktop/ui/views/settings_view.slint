@@ -173,6 +173,16 @@ export component SettingsView inherits M3ScrollView {
                 toggled(on) => { root.set-option(1, on); }
             }
 
+            if Math.mod(floor(root.options-supported / 4), 2) == 1: M3Switch {
+                label: @tr("Tournament lock");
+                description: Math.mod(floor(root.options / 4), 2) == 1 ?
+                    @tr("Profile, tuning and turbo are locked. Hold Capture + Options + Menu on the controller for 2 s to unlock") :
+                    @tr("Locks profile switching, tuning and turbo. Unlock with Capture + Options + Menu held 2 s on the controller");
+                checked: Math.mod(floor(root.options / 4), 2) == 1;
+                enabled: root.active && root.device-ready;
+                toggled(on) => { root.set-option(4, on); }
+            }
+
             if Math.mod(floor(root.options-supported / 2), 2) == 1: M3Switch {
                 label: @tr("Debug mode");
                 description: root.console-active ?

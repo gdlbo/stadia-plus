@@ -54,8 +54,23 @@
  * layout is chosen at enumeration time from this flag. */
 #define STADIA_OPT_BATTERY_ALERT 1u
 #define STADIA_OPT_DEBUG 2u
-#define STADIA_OPTIONS_MASK 3u
+/* Tournament lock: profile switching, tuning writes, calibration, turbo
+ * and options changes are refused until the lock chord is held again.
+ * Persisted with the other options so it survives power off. */
+#define STADIA_OPT_TOURNAMENT_LOCK 4u
+/* Audio-to-rumble (separate change) owns bit 3. The bit is reserved here
+ * and kept in the mask so a save from this image does not clear a setting
+ * it does not implement; SET_OPTIONS still refuses to write it. */
+#define STADIA_OPT_AUDIO_RUMBLE 8u
+#define STADIA_OPTIONS_MASK 15u
 static uint8_t g_options = STADIA_OPT_BATTERY_ALERT;
+/* Tournament lock: while set, profile switching, tuning writes,
+ * calibration, turbo and options changes are refused (config status 8).
+ * Reads stay open; the lock chord on the pad is the way back out. */
+#define HID_CFG_STATUS_LOCKED 8u
+static int tournament_locked(void) {
+    return (g_options & STADIA_OPT_TOURNAMENT_LOCK) != 0u;
+}
 static uint8_t g_usb_layout_no_cdc;
 /* Player slot the host assigned (1..4), 0 = not assigned yet. The index
  * itself is always the host's choice (SDL/Steam/browser slot order); the

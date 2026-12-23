@@ -1,7 +1,8 @@
 use stadia_core::protocol::{
-    export_record, extend_record, frame, import_record, key, parse, parse_record, parse_tuning,
-    record_valid, record_write, request_frame, BuildInfo, BuildStamp, Info, Options, Settings,
-    Telemetry, DEFAULT_RECORD, DEFAULT_TUNING, MAGIC, OPTION_DEBUG, OP_BUILD, OP_INFO, OP_SAVE,
+    export_record, extend_record, extend_record_v1, frame, import_record, key, parse, parse_record,
+    parse_tuning, record_valid, record_write, request_frame, status_name, BuildInfo, BuildStamp,
+    Info, Options, Settings, Telemetry, DEFAULT_RECORD, DEFAULT_TUNING, LEGACY_RECORD_LEN, MAGIC,
+    OPTION_DEBUG, OPTION_TOURNAMENT_LOCK, OP_BUILD, OP_GET_PROFILE_RECORD_V2, OP_INFO, OP_SAVE,
     OP_SET_PROFILE, OP_SET_TUNING, RECORD_LEN, REPORT_SIZE,
 };
 
@@ -49,6 +50,72 @@ fn records_validate_extend_and_round_trip() {
     broken.replace_range(10..12, "FF");
     assert_eq!(import_record(&broken), None);
     assert_eq!(import_record("hello"), None);
+}
+
+#[test]
+fn schema_v2_migrates_v1_records_and_exports() {
+    // A v1 record: shared outer/anti/shape and trigger values become the
+    // right side's own, exponents stay linear, new modes stay off.
+    let mut v1 = [0u8; LEGACY_RECORD_LEN];
+    v1.copy_from_slice(&DEFAULT_RECORD[..LEGACY_RECORD_LEN]);
+    v1[key::OUTER_DEADZONE] = 12;
+    v1[key::ANTI_DEADZONE] = 9;
+    v1[key::DEADZONE_SHAPE] = 1;
+    v1[key::TRIGGER_LOW] = 5;
+    v1[key::TRIGGER_HIGH] = 80;
+    v1[key::TRIGGER_DIGITAL] = 45;
+    let record = extend_record_v1(&v1);
+    assert_eq!(record[key::RIGHT_OUTER_DEADZONE], 12);
+    assert_eq!(record[key::RIGHT_ANTI_DEADZONE], 9);
+    assert_eq!(record[key::RIGHT_DEADZONE_SHAPE], 1);
+    assert_eq!(record[key::RIGHT_TRIGGER_LOW], 5);
+    assert_eq!(record[key::RIGHT_TRIGGER_HIGH], 80);
+    assert_eq!(record[key::RIGHT_TRIGGER_DIGITAL], 45);
+    assert_eq!(record[key::LEFT_EXPONENT], 16);
+    assert_eq!(record[key::SOCD], 0);
+    assert!(record_valid(&record));
+
+    // A v1 reply from older firmware parses and migrates the same way.
+    let mut payload = vec![1, LEGACY_RECORD_LEN as u8];
+    payload.extend_from_slice(&v1);
+    assert_eq!(parse_record(&payload), Some((1, record)));
+
+    // A v1 export code imports; a v2 export round-trips whole.
+    let mut sum = 0u8;
+    let mut text = String::from("STADIA1-");
+    for byte in v1 {
+        sum = sum.wrapping_add(byte);
+        text.push_str(&format!("{byte:02X}"));
+    }
+    text.push_str(&format!("{:02X}", sum ^ 0xA5));
+    assert_eq!(import_record(&text), Some(record));
+    let mut v2 = record;
+    v2[key::SOCD] = 2;
+    v2[key::LED_PATTERN] = 3;
+    v2[key::LEFT_EXPONENT] = 24;
+    assert_eq!(import_record(&export_record(&v2)), Some(v2));
+
+    // Validation: exponent floor, right trigger ordering, reserved key.
+    let mut bad = v2;
+    bad[key::LEFT_EXPONENT] = 7;
+    assert!(!record_valid(&bad));
+    bad = v2;
+    bad[key::RIGHT_TRIGGER_LOW] = bad[key::RIGHT_TRIGGER_HIGH];
+    assert!(!record_valid(&bad));
+    bad = v2;
+    bad[key::V2_RESERVED] = 1;
+    assert!(!record_valid(&bad));
+    bad = v2;
+    bad[key::SOCD] = 4;
+    assert!(!record_valid(&bad));
+
+    // The v2 ops are tagged like the other config ops; lock status reads
+    // as an instruction, not a code.
+    let (_, tag) = request_frame(OP_GET_PROFILE_RECORD_V2, &[0], false);
+    assert_ne!(tag, 0);
+    assert!(status_name(8).contains("Tournament lock"));
+    let options = Options::parse(&[1 | OPTION_TOURNAMENT_LOCK, 7, 0]).unwrap();
+    assert!(options.has(OPTION_TOURNAMENT_LOCK));
 }
 
 #[test]

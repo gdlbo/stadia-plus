@@ -53,6 +53,7 @@ double-tap — to see the current profile as LED blinks:
 | **Assistant + Capture + Stadia**, 1 second | Calibrate stick centers | Stadia+ |
 | **Assistant + Capture**, 6 seconds | Factory reset — pairings are erased | Stock |
 | **Assistant + Options + Menu**, 5 seconds | Power off | Stadia+ |
+| **Capture + Options + Menu**, 2 seconds | Toggle tournament lock; profile, tuning and turbo stay locked until the same chord | Stadia+ |
 | Unplug USB, hold **Stadia** 10 seconds | Hard reset of a frozen controller | Stock |
 
 Watch the two look-alikes: **Stadia + Y** forgets the pairing on

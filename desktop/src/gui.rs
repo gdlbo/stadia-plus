@@ -15,8 +15,8 @@ use slint::{Model, ModelRc, SharedString, VecModel};
 use crate::gamepad::{self, DeviceInfo, PadState};
 use crate::i18n::{self, t, tf};
 use crate::protocol::{
-    export_record, import_record, profile_details, record_valid, DEFAULT_RECORD, PROFILES,
-    RECORD_LEN, TUNING_LEN,
+    export_record, extend_record_v1, import_record, profile_details, record_valid, DEFAULT_RECORD,
+    LEGACY_RECORD_LEN, PROFILES, RECORD_LEN, TUNING_LEN,
 };
 use crate::tools_data::{self, CatalogEntry, Diagnostics, Verification};
 use device_tools::Request;
@@ -890,6 +890,8 @@ pub fn run() -> Result<(), slint::PlatformError> {
         let values: Vec<u8> = values.iter().filter_map(|v| u8::try_from(v).ok()).collect();
         if values.len() == TUNING_LEN {
             record = crate::protocol::extend_record(&values.as_slice().try_into().unwrap());
+        } else if values.len() == LEGACY_RECORD_LEN {
+            record = extend_record_v1(&values.as_slice().try_into().unwrap());
         } else if let Ok(full) = <[u8; RECORD_LEN]>::try_from(values.as_slice()) {
             record = full;
         }

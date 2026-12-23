@@ -11,17 +11,22 @@ export const OP = {
   TELEMETRY: 0x23, CALIBRATE: 0x24, TEST_RUMBLE: 0x25,
   GET_PROFILE_TUNING: 0x26, SET_PROFILE_TUNING: 0x27,
   GET_PROFILE_RECORD: 0x28, SET_PROFILE_RECORD: 0x29,
-  GET_OPTIONS: 0x2A, SET_OPTIONS: 0x2B, HOST_LOG: 0x2C, NVM_DIAGNOSTICS: 0x70,
+  GET_OPTIONS: 0x2A, SET_OPTIONS: 0x2B, HOST_LOG: 0x2C,
+  GET_PROFILE_RECORD_V2: 0x2D, SET_PROFILE_RECORD_V2: 0x2E,
+  NVM_DIAGNOSTICS: 0x70,
 };
 
 export const CAP = {
   TUNING: 1, TELEMETRY: 2, CALIBRATION: 4, RUMBLE: 8,
   PROFILE_TUNING: 16, RECORD: 32, RANGE_CALIBRATION: 64, OPTIONS: 128,
-  HOST_LOG: 1 << 8, CALIBRATION_AUTOSAVE: 1 << 9,
+  HOST_LOG: 1 << 8, CALIBRATION_AUTOSAVE: 1 << 9, TUNING_V2: 1 << 10,
 };
 
+export const OPTION = { BATTERY_ALERT: 1, DEBUG: 2, TOURNAMENT_LOCK: 4 };
+
 export const TUNING_LEN = 25;
-export const RECORD_LEN = 36;
+export const LEGACY_RECORD_LEN = 36;
+export const RECORD_LEN = 50;
 
 export const KEY = {
   LED: 0, DEADZONE: 1, CURVE: 2, TRIGGER_LOW: 3, TRIGGER_HIGH: 4,
@@ -29,13 +34,25 @@ export const KEY = {
   RIGHT_DEADZONE: 25, RIGHT_CURVE: 26, OUTER_DEADZONE: 27,
   ANTI_DEADZONE: 28, STICK_FLAGS: 29, TRIGGER_DIGITAL: 30,
   DEADZONE_SHAPE: 31, TURBO: 32, TURBO_RATE: 35,
+  RIGHT_OUTER_DEADZONE: 36, RIGHT_ANTI_DEADZONE: 37, RIGHT_DEADZONE_SHAPE: 38,
+  LEFT_EXPONENT: 39, RIGHT_EXPONENT: 40,
+  RIGHT_TRIGGER_LOW: 41, RIGHT_TRIGGER_HIGH: 42,
+  LEFT_TRIGGER_EXPONENT: 43, RIGHT_TRIGGER_EXPONENT: 44,
+  TRIGGER_HAIR: 45, SOCD: 46, LED_PATTERN: 47, RIGHT_TRIGGER_DIGITAL: 48,
+  V2_RESERVED: 49,
 };
+
+export const EXPONENT_MIN = 8;
+export const EXPONENT_LINEAR = 16;
+export const EXPONENT_MAX = 48;
 
 export const DEFAULT_TUNING = [
   4, 0, 0, 0, 100, 100, 3, 10, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16,
 ];
 export const DEFAULT_EXTENSION = [0, 0, 0, 0, 0, 30, 0, 0, 0, 0, 10];
-export const DEFAULT_RECORD = new Uint8Array([...DEFAULT_TUNING, ...DEFAULT_EXTENSION]);
+export const DEFAULT_V2_EXTENSION = [0, 0, 0, 16, 16, 0, 100, 16, 16, 0, 0, 0, 30, 0];
+export const DEFAULT_RECORD = new Uint8Array(
+  [...DEFAULT_TUNING, ...DEFAULT_EXTENSION, ...DEFAULT_V2_EXTENSION]);
 
 export const PROFILES = ['Switch Pro', 'Xbox', 'Stadia Classic', 'Stadia BLE', 'DualSense'];
 export const PROFILE_DETAILS = [
@@ -70,14 +87,20 @@ export const FLASHLOADER_ID = { vendorId: 0x15A2, productId: 0x0073 };
 export function keyMaximum(key) {
   switch (key) {
     case KEY.LED: return 4;
-    case KEY.DEADZONE: case KEY.RIGHT_DEADZONE: case KEY.ANTI_DEADZONE: return 40;
+    case KEY.DEADZONE: case KEY.RIGHT_DEADZONE:
+    case KEY.ANTI_DEADZONE: case KEY.RIGHT_ANTI_DEADZONE: return 40;
     case KEY.CURVE: case KEY.RIGHT_CURVE: return 2;
-    case KEY.TRIGGER_LOW: return 99;
-    case KEY.TRIGGER_HIGH: case KEY.RUMBLE: case KEY.TRIGGER_DIGITAL: return 100;
+    case KEY.TRIGGER_LOW: case KEY.RIGHT_TRIGGER_LOW: return 99;
+    case KEY.TRIGGER_HIGH: case KEY.RIGHT_TRIGGER_HIGH: case KEY.RUMBLE:
+    case KEY.TRIGGER_DIGITAL: case KEY.RIGHT_TRIGGER_DIGITAL: return 100;
     case KEY.IDLE: case KEY.IDLE_LINKED: return 60;
-    case KEY.OUTER_DEADZONE: case KEY.TURBO_RATE: return 30;
+    case KEY.OUTER_DEADZONE: case KEY.RIGHT_OUTER_DEADZONE: case KEY.TURBO_RATE: return 30;
     case KEY.STICK_FLAGS: return 31;
-    case KEY.DEADZONE_SHAPE: return 1;
+    case KEY.DEADZONE_SHAPE: case KEY.RIGHT_DEADZONE_SHAPE: return 1;
+    case KEY.LEFT_EXPONENT: case KEY.RIGHT_EXPONENT:
+    case KEY.LEFT_TRIGGER_EXPONENT: case KEY.RIGHT_TRIGGER_EXPONENT: return EXPONENT_MAX;
+    case KEY.TRIGGER_HAIR: case KEY.SOCD: return 3;
+    case KEY.LED_PATTERN: return 6;
     case KEY.TURBO: case KEY.TURBO + 1: return 255;
     case KEY.TURBO + 2: return 1;
     default:
@@ -91,7 +114,29 @@ export function recordValid(record) {
   return record[KEY.TRIGGER_LOW] < record[KEY.TRIGGER_HIGH]
     && record[KEY.TRIGGER_HIGH] >= 1
     && record[KEY.TRIGGER_DIGITAL] >= 1
-    && record[KEY.TURBO_RATE] >= 2;
+    && record[KEY.TURBO_RATE] >= 2
+    && record[KEY.RIGHT_TRIGGER_LOW] < record[KEY.RIGHT_TRIGGER_HIGH]
+    && record[KEY.RIGHT_TRIGGER_HIGH] >= 1
+    && record[KEY.RIGHT_TRIGGER_DIGITAL] >= 1
+    && [KEY.LEFT_EXPONENT, KEY.RIGHT_EXPONENT,
+        KEY.LEFT_TRIGGER_EXPONENT, KEY.RIGHT_TRIGGER_EXPONENT]
+      .every(k => record[k] >= EXPONENT_MIN);
+}
+
+function v2Defaults(record) {
+  record[KEY.RIGHT_OUTER_DEADZONE] = record[KEY.OUTER_DEADZONE];
+  record[KEY.RIGHT_ANTI_DEADZONE] = record[KEY.ANTI_DEADZONE];
+  record[KEY.RIGHT_DEADZONE_SHAPE] = record[KEY.DEADZONE_SHAPE];
+  record[KEY.RIGHT_TRIGGER_LOW] = record[KEY.TRIGGER_LOW];
+  record[KEY.RIGHT_TRIGGER_HIGH] = record[KEY.TRIGGER_HIGH];
+  record[KEY.RIGHT_TRIGGER_DIGITAL] = record[KEY.TRIGGER_DIGITAL];
+  return record;
+}
+
+export function extendRecordV1(legacy) {
+  const record = new Uint8Array(DEFAULT_RECORD);
+  record.set(legacy.subarray(0, LEGACY_RECORD_LEN));
+  return v2Defaults(record);
 }
 
 export function extendRecord(legacy) {
@@ -99,15 +144,19 @@ export function extendRecord(legacy) {
   record.set(legacy.subarray(0, TUNING_LEN));
   record[KEY.RIGHT_DEADZONE] = legacy[KEY.DEADZONE];
   record[KEY.RIGHT_CURVE] = legacy[KEY.CURVE];
-  return record;
+  return v2Defaults(record);
 }
 
 export function parseRecord(payload) {
   if (payload.length < 2) return null;
   const [profile, size] = payload;
-  if (size !== RECORD_LEN || payload.length < 2 + RECORD_LEN || profile >= 5) return null;
-  const record = payload.slice(2, 2 + RECORD_LEN);
-  return recordValid(record) ? { profile, record } : null;
+  if (profile >= 5 || payload.length < 2 + size) return null;
+  let record = null;
+  if (size === RECORD_LEN) record = payload.slice(2, 2 + RECORD_LEN);
+  else if (size === LEGACY_RECORD_LEN) {
+    record = extendRecordV1(payload.slice(2, 2 + LEGACY_RECORD_LEN));
+  }
+  return record && recordValid(record) ? { profile, record } : null;
 }
 
 export function recordWrite(profile, first, values) {
@@ -139,6 +188,7 @@ export function importRecord(text) {
   if (bytes[bytes.length - 1] !== (sum ^ 0xA5)) return null;
   let record = null;
   if (data.length === RECORD_LEN) record = new Uint8Array(data);
+  else if (data.length === LEGACY_RECORD_LEN) record = extendRecordV1(data);
   else if (data.length === TUNING_LEN && parseTuning(data)) record = extendRecord(data);
   return record && recordValid(record) ? record : null;
 }
@@ -153,6 +203,7 @@ export function statusName(s) {
     0: 'OK', 1: 'BAD_MAGIC', 2: 'BAD_CRC', 3: 'UNKNOWN_OP', 4: 'BAD_ARG',
     5: 'BUSY', 6: 'NOT_SUPPORTED',
     7: 'Pair the controller in Bluetooth settings, then reconnect',
+    8: 'Tournament lock is on: hold Capture + Options + Menu on the controller to unlock',
   }[s] || 'ERROR';
 }
 
@@ -171,7 +222,7 @@ let nextTag = 0;
 export function requestFrame(op, payload = new Uint8Array(0), taggedSave = false) {
   const request = frame(op, payload);
   let tag = 0;
-  if ((op >= OP.BUILD && op <= OP.HOST_LOG) || (op === OP.SAVE && taggedSave)) {
+  if ((op >= OP.BUILD && op <= OP.SET_PROFILE_RECORD_V2) || (op === OP.SAVE && taggedSave)) {
     do { nextTag = (nextTag + 1) & 0xFF; } while (nextTag === 0);
     tag = nextTag;
   }

@@ -92,6 +92,14 @@ int main(void) {
     command(0x24,1,0,0); assert(result==0 && g_a20_cal_request && g_cal_autosave); /* center alias [0] */
     command(0x24,0,0,0); assert(result==0); /* repeated center: idempotent */
     g_stick_calibrating=1; command(0x24,0,0,0); assert(result==0); /* while sampling */
+    /* Tournament lock: writes and save refused with status 8, reads open. */
+    g_options |= STADIA_OPT_TOURNAMENT_LOCK;
+    command(0x21,0,0,0); assert(result==0);
+    command(0x22,2,1,20); assert(result==8 && g_a20_tuning[1]!=20);
+    command(0x24,0,0,0); assert(result==8);
+    command(0x05,0,0,0); assert(result==8);
+    g_options &= (uint8_t)~STADIA_OPT_TOURNAMENT_LOCK;
+    command(0x22,2,1,20); assert(result==0 && g_a20_tuning[1]==20);
     return 0;
 }
 '''
