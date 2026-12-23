@@ -60,7 +60,6 @@ jobs:
           path: |
             stadia-unlock/target/release/stadia-unlock.exe
             stadia-unlock/LICENSE
-            stadia-unlock/NOTICE.md
           if-no-files-found: error
 
   linux:
