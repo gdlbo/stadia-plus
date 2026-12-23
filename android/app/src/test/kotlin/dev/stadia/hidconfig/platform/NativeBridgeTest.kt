@@ -13,10 +13,19 @@ class NativeBridgeTest {
         assertStaticMethod(bridge, "blePreflight", String::class.java)
         assertStaticMethod(bridge, "requestBluetoothAccess", String::class.java)
         assertStaticMethod(bridge, "savePref", Void.TYPE, String::class.java, Int::class.javaPrimitiveType!!)
+        assertStaticMethod(bridge, "pasteText", String::class.java)
+        assertStaticMethod(bridge, "pickFirmwareFile", Void.TYPE)
         assertStaticMethod(usb, "open", String::class.java)
         assertStaticMethod(usb, "requestAccess", String::class.java)
         assertStaticMethod(usb, "command", ByteArray::class.java, ByteArray::class.java)
         assertStaticMethod(usb, "close", Void.TYPE)
+        assertStaticMethod(usb, "hasUsbDevice", Boolean::class.javaPrimitiveType!!, Int::class.javaPrimitiveType!!, Int::class.javaPrimitiveType!!)
+        assertStaticMethod(usb, "usbDeviceProduct", String::class.java, Int::class.javaPrimitiveType!!, Int::class.javaPrimitiveType!!)
+        assertStaticMethod(usb, "requestFlashAccess", String::class.java, Int::class.javaPrimitiveType!!, Int::class.javaPrimitiveType!!)
+        assertStaticMethod(usb, "openRawHid", String::class.java, Int::class.javaPrimitiveType!!, Int::class.javaPrimitiveType!!)
+        assertStaticMethod(usb, "writeRawHid", String::class.java, ByteArray::class.java)
+        assertStaticMethod(usb, "readRawHid", ByteArray::class.java, Int::class.javaPrimitiveType!!)
+        assertStaticMethod(usb, "closeRawHid", Void.TYPE)
     }
 
     @Test

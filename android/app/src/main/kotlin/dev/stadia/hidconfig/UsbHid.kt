@@ -7,6 +7,7 @@ import android.content.pm.PackageManager
 import android.hardware.usb.UsbConstants
 import android.hardware.usb.UsbDevice
 import android.hardware.usb.UsbDeviceConnection
+import android.hardware.usb.UsbEndpoint
 import android.hardware.usb.UsbInterface
 import android.hardware.usb.UsbManager
 import android.os.SystemClock
@@ -30,11 +31,17 @@ object UsbHid {
     private var app: Context? = null
     private var access: AccessRequest? = null
     private var authorizedDevice: UsbDevice? = null
+    private var authorizedRawDevice: UsbDevice? = null
     private var hasUsbHost = false
     private var usb: UsbManager? = null
     private var conn: UsbDeviceConnection? = null
     private var iface: UsbInterface? = null
     private var device: UsbDevice? = null
+    private var rawConn: UsbDeviceConnection? = null
+    private var rawIface: UsbInterface? = null
+    private var rawDevice: UsbDevice? = null
+    private var rawIn: UsbEndpoint? = null
+    private var rawOut: UsbEndpoint? = null
 
     @JvmStatic
     @Synchronized
@@ -118,6 +125,7 @@ object UsbHid {
 
                     else -> {
                         authorizedDevice = pending.device
+                        authorizedRawDevice = pending.device
                         "OK"
                     }
                 }
@@ -137,6 +145,7 @@ object UsbHid {
     @Synchronized
     internal fun cancelAccess() {
         authorizedDevice = null
+        authorizedRawDevice = null
         val pending = access ?: return
         clearRequest(pending.result)
         pending.result.complete("USB access failed")
@@ -360,5 +369,210 @@ object UsbHid {
                 ""
             }
         return "${target.vendorId}\t${target.productId}\t$product\t$serial"
+    }
+
+    private fun findByVidPid(
+        manager: UsbManager,
+        vendorId: Int,
+        productId: Int,
+    ): UsbDevice? =
+        manager.deviceList.values.firstOrNull { d ->
+            d.vendorId == vendorId &&
+                d.productId == productId &&
+                (0 until d.interfaceCount).any {
+                    d.getInterface(it).interfaceClass == UsbConstants.USB_CLASS_HID
+                }
+        }
+
+    @JvmStatic
+    @Synchronized
+    fun hasUsbDevice(
+        vendorId: Int,
+        productId: Int,
+    ): Boolean {
+        val manager = usb ?: return false
+        if (!hasUsbHost) return false
+        return try {
+            findByVidPid(manager, vendorId, productId) != null
+        } catch (_: RuntimeException) {
+            false
+        }
+    }
+
+    @JvmStatic
+    @Synchronized
+    fun usbDeviceProduct(
+        vendorId: Int,
+        productId: Int,
+    ): String {
+        val manager = usb ?: return ""
+        if (!hasUsbHost) return ""
+        return try {
+            findByVidPid(manager, vendorId, productId)?.productName?.trim().orEmpty()
+        } catch (_: RuntimeException) {
+            ""
+        }
+    }
+
+    @JvmStatic
+    fun requestFlashAccess(
+        vendorId: Int,
+        productId: Int,
+    ): String {
+        val result = CompletableFuture<String>()
+        return try {
+            beginRawAccess(vendorId, productId, result)
+            result.get(2, TimeUnit.MINUTES)
+        } catch (_: TimeoutException) {
+            "Permission request timed out"
+        } catch (_: InterruptedException) {
+            Thread.currentThread().interrupt()
+            "USB access failed"
+        } catch (_: RuntimeException) {
+            "USB access failed"
+        } finally {
+            clearRequest(result)
+        }
+    }
+
+    @Synchronized
+    private fun beginRawAccess(
+        vendorId: Int,
+        productId: Int,
+        result: CompletableFuture<String>,
+    ) {
+        val context = app
+        val manager = usb
+        val target = if (manager != null && hasUsbHost) findByVidPid(manager, vendorId, productId) else null
+        val failure =
+            when {
+                context == null -> "USB host not initialized"
+                manager == null || !hasUsbHost -> "USB host mode is not supported on this device"
+                target == null -> "Stadia controller not found in update mode"
+                access != null -> "USB access failed"
+                else -> null
+            }
+        if (failure != null) {
+            result.complete(failure)
+            return
+        }
+        checkNotNull(context)
+        checkNotNull(manager)
+        checkNotNull(target)
+        if (manager.hasPermission(target)) {
+            authorizedRawDevice = target
+            result.complete("OK")
+            return
+        }
+        val id = SystemClock.elapsedRealtimeNanos()
+        val callback =
+            Intent(context, UsbPermissionReceiver::class.java).apply {
+                action = ACTION_USB_PERMISSION
+                data = android.net.Uri.fromParts("stadia-usb", id.toString(), null)
+            }
+        val intent = PendingIntent.getBroadcast(context, 0, callback, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_ONE_SHOT)
+        access = AccessRequest(id, target, intent, result)
+        manager.requestPermission(target, intent)
+    }
+
+    @JvmStatic
+    @Synchronized
+    fun openRawHid(
+        vendorId: Int,
+        productId: Int,
+    ): String {
+        closeRawHid()
+        val manager = usb ?: return "USB host not initialized"
+        if (!hasUsbHost) return "USB host mode is not supported on this device"
+        val d =
+            authorizedRawDevice?.takeIf {
+                it.vendorId == vendorId && it.productId == productId && manager.deviceList[it.deviceName] == it
+            } ?: findByVidPid(manager, vendorId, productId)
+                ?: return "USB device not found"
+        authorizedRawDevice = null
+        if (!manager.hasPermission(d)) return "USB permission was denied"
+        for (i in 0 until d.interfaceCount) {
+            val itf = d.getInterface(i)
+            if (itf.interfaceClass != UsbConstants.USB_CLASS_HID) continue
+            var epIn: UsbEndpoint? = null
+            var epOut: UsbEndpoint? = null
+            for (e in 0 until itf.endpointCount) {
+                val ep = itf.getEndpoint(e)
+                if (ep.type == UsbConstants.USB_ENDPOINT_XFER_INT) {
+                    if (ep.direction == UsbConstants.USB_DIR_IN && epIn == null) {
+                        epIn = ep
+                    } else if (ep.direction == UsbConstants.USB_DIR_OUT && epOut == null) {
+                        epOut = ep
+                    }
+                }
+            }
+            if (epIn == null) continue
+            val c = manager.openDevice(d) ?: continue
+            var claimed = false
+            var retained = false
+            try {
+                claimed = c.claimInterface(itf, true)
+                if (!claimed) continue
+                rawConn = c
+                rawIface = itf
+                rawDevice = d
+                rawIn = epIn
+                rawOut = epOut
+                retained = true
+                return "OK"
+            } finally {
+                if (!retained) release(c, if (claimed) itf else null)
+            }
+        }
+        return "HID interface not found"
+    }
+
+    @JvmStatic
+    @Synchronized
+    fun writeRawHid(report: ByteArray?): String {
+        val c = rawConn ?: return "raw HID not open"
+        val itf = rawIface ?: return "raw HID not open"
+        val data = report ?: return "empty report"
+        if (data.isEmpty()) return "empty report"
+        return try {
+            val out = rawOut
+            val rc =
+                if (out != null) {
+                    c.bulkTransfer(out, data, data.size, 5000)
+                } else {
+                    val value = (2 shl 8) or (data[0].toInt() and 0xFF)
+                    c.controlTransfer(0x21, 0x09, value, itf.id, data, data.size, 5000)
+                }
+            if (rc >= 0) "OK" else "HID write failed: $rc"
+        } catch (_: RuntimeException) {
+            "HID write failed"
+        }
+    }
+
+    @JvmStatic
+    @Synchronized
+    fun readRawHid(timeoutMs: Int): ByteArray? {
+        val c = rawConn ?: return null
+        val epIn = rawIn ?: return null
+        return try {
+            val buf = ByteArray(maxOf(epIn.maxPacketSize, 1025))
+            val n = c.bulkTransfer(epIn, buf, buf.size, timeoutMs.coerceAtLeast(1))
+            if (n > 0) buf.copyOf(n) else null
+        } catch (_: RuntimeException) {
+            null
+        }
+    }
+
+    @JvmStatic
+    @Synchronized
+    fun closeRawHid() {
+        val c = rawConn
+        val itf = rawIface
+        rawConn = null
+        rawIface = null
+        rawDevice = null
+        rawIn = null
+        rawOut = null
+        if (c != null) release(c, itf)
     }
 }

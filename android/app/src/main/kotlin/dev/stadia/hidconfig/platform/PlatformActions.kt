@@ -14,6 +14,8 @@ import dev.stadia.hidconfig.appearance.WindowAppearance
 import dev.stadia.hidconfig.bluetooth.BluetoothController
 import dev.stadia.hidconfig.settings.AppLanguage
 import dev.stadia.hidconfig.settings.UiPreferences
+import java.util.concurrent.CompletableFuture
+import java.util.concurrent.TimeUnit
 
 /** Routes JNI calls that require an Activity to the Android main thread. */
 internal class PlatformActions(
@@ -82,7 +84,40 @@ internal class PlatformActions(
         onMainThread("copy activity log") {
             activity
                 .getSystemService(ClipboardManager::class.java)
-                ?.setPrimaryClip(ClipData.newPlainText("Stadia Plus log", text))
+                ?.setPrimaryClip(ClipData.newPlainText("Stadia Plus", text))
+        }
+    }
+
+    fun pasteText(): String {
+        val result = CompletableFuture<String>()
+        onMainThread("read clipboard") {
+            val text =
+                activity
+                    .getSystemService(ClipboardManager::class.java)
+                    ?.primaryClip
+                    ?.takeIf { it.itemCount > 0 }
+                    ?.getItemAt(0)
+                    ?.coerceToText(activity)
+                    ?.toString()
+                    .orEmpty()
+            result.complete(text)
+        }
+        return try {
+            result.get(2, TimeUnit.SECONDS)
+        } catch (_: Exception) {
+            ""
+        }
+    }
+
+    fun pickFirmwareFile() {
+        onMainThread("pick firmware file") {
+            val intent =
+                Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
+                    addCategory(Intent.CATEGORY_OPENABLE)
+                    type = "*/*"
+                }
+            @Suppress("DEPRECATION")
+            activity.startActivityForResult(intent, REQUEST_PICK_FIRMWARE)
         }
     }
 
@@ -117,5 +152,9 @@ internal class PlatformActions(
                 Log.w("StadiaPlatform", "Cannot $description", error)
             }
         }
+    }
+
+    companion object {
+        const val REQUEST_PICK_FIRMWARE = 4201
     }
 }

@@ -1,0 +1,247 @@
+import {
+    M3Theme,
+    M3Haptics,
+    M3Shape,
+    M3Type,
+    M3Label,
+    M3Code,
+} from "../theme.slint";
+import { M3Button, ButtonVariant } from "../components/m3_button.slint";
+import { M3Card, M3Section } from "../components/m3_card.slint";
+import { M3Segmented } from "../components/m3_segmented.slint";
+import { M3AxisBar } from "../components/m3_axis_bar.slint";
+import { M3StickView } from "../components/m3_stick_view.slint";
+import { StadiaPad } from "../../../../shared/ui/stadia_pad.slint";
+import { Page, Expander } from "common.slint";
+
+export component TestPage inherits Page {
+    in property <bool> has-tuning;
+    in property <[int]> tuning-values;
+    in-out property <bool> tuned-view;
+    in-out property <bool> report-open;
+    in property <bool> pad-connected;
+    in property <float> pad-lx;
+    in property <float> pad-ly;
+    in property <float> pad-rx;
+    in property <float> pad-ry;
+    in property <float> pad-lt;
+    in property <float> pad-rt;
+    in property <string> pad-buttons;
+    in property <string> pad-latency;
+    in property <bool> pad-a;
+    in property <bool> pad-b;
+    in property <bool> pad-x;
+    in property <bool> pad-y;
+    in property <bool> pad-lb;
+    in property <bool> pad-rb;
+    in property <bool> pad-ls;
+    in property <bool> pad-rs;
+    in property <bool> pad-start;
+    in property <bool> pad-back;
+    in property <bool> pad-guide;
+    in property <bool> pad-up;
+    in property <bool> pad-down;
+    in property <bool> pad-left;
+    in property <bool> pad-right;
+    in property <bool> pad-capture;
+
+    index: 2;
+    bottom-space: 80px;
+
+    function tuning-value(key: int) -> int {
+        if !root.has-tuning { return 0; }
+        if key >= root.tuning-values.length {
+            return key == 25 ? root.tuning-values[1] : key == 26 ? root.tuning-values[2] : 0;
+        }
+        return root.tuning-values[key];
+    }
+
+    function preview-axis(value: float) -> float {
+        if !root.has-tuning {
+            return value;
+        }
+        let deadzone = min(root.tuning-values[1], 40) / 100;
+        let magnitude = clamp((abs(value) - deadzone) / (1 - deadzone), 0, 1);
+        let shaped = root.tuning-values[2] == 1 ? magnitude * magnitude :
+            root.tuning-values[2] == 2 ? 1 - (1 - magnitude) * (1 - magnitude) : magnitude;
+        return value < 0 ? -shaped : shaped;
+    }
+
+    function preview-axis-right(value: float) -> float {
+        if !root.has-tuning { return value; }
+        let deadzone = min(root.tuning-value(25), 40) / 100;
+        let magnitude = clamp((abs(value) - deadzone) / (1 - deadzone), 0, 1);
+        let shaped = root.tuning-value(26) == 1 ? magnitude * magnitude :
+            root.tuning-value(26) == 2 ? 1 - (1 - magnitude) * (1 - magnitude) : magnitude;
+        return value < 0 ? -shaped : shaped;
+    }
+
+    function preview-trigger(value: float) -> float {
+        if !root.has-tuning { return value; }
+        let minimum = root.tuning-values[3] / 100;
+        let maximum = root.tuning-values[4] / 100;
+        return clamp((value - minimum) / max(0.01, maximum - minimum), 0, 1);
+    }
+
+    M3Segmented {
+        options: [@tr("Controller input"), @tr("Settings preview")];
+        selected: root.tuned-view && root.has-tuning ? 1 : 0;
+        enabled: root.has-tuning;
+        chosen(i) => { root.tuned-view = i == 1; }
+    }
+
+    if root.tuned-view && root.has-tuning: M3Label {
+        text: @tr("See how your settings change the sticks and triggers");
+        wrap: word-wrap;
+    }
+
+    M3Card {
+        height: pad-card.preferred-height;
+
+        pad-card := VerticalLayout {
+            padding: 16px;
+
+            Rectangle {
+                height: pad-backing.preferred-height;
+                border-radius: 16px;
+                background: M3Theme.surface-container;
+
+                pad-backing := VerticalLayout {
+                    padding: 8px;
+
+                    StadiaPad {
+                        height: self.preferred-height;
+                        lx: root.tuned-view && root.has-tuning ? root.preview-axis(root.pad-lx) : root.pad-lx;
+                        ly: root.tuned-view && root.has-tuning ? root.preview-axis(root.pad-ly) : root.pad-ly;
+                        rx: root.tuned-view && root.has-tuning ? root.preview-axis-right(root.pad-rx) : root.pad-rx;
+                        ry: root.tuned-view && root.has-tuning ? root.preview-axis-right(root.pad-ry) : root.pad-ry;
+                        lt: root.tuned-view && root.has-tuning ? root.preview-trigger(root.pad-lt) : root.pad-lt;
+                        rt: root.tuned-view && root.has-tuning ? root.preview-trigger(root.pad-rt) : root.pad-rt;
+                        press-a: root.pad-a;
+                        press-b: root.pad-b;
+                        press-x: root.pad-x;
+                        press-y: root.pad-y;
+                        press-lb: root.pad-lb;
+                        press-rb: root.pad-rb;
+                        press-ls: root.pad-ls;
+                        press-rs: root.pad-rs;
+                        press-start: root.pad-start;
+                        press-back: root.pad-back;
+                        press-guide: root.pad-guide;
+                        press-up: root.pad-up;
+                        press-down: root.pad-down;
+                        press-left: root.pad-left;
+                        press-right: root.pad-right;
+                        press-capture: root.pad-capture;
+                        label-ink: M3Theme.on-surface-variant;
+                        stick-travel: 8px;
+                        down-is-positive: true;
+                    }
+                }
+            }
+        }
+    }
+
+    M3Section {
+        heading: @tr("Sticks and triggers");
+
+        Rectangle {
+            height: stick-plots.preferred-height;
+
+            stick-plots := HorizontalLayout {
+                x: (parent.width - self.width) / 2;
+                width: min(parent.width, 324px);
+                spacing: 24px;
+
+                M3StickView {
+                    horizontal-stretch: 1;
+                    label: @tr("Left stick");
+                    x-value: root.tuned-view && root.has-tuning ? root.preview-axis(root.pad-lx) : root.pad-lx;
+                    y-value: root.tuned-view && root.has-tuning ? root.preview-axis(root.pad-ly) : root.pad-ly;
+                    raw-x: root.pad-lx;
+                    raw-y: root.pad-ly;
+                    deadzone: root.tuning-value(1) / 100;
+                    show-tuned: root.tuned-view && root.has-tuning;
+                    pressed: root.pad-ls;
+                }
+
+                M3StickView {
+                    horizontal-stretch: 1;
+                    label: @tr("Right stick");
+                    x-value: root.tuned-view && root.has-tuning ? root.preview-axis-right(root.pad-rx) : root.pad-rx;
+                    y-value: root.tuned-view && root.has-tuning ? root.preview-axis-right(root.pad-ry) : root.pad-ry;
+                    raw-x: root.pad-rx;
+                    raw-y: root.pad-ry;
+                    deadzone: root.tuning-value(25) / 100;
+                    show-tuned: root.tuned-view && root.has-tuning;
+                    pressed: root.pad-rs;
+                }
+            }
+        }
+
+        M3AxisBar {
+            label: "LT";
+            bipolar: false;
+            value: root.tuned-view && root.has-tuning ? root.preview-trigger(root.pad-lt) : root.pad-lt;
+        }
+
+        M3AxisBar {
+            label: "RT";
+            bipolar: false;
+            value: root.tuned-view && root.has-tuning ? root.preview-trigger(root.pad-rt) : root.pad-rt;
+        }
+
+        VerticalLayout {
+            spacing: 0px;
+
+            M3Button {
+                label: root.report-open ? @tr("Hide input values") : @tr("Show input values");
+                variant: ButtonVariant.text;
+                clicked => { M3Haptics.perform(root.report-open ? 4 : 3); root.report-open = !root.report-open; }
+            }
+
+            Expander {
+                open: root.report-open;
+                content-height: report-text.preferred-height + 24px;
+
+                Rectangle {
+                    width: parent.width;
+                    height: report-text.preferred-height + 24px;
+                    border-radius: M3Shape.radius-md;
+                    background: M3Theme.surface-container;
+
+                    report-text := M3Code {
+                        x: 12px;
+                        y: 12px;
+                        width: parent.width - 24px;
+                        wrap: word-wrap;
+                        text: @tr("Left stick") + " · X " + root.pad-lx.to-fixed(3) + " · Y " + root.pad-ly.to-fixed(3) +
+                            "\n" + @tr("Right stick") + " · X " + root.pad-rx.to-fixed(3) + " · Y " + root.pad-ry.to-fixed(3) +
+                            "\nLT " + root.pad-lt.to-fixed(3) + " · RT " + root.pad-rt.to-fixed(3);
+                    }
+                }
+            }
+        }
+    }
+
+    M3Section {
+        heading: @tr("Pressed buttons");
+
+        Text {
+            text: root.pad-buttons != "" ? root.pad-buttons :
+                root.pad-connected ? @tr("No buttons pressed") :
+                @tr("Press a button or move a stick to check your controller");
+            color: root.pad-buttons == "" ? M3Theme.on-surface-variant : M3Theme.on-surface;
+            font-size: root.pad-buttons == "" ? M3Type.body-medium : M3Type.title-medium;
+            font-weight: root.pad-buttons == "" ? 400 : 600;
+            wrap: word-wrap;
+        }
+
+        if root.pad-latency != "": Text {
+            text: root.pad-latency;
+            color: M3Theme.on-surface-variant;
+            font-size: M3Type.body-medium;
+            wrap: word-wrap;
+        }
+    }
+}

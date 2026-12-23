@@ -1,0 +1,101 @@
+import {
+    M3Theme,
+    M3Type,
+    M3Motion,
+} from "../theme.slint";
+import { Icon, M3Icon } from "../../../../shared/ui/m3_icon.slint";
+import { M3ScrollView } from "../components/m3_scroll_view.slint";
+
+export global TuningBits {
+    pure public function has-bit(value: int, bit: int) -> bool {
+        return Math.mod(floor(value / bit), 2) == 1;
+    }
+
+    pure public function toggle-bit(value: int, bit: int) -> int {
+        return root.has-bit(value, bit) ? value - bit : value + bit;
+    }
+}
+
+// One top-level destination; pages fade through with a short slide
+// toward their spatial order.
+export component Page inherits Rectangle {
+    in property <int> index;
+    in property <int> current;
+    in property <length> bottom-space: 0px;
+    private property <bool> active: root.index == root.current;
+    visible: root.opacity > 0.01;
+    opacity: root.active ? 1 : 0;
+    x: root.active ? 0px : (root.index < root.current ? -28px : 28px);
+    animate opacity {
+        duration: root.active ? 210ms : 90ms;
+        delay: root.active ? 90ms : 0ms;
+        easing: M3Motion.standard-ease;
+    }
+    animate x {
+        duration: 300ms;
+        easing: M3Motion.emphasized;
+    }
+
+    M3ScrollView {
+        VerticalLayout {
+            padding-left: 16px;
+            padding-right: 16px;
+            padding-top: 8px;
+            padding-bottom: root.bottom-space;
+            spacing: 12px;
+            @children
+        }
+    }
+}
+
+export component Caption inherits Text {
+    color: M3Theme.on-surface-variant;
+    font-size: M3Type.label-medium;
+    font-weight: 700;
+}
+
+// Collapsible section body. Content keeps its final height, anchored
+// to the top and clipped, so nothing inside reflows while the height
+// eases; fully closed it is invisible and out of the focus order.
+export component Expander inherits Rectangle {
+    in property <bool> open;
+    in property <length> content-height;
+
+    clip: true;
+    visible: self.height > 0.5px;
+    height: root.open ? root.content-height : 0px;
+    animate height {
+        duration: M3Motion.spatial-fast;
+        easing: M3Motion.emphasized;
+    }
+
+    Rectangle {
+        width: parent.width;
+        height: root.content-height;
+        opacity: root.open ? 1 : 0;
+        animate opacity {
+            duration: root.open ? 200ms : 120ms;
+            delay: root.open ? 60ms : 0ms;
+            easing: M3Motion.standard-ease;
+        }
+        @children
+    }
+}
+
+export component IconTile inherits Rectangle {
+    in property <Icon> icon;
+    in property <length> size: 40px;
+    width: root.size;
+    height: root.size;
+    border-radius: root.size / 3;
+    background: M3Theme.secondary-container;
+
+    M3Icon {
+        x: (parent.width - self.width) / 2;
+        y: (parent.height - self.height) / 2;
+        width: root.size * 0.55;
+        height: self.width;
+        icon: root.icon;
+        ink: M3Theme.on-secondary-container;
+    }
+}

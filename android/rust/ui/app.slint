@@ -7,7 +7,6 @@ import {
     M3Motion,
     M3Body,
     M3Label,
-    M3Code,
 } from "theme.slint";
 export { M3Theme, M3Haptics, M3Type, LogEntry, LogFilter }
 import {
@@ -20,16 +19,12 @@ import {
     ButtonVariant,
 } from "components/m3_button.slint";
 import { M3IconButton } from "components/m3_icon_button.slint";
-import { Icon, M3Icon } from "../../../shared/ui/m3_icon.slint";
-import { M3Card, M3Section } from "components/m3_card.slint";
+import { Icon } from "../../../shared/ui/m3_icon.slint";
 import {
     M3NavigationBar,
     M3NavigationRail,
 } from "components/m3_navigation_bar.slint";
-import { M3Slider } from "components/m3_slider.slint";
-import { M3RangeSlider } from "components/m3_range_slider.slint";
 import { M3Segmented } from "components/m3_segmented.slint";
-import { M3ModeItem } from "components/m3_mode_item.slint";
 import { M3ListItem } from "components/m3_list_item.slint";
 import {
     M3StatusPill,
@@ -38,98 +33,12 @@ import {
 } from "components/m3_status.slint";
 import { M3Snackbar } from "components/m3_snackbar.slint";
 import { M3Dialog } from "components/m3_dialog.slint";
-import { M3Switch } from "components/m3_switch.slint";
 import { M3Tooltip } from "components/m3_tooltip.slint";
 import { M3Sheet } from "components/m3_sheet.slint";
-import { M3AxisBar } from "components/m3_axis_bar.slint";
-import { M3StickView } from "components/m3_stick_view.slint";
-import { M3ScrollView } from "components/m3_scroll_view.slint";
-import { M3Control } from "components/m3_control.slint";
-import { StadiaPad } from "../../../shared/ui/stadia_pad.slint";
-
-// One top-level destination; pages fade through with a short slide
-// toward their spatial order.
-component Page inherits Rectangle {
-    in property <int> index;
-    in property <int> current;
-    in property <length> bottom-space: 0px;
-    private property <bool> active: root.index == root.current;
-    visible: root.opacity > 0.01;
-    opacity: root.active ? 1 : 0;
-    x: root.active ? 0px : (root.index < root.current ? -28px : 28px);
-    animate opacity {
-        duration: root.active ? 210ms : 90ms;
-        delay: root.active ? 90ms : 0ms;
-        easing: M3Motion.standard-ease;
-    }
-    animate x {
-        duration: 300ms;
-        easing: M3Motion.emphasized;
-    }
-
-    M3ScrollView {
-        VerticalLayout {
-            padding-left: 16px;
-            padding-right: 16px;
-            padding-top: 8px;
-            padding-bottom: root.bottom-space;
-            spacing: 12px;
-            @children
-        }
-    }
-}
-
-component Caption inherits Text {
-    color: M3Theme.on-surface-variant;
-    font-size: M3Type.label-medium;
-    font-weight: 700;
-}
-
-// Collapsible section body. Content keeps its final height, anchored
-// to the top and clipped, so nothing inside reflows while the height
-// eases; fully closed it is invisible and out of the focus order.
-component Expander inherits Rectangle {
-    in property <bool> open;
-    in property <length> content-height;
-
-    clip: true;
-    visible: self.height > 0.5px;
-    height: root.open ? root.content-height : 0px;
-    animate height {
-        duration: M3Motion.spatial-fast;
-        easing: M3Motion.emphasized;
-    }
-
-    Rectangle {
-        width: parent.width;
-        height: root.content-height;
-        opacity: root.open ? 1 : 0;
-        animate opacity {
-            duration: root.open ? 200ms : 120ms;
-            delay: root.open ? 60ms : 0ms;
-            easing: M3Motion.standard-ease;
-        }
-        @children
-    }
-}
-
-component IconTile inherits Rectangle {
-    in property <Icon> icon;
-    in property <length> size: 40px;
-    width: root.size;
-    height: root.size;
-    border-radius: root.size / 3;
-    background: M3Theme.secondary-container;
-
-    M3Icon {
-        x: (parent.width - self.width) / 2;
-        y: (parent.height - self.height) / 2;
-        width: root.size * 0.55;
-        height: self.width;
-        icon: root.icon;
-        ink: M3Theme.on-secondary-container;
-    }
-}
+import { Caption } from "views/common.slint";
+import { ControllerPage } from "views/controller_page.slint";
+import { TuningPage } from "views/tuning_page.slint";
+import { TestPage } from "views/test_page.slint";
 
 component LogHost inherits Window {
     in property <Edges> log-insets;
@@ -371,6 +280,25 @@ export component AppWindow inherits LogHost {
     in-out property <string> unlock-text: "";
     in-out property <string> unlock-verdict: "not_in_sdp";
     in-out property <bool> unlock-acknowledged: false;
+    // Extended tuning, options, macros, and USB firmware flashing.
+    in-out property <bool> has-extended-tuning: false;
+    in-out property <bool> has-socd: false;
+    in-out property <bool> has-macros: false;
+    in-out property <int> options: -1;
+    in-out property <int> options-supported: 0;
+    in-out property <bool> console-active: false;
+    in-out property <int> macro-slot: 0;
+    in-out property <bool> macro-enabled: false;
+    in-out property <int> macro-trigger: 0;
+    in-out property <[string]> macro-steps;
+    in-out property <string> flash-image-name: "";
+    in-out property <string> flash-image-report: "";
+    in-out property <bool> flash-image-ready: false;
+    in-out property <bool> flash-image-official: false;
+    in-out property <bool> flash-busy: false;
+    in-out property <string> flash-status: "";
+    in-out property <float> flash-progress: 0;
+    in-out property <bool> flash-armed: false;
 
     callback connect-clicked();
     callback ble-connect-clicked();
@@ -394,6 +322,19 @@ export component AppWindow inherits LogHost {
     callback unlock-acknowledged-changed(bool);
     callback tuning-revert();
     callback remap-changed(int, int);
+    callback set-option-clicked(int, bool);
+    callback swap-buttons(int, int);
+    callback export-tuning-code();
+    callback import-tuning-code();
+    callback macro-select(int);
+    callback macro-set-enabled(bool);
+    callback macro-toggle-trigger(int);
+    callback macro-add-step(int, int, int, int, int, int, int, int);
+    callback macro-remove-step(int);
+    callback macro-clear-steps();
+    callback macro-save();
+    callback pick-firmware-clicked();
+    callback install-firmware-clicked();
 
     changed connected => {
         root.unsaved = false;
@@ -418,45 +359,6 @@ export component AppWindow inherits LogHost {
 
     public function show-toast(text: string, is-error: bool) {
         toast.show-message(text, is-error);
-    }
-
-    function tuning-value(key: int) -> int {
-        if !root.has-tuning { return 0; }
-        // Legacy 25-key model: the right stick (25/26) inherits the
-        // single deadzone and curve (1/2).
-        if key >= root.tuning-values.length {
-            return key == 25 ? root.tuning-values[1] : key == 26 ? root.tuning-values[2] : 0;
-        }
-        return root.tuning-values[key];
-    }
-
-    function preview-axis(value: float) -> float {
-        if !root.has-tuning {
-            return value;
-        }
-        let
-        deadzone = min(root
-        .tuning-values[1], 40) / 100;
-        let magnitude = clamp((abs(value) - deadzone) / (1 - deadzone)
-        , 0, 1);
-        let shaped = root.tuning-values[2] == 1 ? magnitude * magnitude: root.tuning-values[2] == 2 ? 1 - (1 - magnitude) * (1 - magnitude) : magnitude;
-        return value < 0 ? -shaped: shaped;
-    }
-
-    function preview-axis-right(value: float) -> float {
-        if !root.has-tuning { return value; }
-        let deadzone = min(root.tuning-value(25), 40) / 100;
-        let magnitude = clamp((abs(value) - deadzone) / (1 - deadzone), 0, 1);
-        let shaped = root.tuning-value(26) == 1 ? magnitude * magnitude :
-            root.tuning-value(26) == 2 ? 1 - (1 - magnitude) * (1 - magnitude) : magnitude;
-        return value < 0 ? -shaped : shaped;
-    }
-
-    function preview-trigger(value: float) -> float {
-        if !root.has-tuning { return value; }
-        let minimum = root.tuning-values[3] / 100;
-        let maximum = root.tuning-values[4] / 100;
-        return clamp((value - minimum) / max(0.01, maximum - minimum), 0, 1);
     }
 
     function toggle-unlock-acknowledged() {
@@ -560,1015 +462,116 @@ export component AppWindow inherits LogHost {
             height: root.height - header.preferred-height - 4px - (root.wide ? 0px : 64px) - root.inset-bottom;
             clip: true;
 
-            Page {
-                index: 0;
+            ControllerPage {
                 current: root.page;
-                bottom-space: 80px;
-
-                if !root.connected: M3Card {
-                    height: connect-card.preferred-height;
-
-                    connect-card := VerticalLayout {
-                        padding: 16px;
-                        spacing: 12px;
-
-                        Rectangle {
-                            height: hero-backing.preferred-height;
-                            border-radius: 16px;
-                            background: M3Theme.surface-container;
-
-                            hero-backing := HorizontalLayout {
-                                padding: 8px;
-                                alignment: center;
-
-                                StadiaPad {
-                                    max-width: 240px;
-                                    height: self.preferred-height;
-                                    opacity: 0.7;
-                                    label-ink: M3Theme.on-surface-variant;
-                                    stick-travel: 8px;
-                                    down-is-positive: true;
-                                }
-                            }
-                        }
-
-                        Text {
-                            text: @tr("Connect your controller");
-                            color: M3Theme.on-surface;
-                            font-size: M3Type.title-large;
-                            font-weight: 600;
-                            horizontal-alignment: center;
-                        }
-
-                        Text {
-                            text: @tr("By USB-C cable or Bluetooth LE");
-                            color: M3Theme.on-surface-variant;
-                            font-size: M3Type.body-medium;
-                            horizontal-alignment: center;
-                        }
-
-                        // Stacked full-width: side by side, "Connecting…"
-                        // (and "Bluetooth" at large font scale) elides.
-                        VerticalLayout {
-                            spacing: 8px;
-
-                            M3Button {
-                                label: @tr("USB");
-                                icon: Icon.usb;
-                                fill: true;
-                                variant: ButtonVariant.filled;
-                                enabled: !root.ble-busy;
-                                clicked => { root.connect-clicked(); }
-                            }
-
-                            M3Button {
-                                label: root.ble-busy ? @tr("Connecting…") : @tr("Bluetooth");
-                                icon: Icon.bluetooth;
-                                fill: true;
-                                variant: ButtonVariant.tonal;
-                                enabled: !root.ble-busy;
-                                clicked => { root.ble-connect-clicked(); }
-                            }
-                        }
-                    }
-                }
-
-                if !root.connected: M3Section {
-                    heading: @tr("After connecting");
-                    for item[i] in [
-                        { icon: Icon.gamepad, text: @tr("Choose the emulation mode") },
-                        { icon: Icon.tune, text: @tr("Tune sticks, triggers and vibration") },
-                        { icon: Icon.sticks, text: @tr("Calibrate sticks and test input") },
-                        { icon: Icon.chip, text: @tr("Reboot into firmware update mode") },
-                    ]: HorizontalLayout {
-                        spacing: 12px;
-                        min-height: 32px;
-
-                        M3Icon {
-                            y: 4px;
-                            width: 24px;
-                            height: 24px;
-                            icon: item.icon;
-                            ink: M3Theme.on-surface-variant;
-                        }
-
-                        M3Body {
-                            text: item.text;
-                            vertical-alignment: center;
-                            horizontal-stretch: 1;
-                            wrap: word-wrap;
-                        }
-                    }
-                }
-
-                // Bootloader (FIELD_RETURN) status: visible even when not
-                // connected, because an SDP controller cannot connect normally.
-                M3Section {
-                    heading: @tr("Bootloader status");
-
-                    VerticalLayout {
-                        spacing: 8px;
-
-                        M3Body {
-                            text: root.unlock-text != "" ? root.unlock-text : @tr("Lock state unknown: connect the controller by USB in update mode (SDP) and check. FR Blank means unlocked, SP/SE Blank means locked");
-                            wrap: word-wrap;
-                            color: root.unlock-verdict == "blocked" ? M3Theme.error : M3Theme.on-surface-variant;
-                        }
-
-                        M3Body {
-                            text: @tr("This app only checks the state. Burning the fuse is one-time, irreversible, and done only from the Stadia+ desktop app — connect the controller to a computer and unlock there, then come back and check the result here. The web version also only checks");
-                            wrap: word-wrap;
-                        }
-
-                        // Stacked full-width: long translations (e.g.
-                        // «Гайд по разблокировке») elide in half a card.
-                        VerticalLayout {
-                            spacing: 8px;
-
-                            M3Button {
-                                control-height: 40px;
-                                fill: true;
-                                label: @tr("Check status");
-                                icon: Icon.refresh;
-                                variant: ButtonVariant.tonal;
-                                enabled: !root.ble-busy;
-                                clicked => { root.unlock-check-clicked(); }
-                            }
-
-                            M3Button {
-                                control-height: 40px;
-                                fill: true;
-                                label: @tr("Unlock guide");
-                                icon: Icon.info;
-                                variant: ButtonVariant.outlined;
-                                clicked => { root.unlock-guide-clicked(); }
-                            }
-                        }
-
-                        if root.unlock-verdict == "blocked" || root.unlock-verdict == "ready": Rectangle {
-                            // Height follows the wrapped label, no elision.
-                            height: max(68px, unlock-row.preferred-height);
-                            border-radius: M3Shape.radius-lg;
-                            background: M3Theme.surface-container-low;
-
-                            // Whole row toggles; the switch sits above this
-                            // area and takes its own taps and focus.
-                            unlock-row-touch := TouchArea {
-                                clicked => { root.toggle-unlock-acknowledged(); }
-                            }
-
-                            Rectangle {
-                                border-radius: M3Shape.radius-lg;
-                                background: M3Theme.on-surface.with-alpha(unlock-row-touch.pressed ? 0.10 : 0);
-                                animate background {
-                                    duration: M3Motion.effects;
-                                    easing: M3Motion.standard-ease;
-                                }
-                            }
-
-                            unlock-row := HorizontalLayout {
-                                padding-left: 16px;
-                                padding-right: 12px;
-                                padding-top: 12px;
-                                padding-bottom: 12px;
-                                spacing: 16px;
-
-                                Rectangle {
-                                    width: 24px;
-
-                                    M3Icon {
-                                        y: (parent.height - self.height) / 2;
-                                        width: 24px;
-                                        height: 24px;
-                                        icon: Icon.warning;
-                                        ink: M3Theme.on-surface-variant;
-                                    }
-                                }
-
-                                VerticalLayout {
-                                    alignment: center;
-                                    horizontal-stretch: 1;
-                                    spacing: 2px;
-
-                                    Text {
-                                        text: @tr("I understand: the unlock is one-time and irreversible");
-                                        color: M3Theme.on-surface;
-                                        font-size: M3Type.title-small;
-                                        font-weight: 500;
-                                        wrap: word-wrap;
-                                    }
-
-                                    Text {
-                                        text: root.unlock-acknowledged ? @tr("Confirmed") : @tr("Tap to confirm before unlocking from the desktop app");
-                                        color: M3Theme.on-surface-variant;
-                                        font-size: M3Type.label-medium;
-                                        wrap: word-wrap;
-                                    }
-                                }
-
-                                VerticalLayout {
-                                    alignment: center;
-
-                                    M3Switch {
-                                        checked: root.unlock-acknowledged;
-                                        label: @tr("I understand: the unlock is one-time and irreversible");
-                                        clicked => { root.toggle-unlock-acknowledged(); }
-                                    }
-                                }
-                            }
-                        }
-                    }
-                }
-
-                if root.connected: M3Card {
-                    height: device-card.preferred-height;
-
-                    device-card := VerticalLayout {
-                        padding: 16px;
-                        spacing: 12px;
-
-                        HorizontalLayout {
-                            spacing: 12px;
-
-                            IconTile {
-                                icon: Icon.gamepad;
-                                y: 0px;
-                            }
-
-                            VerticalLayout {
-                                alignment: center;
-                                horizontal-stretch: 1;
-                                spacing: 2px;
-
-                                Text {
-                                    text: "Stadia Controller";
-                                    color: M3Theme.on-surface;
-                                    font-size: M3Type.title-medium;
-                                    font-weight: 600;
-                                    overflow: elide;
-                                }
-
-                                Text {
-                                    text: root.transport + (root.info-text != "" ? " · " + root.info-text : "");
-                                    color: M3Theme.on-surface-variant;
-                                    font-size: M3Type.label-medium;
-                                    wrap: word-wrap;
-                                }
-                            }
-
-                            if root.battery-percent >= 0: Rectangle {
-                                y: 6px;
-                                height: 28px;
-                                width: battery-row.preferred-width + 20px;
-                                border-radius: 14px;
-                                background: M3Theme.secondary-container;
-
-                                battery-row := HorizontalLayout {
-                                    padding-left: 10px;
-                                    padding-right: 10px;
-                                    spacing: 4px;
-
-                                    Rectangle {
-                                        width: 18px;
-
-                                        M3Icon {
-                                            y: (parent.height - self.height) / 2;
-                                            width: 18px;
-                                            height: 18px;
-                                            icon: root.battery-charging ? Icon.bolt : Icon.battery;
-                                            ink: M3Theme.on-secondary-container;
-                                        }
-                                    }
-
-                                    Text {
-                                        text: root.battery-percent + "%";
-                                        color: M3Theme.on-secondary-container;
-                                        font-size: M3Type.label-medium;
-                                        font-weight: 700;
-                                        vertical-alignment: center;
-                                    }
-                                }
-                            }
-                        }
-
-                        // Stacked full-width: «Подключение» / "Reconnect"
-                        // elides in half a card at larger font scales.
-                        VerticalLayout {
-                            spacing: 8px;
-
-                            M3Button {
-                                control-height: 40px;
-                                fill: true;
-                                label: @tr("Reconnect");
-                                icon: Icon.swap;
-                                variant: ButtonVariant.outlined;
-                                enabled: !root.ble-busy;
-                                clicked => { root.connect-open = true; }
-                            }
-
-                            M3Button {
-                                control-height: 40px;
-                                fill: true;
-                                label: @tr("Refresh");
-                                icon: Icon.refresh;
-                                variant: ButtonVariant.tonal;
-                                enabled: root.ready;
-                                clicked => { root.diagnostics-clicked(); }
-                            }
-                        }
-                    }
-                }
-
-                if root.connected: M3Section {
-                    boxed: false;
-                    heading: @tr("Emulation mode");
-
-                    VerticalLayout {
-                        spacing: 2px;
-                        for profile[i] in root.profiles: M3ModeItem {
-                            label: profile;
-                            first: i == 0;
-                            last: i == root.profiles.length - 1;
-                            selected: i == root.current-profile;
-                            enabled: root.ready;
-                            clicked => { M3Haptics.perform(1); root.profile-chosen(i); }
-                        }
-                    }
-                }
-
-                if root.connected: M3Section {
-                    boxed: false;
-                    heading: @tr("Device and service");
-
-                    VerticalLayout {
-                        spacing: 2px;
-
-                        M3ListItem {
-                            first: true;
-                            icon: Icon.sticks;
-                            label: @tr("Calibrate sticks");
-                            supporting: @tr("Step-by-step guide");
-                            enabled: root.ready;
-                            clicked => { root.calibrate-open = true; }
-                        }
-
-                        VerticalLayout {
-                            spacing: 0px;
-
-                            M3ListItem {
-                                icon: Icon.info;
-                                label: @tr("Device information");
-                                supporting: root.info-text;
-                                expandable: true;
-                                expanded: root.info-open;
-                                chevron: false;
-                                clicked => { M3Haptics.perform(root.info-open ? 4 : 3); root.info-open = !root.info-open; }
-                            }
-
-                            Expander {
-                                open: root.info-open;
-                                content-height: info-detail.preferred-height + 24px;
-
-                                Rectangle {
-                                    width: parent.width;
-                                    height: info-detail.preferred-height + 24px;
-                                    background: M3Theme.surface-container-low;
-
-                                    info-detail := M3Code {
-                                        x: 16px;
-                                        y: 4px;
-                                        width: parent.width - 32px;
-                                        text: root.diagnostics-text;
-                                        wrap: word-wrap;
-                                    }
-                                }
-                            }
-                        }
-                        VerticalLayout {
-                            spacing: 0px;
-
-                            M3ListItem {
-                                icon: Icon.list;
-                                label: @tr("Host packet log");
-                                supporting: @tr("Packets sent to the host, recorded by the firmware");
-                                expandable: true;
-                                expanded: root.host-log-open;
-                                chevron: false;
-                                enabled: root.ready;
-                                clicked => { root.host-log-clicked(); }
-                            }
-
-                            Expander {
-                                open: root.host-log-open && root.host-log-text != "";
-                                content-height: host-log-detail.preferred-height + 24px;
-
-                                Rectangle {
-                                    width: parent.width;
-                                    height: host-log-detail.preferred-height + 24px;
-                                    background: M3Theme.surface-container-low;
-
-                                    host-log-detail := VerticalLayout {
-                                        x: 16px;
-                                        y: 4px;
-                                        width: parent.width - 32px;
-                                        spacing: 8px;
-
-                                        M3Code {
-                                            text: root.host-log-text;
-                                            wrap: word-wrap;
-                                        }
-
-                                        HorizontalLayout {
-                                            alignment: start;
-
-                                            M3Button {
-                                                control-height: 40px;
-                                                label: @tr("Copy");
-                                                icon: Icon.copy;
-                                                variant: ButtonVariant.tonal;
-                                                clicked => { root.copy-host-log(); }
-                                            }
-                                        }
-                                    }
-                                }
-                            }
-                        }
-
-                        M3ListItem {
-                            icon: Icon.trash;
-                            label: @tr("Clear host packet log");
-                            supporting: @tr("Remove all recorded host packets");
-                            enabled: root.ready;
-                            clicked => { root.clear-host-log-clicked(); }
-                        }
-
-                        M3ListItem {
-                            icon: Icon.chip;
-                            label: @tr("Reboot to update mode");
-                            enabled: root.ready;
-                            clicked => { root.sdp-armed = true; }
-                        }
-
-                        M3ListItem {
-                            last: true;
-                            icon: Icon.restore;
-                            label: @tr("Factory reset");
-                            destructive: true;
-                            enabled: root.ready;
-                            clicked => { root.reset-armed = true; }
-                        }
-                    }
-                }
+                connected: root.connected;
+                ble-busy: root.ble-busy;
+                ready: root.ready;
+                transport: root.transport;
+                info-text: root.info-text;
+                battery-percent: root.battery-percent;
+                battery-charging: root.battery-charging;
+                profiles: root.profiles;
+                current-profile: root.current-profile;
+                diagnostics-text: root.diagnostics-text;
+                host-log-text: root.host-log-text;
+                host-log-open <=> root.host-log-open;
+                info-open <=> root.info-open;
+                unlock-text: root.unlock-text;
+                unlock-verdict: root.unlock-verdict;
+                unlock-acknowledged: root.unlock-acknowledged;
+                flash-image-name: root.flash-image-name;
+                flash-image-report: root.flash-image-report;
+                flash-image-ready: root.flash-image-ready;
+                flash-busy: root.flash-busy;
+                flash-status: root.flash-status;
+                flash-progress: root.flash-progress;
+                connect-clicked => { root.connect-clicked(); }
+                ble-connect-clicked => { root.ble-connect-clicked(); }
+                open-connect => { root.connect-open = true; }
+                diagnostics-clicked => { root.diagnostics-clicked(); }
+                profile-chosen(i) => { root.profile-chosen(i); }
+                open-calibrate => { root.calibrate-open = true; }
+                host-log-clicked => { root.host-log-clicked(); }
+                copy-host-log => { root.copy-host-log(); }
+                clear-host-log-clicked => { root.clear-host-log-clicked(); }
+                arm-sdp => { root.sdp-armed = true; }
+                arm-reset => { root.reset-armed = true; }
+                unlock-check-clicked => { root.unlock-check-clicked(); }
+                unlock-guide-clicked => { root.unlock-guide-clicked(); }
+                toggle-unlock-acknowledged => { root.toggle-unlock-acknowledged(); }
+                pick-firmware-clicked => { root.pick-firmware-clicked(); }
+                arm-flash => { root.flash-armed = true; }
             }
 
-            Page {
-                index: 1;
+            TuningPage {
                 current: root.page;
-                bottom-space: root.unsaved && root.connected ? 136px : 80px;
-
-                if !root.connected: Rectangle {
-                    height: banner.preferred-height;
-                    border-radius: M3Shape.radius-lg;
-                    background: M3Theme.secondary-container;
-
-                    banner := HorizontalLayout {
-                        padding: 12px;
-                        padding-left: 16px;
-                        spacing: 12px;
-
-                        Rectangle {
-                            width: 24px;
-
-                            M3Icon {
-                                y: 0px;
-                                width: 24px;
-                                height: 24px;
-                                icon: Icon.info;
-                                ink: M3Theme.on-secondary-container;
-                            }
-                        }
-
-                        Text {
-                            horizontal-stretch: 1;
-                            text: @tr("Connect your controller to change settings");
-                            color: M3Theme.on-secondary-container;
-                            font-size: M3Type.body-medium;
-                            wrap: word-wrap;
-                        }
-
-                        VerticalLayout {
-                            alignment: center;
-
-                            M3Button {
-                                control-height: 40px;
-                                label: @tr("Connect");
-                                variant: ButtonVariant.filled;
-                                clicked => { root.connect-open = true; }
-                            }
-                        }
-                    }
-                }
-                if root.connected: HorizontalLayout {
-                    spacing: 8px;
-
-                    Rectangle {
-                        y: 4px;
-                        height: 32px;
-                        width: profile-label.preferred-width + 24px;
-                        border-radius: 8px;
-                        background: M3Theme.secondary-container;
-
-                        profile-label := Text {
-                            text: @tr("Profile: {}", root.profile-name);
-                            color: M3Theme.on-secondary-container;
-                            font-size: M3Type.label-medium;
-                            font-weight: 700;
-                            horizontal-alignment: center;
-                            vertical-alignment: center;
-                        }
-                    }
-
-                    // Takes the width left by the profile chip and wraps,
-                    // instead of pushing the chip off screen.
-                    M3Button {
-                        control-height: 40px;
-                        horizontal-stretch: 1;
-                        fill: true;
-                        label: @tr("Reset to defaults");
-                        variant: ButtonVariant.text;
-                        icon: Icon.restore;
-                        enabled: root.ready && root.has-tuning;
-                        clicked => { root.reset-defaults-armed = true; }
-                    }
-                }
-
-                if root.connected: M3Section {
-                    heading: @tr("Sticks");
-
-                    HorizontalLayout {
-                        spacing: 16px;
-                        alignment: center;
-
-                        VerticalLayout {
-                            spacing: 6px;
-
-                            Rectangle {
-                                width: 96px;
-                                height: 96px;
-                                border-radius: 48px;
-                                background: M3Theme.surface-container;
-
-                                Rectangle {
-                                    x: 47.5px;
-                                    width: 1px;
-                                    background: M3Theme.outline-variant;
-                                }
-
-                                Rectangle {
-                                    y: 47.5px;
-                                    height: 1px;
-                                    background: M3Theme.outline-variant;
-                                }
-
-                                Rectangle {
-                                    width: max(96px * root.tuning-value(1) / 100, 4px);
-                                    height: self.width;
-                                    x: (parent.width - self.width) / 2;
-                                    y: (parent.height - self.height) / 2;
-                                    border-radius: self.width / 2;
-                                    background: (root.connected ? M3Theme.primary : M3Theme.outline).with-alpha(root.connected ? 0.25 : 0.12);
-                                    border-width: 1px;
-                                    border-color: root.connected ? M3Theme.primary : M3Theme.outline;
-                                    animate width {
-                                        duration: M3Motion.spatial-fast;
-                                        easing: M3Motion.standard-ease;
-                                    }
-                                }
-                            }
-
-                            Caption {
-                                text: @tr("Deadzone");
-                                horizontal-alignment: center;
-                            }
-                        }
-
-                        VerticalLayout {
-                            spacing: 6px;
-
-                            Rectangle {
-                                width: 96px;
-                                height: 96px;
-                                border-radius: 12px;
-                                background: M3Theme.surface-container;
-
-                                Path {
-                                    x: 0px;
-                                    y: 0px;
-                                    width: parent.width;
-                                    height: parent.height;
-                                    viewbox-width: 100;
-                                    viewbox-height: 100;
-                                    stroke: root.connected ? M3Theme.primary : M3Theme.outline;
-                                    stroke-width: 3px;
-                                    stroke-line-cap: round;
-                                    fill: transparent;
-                                    commands: root.has-tuning && root.tuning-values[2] == 1 ? "M 8 92 Q 50 92 92 8" :
-                                        root.has-tuning && root.tuning-values[2] == 2 ? "M 8 92 Q 50 8 92 8" : "M 8 92 L 92 8";
-                                }
-                            }
-
-                            Caption {
-                                text: @tr("Response curve");
-                                horizontal-alignment: center;
-                            }
-                        }
-                    }
-
-                    M3Slider {
-                        label: @tr("Deadzone");
-                        unit: "%";
-                        minimum: 0;
-                        maximum: 40;
-                        value: root.tuning-value(1);
-                        enabled: root.ready && root.has-tuning;
-                        released(v) => { root.edit(1, v); }
-                    }
-
-                    M3Segmented {
-                        options: [@tr("Linear"), @tr("Precision"), @tr("Fast")];
-                        selected: root.has-tuning ? root.tuning-values[2] : -1;
-                        enabled: root.ready && root.has-tuning;
-                        chosen(i) => { root.edit(2, i); }
-                    }
-                }
-
-                if root.connected: M3Section {
-                    heading: @tr("Triggers");
-
-                    M3RangeSlider {
-                        label: @tr("Working range");
-                        unit: "%";
-                        minimum: 0;
-                        maximum: 100;
-                        low: root.tuning-value(3);
-                        high: root.has-tuning ? root.tuning-values[4] : 100;
-                        enabled: root.ready && root.has-tuning;
-                        released(which, v) => { root.edit(which == 0 ? 3 : 4, v); }
-                    }
-                }
-
-                if root.connected: M3Section {
-                    heading: @tr("Feedback and power");
-
-                    M3Slider {
-                        label: @tr("LED brightness");
-                        minimum: 0;
-                        maximum: 4;
-                        value: root.tuning-value(0);
-                        enabled: root.ready && root.has-tuning;
-                        released(v) => { root.edit(0, v); }
-                    }
-
-                    HorizontalLayout {
-                        spacing: 12px;
-
-                        M3Slider {
-                            horizontal-stretch: 1;
-                            label: @tr("Rumble strength");
-                            unit: "%";
-                            minimum: 0;
-                            maximum: 100;
-                            value: root.tuning-value(5);
-                            enabled: root.ready && root.has-tuning;
-                            released(v) => { root.edit(5, v); }
-                        }
-
-                        VerticalLayout {
-                            alignment: end;
-
-                            M3Button {
-                                control-height: 40px;
-                                label: @tr("Test");
-                                icon: Icon.vibration;
-                                variant: ButtonVariant.tonal;
-                                enabled: root.ready;
-                                clicked => { root.rumble-clicked(2); }
-                            }
-                        }
-                    }
-
-                    M3Slider {
-                        label: @tr("Disconnected idle (minutes)");
-                        minimum: 0;
-                        maximum: 60;
-                        value: root.tuning-value(6);
-                        enabled: root.ready && root.has-tuning;
-                        released(v) => { root.edit(6, v); }
-                    }
-
-                    M3Slider {
-                        label: @tr("Connected idle (minutes)");
-                        minimum: 0;
-                        maximum: 60;
-                        value: root.tuning-value(7);
-                        enabled: root.ready && root.has-tuning;
-                        released(v) => { root.edit(7, v); }
-                    }
-                }
-
-                if root.connected: M3Section {
-                    heading: @tr("Button remapping");
-
-                    Caption {
-                        text: @tr("Physical button");
-                    }
-
-                    GridLayout {
-                        spacing: 8px;
-                        for name[i] in [
-                            "A",
-                            "B",
-                            "X",
-                            "Y",
-                            "LB",
-                            "RB",
-                            "L3",
-                            "R3",
-                            "Start",
-                            "Back",
-                            "Guide",
-                            "Up",
-                            "Down",
-                            "Left",
-                            "Right",
-                            "Capture"
-                        ]: M3Control {
-                            row: floor(i / 4);
-                            col: mod(i, 4);
-                            colspan: 1;
-                            height: 40px;
-                            border-top-left-radius: root.remap-button == i ? 20px : M3Shape.radius-sm;
-                            border-top-right-radius: root.remap-button == i ? 20px : M3Shape.radius-sm;
-                            border-bottom-left-radius: root.remap-button == i ? 20px : M3Shape.radius-sm;
-                            border-bottom-right-radius: root.remap-button == i ? 20px : M3Shape.radius-sm;
-                            animate border-top-left-radius, border-top-right-radius, border-bottom-left-radius, border-bottom-right-radius {
-                                duration: M3Motion.spatial-fast;
-                                easing: M3Motion.spring;
-                            }
-                            background: root.remap-button == i ? M3Theme.secondary-container : transparent;
-                            outlined: root.remap-button != i;
-                            ink: !root.ready ? M3Theme.disabled-label :
-                                root.remap-button == i ? M3Theme.on-secondary-container : M3Theme.on-surface-variant;
-                            enabled: root.ready && root.has-tuning;
-                            accessible-role: radio-button;
-                            accessible-checkable: true;
-                            accessible-checked: root.remap-button == i;
-                            accessible-label: name;
-                            clicked => { root.remap-button = i; }
-
-                            Text {
-                                text: name;
-                                color: parent.ink;
-                                font-size: M3Type.label-medium;
-                                font-weight: 600;
-                                horizontal-alignment: center;
-                                vertical-alignment: center;
-                                overflow: elide;
-                            }
-                        }
-                    }
-
-                    Caption {
-                        text: @tr("Sends output");
-                    }
-
-                    HorizontalLayout {
-                        spacing: 8px;
-                        height: 48px;
-
-                        Rectangle {
-                            width: 48px;
-                            height: 48px;
-
-                            remap-prev := M3IconButton {
-                                suppress-click-after-long-press: true;
-                                icon: Icon.chevron_left;
-                                label: @tr("Previous output");
-                                tonal: true;
-                                enabled: root.ready && root.has-tuning;
-                                clicked => { root.step-remap(-1); }
-                            }
-
-                            M3Tooltip {
-                                width: parent.width;
-                                height: parent.height;
-                                text: @tr("Previous output");
-                                anchor-pressed: remap-prev.is-pressed;
-                                anchor-hovered: remap-prev.is-hovered;
-                            }
-                        }
-
-                        Text {
-                            horizontal-stretch: 1;
-                            text: root.has-tuning ? @tr("Output {}", root.tuning-values[root.remap-button + 8]) : "—";
-                            color: root.has-tuning ? M3Theme.on-surface : M3Theme.disabled-label;
-                            font-size: M3Type.title-medium;
-                            font-weight: 500;
-                            horizontal-alignment: center;
-                            vertical-alignment: center;
-                        }
-
-                        Rectangle {
-                            width: 48px;
-                            height: 48px;
-
-                            remap-next := M3IconButton {
-                                suppress-click-after-long-press: true;
-                                icon: Icon.chevron_right;
-                                label: @tr("Next output");
-                                tonal: true;
-                                enabled: root.ready && root.has-tuning;
-                                clicked => { root.step-remap(1); }
-                            }
-
-                            M3Tooltip {
-                                width: parent.width;
-                                height: parent.height;
-                                text: @tr("Next output");
-                                anchor-pressed: remap-next.is-pressed;
-                                anchor-hovered: remap-next.is-hovered;
-                            }
-                        }
-                    }
-                }
+                connected: root.connected;
+                ready: root.ready;
+                has-tuning: root.has-tuning;
+                has-extended-tuning: root.has-extended-tuning;
+                has-socd: root.has-socd;
+                has-macros: root.has-macros;
+                unsaved: root.unsaved;
+                profile-name: root.profile-name;
+                tuning-values: root.tuning-values;
+                remap-button <=> root.remap-button;
+                options: root.options;
+                options-supported: root.options-supported;
+                console-active: root.console-active;
+                macro-slot: root.macro-slot;
+                macro-enabled: root.macro-enabled;
+                macro-trigger: root.macro-trigger;
+                macro-steps: root.macro-steps;
+                open-connect => { root.connect-open = true; }
+                arm-reset-defaults => { root.reset-defaults-armed = true; }
+                export-tuning-code => { root.export-tuning-code(); }
+                import-tuning-code => { root.import-tuning-code(); }
+                edit-tuning(k, v) => { root.edit(k, v); }
+                rumble-clicked(m) => { root.rumble-clicked(m); }
+                set-option-clicked(bit, on) => { root.set-option-clicked(bit, on); }
+                swap-buttons(a, b) => { root.unsaved = true; root.swap-buttons(a, b); }
+                step-remap(d) => { root.step-remap(d); }
+                macro-select(i) => { root.macro-select(i); }
+                macro-set-enabled(on) => { root.macro-set-enabled(on); }
+                macro-toggle-trigger(bit) => { root.macro-toggle-trigger(bit); }
+                macro-add-step(b, lx, ly, rx, ry, lt, rt, d) => { root.macro-add-step(b, lx, ly, rx, ry, lt, rt, d); }
+                macro-remove-step(idx) => { root.macro-remove-step(idx); }
+                macro-clear-steps() => { root.macro-clear-steps(); }
+                macro-save() => { root.macro-save(); }
             }
 
-            Page {
-                index: 2;
+            TestPage {
                 current: root.page;
-                bottom-space: 80px;
-
-                M3Segmented {
-                    options: [@tr("Controller input"), @tr("Settings preview")];
-                    selected: root.tuned-view && root.has-tuning ? 1 : 0;
-                    enabled: root.has-tuning;
-                    chosen(i) => { root.tuned-view = i == 1; }
-                }
-
-                if root.tuned-view && root.has-tuning: M3Label {
-                    text: @tr("See how your settings change the sticks and triggers");
-                    wrap: word-wrap;
-                }
-
-                M3Card {
-                    height: pad-card.preferred-height;
-
-                    pad-card := VerticalLayout {
-                        padding: 16px;
-
-                        Rectangle {
-                            height: pad-backing.preferred-height;
-                            border-radius: 16px;
-                            background: M3Theme.surface-container;
-
-                            pad-backing := VerticalLayout {
-                                padding: 8px;
-
-                                StadiaPad {
-                                    height: self.preferred-height;
-                                    lx: root.tuned-view && root.has-tuning ? root.preview-axis(root.pad-lx) : root.pad-lx;
-                                    ly: root.tuned-view && root.has-tuning ? root.preview-axis(root.pad-ly) : root.pad-ly;
-                                    rx: root.tuned-view && root.has-tuning ? root.preview-axis-right(root.pad-rx) : root.pad-rx;
-                                    ry: root.tuned-view && root.has-tuning ? root.preview-axis-right(root.pad-ry) : root.pad-ry;
-                                    lt: root.tuned-view && root.has-tuning ? root.preview-trigger(root.pad-lt) : root.pad-lt;
-                                    rt: root.tuned-view && root.has-tuning ? root.preview-trigger(root.pad-rt) : root.pad-rt;
-                                    press-a: root.pad-a;
-                                    press-b: root.pad-b;
-                                    press-x: root.pad-x;
-                                    press-y: root.pad-y;
-                                    press-lb: root.pad-lb;
-                                    press-rb: root.pad-rb;
-                                    press-ls: root.pad-ls;
-                                    press-rs: root.pad-rs;
-                                    press-start: root.pad-start;
-                                    press-back: root.pad-back;
-                                    press-guide: root.pad-guide;
-                                    press-up: root.pad-up;
-                                    press-down: root.pad-down;
-                                    press-left: root.pad-left;
-                                    press-right: root.pad-right;
-                                    press-capture: root.pad-capture;
-                                    label-ink: M3Theme.on-surface-variant;
-                                    stick-travel: 8px;
-                                    down-is-positive: true;
-                                }
-                            }
-                        }
-                    }
-                }
-
-                M3Section {
-                    heading: @tr("Sticks and triggers");
-
-                    Rectangle {
-                        height: stick-plots.preferred-height;
-
-                        stick-plots := HorizontalLayout {
-                            x: (parent.width - self.width) / 2;
-                            width: min(parent.width, 324px);
-                            spacing: 24px;
-
-                            M3StickView {
-                                horizontal-stretch: 1;
-                                label: @tr("Left stick");
-                                x-value: root.tuned-view && root.has-tuning ? root.preview-axis(root.pad-lx) : root.pad-lx;
-                                y-value: root.tuned-view && root.has-tuning ? root.preview-axis(root.pad-ly) : root.pad-ly;
-                                raw-x: root.pad-lx;
-                                raw-y: root.pad-ly;
-                                deadzone: root.tuning-value(1) / 100;
-                                show-tuned: root.tuned-view && root.has-tuning;
-                                pressed: root.pad-ls;
-                            }
-
-                            M3StickView {
-                                horizontal-stretch: 1;
-                                label: @tr("Right stick");
-                                x-value: root.tuned-view && root.has-tuning ? root.preview-axis-right(root.pad-rx) : root.pad-rx;
-                                y-value: root.tuned-view && root.has-tuning ? root.preview-axis-right(root.pad-ry) : root.pad-ry;
-                                raw-x: root.pad-rx;
-                                raw-y: root.pad-ry;
-                                deadzone: root.tuning-value(25) / 100;
-                                show-tuned: root.tuned-view && root.has-tuning;
-                                pressed: root.pad-rs;
-                            }
-                        }
-                    }
-
-                    M3AxisBar {
-                        label: "LT";
-                        bipolar: false;
-                        value: root.tuned-view && root.has-tuning ? root.preview-trigger(root.pad-lt) : root.pad-lt;
-                    }
-
-                    M3AxisBar {
-                        label: "RT";
-                        bipolar: false;
-                        value: root.tuned-view && root.has-tuning ? root.preview-trigger(root.pad-rt) : root.pad-rt;
-                    }
-
-                    VerticalLayout {
-                        spacing: 0px;
-
-                        M3Button {
-                            label: root.report-open ? @tr("Hide input values") : @tr("Show input values");
-                            variant: ButtonVariant.text;
-                            clicked => { M3Haptics.perform(root.report-open ? 4 : 3); root.report-open = !root.report-open; }
-                        }
-
-                        Expander {
-                            open: root.report-open;
-                            content-height: report-text.preferred-height + 24px;
-
-                            Rectangle {
-                                width: parent.width;
-                                height: report-text.preferred-height + 24px;
-                                border-radius: M3Shape.radius-md;
-                                background: M3Theme.surface-container;
-
-                                report-text := M3Code {
-                                    x: 12px;
-                                    y: 12px;
-                                    width: parent.width - 24px;
-                                    wrap: word-wrap;
-                                    text: @tr("Left stick") + " · X " + root.pad-lx.to-fixed(3) + " · Y " + root.pad-ly.to-fixed(3) +
-                                        "\n" + @tr("Right stick") + " · X " + root.pad-rx.to-fixed(3) + " · Y " + root.pad-ry.to-fixed(3) +
-                                        "\nLT " + root.pad-lt.to-fixed(3) + " · RT " + root.pad-rt.to-fixed(3);
-                                }
-                            }
-                        }
-                    }
-                }
-
-                M3Section {
-                    heading: @tr("Pressed buttons");
-
-                    Text {
-                        text: root.pad-buttons != "" ? root.pad-buttons :
-                            root.pad-connected ? @tr("No buttons pressed") :
-                            @tr("Press a button or move a stick to check your controller");
-                        color: root.pad-buttons == "" ? M3Theme.on-surface-variant : M3Theme.on-surface;
-                        font-size: root.pad-buttons == "" ? M3Type.body-medium : M3Type.title-medium;
-                        font-weight: root.pad-buttons == "" ? 400 : 600;
-                        wrap: word-wrap;
-                    }
-
-                    if root.pad-latency != "": Text {
-                        text: root.pad-latency;
-                        color: M3Theme.on-surface-variant;
-                        font-size: M3Type.body-medium;
-                        wrap: word-wrap;
-                    }
-                }
+                has-tuning: root.has-tuning;
+                tuning-values: root.tuning-values;
+                tuned-view <=> root.tuned-view;
+                report-open <=> root.report-open;
+                pad-connected: root.pad-connected;
+                pad-lx: root.pad-lx;
+                pad-ly: root.pad-ly;
+                pad-rx: root.pad-rx;
+                pad-ry: root.pad-ry;
+                pad-lt: root.pad-lt;
+                pad-rt: root.pad-rt;
+                pad-buttons: root.pad-buttons;
+                pad-latency: root.pad-latency;
+                pad-a: root.pad-a;
+                pad-b: root.pad-b;
+                pad-x: root.pad-x;
+                pad-y: root.pad-y;
+                pad-lb: root.pad-lb;
+                pad-rb: root.pad-rb;
+                pad-ls: root.pad-ls;
+                pad-rs: root.pad-rs;
+                pad-start: root.pad-start;
+                pad-back: root.pad-back;
+                pad-guide: root.pad-guide;
+                pad-up: root.pad-up;
+                pad-down: root.pad-down;
+                pad-left: root.pad-left;
+                pad-right: root.pad-right;
+                pad-capture: root.pad-capture;
             }
         }
 
@@ -1911,5 +914,18 @@ export component AppWindow inherits LogHost {
         ready: root.ready;
         cancelled => { root.sdp-armed = false; }
         confirmed => { root.sdp-armed = false; root.sdp-clicked(); }
+    }
+    M3Dialog {
+        open: root.flash-armed;
+        width: root.width;
+        height: root.height;
+        insets: root.system-insets;
+        heading: @tr("Install firmware?");
+        detail: @tr("Keep the USB cable connected while writing. Custom firmware requires a controller unlocked on the desktop app first");
+        confirm-label: @tr("Install");
+        icon: Icon.chip;
+        ready: root.flash-image-ready && !root.flash-busy;
+        cancelled => { root.flash-armed = false; }
+        confirmed => { root.flash-armed = false; root.install-firmware-clicked(); }
     }
 }

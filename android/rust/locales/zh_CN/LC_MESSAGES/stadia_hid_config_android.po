@@ -681,3 +681,306 @@ msgstr "电量 {}% 低于 {}%：刷机前请为手柄充电"
 
 msgid "Battery is below 10%: charge the controller before flashing"
 msgstr "电量低于 10%：刷机前请为手柄充电"
+
+msgid "Firmware update (USB)"
+msgstr "固件更新 (USB)"
+
+msgid "Flash a .bin firmware image over USB. Custom firmware requires a controller unlocked on the desktop app first; Google-signed stock images work on locked controllers too"
+msgstr "通过 USB 刷写 .bin 固件镜像。自定义固件需先在桌面应用中解锁手柄；Google 签名的官方固件也可刷入已锁定手柄"
+
+msgid "Choose .bin file"
+msgstr "选择 .bin 文件"
+
+msgid "Flashing…"
+msgstr "正在刷写…"
+
+msgid "Install firmware"
+msgstr "安装固件"
+
+msgid "Install firmware?"
+msgstr "安装固件？"
+
+msgid "Keep the USB cable connected while writing. Custom firmware requires a controller unlocked on the desktop app first"
+msgstr "写入时请保持 USB 连接。自定义固件需先在桌面应用中解锁手柄"
+
+msgid "Install"
+msgstr "安装"
+
+msgid "Export code"
+msgstr "导出代码"
+
+msgid "Import code"
+msgstr "导入代码"
+
+msgid "Left stick deadzone"
+msgstr "左摇杆死区"
+
+msgid "Deadzone shape"
+msgstr "死区形状"
+
+msgid "Round"
+msgstr "圆形"
+
+msgid "Per axis"
+msgstr "按轴"
+
+msgid "Right stick deadzone"
+msgstr "右摇杆死区"
+
+msgid "Right stick curve"
+msgstr "右摇杆曲线"
+
+msgid "Edge zone"
+msgstr "边缘区域"
+
+msgid "Anti-deadzone"
+msgstr "反死区"
+
+msgid "Invert and swap"
+msgstr "反转与交换"
+
+msgid "Invert LX"
+msgstr "反转 LX"
+
+msgid "Invert LY"
+msgstr "反转 LY"
+
+msgid "Invert RX"
+msgstr "反转 RX"
+
+msgid "Invert RY"
+msgstr "反转 RY"
+
+msgid "Swap sticks"
+msgstr "交换摇杆"
+
+msgid "Click point"
+msgstr "触发点"
+
+msgid "Test left motor"
+msgstr "测试左马达"
+
+msgid "Test right motor"
+msgstr "测试右马达"
+
+msgid "Low battery warning"
+msgstr "低电量提醒"
+
+msgid "Short vibrations and amber flashes at 15% and 5%"
+msgstr "电量降至 15% 和 5% 时短振并琥珀色闪烁"
+
+msgid "Audio vibration"
+msgstr "音频振动"
+
+msgid "USB headphone audio drives the motors while the game sends no vibration of its own. Not in DualSense mode"
+msgstr "当游戏不发送自身振动时，USB 耳机音频驱动马达。DualSense 模式下不可用"
+
+msgid "Tournament lock"
+msgstr "锦标赛锁"
+
+msgid "Profile, tuning and auto-repeat are locked. Hold Capture + Options + Menu on the controller for 2 s to unlock"
+msgstr "模式、调节和连发已锁定。在手柄上按住 Capture + Options + Menu 2 秒解锁"
+
+msgid "Locks profile switching, tuning and auto-repeat. Unlock with Capture + Options + Menu held 2 s on the controller"
+msgstr "锁定模式切换、调节和连发。在手柄上按住 Capture + Options + Menu 2 秒解锁"
+
+msgid "Debug mode"
+msgstr "调试模式"
+
+msgid "A USB serial console with logs is active. Turn off for everyday play"
+msgstr "带日志的 USB 串口控制台已启用。日常游玩请关闭"
+
+msgid "Adds a USB serial console with logs for troubleshooting. The controller reconnects when you switch it"
+msgstr "添加带日志的 USB 串口控制台以供排查。切换时手柄会重新连接"
+
+msgid "Swap A / B"
+msgstr "交换 A / B"
+
+msgid "Swap X / Y"
+msgstr "交换 X / Y"
+
+msgid "D-pad SOCD"
+msgstr "十字键 SOCD"
+
+msgid "What happens when opposite D-pad directions are held together, as fighting games expect"
+msgstr "当十字键相反方向同时按住时的处理方式，符合格斗游戏的预期"
+
+msgid "Off"
+msgstr "关闭"
+
+msgid "Neutral"
+msgstr "中立"
+
+msgid "Last input"
+msgstr "最后输入"
+
+msgid "Up priority"
+msgstr "上优先"
+
+msgid "Both directions are sent as pressed"
+msgstr "两个方向都作为按下发送"
+
+msgid "Opposite directions cancel each other"
+msgstr "相反方向相互抵消"
+
+msgid "The direction pressed last wins; releasing it brings back the other"
+msgstr "最后按下的方向优先；松开后恢复另一个方向"
+
+msgid "Up wins over Down; Left and Right cancel each other"
+msgstr "上优先于下；左右相互抵消"
+
+msgid "Turbo"
+msgstr "连发"
+
+msgid "Held turbo buttons repeat on their own. Chosen by output, so a remapped button keeps its turbo"
+msgstr "按住的连发按键会自动重复。按输出选择，因此重映射后的按键会保留连发"
+
+msgid "Turbo speed"
+msgstr "连发速度"
+
+msgid "Macros"
+msgstr "宏"
+
+msgid "Macro enabled"
+msgstr "启用宏"
+
+msgid "Trigger buttons"
+msgstr "触发按键"
+
+msgid "Steps ({})"
+msgstr "步骤 ({})"
+
+msgid "Remove"
+msgstr "移除"
+
+msgid "New step buttons"
+msgstr "新步骤按键"
+
+msgid "Step duration"
+msgstr "步骤时长"
+
+msgid "Add step"
+msgstr "添加步骤"
+
+msgid "Clear steps"
+msgstr "清除步骤"
+
+msgid "Save macro"
+msgstr "保存宏"
+
+msgid "Official Google-signed stock image"
+msgstr "Google 签名的官方固件镜像"
+
+msgid "Custom firmware image"
+msgstr "自定义固件镜像"
+
+msgid "Build {} · {} · {}"
+msgstr "构建 {} · {} · {}"
+
+msgid "Expected a {}-byte image"
+msgstr "应为 {} 字节的镜像"
+
+msgid "Bootloader images are not supported; choose an application image"
+msgstr "不支持引导程序镜像；请选择应用程序镜像"
+
+msgid "Not a Stadia Controller application image (invalid BuildInfo)"
+msgstr "不是 Stadia 手柄应用程序镜像（BuildInfo 无效）"
+
+msgid "Cannot determine target partition for reset handler {}"
+msgstr "无法确定复位处理程序 {} 的目标分区"
+
+msgid "Waiting for the controller in update mode…"
+msgstr "正在等待手柄进入更新模式…"
+
+msgid "Update mode: unlocked controller (FR Blank)"
+msgstr "更新模式：手柄已解锁 (FR Blank)"
+
+msgid "Update mode: locked controller, official image · no unlock needed"
+msgstr "更新模式：手柄已锁定，官方镜像 · 无需解锁"
+
+msgid "Update mode: lock state unknown, official image · no unlock needed"
+msgstr "更新模式：锁定状态未知，官方镜像 · 无需解锁"
+
+msgid "Loading the flashloader…"
+msgstr "正在加载 flashloader…"
+
+msgid "Flashloader ready"
+msgstr "flashloader 已就绪"
+
+msgid "Target {} at {} · {} bytes"
+msgstr "目标 {} 位于 {} · {} 字节"
+
+msgid "Detecting the processor…"
+msgstr "正在检测处理器…"
+
+msgid "Detecting the flash chip…"
+msgstr "正在检测闪存芯片…"
+
+msgid "Writing the bootloader region…"
+msgstr "正在写入引导程序区域…"
+
+msgid "Erased {} of {} bytes"
+msgstr "已擦除 {} / {} 字节"
+
+msgid "Wrote {} of {} bytes"
+msgstr "已写入 {} / {} 字节"
+
+msgid "Restarting the controller…"
+msgstr "正在重启手柄…"
+
+msgid "Could not read firmware file (empty or too large)"
+msgstr "无法读取固件文件（为空或过大）"
+
+msgid "Select a firmware file first"
+msgstr "请先选择固件文件"
+
+msgid "The controller did not enter update mode. Keep it connected over USB and retry"
+msgstr "手柄未进入更新模式。请保持 USB 连接并重试"
+
+msgid "Controller is locked (SP/SE Blank). Unsigned or custom firmware needs the one-time, permanent FIELD_RETURN eFuse unlock on desktop first"
+msgstr "手柄已锁定 (SP/SE Blank)。未签名或自定义固件需先在桌面端永久解锁 FIELD_RETURN"
+
+msgid "Lock state unknown: the controller in update mode reports neither SP/SE Blank nor FR Blank. Unsigned or custom firmware is not installed until the state can be read"
+msgstr "锁定状态未知：更新模式下的手柄既不是 SP/SE Blank 也不是 FR Blank。在确定状态之前不会安装自定义固件"
+
+msgid "The flashloader did not appear after loading it"
+msgstr "加载后未检测到 flashloader"
+
+msgid "Firmware installed. Wait for the controller to restart, then reconnect"
+msgstr "固件已安装。请等待手柄重启后重新连接"
+
+msgid "Controller confirmed a different profile"
+msgstr "手柄确认了另一个模式"
+
+msgid "option write status {}"
+msgstr "选项写入状态 {}"
+
+msgid "Debug mode on · the controller reconnects with a serial console"
+msgstr "调试模式已开启 · 手柄将带串口控制台重连"
+
+msgid "Debug mode off · the controller reconnects"
+msgstr "调试模式已关闭 · 手柄将重连"
+
+msgid "Tournament lock on · hold Capture + Options + Menu for 2 s on the controller to unlock"
+msgstr "锦标赛锁已开启 · 在手柄上按住 Capture + Options + Menu 2 秒解锁"
+
+msgid "Settings code copied"
+msgstr "设置代码已复制"
+
+msgid "Clipboard does not contain a valid settings code"
+msgstr "剪贴板中没有有效的设置代码"
+
+msgid "Settings code applied; save to keep it"
+msgstr "设置代码已应用；请保存以保留"
+
+msgid "Macro step limit reached (32)"
+msgstr "已达到宏步骤上限 (32)"
+
+msgid "This macro cannot be saved: check the trigger and steps"
+msgstr "无法保存此宏：请检查触发按键和步骤"
+
+msgid "macro write status {}"
+msgstr "宏写入状态 {}"
+
+msgid "Macro {} saved · {} steps"
+msgstr "宏 {} 已保存 · {} 步"

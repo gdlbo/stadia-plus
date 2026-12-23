@@ -122,6 +122,14 @@ internal object NativeBridge {
     }
 
     @JvmStatic
+    fun pasteText(): String = actions?.pasteText().orEmpty()
+
+    @JvmStatic
+    fun pickFirmwareFile() {
+        actions?.pickFirmwareFile()
+    }
+
+    @JvmStatic
     fun shareLog(text: String) {
         actions?.shareLog(text)
     }
@@ -144,6 +152,12 @@ internal object NativeBridge {
 
     @JvmStatic
     external fun setBleAddress(address: String)
+
+    @JvmStatic
+    external fun firmwareFilePicked(
+        name: String,
+        bytes: ByteArray,
+    )
 
     // Live language switch (AppLanguage encoding).
     @JvmStatic

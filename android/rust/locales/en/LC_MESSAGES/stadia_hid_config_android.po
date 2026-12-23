@@ -683,3 +683,306 @@ msgstr "Battery {}% is below {}%: charge the controller before flashing"
 
 msgid "Battery is below 10%: charge the controller before flashing"
 msgstr "Battery is below 10%: charge the controller before flashing"
+
+msgid "Firmware update (USB)"
+msgstr "Firmware update (USB)"
+
+msgid "Flash a .bin firmware image over USB. Custom firmware requires a controller unlocked on the desktop app first; Google-signed stock images work on locked controllers too"
+msgstr "Flash a .bin firmware image over USB. Custom firmware requires a controller unlocked on the desktop app first; Google-signed stock images work on locked controllers too"
+
+msgid "Choose .bin file"
+msgstr "Choose .bin file"
+
+msgid "Flashing…"
+msgstr "Flashing…"
+
+msgid "Install firmware"
+msgstr "Install firmware"
+
+msgid "Install firmware?"
+msgstr "Install firmware?"
+
+msgid "Keep the USB cable connected while writing. Custom firmware requires a controller unlocked on the desktop app first"
+msgstr "Keep the USB cable connected while writing. Custom firmware requires a controller unlocked on the desktop app first"
+
+msgid "Install"
+msgstr "Install"
+
+msgid "Export code"
+msgstr "Export code"
+
+msgid "Import code"
+msgstr "Import code"
+
+msgid "Left stick deadzone"
+msgstr "Left stick deadzone"
+
+msgid "Deadzone shape"
+msgstr "Deadzone shape"
+
+msgid "Round"
+msgstr "Round"
+
+msgid "Per axis"
+msgstr "Per axis"
+
+msgid "Right stick deadzone"
+msgstr "Right stick deadzone"
+
+msgid "Right stick curve"
+msgstr "Right stick curve"
+
+msgid "Edge zone"
+msgstr "Edge zone"
+
+msgid "Anti-deadzone"
+msgstr "Anti-deadzone"
+
+msgid "Invert and swap"
+msgstr "Invert and swap"
+
+msgid "Invert LX"
+msgstr "Invert LX"
+
+msgid "Invert LY"
+msgstr "Invert LY"
+
+msgid "Invert RX"
+msgstr "Invert RX"
+
+msgid "Invert RY"
+msgstr "Invert RY"
+
+msgid "Swap sticks"
+msgstr "Swap sticks"
+
+msgid "Click point"
+msgstr "Click point"
+
+msgid "Test left motor"
+msgstr "Test left motor"
+
+msgid "Test right motor"
+msgstr "Test right motor"
+
+msgid "Low battery warning"
+msgstr "Low battery warning"
+
+msgid "Short vibrations and amber flashes at 15% and 5%"
+msgstr "Short vibrations and amber flashes at 15% and 5%"
+
+msgid "Audio vibration"
+msgstr "Audio vibration"
+
+msgid "USB headphone audio drives the motors while the game sends no vibration of its own. Not in DualSense mode"
+msgstr "USB headphone audio drives the motors while the game sends no vibration of its own. Not in DualSense mode"
+
+msgid "Tournament lock"
+msgstr "Tournament lock"
+
+msgid "Profile, tuning and auto-repeat are locked. Hold Capture + Options + Menu on the controller for 2 s to unlock"
+msgstr "Profile, tuning and auto-repeat are locked. Hold Capture + Options + Menu on the controller for 2 s to unlock"
+
+msgid "Locks profile switching, tuning and auto-repeat. Unlock with Capture + Options + Menu held 2 s on the controller"
+msgstr "Locks profile switching, tuning and auto-repeat. Unlock with Capture + Options + Menu held 2 s on the controller"
+
+msgid "Debug mode"
+msgstr "Debug mode"
+
+msgid "A USB serial console with logs is active. Turn off for everyday play"
+msgstr "A USB serial console with logs is active. Turn off for everyday play"
+
+msgid "Adds a USB serial console with logs for troubleshooting. The controller reconnects when you switch it"
+msgstr "Adds a USB serial console with logs for troubleshooting. The controller reconnects when you switch it"
+
+msgid "Swap A / B"
+msgstr "Swap A / B"
+
+msgid "Swap X / Y"
+msgstr "Swap X / Y"
+
+msgid "D-pad SOCD"
+msgstr "D-pad SOCD"
+
+msgid "What happens when opposite D-pad directions are held together, as fighting games expect"
+msgstr "What happens when opposite D-pad directions are held together, as fighting games expect"
+
+msgid "Off"
+msgstr "Off"
+
+msgid "Neutral"
+msgstr "Neutral"
+
+msgid "Last input"
+msgstr "Last input"
+
+msgid "Up priority"
+msgstr "Up priority"
+
+msgid "Both directions are sent as pressed"
+msgstr "Both directions are sent as pressed"
+
+msgid "Opposite directions cancel each other"
+msgstr "Opposite directions cancel each other"
+
+msgid "The direction pressed last wins; releasing it brings back the other"
+msgstr "The direction pressed last wins; releasing it brings back the other"
+
+msgid "Up wins over Down; Left and Right cancel each other"
+msgstr "Up wins over Down; Left and Right cancel each other"
+
+msgid "Turbo"
+msgstr "Turbo"
+
+msgid "Held turbo buttons repeat on their own. Chosen by output, so a remapped button keeps its turbo"
+msgstr "Held turbo buttons repeat on their own. Chosen by output, so a remapped button keeps its turbo"
+
+msgid "Turbo speed"
+msgstr "Turbo speed"
+
+msgid "Macros"
+msgstr "Macros"
+
+msgid "Macro enabled"
+msgstr "Macro enabled"
+
+msgid "Trigger buttons"
+msgstr "Trigger buttons"
+
+msgid "Steps ({})"
+msgstr "Steps ({})"
+
+msgid "Remove"
+msgstr "Remove"
+
+msgid "New step buttons"
+msgstr "New step buttons"
+
+msgid "Step duration"
+msgstr "Step duration"
+
+msgid "Add step"
+msgstr "Add step"
+
+msgid "Clear steps"
+msgstr "Clear steps"
+
+msgid "Save macro"
+msgstr "Save macro"
+
+msgid "Official Google-signed stock image"
+msgstr "Official Google-signed stock image"
+
+msgid "Custom firmware image"
+msgstr "Custom firmware image"
+
+msgid "Build {} · {} · {}"
+msgstr "Build {} · {} · {}"
+
+msgid "Expected a {}-byte image"
+msgstr "Expected a {}-byte image"
+
+msgid "Bootloader images are not supported; choose an application image"
+msgstr "Bootloader images are not supported; choose an application image"
+
+msgid "Not a Stadia Controller application image (invalid BuildInfo)"
+msgstr "Not a Stadia Controller application image (invalid BuildInfo)"
+
+msgid "Cannot determine target partition for reset handler {}"
+msgstr "Cannot determine target partition for reset handler {}"
+
+msgid "Waiting for the controller in update mode…"
+msgstr "Waiting for the controller in update mode…"
+
+msgid "Update mode: unlocked controller (FR Blank)"
+msgstr "Update mode: unlocked controller (FR Blank)"
+
+msgid "Update mode: locked controller, official image · no unlock needed"
+msgstr "Update mode: locked controller, official image · no unlock needed"
+
+msgid "Update mode: lock state unknown, official image · no unlock needed"
+msgstr "Update mode: lock state unknown, official image · no unlock needed"
+
+msgid "Loading the flashloader…"
+msgstr "Loading the flashloader…"
+
+msgid "Flashloader ready"
+msgstr "Flashloader ready"
+
+msgid "Target {} at {} · {} bytes"
+msgstr "Target {} at {} · {} bytes"
+
+msgid "Detecting the processor…"
+msgstr "Detecting the processor…"
+
+msgid "Detecting the flash chip…"
+msgstr "Detecting the flash chip…"
+
+msgid "Writing the bootloader region…"
+msgstr "Writing the bootloader region…"
+
+msgid "Erased {} of {} bytes"
+msgstr "Erased {} of {} bytes"
+
+msgid "Wrote {} of {} bytes"
+msgstr "Wrote {} of {} bytes"
+
+msgid "Restarting the controller…"
+msgstr "Restarting the controller…"
+
+msgid "Could not read firmware file (empty or too large)"
+msgstr "Could not read firmware file (empty or too large)"
+
+msgid "Select a firmware file first"
+msgstr "Select a firmware file first"
+
+msgid "The controller did not enter update mode. Keep it connected over USB and retry"
+msgstr "The controller did not enter update mode. Keep it connected over USB and retry"
+
+msgid "Controller is locked (SP/SE Blank). Unsigned or custom firmware needs the one-time, permanent FIELD_RETURN eFuse unlock on desktop first"
+msgstr "Controller is locked (SP/SE Blank). Unsigned or custom firmware needs the one-time, permanent FIELD_RETURN eFuse unlock on desktop first"
+
+msgid "Lock state unknown: the controller in update mode reports neither SP/SE Blank nor FR Blank. Unsigned or custom firmware is not installed until the state can be read"
+msgstr "Lock state unknown: the controller in update mode reports neither SP/SE Blank nor FR Blank. Unsigned or custom firmware is not installed until the state can be read"
+
+msgid "The flashloader did not appear after loading it"
+msgstr "The flashloader did not appear after loading it"
+
+msgid "Firmware installed. Wait for the controller to restart, then reconnect"
+msgstr "Firmware installed. Wait for the controller to restart, then reconnect"
+
+msgid "Controller confirmed a different profile"
+msgstr "Controller confirmed a different profile"
+
+msgid "option write status {}"
+msgstr "option write status {}"
+
+msgid "Debug mode on · the controller reconnects with a serial console"
+msgstr "Debug mode on · the controller reconnects with a serial console"
+
+msgid "Debug mode off · the controller reconnects"
+msgstr "Debug mode off · the controller reconnects"
+
+msgid "Tournament lock on · hold Capture + Options + Menu for 2 s on the controller to unlock"
+msgstr "Tournament lock on · hold Capture + Options + Menu for 2 s on the controller to unlock"
+
+msgid "Settings code copied"
+msgstr "Settings code copied"
+
+msgid "Clipboard does not contain a valid settings code"
+msgstr "Clipboard does not contain a valid settings code"
+
+msgid "Settings code applied; save to keep it"
+msgstr "Settings code applied; save to keep it"
+
+msgid "Macro step limit reached (32)"
+msgstr "Macro step limit reached (32)"
+
+msgid "This macro cannot be saved: check the trigger and steps"
+msgstr "This macro cannot be saved: check the trigger and steps"
+
+msgid "macro write status {}"
+msgstr "macro write status {}"
+
+msgid "Macro {} saved · {} steps"
+msgstr "Macro {} saved · {} steps"

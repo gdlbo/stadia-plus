@@ -4,6 +4,7 @@ import android.app.NativeActivity
 import android.content.Intent
 import android.content.res.Configuration
 import android.os.Bundle
+import android.provider.OpenableColumns
 import android.view.KeyEvent
 import android.view.MotionEvent
 import dev.stadia.hidconfig.appearance.WindowAppearance
@@ -143,7 +144,47 @@ class MainActivity : NativeActivity() {
         data: Intent?,
     ) {
         super.onActivityResult(requestCode, resultCode, data)
+        if (requestCode == PlatformActions.REQUEST_PICK_FIRMWARE) {
+            if (resultCode == RESULT_OK) {
+                val uri = data?.data
+                if (uri != null) {
+                    handlePickedFirmware(uri)
+                }
+            }
+            return
+        }
         bluetooth.activityResult(requestCode)
+    }
+
+    private fun handlePickedFirmware(uri: android.net.Uri) {
+        val name =
+            try {
+                contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { cursor ->
+                    if (cursor.moveToFirst()) cursor.getString(0) else null
+                }
+            } catch (_: RuntimeException) {
+                null
+            } ?: uri.lastPathSegment ?: "firmware.bin"
+        val bytes =
+            try {
+                contentResolver.openInputStream(uri)?.use { input ->
+                    val maxBytes = 4 * 1024 * 1024
+                    val buffer = ByteArray(16 * 1024)
+                    val out = java.io.ByteArrayOutputStream()
+                    while (true) {
+                        val read = input.read(buffer)
+                        if (read <= 0) break
+                        if (out.size() + read > maxBytes) {
+                            return@use ByteArray(0)
+                        }
+                        out.write(buffer, 0, read)
+                    }
+                    out.toByteArray()
+                }
+            } catch (_: Exception) {
+                null
+            } ?: ByteArray(0)
+        NativeBridge.firmwareFilePicked(name, bytes)
     }
 
     private fun shortcutDestination(intent: Intent?): Int? =

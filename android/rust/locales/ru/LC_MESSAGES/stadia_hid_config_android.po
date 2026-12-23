@@ -684,3 +684,306 @@ msgstr "Заряд {}% ниже {}%: зарядите контроллер пе�
 
 msgid "Battery is below 10%: charge the controller before flashing"
 msgstr "Заряд ниже 10%: зарядите контроллер перед прошивкой"
+
+msgid "Firmware update (USB)"
+msgstr "Обновление прошивки (USB)"
+
+msgid "Flash a .bin firmware image over USB. Custom firmware requires a controller unlocked on the desktop app first; Google-signed stock images work on locked controllers too"
+msgstr "Прошейте образ .bin по USB. Для кастомной прошивки сначала разблокируйте контроллер в приложении для ПК; официальные образы Google ставятся и на заблокированный"
+
+msgid "Choose .bin file"
+msgstr "Выбрать файл .bin"
+
+msgid "Flashing…"
+msgstr "Прошивка…"
+
+msgid "Install firmware"
+msgstr "Установить прошивку"
+
+msgid "Install firmware?"
+msgstr "Установить прошивку?"
+
+msgid "Keep the USB cable connected while writing. Custom firmware requires a controller unlocked on the desktop app first"
+msgstr "Не отключайте USB-кабель во время записи. Для кастомной прошивки контроллер должен быть разблокирован на ПК"
+
+msgid "Install"
+msgstr "Установить"
+
+msgid "Export code"
+msgstr "Экспорт кода"
+
+msgid "Import code"
+msgstr "Импорт кода"
+
+msgid "Left stick deadzone"
+msgstr "Мёртвая зона левого стика"
+
+msgid "Deadzone shape"
+msgstr "Форма мёртвой зоны"
+
+msgid "Round"
+msgstr "Круглая"
+
+msgid "Per axis"
+msgstr "По осям"
+
+msgid "Right stick deadzone"
+msgstr "Мёртвая зона правого стика"
+
+msgid "Right stick curve"
+msgstr "Кривая правого стика"
+
+msgid "Edge zone"
+msgstr "Внешняя зона"
+
+msgid "Anti-deadzone"
+msgstr "Анти-мёртвая зона"
+
+msgid "Invert and swap"
+msgstr "Инверсия и обмен"
+
+msgid "Invert LX"
+msgstr "Инверсия LX"
+
+msgid "Invert LY"
+msgstr "Инверсия LY"
+
+msgid "Invert RX"
+msgstr "Инверсия RX"
+
+msgid "Invert RY"
+msgstr "Инверсия RY"
+
+msgid "Swap sticks"
+msgstr "Поменять стики"
+
+msgid "Click point"
+msgstr "Точка срабатывания"
+
+msgid "Test left motor"
+msgstr "Тест левого мотора"
+
+msgid "Test right motor"
+msgstr "Тест правого мотора"
+
+msgid "Low battery warning"
+msgstr "Предупреждение о разряде"
+
+msgid "Short vibrations and amber flashes at 15% and 5%"
+msgstr "Короткие вибрации и жёлтые вспышки на 15% и 5%"
+
+msgid "Audio vibration"
+msgstr "Вибрация от звука"
+
+msgid "USB headphone audio drives the motors while the game sends no vibration of its own. Not in DualSense mode"
+msgstr "Звук USB-наушников крутит моторы, пока игра не шлёт свою вибрацию. Не в режиме DualSense"
+
+msgid "Tournament lock"
+msgstr "Турнирный лок"
+
+msgid "Profile, tuning and auto-repeat are locked. Hold Capture + Options + Menu on the controller for 2 s to unlock"
+msgstr "Профиль, тюнинг и автоповтор заблокированы. Удерживайте Capture + Options + Menu на контроллере 2 с, чтобы снять лок"
+
+msgid "Locks profile switching, tuning and auto-repeat. Unlock with Capture + Options + Menu held 2 s on the controller"
+msgstr "Блокирует смену профиля, тюнинг и автоповтор. Снятие: Capture + Options + Menu, удерживать 2 с на контроллере"
+
+msgid "Debug mode"
+msgstr "Режим отладки"
+
+msgid "A USB serial console with logs is active. Turn off for everyday play"
+msgstr "Активна USB-консоль с логами. Выключите для обычной игры"
+
+msgid "Adds a USB serial console with logs for troubleshooting. The controller reconnects when you switch it"
+msgstr "Добавляет USB-консоль с логами для диагностики. Контроллер переподключится при переключении"
+
+msgid "Swap A / B"
+msgstr "Поменять A / B"
+
+msgid "Swap X / Y"
+msgstr "Поменять X / Y"
+
+msgid "D-pad SOCD"
+msgstr "SOCD крестовины"
+
+msgid "What happens when opposite D-pad directions are held together, as fighting games expect"
+msgstr "Что происходит, когда противоположные направления крестовины нажаты вместе, как ждут файтинги"
+
+msgid "Off"
+msgstr "Выкл"
+
+msgid "Neutral"
+msgstr "Нейтраль"
+
+msgid "Last input"
+msgstr "Последний ввод"
+
+msgid "Up priority"
+msgstr "Приоритет вверх"
+
+msgid "Both directions are sent as pressed"
+msgstr "Оба направления отправляются как нажатые"
+
+msgid "Opposite directions cancel each other"
+msgstr "Противоположные направления отменяют друг друга"
+
+msgid "The direction pressed last wins; releasing it brings back the other"
+msgstr "Побеждает направление, нажатое последним; при его отпускании возвращается другое"
+
+msgid "Up wins over Down; Left and Right cancel each other"
+msgstr "Вверх побеждает вниз; влево и вправо отменяют друг друга"
+
+msgid "Turbo"
+msgstr "Турбо"
+
+msgid "Held turbo buttons repeat on their own. Chosen by output, so a remapped button keeps its turbo"
+msgstr "Удерживаемые кнопки с турбо повторяются сами. Выбирается по выходу, поэтому переназначенная кнопка сохраняет турбо"
+
+msgid "Turbo speed"
+msgstr "Скорость турбо"
+
+msgid "Macros"
+msgstr "Макросы"
+
+msgid "Macro enabled"
+msgstr "Макрос включён"
+
+msgid "Trigger buttons"
+msgstr "Кнопки запуска"
+
+msgid "Steps ({})"
+msgstr "Шаги ({})"
+
+msgid "Remove"
+msgstr "Удалить"
+
+msgid "New step buttons"
+msgstr "Кнопки нового шага"
+
+msgid "Step duration"
+msgstr "Длительность шага"
+
+msgid "Add step"
+msgstr "Добавить шаг"
+
+msgid "Clear steps"
+msgstr "Очистить шаги"
+
+msgid "Save macro"
+msgstr "Сохранить макрос"
+
+msgid "Official Google-signed stock image"
+msgstr "Официальный стоковый образ Google"
+
+msgid "Custom firmware image"
+msgstr "Образ кастомной прошивки"
+
+msgid "Build {} · {} · {}"
+msgstr "Сборка {} · {} · {}"
+
+msgid "Expected a {}-byte image"
+msgstr "Ожидался образ размером {} байт"
+
+msgid "Bootloader images are not supported; choose an application image"
+msgstr "Образы загрузчика не поддерживаются; выберите образ приложения"
+
+msgid "Not a Stadia Controller application image (invalid BuildInfo)"
+msgstr "Не образ приложения Stadia Controller (неверный BuildInfo)"
+
+msgid "Cannot determine target partition for reset handler {}"
+msgstr "Не удалось определить раздел для обработчика сброса {}"
+
+msgid "Waiting for the controller in update mode…"
+msgstr "Ожидание контроллера в режиме обновления…"
+
+msgid "Update mode: unlocked controller (FR Blank)"
+msgstr "Режим обновления: контроллер разблокирован (FR Blank)"
+
+msgid "Update mode: locked controller, official image · no unlock needed"
+msgstr "Режим обновления: заблокированный контроллер, официальный образ · разблокировка не нужна"
+
+msgid "Update mode: lock state unknown, official image · no unlock needed"
+msgstr "Режим обновления: состояние блокировки неизвестно, официальный образ · разблокировка не нужна"
+
+msgid "Loading the flashloader…"
+msgstr "Загрузка flashloader…"
+
+msgid "Flashloader ready"
+msgstr "Flashloader готов"
+
+msgid "Target {} at {} · {} bytes"
+msgstr "Цель {} по адресу {} · {} байт"
+
+msgid "Detecting the processor…"
+msgstr "Определение процессора…"
+
+msgid "Detecting the flash chip…"
+msgstr "Определение флеш-памяти…"
+
+msgid "Writing the bootloader region…"
+msgstr "Запись области загрузчика…"
+
+msgid "Erased {} of {} bytes"
+msgstr "Стёрто {} из {} байт"
+
+msgid "Wrote {} of {} bytes"
+msgstr "Записано {} из {} байт"
+
+msgid "Restarting the controller…"
+msgstr "Перезапуск контроллера…"
+
+msgid "Could not read firmware file (empty or too large)"
+msgstr "Не удалось прочитать файл прошивки (пустой или слишком большой)"
+
+msgid "Select a firmware file first"
+msgstr "Сначала выберите файл прошивки"
+
+msgid "The controller did not enter update mode. Keep it connected over USB and retry"
+msgstr "Контроллер не перешёл в режим обновления. Держите его подключённым по USB и повторите"
+
+msgid "Controller is locked (SP/SE Blank). Unsigned or custom firmware needs the one-time, permanent FIELD_RETURN eFuse unlock on desktop first"
+msgstr "Контроллер заблокирован (SP/SE Blank). Для неподписанной или кастомной прошивки сначала выполните разблокировку FIELD_RETURN на ПК"
+
+msgid "Lock state unknown: the controller in update mode reports neither SP/SE Blank nor FR Blank. Unsigned or custom firmware is not installed until the state can be read"
+msgstr "Состояние блокировки неизвестно: в режиме обновления нет ни SP/SE Blank, ни FR Blank. Кастомная прошивка не устанавливается, пока состояние не определено"
+
+msgid "The flashloader did not appear after loading it"
+msgstr "Flashloader не появился после загрузки"
+
+msgid "Firmware installed. Wait for the controller to restart, then reconnect"
+msgstr "Прошивка установлена. Дождитесь перезапуска контроллера и переподключитесь"
+
+msgid "Controller confirmed a different profile"
+msgstr "Контроллер подтвердил другой профиль"
+
+msgid "option write status {}"
+msgstr "статус записи параметра {}"
+
+msgid "Debug mode on · the controller reconnects with a serial console"
+msgstr "Режим отладки включён · контроллер переподключится с консолью"
+
+msgid "Debug mode off · the controller reconnects"
+msgstr "Режим отладки выключен · контроллер переподключится"
+
+msgid "Tournament lock on · hold Capture + Options + Menu for 2 s on the controller to unlock"
+msgstr "Турнирный лок включён · удерживайте Capture + Options + Menu на контроллере 2 с, чтобы снять"
+
+msgid "Settings code copied"
+msgstr "Код настроек скопирован"
+
+msgid "Clipboard does not contain a valid settings code"
+msgstr "В буфере обмена нет корректного кода настроек"
+
+msgid "Settings code applied; save to keep it"
+msgstr "Код настроек применён; сохраните, чтобы закрепить"
+
+msgid "Macro step limit reached (32)"
+msgstr "Достигнут лимит шагов макроса (32)"
+
+msgid "This macro cannot be saved: check the trigger and steps"
+msgstr "Невозможно сохранить макрос: проверьте кнопки запуска и шаги"
+
+msgid "macro write status {}"
+msgstr "статус записи макроса {}"
+
+msgid "Macro {} saved · {} steps"
+msgstr "Макрос {} сохранён · {} шагов"

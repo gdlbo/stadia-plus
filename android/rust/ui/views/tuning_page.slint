@@ -1,0 +1,775 @@
+import {
+    M3Theme,
+    M3Shape,
+    M3Type,
+    M3Motion,
+    M3Body,
+} from "../theme.slint";
+import { M3Button, ButtonVariant } from "../components/m3_button.slint";
+import { M3IconButton } from "../components/m3_icon_button.slint";
+import { Icon, M3Icon } from "../../../../shared/ui/m3_icon.slint";
+import { M3Section } from "../components/m3_card.slint";
+import { M3Slider } from "../components/m3_slider.slint";
+import { M3RangeSlider } from "../components/m3_range_slider.slint";
+import { M3Segmented } from "../components/m3_segmented.slint";
+import { M3Switch } from "../components/m3_switch.slint";
+import { M3Tooltip } from "../components/m3_tooltip.slint";
+import { M3Control } from "../components/m3_control.slint";
+import { Page, Caption, TuningBits } from "common.slint";
+import { MacrosSection } from "macros_section.slint";
+
+export component TuningPage inherits Page {
+    in property <bool> connected;
+    in property <bool> ready;
+    in property <bool> has-tuning;
+    in property <bool> has-extended-tuning;
+    in property <bool> has-socd;
+    in property <bool> has-macros;
+    in property <bool> unsaved;
+    in property <string> profile-name;
+    in property <[int]> tuning-values;
+    in-out property <int> remap-button;
+    in property <int> options;
+    in property <int> options-supported;
+    in property <bool> console-active;
+    in property <int> macro-slot;
+    in property <bool> macro-enabled;
+    in property <int> macro-trigger;
+    in property <[string]> macro-steps;
+
+    callback open-connect();
+    callback arm-reset-defaults();
+    callback export-tuning-code();
+    callback import-tuning-code();
+    callback edit-tuning(int, int);
+    callback rumble-clicked(int);
+    callback set-option-clicked(int, bool);
+    callback swap-buttons(int, int);
+    callback step-remap(int);
+    callback macro-select(int);
+    callback macro-set-enabled(bool);
+    callback macro-toggle-trigger(int);
+    callback macro-add-step(int, int, int, int, int, int, int, int);
+    callback macro-remove-step(int);
+    callback macro-clear-steps();
+    callback macro-save();
+
+    index: 1;
+    bottom-space: root.unsaved && root.connected ? 136px : 80px;
+
+    function tuning-value(key: int) -> int {
+        if !root.has-tuning { return 0; }
+        // Legacy 25-key model: the right stick (25/26) inherits the
+        // single deadzone and curve (1/2).
+        if key >= root.tuning-values.length {
+            return key == 25 ? root.tuning-values[1] : key == 26 ? root.tuning-values[2] : 0;
+        }
+        return root.tuning-values[key];
+    }
+
+    function set-turbo-bit(index: int, on: bool) {
+        let byte-key = 32 + floor(index / 8);
+        let bit = pow(2, Math.mod(index, 8));
+        let cur = root.tuning-value(byte-key);
+        let next = TuningBits.has-bit(cur, bit) == on ? cur : (on ? cur + bit : cur - bit);
+        root.edit-tuning(byte-key, next);
+    }
+
+    if !root.connected: Rectangle {
+        height: banner.preferred-height;
+        border-radius: M3Shape.radius-lg;
+        background: M3Theme.secondary-container;
+
+        banner := HorizontalLayout {
+            padding: 12px;
+            padding-left: 16px;
+            spacing: 12px;
+
+            Rectangle {
+                width: 24px;
+
+                M3Icon {
+                    y: 0px;
+                    width: 24px;
+                    height: 24px;
+                    icon: Icon.info;
+                    ink: M3Theme.on-secondary-container;
+                }
+            }
+
+            Text {
+                horizontal-stretch: 1;
+                text: @tr("Connect your controller to change settings");
+                color: M3Theme.on-secondary-container;
+                font-size: M3Type.body-medium;
+                wrap: word-wrap;
+            }
+
+            VerticalLayout {
+                alignment: center;
+
+                M3Button {
+                    control-height: 40px;
+                    label: @tr("Connect");
+                    variant: ButtonVariant.filled;
+                    clicked => { root.open-connect(); }
+                }
+            }
+        }
+    }
+    if root.connected: HorizontalLayout {
+        spacing: 8px;
+
+        Rectangle {
+            y: 4px;
+            height: 32px;
+            width: profile-label.preferred-width + 24px;
+            border-radius: 8px;
+            background: M3Theme.secondary-container;
+
+            profile-label := Text {
+                text: @tr("Profile: {}", root.profile-name);
+                color: M3Theme.on-secondary-container;
+                font-size: M3Type.label-medium;
+                font-weight: 700;
+                horizontal-alignment: center;
+                vertical-alignment: center;
+            }
+        }
+
+        // Takes the width left by the profile chip and wraps,
+        // instead of pushing the chip off screen.
+        M3Button {
+            control-height: 40px;
+            horizontal-stretch: 1;
+            fill: true;
+            label: @tr("Reset to defaults");
+            variant: ButtonVariant.text;
+            icon: Icon.restore;
+            enabled: root.ready && root.has-tuning;
+            clicked => { root.arm-reset-defaults(); }
+        }
+    }
+
+    if root.connected: HorizontalLayout {
+        spacing: 8px;
+
+        M3Button {
+            horizontal-stretch: 1;
+            label: @tr("Export code");
+            variant: ButtonVariant.outlined;
+            enabled: root.ready && root.has-tuning;
+            clicked => { root.export-tuning-code(); }
+        }
+
+        M3Button {
+            horizontal-stretch: 1;
+            label: @tr("Import code");
+            variant: ButtonVariant.outlined;
+            enabled: root.ready && root.has-tuning;
+            clicked => { root.import-tuning-code(); }
+        }
+    }
+
+    if root.connected: M3Section {
+        heading: @tr("Sticks");
+
+        HorizontalLayout {
+            spacing: 16px;
+            alignment: center;
+
+            VerticalLayout {
+                spacing: 6px;
+
+                Rectangle {
+                    width: 96px;
+                    height: 96px;
+                    border-radius: 48px;
+                    background: M3Theme.surface-container;
+
+                    Rectangle {
+                        x: 47.5px;
+                        width: 1px;
+                        background: M3Theme.outline-variant;
+                    }
+
+                    Rectangle {
+                        y: 47.5px;
+                        height: 1px;
+                        background: M3Theme.outline-variant;
+                    }
+
+                    Rectangle {
+                        width: max(96px * root.tuning-value(1) / 100, 4px);
+                        height: self.width;
+                        x: (parent.width - self.width) / 2;
+                        y: (parent.height - self.height) / 2;
+                        border-radius: self.width / 2;
+                        background: (root.connected ? M3Theme.primary : M3Theme.outline).with-alpha(root.connected ? 0.25 : 0.12);
+                        border-width: 1px;
+                        border-color: root.connected ? M3Theme.primary : M3Theme.outline;
+                        animate width {
+                            duration: M3Motion.spatial-fast;
+                            easing: M3Motion.standard-ease;
+                        }
+                    }
+                }
+
+                Caption {
+                    text: @tr("Deadzone");
+                    horizontal-alignment: center;
+                }
+            }
+
+            VerticalLayout {
+                spacing: 6px;
+
+                Rectangle {
+                    width: 96px;
+                    height: 96px;
+                    border-radius: 12px;
+                    background: M3Theme.surface-container;
+
+                    Path {
+                        x: 0px;
+                        y: 0px;
+                        width: parent.width;
+                        height: parent.height;
+                        viewbox-width: 100;
+                        viewbox-height: 100;
+                        stroke: root.connected ? M3Theme.primary : M3Theme.outline;
+                        stroke-width: 3px;
+                        stroke-line-cap: round;
+                        fill: transparent;
+                        commands: root.has-tuning && root.tuning-values[2] == 1 ? "M 8 92 Q 50 92 92 8" :
+                            root.has-tuning && root.tuning-values[2] == 2 ? "M 8 92 Q 50 8 92 8" : "M 8 92 L 92 8";
+                    }
+                }
+
+                Caption {
+                    text: @tr("Response curve");
+                    horizontal-alignment: center;
+                }
+            }
+        }
+
+        M3Slider {
+            label: root.has-extended-tuning ? @tr("Left stick deadzone") : @tr("Deadzone");
+            unit: "%";
+            minimum: 0;
+            maximum: 40;
+            value: root.tuning-value(1);
+            enabled: root.ready && root.has-tuning;
+            released(v) => { root.edit-tuning(1, v); }
+        }
+
+        M3Segmented {
+            options: [@tr("Linear"), @tr("Precision"), @tr("Fast")];
+            selected: root.has-tuning ? root.tuning-values[2] : -1;
+            enabled: root.ready && root.has-tuning;
+            chosen(i) => { root.edit-tuning(2, i); }
+        }
+
+        if root.has-extended-tuning: VerticalLayout {
+            spacing: 8px;
+
+            Caption {
+                text: @tr("Deadzone shape");
+            }
+
+            M3Segmented {
+                options: [@tr("Round"), @tr("Per axis")];
+                selected: root.tuning-value(31);
+                enabled: root.ready && root.has-tuning;
+                chosen(i) => { root.edit-tuning(31, i); }
+            }
+
+            M3Slider {
+                label: @tr("Right stick deadzone");
+                unit: "%";
+                minimum: 0;
+                maximum: 40;
+                value: root.tuning-value(25);
+                enabled: root.ready && root.has-tuning;
+                released(v) => { root.edit-tuning(25, v); }
+            }
+
+            Caption {
+                text: @tr("Right stick curve");
+            }
+
+            M3Segmented {
+                options: [@tr("Linear"), @tr("Precision"), @tr("Fast")];
+                selected: root.tuning-value(26);
+                enabled: root.ready && root.has-tuning;
+                chosen(i) => { root.edit-tuning(26, i); }
+            }
+
+            M3Slider {
+                label: @tr("Edge zone");
+                unit: "%";
+                minimum: 0;
+                maximum: 30;
+                value: root.tuning-value(27);
+                enabled: root.ready && root.has-tuning;
+                released(v) => { root.edit-tuning(27, v); }
+            }
+
+            M3Slider {
+                label: @tr("Anti-deadzone");
+                unit: "%";
+                minimum: 0;
+                maximum: 40;
+                value: root.tuning-value(28);
+                enabled: root.ready && root.has-tuning;
+                released(v) => { root.edit-tuning(28, v); }
+            }
+
+            Caption {
+                text: @tr("Invert and swap");
+            }
+
+            GridLayout {
+                spacing: 6px;
+                for label[i] in [@tr("Invert LX"), @tr("Invert LY"), @tr("Invert RX"), @tr("Invert RY"), @tr("Swap sticks")]: M3Control {
+                    row: floor(i / 2);
+                    col: mod(i, 2);
+                    height: 38px;
+                    border-top-left-radius: M3Shape.radius-sm;
+                    border-top-right-radius: M3Shape.radius-sm;
+                    border-bottom-left-radius: M3Shape.radius-sm;
+                    border-bottom-right-radius: M3Shape.radius-sm;
+                    background: TuningBits.has-bit(root.tuning-value(29), pow(2, i)) ? M3Theme.secondary-container : transparent;
+                    outlined: !TuningBits.has-bit(root.tuning-value(29), pow(2, i));
+                    ink: TuningBits.has-bit(root.tuning-value(29), pow(2, i)) ? M3Theme.on-secondary-container : M3Theme.on-surface-variant;
+                    enabled: root.ready && root.has-tuning;
+                    clicked => { root.edit-tuning(29, TuningBits.toggle-bit(root.tuning-value(29), pow(2, i))); }
+
+                    Text {
+                        text: label;
+                        color: parent.ink;
+                        font-size: M3Type.label-medium;
+                        font-weight: 600;
+                        horizontal-alignment: center;
+                        vertical-alignment: center;
+                    }
+                }
+            }
+        }
+    }
+
+    if root.connected: M3Section {
+        heading: @tr("Triggers");
+
+        M3RangeSlider {
+            label: @tr("Working range");
+            unit: "%";
+            minimum: 0;
+            maximum: 100;
+            low: root.tuning-value(3);
+            high: root.has-tuning ? root.tuning-values[4] : 100;
+            enabled: root.ready && root.has-tuning;
+            released(which, v) => { root.edit-tuning(which == 0 ? 3 : 4, v); }
+        }
+
+        if root.has-extended-tuning: M3Slider {
+            label: @tr("Click point");
+            unit: "%";
+            minimum: 1;
+            maximum: 100;
+            value: max(1, root.tuning-value(30));
+            enabled: root.ready && root.has-tuning;
+            released(v) => { root.edit-tuning(30, v); }
+        }
+    }
+
+    if root.connected: M3Section {
+        heading: @tr("Feedback and power");
+
+        M3Slider {
+            label: @tr("LED brightness");
+            minimum: 0;
+            maximum: 4;
+            value: root.tuning-value(0);
+            enabled: root.ready && root.has-tuning;
+            released(v) => { root.edit-tuning(0, v); }
+        }
+
+        HorizontalLayout {
+            spacing: 12px;
+
+            M3Slider {
+                horizontal-stretch: 1;
+                label: @tr("Rumble strength");
+                unit: "%";
+                minimum: 0;
+                maximum: 100;
+                value: root.tuning-value(5);
+                enabled: root.ready && root.has-tuning;
+                released(v) => { root.edit-tuning(5, v); }
+            }
+
+            VerticalLayout {
+                alignment: end;
+
+                M3Button {
+                    control-height: 40px;
+                    label: @tr("Test");
+                    icon: Icon.vibration;
+                    variant: ButtonVariant.tonal;
+                    enabled: root.ready;
+                    clicked => { root.rumble-clicked(2); }
+                }
+            }
+        }
+
+        M3Slider {
+            label: @tr("Disconnected idle (minutes)");
+            minimum: 0;
+            maximum: 60;
+            value: root.tuning-value(6);
+            enabled: root.ready && root.has-tuning;
+            released(v) => { root.edit-tuning(6, v); }
+        }
+
+        M3Slider {
+            label: @tr("Connected idle (minutes)");
+            minimum: 0;
+            maximum: 60;
+            value: root.tuning-value(7);
+            enabled: root.ready && root.has-tuning;
+            released(v) => { root.edit-tuning(7, v); }
+        }
+
+        HorizontalLayout {
+            spacing: 8px;
+
+            M3Button {
+                horizontal-stretch: 1;
+                label: @tr("Test left motor");
+                variant: ButtonVariant.outlined;
+                enabled: root.ready;
+                clicked => { root.rumble-clicked(0); }
+            }
+
+            M3Button {
+                horizontal-stretch: 1;
+                label: @tr("Test right motor");
+                variant: ButtonVariant.outlined;
+                enabled: root.ready;
+                clicked => { root.rumble-clicked(1); }
+            }
+        }
+
+        if root.options >= 0: VerticalLayout {
+            spacing: 8px;
+
+            if TuningBits.has-bit(root.options-supported, 1): HorizontalLayout {
+                spacing: 8px;
+                VerticalLayout {
+                    horizontal-stretch: 1;
+                    alignment: center;
+                    Text { text: @tr("Low battery warning"); color: M3Theme.on-surface; font-size: M3Type.title-small; font-weight: 500; }
+                    M3Body { text: @tr("Short vibrations and amber flashes at 15% and 5%"); wrap: word-wrap; }
+                }
+                M3Switch {
+                    checked: TuningBits.has-bit(root.options, 1);
+                    label: @tr("Low battery warning");
+                    enabled: root.ready;
+                    clicked => { root.set-option-clicked(1, !TuningBits.has-bit(root.options, 1)); }
+                }
+            }
+
+            if TuningBits.has-bit(root.options-supported, 8): HorizontalLayout {
+                spacing: 8px;
+                VerticalLayout {
+                    horizontal-stretch: 1;
+                    alignment: center;
+                    Text { text: @tr("Audio vibration"); color: M3Theme.on-surface; font-size: M3Type.title-small; font-weight: 500; }
+                    M3Body { text: @tr("USB headphone audio drives the motors while the game sends no vibration of its own. Not in DualSense mode"); wrap: word-wrap; }
+                }
+                M3Switch {
+                    checked: TuningBits.has-bit(root.options, 8);
+                    label: @tr("Audio vibration");
+                    enabled: root.ready;
+                    clicked => { root.set-option-clicked(8, !TuningBits.has-bit(root.options, 8)); }
+                }
+            }
+
+            if TuningBits.has-bit(root.options-supported, 4): HorizontalLayout {
+                spacing: 8px;
+                VerticalLayout {
+                    horizontal-stretch: 1;
+                    alignment: center;
+                    Text { text: @tr("Tournament lock"); color: M3Theme.on-surface; font-size: M3Type.title-small; font-weight: 500; }
+                    M3Body {
+                        text: TuningBits.has-bit(root.options, 4)
+                            ? @tr("Profile, tuning and auto-repeat are locked. Hold Capture + Options + Menu on the controller for 2 s to unlock")
+                            : @tr("Locks profile switching, tuning and auto-repeat. Unlock with Capture + Options + Menu held 2 s on the controller");
+                        wrap: word-wrap;
+                    }
+                }
+                M3Switch {
+                    checked: TuningBits.has-bit(root.options, 4);
+                    label: @tr("Tournament lock");
+                    enabled: root.ready;
+                    clicked => { root.set-option-clicked(4, !TuningBits.has-bit(root.options, 4)); }
+                }
+            }
+
+            if TuningBits.has-bit(root.options-supported, 2): HorizontalLayout {
+                spacing: 8px;
+                VerticalLayout {
+                    horizontal-stretch: 1;
+                    alignment: center;
+                    Text { text: @tr("Debug mode"); color: M3Theme.on-surface; font-size: M3Type.title-small; font-weight: 500; }
+                    M3Body {
+                        text: root.console-active
+                            ? @tr("A USB serial console with logs is active. Turn off for everyday play")
+                            : @tr("Adds a USB serial console with logs for troubleshooting. The controller reconnects when you switch it");
+                        wrap: word-wrap;
+                    }
+                }
+                M3Switch {
+                    checked: TuningBits.has-bit(root.options, 2);
+                    label: @tr("Debug mode");
+                    enabled: root.ready;
+                    clicked => { root.set-option-clicked(2, !TuningBits.has-bit(root.options, 2)); }
+                }
+            }
+        }
+    }
+
+    if root.connected: M3Section {
+        heading: @tr("Button remapping");
+
+        HorizontalLayout {
+            spacing: 8px;
+
+            M3Button {
+                horizontal-stretch: 1;
+                label: @tr("Swap A / B");
+                variant: ButtonVariant.outlined;
+                enabled: root.ready && root.has-tuning;
+                clicked => { root.swap-buttons(0, 1); }
+            }
+
+            M3Button {
+                horizontal-stretch: 1;
+                label: @tr("Swap X / Y");
+                variant: ButtonVariant.outlined;
+                enabled: root.ready && root.has-tuning;
+                clicked => { root.swap-buttons(2, 3); }
+            }
+        }
+
+        Caption {
+            text: @tr("Physical button");
+        }
+
+        GridLayout {
+            spacing: 8px;
+            for name[i] in [
+                "A",
+                "B",
+                "X",
+                "Y",
+                "LB",
+                "RB",
+                "L3",
+                "R3",
+                "Start",
+                "Back",
+                "Guide",
+                "Up",
+                "Down",
+                "Left",
+                "Right",
+                "Capture"
+            ]: M3Control {
+                row: floor(i / 4);
+                col: mod(i, 4);
+                colspan: 1;
+                height: 40px;
+                border-top-left-radius: root.remap-button == i ? 20px : M3Shape.radius-sm;
+                border-top-right-radius: root.remap-button == i ? 20px : M3Shape.radius-sm;
+                border-bottom-left-radius: root.remap-button == i ? 20px : M3Shape.radius-sm;
+                border-bottom-right-radius: root.remap-button == i ? 20px : M3Shape.radius-sm;
+                animate border-top-left-radius, border-top-right-radius, border-bottom-left-radius, border-bottom-right-radius {
+                    duration: M3Motion.spatial-fast;
+                    easing: M3Motion.spring;
+                }
+                background: root.remap-button == i ? M3Theme.secondary-container : transparent;
+                outlined: root.remap-button != i;
+                ink: !root.ready ? M3Theme.disabled-label :
+                    root.remap-button == i ? M3Theme.on-secondary-container : M3Theme.on-surface-variant;
+                enabled: root.ready && root.has-tuning;
+                accessible-role: radio-button;
+                accessible-checkable: true;
+                accessible-checked: root.remap-button == i;
+                accessible-label: name;
+                clicked => { root.remap-button = i; }
+
+                Text {
+                    text: name;
+                    color: parent.ink;
+                    font-size: M3Type.label-medium;
+                    font-weight: 600;
+                    horizontal-alignment: center;
+                    vertical-alignment: center;
+                    overflow: elide;
+                }
+            }
+        }
+
+        Caption {
+            text: @tr("Sends output");
+        }
+
+        HorizontalLayout {
+            spacing: 8px;
+            height: 48px;
+
+            Rectangle {
+                width: 48px;
+                height: 48px;
+
+                remap-prev := M3IconButton {
+                    suppress-click-after-long-press: true;
+                    icon: Icon.chevron_left;
+                    label: @tr("Previous output");
+                    tonal: true;
+                    enabled: root.ready && root.has-tuning;
+                    clicked => { root.step-remap(-1); }
+                }
+
+                M3Tooltip {
+                    width: parent.width;
+                    height: parent.height;
+                    text: @tr("Previous output");
+                    anchor-pressed: remap-prev.is-pressed;
+                    anchor-hovered: remap-prev.is-hovered;
+                }
+            }
+
+            Text {
+                horizontal-stretch: 1;
+                text: root.has-tuning ? @tr("Output {}", root.tuning-values[root.remap-button + 8]) : "—";
+                color: root.has-tuning ? M3Theme.on-surface : M3Theme.disabled-label;
+                font-size: M3Type.title-medium;
+                font-weight: 500;
+                horizontal-alignment: center;
+                vertical-alignment: center;
+            }
+
+            Rectangle {
+                width: 48px;
+                height: 48px;
+
+                remap-next := M3IconButton {
+                    suppress-click-after-long-press: true;
+                    icon: Icon.chevron_right;
+                    label: @tr("Next output");
+                    tonal: true;
+                    enabled: root.ready && root.has-tuning;
+                    clicked => { root.step-remap(1); }
+                }
+
+                M3Tooltip {
+                    width: parent.width;
+                    height: parent.height;
+                    text: @tr("Next output");
+                    anchor-pressed: remap-next.is-pressed;
+                    anchor-hovered: remap-next.is-hovered;
+                }
+            }
+        }
+    }
+
+    if root.connected && root.has-socd: M3Section {
+        heading: @tr("D-pad SOCD");
+
+        M3Body {
+            text: @tr("What happens when opposite D-pad directions are held together, as fighting games expect");
+            wrap: word-wrap;
+        }
+
+        M3Segmented {
+            options: [@tr("Off"), @tr("Neutral"), @tr("Last input"), @tr("Up priority")];
+            selected: root.tuning-value(46);
+            enabled: root.ready && root.has-tuning;
+            chosen(i) => { root.edit-tuning(46, i); }
+        }
+
+        M3Body {
+            text: root.tuning-value(46) == 0 ? @tr("Both directions are sent as pressed") :
+                root.tuning-value(46) == 1 ? @tr("Opposite directions cancel each other") :
+                root.tuning-value(46) == 2 ? @tr("The direction pressed last wins; releasing it brings back the other") :
+                @tr("Up wins over Down; Left and Right cancel each other");
+            wrap: word-wrap;
+        }
+    }
+
+    if root.connected && root.has-extended-tuning: M3Section {
+        heading: @tr("Turbo");
+
+        M3Body {
+            text: @tr("Held turbo buttons repeat on their own. Chosen by output, so a remapped button keeps its turbo");
+            wrap: word-wrap;
+        }
+
+        GridLayout {
+            spacing: 6px;
+            for name[i] in [
+                "A", "B", "X", "Y", "LB", "RB", "L3", "R3",
+                "Start", "Back", "Guide", "Up", "Down", "Left", "Right", "Capture"
+            ]: M3Control {
+                row: floor(i / 4);
+                col: mod(i, 4);
+                height: 38px;
+                border-top-left-radius: M3Shape.radius-sm;
+                border-top-right-radius: M3Shape.radius-sm;
+                border-bottom-left-radius: M3Shape.radius-sm;
+                border-bottom-right-radius: M3Shape.radius-sm;
+                background: TuningBits.has-bit(root.tuning-value(32 + floor(i / 8)), pow(2, Math.mod(i, 8))) ? M3Theme.secondary-container : transparent;
+                outlined: !TuningBits.has-bit(root.tuning-value(32 + floor(i / 8)), pow(2, Math.mod(i, 8)));
+                ink: TuningBits.has-bit(root.tuning-value(32 + floor(i / 8)), pow(2, Math.mod(i, 8))) ? M3Theme.on-secondary-container : M3Theme.on-surface-variant;
+                enabled: root.ready && root.has-tuning;
+                clicked => { root.set-turbo-bit(i, !TuningBits.has-bit(root.tuning-value(32 + floor(i / 8)), pow(2, Math.mod(i, 8)))); }
+
+                Text {
+                    text: name;
+                    color: parent.ink;
+                    font-size: M3Type.label-medium;
+                    font-weight: 600;
+                    horizontal-alignment: center;
+                    vertical-alignment: center;
+                }
+            }
+        }
+
+        M3Slider {
+            label: @tr("Turbo speed");
+            minimum: 2;
+            maximum: 30;
+            value: max(2, root.tuning-value(35));
+            enabled: root.ready && root.has-tuning;
+            released(v) => { root.edit-tuning(35, v); }
+        }
+    }
+
+    if root.connected && root.has-macros: MacrosSection {
+        ready: root.ready;
+        macro-slot: root.macro-slot;
+        macro-enabled: root.macro-enabled;
+        macro-trigger: root.macro-trigger;
+        macro-steps: root.macro-steps;
+        macro-select(i) => { root.macro-select(i); }
+        macro-set-enabled(on) => { root.macro-set-enabled(on); }
+        macro-toggle-trigger(bit) => { root.macro-toggle-trigger(bit); }
+        macro-add-step(b, lx, ly, rx, ry, lt, rt, d) => { root.macro-add-step(b, lx, ly, rx, ry, lt, rt, d); }
+        macro-remove-step(idx) => { root.macro-remove-step(idx); }
+        macro-clear-steps() => { root.macro-clear-steps(); }
+        macro-save() => { root.macro-save(); }
+    }
+}
