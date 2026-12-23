@@ -5,6 +5,8 @@ open class BluetoothException : RuntimeException {
     constructor(cause: Throwable) : super(cause)
 }
 
+class NoBluetoothAdapterException : BluetoothException()
+
 class NoSuchCharacteristicException : BluetoothException()
 
 class NotConnectedException : BluetoothException()

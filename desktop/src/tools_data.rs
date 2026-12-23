@@ -281,6 +281,10 @@ impl FlashImage {
     }
 }
 
+fn hex_lower(bytes: &[u8]) -> String {
+    bytes.iter().map(|byte| format!("{byte:02x}")).collect()
+}
+
 fn image_from_bytes(bytes: &[u8], filename: String) -> io::Result<FlashImage> {
     if bytes.len() as u64 != IMAGE_SIZE {
         return Err(io::Error::new(
@@ -288,7 +292,7 @@ fn image_from_bytes(bytes: &[u8], filename: String) -> io::Result<FlashImage> {
             tf("Expected a {}-byte image", &[&IMAGE_SIZE]),
         ));
     }
-    let hash = format!("{:x}", Sha256::digest(bytes));
+    let hash = hex_lower(&Sha256::digest(bytes));
     let bootable = u32::from_be_bytes(bytes[0..4].try_into().unwrap()) == 0xD100_2041;
     if bootable {
         return Err(io::Error::new(
@@ -380,7 +384,7 @@ fn verify(path: &Path, expected: &str) -> io::Result<bool> {
         }
         digest.update(&buf[..n]);
     }
-    Ok(total == IMAGE_SIZE && format!("{:x}", digest.finalize()) == expected)
+    Ok(total == IMAGE_SIZE && hex_lower(&digest.finalize()) == expected)
 }
 
 /// Search beside the executable and cwd, then each ancestor's firmware and

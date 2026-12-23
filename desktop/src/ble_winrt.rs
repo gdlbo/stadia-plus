@@ -75,7 +75,7 @@ impl WinRtController {
 
         for index in 0..devices.Size().map_err(win_error)? {
             let info = devices.GetAt(index).map_err(win_error)?;
-            let name = info.Name().map_err(win_error)?.to_string();
+            let name = info.Name().map_err(win_error)?.to_string_lossy();
             if !name.starts_with("Xbox") && !name.starts_with("Stadia") {
                 continue;
             }

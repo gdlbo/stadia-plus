@@ -62,6 +62,3 @@ impl BleUuid for Uuid {
     }
 }
 
-#[cfg(test)]
-#[path = "../../tests/unit/api/bleuuid.rs"]
-mod tests;

@@ -13,6 +13,7 @@ use std::task::{Context, Poll, Waker};
 pub struct BtlePlugFutureState<T> {
     reply_msg: Option<T>,
     waker: Option<Waker>,
+    completed: bool,
 }
 
 // For some reason, deriving default above doesn't work, but doing an explicit
@@ -22,6 +23,7 @@ impl<T> Default for BtlePlugFutureState<T> {
         BtlePlugFutureState::<T> {
             reply_msg: None,
             waker: None,
+            completed: false,
         }
     }
 }
@@ -36,17 +38,21 @@ impl<T> BtlePlugFutureState<T> {
     /// # Parameters
     ///
     /// - `msg`: Message to set as reply, which will be returned by the
-    /// corresponding future.
+    ///   corresponding future.
     pub fn set_reply(&mut self, reply: T) {
-        if self.reply_msg.is_some() {
-            // TODO Can we stop multiple calls to set_reply_msg at compile time?
-            panic!("set_reply_msg called multiple times on the same future.");
+        // CoreBluetooth can deliver a late callback after a disconnect has
+        // already completed and drained the operation.  Completion is
+        // terminal, so duplicate callbacks must be harmless (including after
+        // the reply has been polled by the caller).
+        if self.completed {
+            return;
         }
 
+        self.completed = true;
         self.reply_msg = Some(reply);
 
-        if self.waker.is_some() {
-            self.waker.take().unwrap().wake();
+        if let Some(waker) = self.waker.take() {
+            waker.wake();
         }
     }
 }
@@ -112,3 +118,4 @@ impl<T> Future for BtlePlugFuture<T> {
         }
     }
 }
+

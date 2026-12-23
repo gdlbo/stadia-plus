@@ -66,9 +66,14 @@ impl From<[u8; 6]> for BDAddr {
     ///
     /// # Example
     ///
-    #[doc = include_str!("../../tests/doc/bdaddr_from_bytes.md")]
     fn from(address: [u8; 6]) -> Self {
         Self { address }
+    }
+}
+
+impl From<BDAddr> for [u8; 6] {
+    fn from(value: BDAddr) -> Self {
+        value.address
     }
 }
 
@@ -227,7 +232,6 @@ pub mod serde {
     ///
     /// # Example
     ///
-    #[doc = include_str!("../../tests/doc/bdaddr_colon_delim.md")]
     pub mod colon_delim {
         use super::*;
 
@@ -286,7 +290,6 @@ pub mod serde {
     ///
     /// # Example
     ///
-    #[doc = include_str!("../../tests/doc/bdaddr_no_delim.md")]
     pub mod no_delim {
         use super::*;
 
@@ -346,7 +349,6 @@ pub mod serde {
     ///
     /// # Example
     ///
-    #[doc = include_str!("../../tests/doc/bdaddr_serde_bytes.md")]
     pub mod bytes {
         use super::*;
 
@@ -366,6 +368,3 @@ pub mod serde {
     }
 }
 
-#[cfg(test)]
-#[path = "../../tests/unit/api/bdaddr.rs"]
-mod tests;

@@ -43,6 +43,3 @@ pub fn uuid_to_cbuuid(uuid: Uuid) -> Retained<CBUUID> {
     unsafe { CBUUID::UUIDWithString(&NSString::from_str(&uuid.to_string())) }
 }
 
-#[cfg(test)]
-#[path = "../../../tests/unit/corebluetooth/core_bluetooth.rs"]
-mod tests;

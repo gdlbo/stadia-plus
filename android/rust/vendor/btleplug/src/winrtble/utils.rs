@@ -11,7 +11,7 @@
 //
 // Copyright (c) 2014 The Rust Project Developers
 
-use crate::{api::CharPropFlags, Error, Result};
+use crate::{Error, Result, api::CharPropFlags};
 use std::str::FromStr;
 use uuid::Uuid;
 use windows::core::GUID;
@@ -42,10 +42,10 @@ pub fn to_descriptor_value(
 ) -> GattClientCharacteristicConfigurationDescriptorValue {
     let notify = GattCharacteristicProperties::Notify;
     let indicate = GattCharacteristicProperties::Indicate;
-    if properties & indicate == indicate {
-        GattClientCharacteristicConfigurationDescriptorValue::Indicate
-    } else if properties & notify == notify {
+    if properties & notify == notify {
         GattClientCharacteristicConfigurationDescriptorValue::Notify
+    } else if properties & indicate == indicate {
+        GattClientCharacteristicConfigurationDescriptorValue::Indicate
     } else {
         GattClientCharacteristicConfigurationDescriptorValue::None
     }
@@ -105,6 +105,3 @@ pub fn to_char_props(props: &GattCharacteristicProperties) -> CharPropFlags {
     flags
 }
 
-#[cfg(test)]
-#[path = "../../tests/unit/winrtble/utils.rs"]
-mod tests;

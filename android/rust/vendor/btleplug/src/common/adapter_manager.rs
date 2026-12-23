@@ -13,7 +13,7 @@
 // Copyright (c) 2014 The Rust Project Developers
 use crate::api::{CentralEvent, Peripheral};
 use crate::platform::PeripheralId;
-use dashmap::{mapref::one::RefMut, DashMap};
+use dashmap::{DashMap, mapref::one::RefMut};
 use futures::stream::{Stream, StreamExt};
 use log::trace;
 use std::pin::Pin;
@@ -58,12 +58,19 @@ where
         Box::pin(BroadcastStream::new(receiver).filter_map(|x| async move { x.ok() }))
     }
 
-    pub fn add_peripheral(&self, peripheral: PeripheralType) {
-        assert!(
-            !self.peripherals.contains_key(&peripheral.id()),
-            "Adding a peripheral that's already in the map."
-        );
-        self.peripherals.insert(peripheral.id(), peripheral);
+    /// Inserts a peripheral if absent and returns the retained instance,
+    /// preserving any existing connection state and characteristics.
+    pub fn add_peripheral(&self, peripheral: PeripheralType) -> PeripheralType {
+        let id = peripheral.id();
+        self.peripherals
+            .entry(id)
+            .or_insert(peripheral)
+            .value()
+            .clone()
+    }
+
+    pub fn clear_peripherals(&self) {
+        self.peripherals.clear();
     }
 
     pub fn peripherals(&self) -> Vec<PeripheralType> {
@@ -78,7 +85,7 @@ where
     pub fn peripheral_mut(
         &self,
         id: &PeripheralId,
-    ) -> Option<RefMut<PeripheralId, PeripheralType>> {
+    ) -> Option<RefMut<'_, PeripheralId, PeripheralType>> {
         self.peripherals.get_mut(id)
     }
 
@@ -86,3 +93,4 @@ where
         self.peripherals.get(id).map(|val| val.value().clone())
     }
 }
+

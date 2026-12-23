@@ -17,7 +17,10 @@ open class QueueStream<T> : Stream<T> {
         var oldWaker: Waker? = null
         synchronized(lock) {
             if (!this.result.isEmpty()) {
-                result = PollResult { StreamPoll { this.result.remove() } }
+                // Remove under the lock: deferring it to StreamPoll.get() races
+                // with add() on the Bluetooth callback thread and corrupts the queue.
+                val item = this.result.remove()
+                result = PollResult { StreamPoll { item } }
             } else if (finished) {
                 result = PollResult { null }
             } else {
