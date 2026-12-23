@@ -50,7 +50,7 @@ CI (`.github/workflows/unlock.yml`) uploads the standalone binaries as
 
 You need JDK 21, Android SDK platform 36,
 build-tools 36.0.0, NDK 29.0.14206865, `cargo-ndk`, and the Rust
-targets `aarch64-linux-android` and `armv7-linux-androideabi`.
+targets `aarch64-linux-android` and `x86_64-linux-android`.
 
 From `android/` (on Windows use `gradlew.bat`):
 
@@ -59,7 +59,7 @@ From `android/` (on Windows use `gradlew.bat`):
 ./gradlew --no-daemon assembleRelease -PrustProfile=release
 ./gradlew --no-daemon testDebugUnitTest
 ./gradlew --no-daemon lintDebug
-# x86_64 emulator:
+# Explicit x86_64-only build:
 ./gradlew assembleDebug -PrustProfile=debug -PandroidAbis=x86_64
 ```
 

@@ -429,6 +429,7 @@ pub extern "system" fn Java_dev_stadia_hidconfig_platform_NativeBridge_applyLang
     if let Some(weak) = weak {
         let _ = weak.upgrade_in_event_loop(move |ui| {
             let _ = slint::select_bundled_translation(i18n::language());
+            LAST_LANGUAGE_UI.store(choice, Ordering::Relaxed);
             ui.set_language_index(choice);
         });
     }
@@ -688,6 +689,10 @@ static SAVED_THEME: std::sync::atomic::AtomicI32 = std::sync::atomic::AtomicI32:
 static SAVED_ACCENT: std::sync::atomic::AtomicI32 = std::sync::atomic::AtomicI32::new(0);
 static LAST_THEME: std::sync::atomic::AtomicI32 = std::sync::atomic::AtomicI32::new(0);
 static SAVED_LANG: std::sync::atomic::AtomicI32 = std::sync::atomic::AtomicI32::new(0);
+/// Language index last seen in the UI by the input timer. The selector
+/// only writes the Slint property (like the theme selector); the timer
+/// applies and persists a change, so a tap never waits on Rust/JNI.
+static LAST_LANGUAGE_UI: std::sync::atomic::AtomicI32 = std::sync::atomic::AtomicI32::new(-1);
 /// Tuning of the current profile as last read from, or saved to, the controller.
 static SAVED_TUNING: Mutex<Option<TuningRecord>> = Mutex::new(None);
 
@@ -1607,14 +1612,15 @@ pub extern "system" fn Java_dev_stadia_hidconfig_platform_NativeBridge_initJavaB
 fn android_main(app: slint::android::AndroidApp) {
     slint::android::init(app).expect("slint android init");
 
-    // Kotlin resolved the choice before this thread started.
-    let language_choice = SAVED_LANG.load(Ordering::Relaxed).clamp(0, 2);
-    set_language_choice(language_choice);
-
     let ui = AppWindow::new().expect("ui");
     *UI_WEAK.lock().unwrap() = Some(ui.as_weak());
+    // Read after publishing the window so a concurrent Android locale
+    // update cannot be lost between startup's read and window creation.
+    let language_choice = SAVED_LANG.load(Ordering::Relaxed).clamp(0, 2);
+    set_language_choice(language_choice);
     // Slint requires a component to exist before a bundled language is selected.
     let _ = slint::select_bundled_translation(i18n::language());
+    LAST_LANGUAGE_UI.store(language_choice, Ordering::Relaxed);
     ui.set_language_index(language_choice);
     ui.set_app_version(env!("CARGO_PKG_VERSION").into());
     ui.global::<M3Theme>()
@@ -1644,23 +1650,6 @@ fn android_main(app: slint::android::AndroidApp) {
                     ui.set_unlock_acknowledged(FUSE_ACKNOWLEDGED.load(Ordering::SeqCst));
                 });
             });
-        }
-    });
-    ui.on_language_chosen({
-        let weak = ui.as_weak();
-        move |index: i32| {
-            if !(0..=2).contains(&index) {
-                return;
-            }
-            SAVED_LANG.store(index, Ordering::Relaxed);
-            set_language_choice(index);
-            // Apply first for instant feedback; save_pref persists the
-            // choice and syncs the system per-app language, whose echo
-            // Kotlin recognises and does not push back.
-            save_pref("lang", index);
-            let _ = slint::select_bundled_translation(i18n::language());
-            let Some(ui) = weak.upgrade() else { return };
-            ui.set_language_index(index);
         }
     });
     let log = SESSION_LOG.get_or_init(Log::default).clone();
@@ -1714,6 +1703,13 @@ fn android_main(app: slint::android::AndroidApp) {
             let mode = ui.global::<M3Theme>().get_mode();
             if LAST_THEME.swap(mode, Ordering::Relaxed) != mode {
                 save_pref("theme", mode);
+            }
+            let language = ui.get_language_index().clamp(0, 2);
+            if LAST_LANGUAGE_UI.swap(language, Ordering::Relaxed) != language {
+                SAVED_LANG.store(language, Ordering::Relaxed);
+                set_language_choice(language);
+                let _ = slint::select_bundled_translation(i18n::language());
+                save_pref("lang", language);
             }
             let dark = SYSTEM_DARK.load(Ordering::Relaxed);
             if ui.global::<M3Theme>().get_system_dark() != dark {

@@ -7,7 +7,7 @@ val supportedAbis = setOf("arm64-v8a", "armeabi-v7a", "x86_64")
 val selectedAbis =
     providers
         .gradleProperty("androidAbis")
-        .orElse("arm64-v8a,armeabi-v7a")
+        .orElse("arm64-v8a,x86_64")
         .get()
         .split(",")
         .map { it.trim() }
