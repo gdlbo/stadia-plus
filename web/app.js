@@ -7,6 +7,8 @@ import {
   HOST_LOG_CLEAR, HOST_LOG_TRANSPORTS, HOST_LOG_PROFILES, HOST_LOG_RESULTS,
   parseHostLogPage, formatHostLog, formatHostLogBytes,
   MIN_FLASH_BATTERY_PERCENT, flashBatteryCheck,
+  MACRO_SLOTS, MACRO_MAX_STEPS, MACRO_SLOT_BYTES, MACRO_FORBIDDEN_BITS,
+  macroSlotValid, encodeMacroSlot, decodeMacroSlot, macroWritePayloads,
 } from './protocol.js?v=20261222q';
 import { WebHidTransport, loadFlashloader, Flashloader, sdpUnlockState, pickHidDevice, outputReportSizes } from './flasher.js?v=20261222q';
 
@@ -119,12 +121,14 @@ const STRINGS = {
     phaseErasing:'Erasing', phaseWriting:'Writing', phaseDetecting:'Detecting hardware',
     phaseBootloader:'Writing bootloader region', phaseRestarting:'Restarting',
     flashDone:'Done. The controller restarted — reconnect it from the overview',
+    flashLoadingLoader:'Loading the flashloader…',
+    flashLoaderRunning:'Flashloader is running. Now pick it in the chooser.',
     tuningProfile:'Profile', tuningLoad:'Load settings from the controller', tuningLoadShort:'Load', tuningDefaults:'Defaults',
     tuningCode:'Profile code', tuningDirty:'Edited',
     tuningCodeHint:'The code carries every setting of this profile — paste it here or in the app to copy the setup',
     tuningCodeExport:'Code for the current settings', tuningCodeImport:'Apply a code from elsewhere',
     tuningCopy:'Copy', close:'Close',
-    subSticks:'Sticks', subTriggers:'Triggers', subButtons:'Buttons and auto-repeat', subPower:'Power and system',
+    subSticks:'Sticks', subTriggers:'Triggers', subButtons:'Buttons and auto-repeat', subPower:'Power and system', subMacros:'Macros',
     cardSticks:'Dead zones and curves', cardStickOptions:'Stick options', cardTriggers:'Travel and actuation (LT / RT)',
     cardResponse:'Rumble and LED', cardPowerOptions:'Power and options', cardTurbo:'Auto-repeat', cardRemap:'Button remap',
     remapChanged:'Changed', remapReset:'Reset remap',
@@ -157,6 +161,16 @@ const STRINGS = {
     tuningShareTitle:'Profile code', tuningExport:'Copy', tuningImport:'Apply code',
     calibrate:'Calibrate center', rangeStart:'Start', rangeFinish:'Done', rangeCancel:'Cancel',
     optBattery:'Low-battery alert', optDebug:'Debug console',
+    optAudio:'Audio vibration', optAudioHint:'USB headphone audio drives the motors while the game sends no vibration of its own. Not in DualSense mode',
+    macroHint:'A macro plays its steps when the trigger buttons are pressed together. Any other button, stick or trigger cancels it. Press Save macro to write it to the controller',
+    macroSlot:'Slot', macroEnabled:'Macro enabled', macroTrigger:'Trigger buttons',
+    macroForbidden:'Stadia and Assistant cannot be part of a macro: their chords belong to controller gestures',
+    macroSteps:'Steps', macroNoSteps:'No steps yet. Pick buttons below and add the first step',
+    macroNewStep:'New step buttons', macroAddStep:'Add step', macroClearSteps:'Clear steps',
+    macroSave:'Save macro', macroRemove:'Remove', macroWait:'Wait', macroDuration:'Step duration',
+    macroSaved:'Macro saved', macroInvalid:'This macro cannot be saved: check the trigger and steps',
+    macroNeedFirmware:'Macros need newer firmware. Update it from the Firmware tab',
+    macroLoadFailed:'Could not read macros from the controller',
     unsavedChanges:'Unsaved changes', revert:'Revert', tuningApply:'Apply', tuningSave:'Save to flash',
     savedToast:'Saved to flash', appliedToast:'Tuning applied', connectedToast:'Controller connected',
     profilesBody:'Switching a profile re-enumerates the controller over USB — reconnect it in the browser afterwards. Each profile has its own Bluetooth pairing and tuning',
@@ -272,12 +286,14 @@ const STRINGS = {
     phaseErasing:'Стирание', phaseWriting:'Запись', phaseDetecting:'Определение железа',
     phaseBootloader:'Запись области загрузчика', phaseRestarting:'Перезапуск',
     flashDone:'Готово. Контроллер перезапустился — подключите его заново в обзоре',
+    flashLoadingLoader:'Загружаю flashloader…',
+    flashLoaderRunning:'Flashloader запущен. Теперь выберите его в окне браузера.',
     tuningProfile:'Профиль', tuningLoad:'Загрузить настройки с контроллера', tuningLoadShort:'Загрузить', tuningDefaults:'По умолчанию',
     tuningCode:'Код профиля', tuningDirty:'Изменено',
     tuningCodeHint:'Код содержит все настройки этого профиля — вставьте его здесь или в приложении, чтобы перенести настройку',
     tuningCodeExport:'Код текущих настроек', tuningCodeImport:'Применить код из другого места',
     tuningCopy:'Копировать', close:'Закрыть',
-    subSticks:'Стики', subTriggers:'Триггеры', subButtons:'Кнопки и автоповтор', subPower:'Питание и система',
+    subSticks:'Стики', subTriggers:'Триггеры', subButtons:'Кнопки и автоповтор', subPower:'Питание и система', subMacros:'Макросы',
     cardSticks:'Мёртвые зоны и кривые', cardStickOptions:'Опции стиков', cardTriggers:'Ход и срабатывание (LT / RT)',
     cardResponse:'Вибрация и подсветка', cardPowerOptions:'Питание и опции', cardTurbo:'Автоповтор', cardRemap:'Переназначение кнопок',
     remapChanged:'Изменено', remapReset:'Сбросить ремап',
@@ -310,6 +326,16 @@ const STRINGS = {
     tuningShareTitle:'Код профиля', tuningExport:'Копировать', tuningImport:'Применить код',
     calibrate:'Калибровать центр', rangeStart:'Старт', rangeFinish:'Готово', rangeCancel:'Отмена',
     optBattery:'Оповещение о разряде', optDebug:'Отладочная консоль',
+    optAudio:'Вибрация от звука', optAudioHint:'Звук USB-наушников крутит моторы, пока игра не шлёт свою вибрацию. Не в режиме DualSense',
+    macroHint:'Макрос играет шаги, когда кнопки-триггеры нажаты вместе. Любая другая кнопка, стик или триггер отменяет его. Нажмите «Сохранить макрос», чтобы записать его на контроллер',
+    macroSlot:'Слот', macroEnabled:'Макрос включён', macroTrigger:'Кнопки-триггеры',
+    macroForbidden:'Stadia и Assistant не могут входить в макрос: их аккорды заняты жестами контроллера',
+    macroSteps:'Шаги', macroNoSteps:'Шагов пока нет. Выберите кнопки ниже и добавьте первый шаг',
+    macroNewStep:'Кнопки нового шага', macroAddStep:'Добавить шаг', macroClearSteps:'Очистить шаги',
+    macroSave:'Сохранить макрос', macroRemove:'Убрать', macroWait:'Пауза', macroDuration:'Длительность шага',
+    macroSaved:'Макрос сохранён', macroInvalid:'Этот макрос нельзя сохранить: проверьте триггер и шаги',
+    macroNeedFirmware:'Для макросов нужна новая прошивка. Обновите её на вкладке прошивки',
+    macroLoadFailed:'Не удалось прочитать макросы с контроллера',
     unsavedChanges:'Есть несохранённые изменения', revert:'Отменить', tuningApply:'Применить', tuningSave:'Сохранить во флеш',
     savedToast:'Сохранено во флеш', appliedToast:'Тюнинг применён', connectedToast:'Контроллер подключён',
     profilesBody:'При смене профиля контроллер переподключается по USB — после перезапуска подключите его снова в окне браузера. У каждого профиля свой Bluetooth-пейринг и тюнинг',
@@ -354,14 +380,187 @@ const STRINGS = {
     themeLight:'Светлая тема', themeDark:'Тёмная тема',
     btnNames:['A','B','X','Y','LB','RB','L3','R3','Menu','Options','Stadia','↑','↓','←','→','Capture'],
   },
+  zh: {
+    tabOverview:'概览', tabFlash:'固件', tabTuning:'调校', tabProfiles:'配置', tabTest:'测试',
+    navFeatures:'功能', navApps:'应用', navTest:'输入测试', logLabel:'事件日志',
+    mobileTitle:'请使用 Stadia+ 应用',
+    mobileBody:'网页版仅可在电脑浏览器中使用。如需用手机管理手柄，请安装 Stadia+ 应用 — 它支持蓝牙和 USB',
+    mobileBodyIos:'网页版仅可在电脑浏览器中使用。Stadia+ 应用提供 Android、Windows 和 Linux 版本',
+    mobileCta:'下载应用',
+    logBtn:'日志', logTitle:'事件日志', logCopy:'复制', logClear:'清空', logCopied:'日志已复制',
+    notConnected:'未连接', inputOnly:'仅输入', sdpMode:'刷机模式 (SDP)', connectedUsb:'已连接 · USB HID',
+    unsupportedTitle:'请在 Chrome、Edge、Opera 或 Brave 中打开此页',
+    unsupportedBody:'此浏览器无法通过 USB 与手柄通信。请在电脑上的 Chromium 浏览器（Chrome、Edge、Opera 或 Brave）中打开此页，并用线缆连接手柄',
+    openInputTest:'打开输入测试',
+    unsupportedApps:'蓝牙设置可在 Stadia+ 应用中完成；引导程序解锁只能通过桌面应用（Windows 和 Linux）进行',
+    heroTitle:'Stadia+：Google Stadia 手柄',
+    heroBody:'切换模拟模式、调校摇杆和扳机，并直接在浏览器中通过 USB 更新固件',
+    connectBtn:'连接手柄', connectSdpBtn:'已处于刷机模式',
+    featuresTitle:'功能',
+    featureModesTitle:'模拟模式', featureModesBody:'面向 Windows、Linux、Steam 和 Android 的 Xbox、DualSense 与 Stadia 配置，以及面向 Nintendo Switch（包括 OLED 版）的 Switch Pro 模式',
+    featureTuningTitle:'手柄调校', featureTuningBody:'死区、摇杆响应曲线、扳机行程、振动强度、连发和指示灯亮度',
+    featureFlashTitle:'固件更新', featureFlashBody:'直接在此页面安装和更新 Stadia+ 固件，无需第三方工具',
+    featureTestTitle:'输入测试', featureTestBody:'实时检查摇杆、扳机和每个按键 — 无需 WebHID 连接即可使用',
+    appsTitle:'Android、Windows 和 Linux 应用',
+    appsSubtitle:'可脱离浏览器独立使用，并支持蓝牙设置',
+    appReason1Title:'蓝牙控制', appReason1Body:'无需线缆，用手机或电脑更改配置、死区和振动',
+    appReason2Title:'无需浏览器', appReason2Body:'不依赖 Chromium 和网络 — 像普通应用一样在本地运行',
+    appReason3Title:'解锁手柄', appReason3Body:'如果手柄仍运行 Google 原厂固件，桌面应用（Windows 和 Linux）可将其解锁以安装 Stadia+；Android 和网页版只能检查状态',
+    appReason4Title:'一支手柄，适配所有设备', appReason4Body:'为电脑、Steam Deck、Nintendo Switch 和手机分别设置',
+    downloadGithub:'在 GitHub 下载',
+    ccProfile:'配置', ccFirmware:'固件', ccBattery:'电池',
+    ccConnection:'连接', ccPower:'电源', ccSettings:'设置', ccCalibration:'校准',
+    ccSettingsSaved:'已保存在手柄上', ccSettingsDefault:'默认设置',
+    ccCalibDone:'已校准', ccCalibRange:'行程已校准', ccCalibNone:'未校准',
+    ccPowerUsb:'USB 供电', ccPowerBattery:'电池供电', ccCharging:'充电中',
+    reconnect:'重新连接', disconnect:'断开连接',
+    charging:'充电中',
+    unlockCheckTitle:'引导程序状态',
+    unlockCheckBody:'此检查可确认手柄能否安装 Stadia+，还是需要先通过桌面应用（Windows 或 Linux）解锁。检查需要一点时间，手柄会重启',
+    moreDetails:'详情',
+    unlockCheckDetails:'状态在刷机模式下读取：已解锁的手柄会显示为 FR Blank 并接受 Stadia+；已锁定的显示为 SP/SE Blank，只接受 Google 官方固件',
+    unlockCheckNote:'检查会让手柄重启进入刷机模式；退出刷机模式必须完全断电 — 仅重新插拔 USB 无法退出',
+    unlockCheckReboot:'重启到刷机模式并检查', unlockCheckPick:'选择刷机模式设备并检查',
+    unlockCheckingPick:'手柄已重启。现在请选择刷机模式设备 (1fc9:0135) 以读取其状态',
+    unlockResultUnlocked:'已解锁 — 可以在此安装 Stadia+',
+    unlockResultLocked:'已锁定 — 请先通过 Stadia+ 桌面应用（Windows 或 Linux）解锁手柄，然后再回到这里',
+    unlockResultUnknown:'无法从设备名称判断引导程序状态。请在 Stadia+ 桌面应用（Windows 或 Linux）中检查',
+    unlockApp:'Stadia+ 应用', unlockGuide:'解锁指南', unlockDetected:'在刷机模式下检测为',
+    flashWarn:'刷机前请将手柄充电至至少 10%。写入完成前不要拔下线缆或关闭此标签页。已锁定的手柄只接受 Google 官方固件 — 如需安装 Stadia+，请先通过桌面应用（Windows 或 Linux）解锁',
+    flashPrep:'1. 准备文件', flashProcess:'2. 刷机过程',
+    flashImage:'固件镜像 (.bin)', dropImageTitle:'将 .bin 文件拖到这里',
+    dropImageBody:'或点击选择 — 镜像会在写入前先验证',
+    flashAdvanced:'flashloader 文件（必需，共 3 个）',
+    dropFlashloaderTitle:'将全部 3 个 flashloader 文件拖到这里',
+    dropFlashloaderBody:'或点击选择 — 文件按名称识别',
+    flashloaderHintTitle:'去哪里获取这些文件？',
+    flashAdvancedBody:'它们位于 stadia-plus 仓库的 firmware/tools/stadiatool/data/ 中。浏览器不会在刷新后保留它们，请放在手边',
+    fileLoaded:'已加载', fileMissing:'未选择', replace:'替换文件', flashloaderReady:'flashloader 文件已就绪 (3/3)', editFiles:'更改', bytesUnit:'字节', copySha:'复制 SHA-256', shaCopied:'SHA-256 已复制',
+    customImage:'自定义镜像，不在目录中', slot:'槽位', imageFile:'文件', imageSize:'大小', imageBuild:'构建', imageBuilt:'构建时间',
+    flashRisk:'我了解这是实验性功能，刷机风险自负',
+    missingImage:'固件镜像', missingFlashloader:'flashloader 文件', missingRisk:'风险确认',
+    missingBattery:'电量至少 {min}%（当前 {now}%）— 请先给手柄充电',
+    flashMissingPrefix:'还缺少：', flashReady:'一切就绪 — 从第 1 步或第 2 步开始',
+    stageUpdate:'进入刷机模式', stageUpdateBody:'手柄将重启并作为新的 USB 设备出现',
+    stageUpdateBtn:'重启',
+    stageSdp:'加载 flashloader', stageSdpBody:'在浏览器选择窗口中选择刷机模式设备 (1fc9:0135)',
+    stageSdpBtn:'选择设备',
+    stageFlashloader:'写入固件', stageFlashloaderBody:'选择 flashloader (15a2:0073)，随后擦除和写入将自动进行',
+    stageFlashloaderBtn:'选择并刷机',
+    stageWrite:'擦除、写入并重启',
+    phaseErasing:'正在擦除', phaseWriting:'正在写入', phaseDetecting:'正在检测硬件',
+    phaseBootloader:'正在写入引导程序区域', phaseRestarting:'正在重启',
+    flashDone:'完成。手柄已重启 — 请在概览页重新连接',
+    flashLoadingLoader:'正在加载 flashloader…',
+    flashLoaderRunning:'flashloader 已运行。现在请在选择窗口中选择它',
+    tuningProfile:'配置', tuningLoad:'从手柄加载设置', tuningLoadShort:'加载', tuningDefaults:'恢复默认',
+    tuningCode:'配置代码', tuningDirty:'已修改',
+    tuningCodeHint:'代码包含此配置的全部设置 — 将其粘贴到这里或应用中即可复制这套设置',
+    tuningCodeExport:'当前设置的代码', tuningCodeImport:'应用来自其他地方的代码',
+    tuningCopy:'复制', close:'关闭',
+    subSticks:'摇杆', subTriggers:'扳机', subButtons:'按键与连发', subPower:'电源与系统', subMacros:'宏',
+    cardSticks:'死区与曲线', cardStickOptions:'摇杆选项', cardTriggers:'行程与触发 (LT / RT)',
+    cardResponse:'振动与指示灯', cardPowerOptions:'电源与选项', cardTurbo:'连发', cardRemap:'按键映射',
+    remapChanged:'已修改', remapReset:'重置映射',
+    groupFace:'ABXY 按键', groupDpad:'十字键', groupBumpers:'肩键与摇杆', groupSystem:'系统按键',
+    turboHint:'按住按键，它便会反复自动按下 — 适合需要快速连按的游戏。在下方选择按键和每秒按下次数',
+    turboButtonsHint:'按住时重复触发的按键',
+    trigRangeHint:'扳机行程的有效部分：低于起点无任何动作，超过终点则视为完全按下',
+    trigDigitalHint:'Switch Pro 等数字扳机模式的触发阈值',
+    triggerLiveNote:'按下 LT 或 RT 可查看实时行程标记',
+    calibrationTitle:'摇杆校准',
+    calibCenterTitle:'1 · 中心 — 修复漂移', calibCenterHint:'如果摇杆自行偏移：松开两个摇杆，按下按钮后不要触碰它们',
+    calibRangeTitle:'2 · 行程 — 到达边缘', calibRangeHint:'如果摇杆达不到 100%：按“开始”，将两个摇杆沿边缘转动一圈，然后按“完成”',
+    rangeHint:'将两个摇杆沿边缘转动几圈，然后按“完成”',
+    calibResetHint:'恢复出厂中心和行程', calibReset:'重置校准',
+    calibAutoHint:'校准会自动保存 — 无需额外保存', calibManualHint:'旧版固件：请按下方“保存到闪存”以保留结果', calibResetDone:'校准已重置并保存', calibResetManual:'校准已重置 — 请按下方“保存到闪存”', calibResetRangeOnly:'固件较旧：仅重置了行程，更新固件后可完整重置',
+    calibCenterRunning:'正在校准中心 — 不要触碰摇杆', calibCenterDone:'中心已校准并保存', calibCenterManual:'中心已校准 — 请按下方“保存到闪存”', calibRangeDone:'行程已校准并保存', calibRangeManual:'行程已校准 — 请按下方“保存到闪存”', calibSaved:'已保存 — 校准在重启后仍有效',
+    calibFailed:'校准失败 — 请查看日志', saveFailed:'保存失败 — 请查看日志',
+    ledOff:'关', rumbleCheck:'测试',
+    optBatteryHint:'电量低时发出提示', optDebugHint:'日志中显示详细技术信息',
+    dzLeft:'左摇杆死区', dzRight:'右摇杆死区', dzOuter:'外侧死区', dzAnti:'反死区',
+    dzShape:'死区形状', shapeRadial:'径向', shapeAxial:'轴向',
+    curveLeft:'左摇杆曲线', curveRight:'右摇杆曲线',
+    curveLinear:'线性', curveSoft:'柔和', curveAggressive:'激进',
+    trigLow:'行程起点（低）', trigHigh:'行程终点（高）', trigDigital:'数字触发点',
+    led:'指示灯亮度', rumble:'振动强度', rumbleTest:'测试',
+    idle:'未连接时休眠', idleLinked:'连接时休眠', idleUnit:'分钟',
+    turboRate:'连发速度', turboButtons:'启用连发的按键', remap:'按键映射', stickFlags:'摇杆选项',
+    invertLX:'反转 X', invertLY:'反转 Y', invertRX:'反转 X', invertRY:'反转 Y', swapSticks:'交换左右摇杆', leftStickShort:'左摇杆', rightStickShort:'右摇杆',
+    previewTitle:'设置预览', previewSticks:'摇杆预览', previewCurve:'响应曲线', previewTrigger:'扳机预览', trigLegendRange:'有效行程', trigLegendDigital:'数字触发点',
+    tuningShareTitle:'配置代码', tuningExport:'复制', tuningImport:'应用代码',
+    calibrate:'校准中心', rangeStart:'开始', rangeFinish:'完成', rangeCancel:'取消',
+    optBattery:'低电量提醒', optDebug:'调试控制台',
+    optAudio:'音频振动', optAudioHint:'当游戏不发送自身振动时，USB 耳机音频驱动马达。DualSense 模式下不可用',
+    macroHint:'同时按下触发按键时，宏会执行其步骤。按下其他任何按键、摇杆或扳机都会取消。按“保存宏”将其写入手柄',
+    macroSlot:'槽位', macroEnabled:'启用宏', macroTrigger:'触发按键',
+    macroForbidden:'Stadia 和 Assistant 不能加入宏：它们的组合键属于手柄手势',
+    macroSteps:'步骤', macroNoSteps:'尚无步骤。在下方选择按键并添加第一步',
+    macroNewStep:'新步骤的按键', macroAddStep:'添加步骤', macroClearSteps:'清空步骤',
+    macroSave:'保存宏', macroRemove:'删除', macroWait:'等待', macroDuration:'步骤时长',
+    macroSaved:'宏已保存', macroInvalid:'无法保存此宏：请检查触发按键和步骤',
+    macroNeedFirmware:'宏需要更新的固件。请在固件标签页更新',
+    macroLoadFailed:'无法从手柄读取宏',
+    unsavedChanges:'有未保存的更改', revert:'撤销', tuningApply:'应用', tuningSave:'保存到闪存',
+    savedToast:'已保存到闪存', appliedToast:'调校已应用', connectedToast:'手柄已连接',
+    profilesBody:'切换配置会使手柄通过 USB 重新枚举 — 之后请在浏览器中重新连接。每个配置都有自己的蓝牙配对和调校设置',
+    profileActive:'当前', profilePick:'选择',
+    profileDetails:[
+      'Switch Pro 布局 · 经典蓝牙 · 无 USB 音频',
+      'Xbox BLE 身份 · XUSB 输入 · 通过 BLE 设置',
+      'Stadia Classic HID · 通过 USB 设置 · USB 音频',
+      'Stadia BLE HID · 通过 BLE 设置 · USB 音频',
+      '兼容 DualSense 的输入 · 经典蓝牙 · USB 音频',
+    ],
+    resetTitle:'重置手柄设置',
+    resetBody:'配置、调校和校准将恢复默认。固件和配对不受影响',
+    factoryReset:'重置设置', resetConfirmTitle:'重置全部设置？',
+    resetConfirmBody:'配置、调校和校准将恢复默认',
+    cancel:'取消', resetConfirm:'重置',
+    testHint:'按下手柄上的任意按键，让浏览器检测到它',
+    digitalButtons:'数字按键', leftStick:'左摇杆', rightStick:'右摇杆',
+    testStateTitle:'状态', testNoPresses:'没有按键被按下', testPressed:'已按下',
+    diagRumbleTitle:'振动测试', diagRumbleHint:'通过浏览器或 WebHID 测试振动马达',
+    diagWeak:'弱', diagStrong:'强', diagStop:'停止', diagRumbleUnavailable:'此浏览器或配置不提供振动功能',
+    diagRumbleViaGamepad:'已通过 Gamepad API 发送', diagRumbleViaWebHid:'已通过 WebHID 发送', diagRumbleStopped:'已停止',
+    diagDriftTitle:'摇杆漂移', diagDriftHint:'3 秒内不要触碰摇杆', diagDriftRepeat:'重新测量',
+    diagDriftStart:'测量漂移', diagDriftMeasuring:'测量中… 不要触碰摇杆', diagDriftNeedPad:'请先连接手柄',
+    diagDriftOk:'正常', diagDriftWarn:'偏移明显', diagDriftBad:'可能存在漂移',
+    diagResetShort:'重置',
+    diagHostLogTitle:'主机数据包', diagHostLogRead:'主机数据包日志',
+    diagHostLogHint:'主机发送给手柄的数据包，从旧到新 — 在 Steam 中试过振动后读取',
+    diagHostLogNeedUsb:'请先通过 USB 连接手柄',
+    diagHostLogNeedFirmware:'这需要支持主机数据包日志的新版固件',
+    diagHostLogReading:'读取中…', diagHostLogEmpty:'主机数据包日志为空',
+    diagHostLogCleared:'主机数据包日志已清空',
+    diagInfoTitle:'诊断', diagCopy:'复制报告', diagDownload:'下载 JSON', diagCopied:'报告已复制',
+    diagBattery:'电池', diagProfile:'配置', diagFirmware:'固件', diagMapping:'映射', diagAxesButtons:'输入',
+    diagActuator:'振动', diagUpdateRate:'浏览器更新率', diagReportInterval:'报告间隔', diagDataAge:'数据年龄',
+    diagLatencyEstimate:'延迟估算', diagMs:'毫秒', diagMedian:'中位数', diagMeasuring:'测量中… 移动一下摇杆',
+    diagLatencyHint:'测量时移动摇杆。浏览器只能以显示器刷新率看到更新，因此这里的 USB 1000 Hz 不会显示为 1000 Hz；估算值为间隔的一半加数据年龄，物理按键本身浏览器看不到',
+    diagMaxTravel:'最大行程', diagUnavailable:'—', diagHz:'Hz', diagAxesWord:'轴', diagButtonsWord:'按键',
+    diagMappingStandard:'标准', diagMotors:'2 个马达（双振动）', diagNoMotors:'无',
+    diagUsbNote:'通过 USB 连接后可查看电池、配置和固件信息',
+    footerDisclaimer:'开放的实验性项目，与 Google、Nintendo、Microsoft 和 Sony 无关',
+    themeLight:'浅色主题', themeDark:'深色主题',
+    btnNames:['A','B','X','Y','LB','RB','L3','R3','Menu','Options','Stadia','↑','↓','←','→','Capture'],
+  },
 };
 
-let lang = localStorage.getItem('stadia-lang')
-  || (navigator.language?.toLowerCase().startsWith('ru') ? 'ru' : 'en');
+// A saved choice wins; an unknown saved value falls back to the browser
+// language instead of breaking every lookup.
+const LANGS = ['en', 'ru', 'zh'];
+const LANG_LABELS = { en: 'EN', ru: 'RU', zh: '中文' };
+const savedLang = localStorage.getItem('stadia-lang');
+const browserLang = navigator.language?.toLowerCase() || '';
+let lang = LANGS.includes(savedLang) ? savedLang
+  : browserLang.startsWith('zh') ? 'zh'
+  : browserLang.startsWith('ru') ? 'ru' : 'en';
+const locale = () => ({ ru: 'ru-RU', zh: 'zh-CN' })[lang] ?? 'en-GB';
 const t = key => STRINGS[lang][key] ?? STRINGS.en[key] ?? key;
 const escapeHtml = s => String(s).replace(/[&<>"']/g, c => ({
   '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[c]));
-const fmtBytes = n => n.toLocaleString(lang === 'ru' ? 'ru-RU' : 'en-US').replace(/,/g, ' ');
+const fmtBytes = n => n.toLocaleString(locale()).replace(/,/g, ' ');
 const fmtSize = n => `${fmtBytes(n)} ${t('bytesUnit')}`;
 const fmtMB = n => `${(n / 1e6).toFixed(2).replace('.', lang === 'ru' ? ',' : '.')} ${lang === 'ru' ? 'МБ' : 'MB'}`;
 
@@ -372,7 +571,7 @@ function buildTimes(built) {
   if (!m) return null;
   const date = new Date(Date.UTC(+m[1], +m[2] - 1, +m[3], +m[4], +m[5]));
   const pad = n => String(n).padStart(2, '0');
-  const tz = new Intl.DateTimeFormat(lang === 'ru' ? 'ru-RU' : 'en-GB',
+  const tz = new Intl.DateTimeFormat(locale(),
     { timeZoneName: 'shortOffset' }).formatToParts(date)
     .find(part => part.type === 'timeZoneName')?.value || '';
   const sameDay = date.getFullYear() === +m[1] && date.getMonth() + 1 === +m[2] && date.getDate() === +m[3];
@@ -380,12 +579,14 @@ function buildTimes(built) {
     `${pad(date.getHours())}:${pad(date.getMinutes())}${tz ? ` ${tz}` : ''}`;
   const diffMin = Math.round((date - Date.now()) / 60000);
   const abs = Math.abs(diffMin);
-  const [amount, unit] = abs < 60 ? [abs, lang === 'ru' ? 'мин' : 'm']
-    : abs < 60 * 24 ? [Math.round(abs / 60), lang === 'ru' ? 'ч' : 'h']
-    : [Math.round(abs / 1440), lang === 'ru' ? 'д' : 'd'];
-  const relative = diffMin <= 0
-    ? (lang === 'ru' ? `${amount} ${unit} назад` : `${amount}${unit} ago`)
-    : (lang === 'ru' ? `через ${amount} ${unit}` : `in ${amount}${unit}`);
+  const units = { en: ['m', 'h', 'd'], ru: ['мин', 'ч', 'д'], zh: ['分钟', '小时', '天'] }[lang];
+  const [amount, unit] = abs < 60 ? [abs, units[0]]
+    : abs < 60 * 24 ? [Math.round(abs / 60), units[1]]
+    : [Math.round(abs / 1440), units[2]];
+  const relative = lang === 'zh' ? `${amount} ${unit}${diffMin <= 0 ? '前' : '后'}`
+    : diffMin <= 0
+      ? (lang === 'ru' ? `${amount} ${unit} назад` : `${amount}${unit} ago`)
+      : (lang === 'ru' ? `через ${amount} ${unit}` : `in ${amount}${unit}`);
   return { local, relative };
 }
 
@@ -402,6 +603,7 @@ const state = {
   record: new Uint8Array(DEFAULT_RECORD), savedRecord: new Uint8Array(DEFAULT_RECORD), calibrationDirty: false, calibStatus: null,
   tuningProfile: 2, unlockStatus: 'unknown', unlockProduct: '', awaitingUnlockCheck: false,
   tab: null, logCount: 0, logErrors: 0, flashloaderExpanded: false,
+  macros: null, macroSlot: 0, macroDraft: null,
 };
 
 // ------------------------------------------------------------------ toast / log
@@ -418,7 +620,7 @@ function log(message, level) {
       : /locked|warn|expected/.test(m) ? 'warn'
       : /ok|complete|loaded|connected|applied|saved|done/.test(m) ? 'ok' : '';
   }
-  const time = new Date().toLocaleTimeString(lang === 'ru' ? 'ru-RU' : 'en-GB');
+  const time = new Date().toLocaleTimeString(locale());
   const line = document.createElement('div');
   line.innerHTML = `<span class="log-time">[${time}]</span> <span class="log-${level}">${escapeHtml(message)}</span>`;
   const logEl = $('log');
@@ -485,21 +687,21 @@ $('theme-toggle').onclick = () => {
   renderTheme();
 };
 function applyLang() {
-  document.documentElement.lang = lang;
+  document.documentElement.lang = lang === 'zh' ? 'zh-CN' : lang;
   document.querySelectorAll('[data-i18n]').forEach(el => { el.textContent = t(el.dataset.i18n); });
   document.querySelectorAll('[data-i18n-title]').forEach(el => { el.title = t(el.dataset.i18nTitle); });
-  $('lang-toggle').textContent = lang.toUpperCase();
+  $('lang-toggle').textContent = LANG_LABELS[lang];
   $('log-open').title = t('logLabel');
   $('log-open').setAttribute('aria-label', t('logLabel'));
   $('mobile-body').textContent = t(isIos ? 'mobileBodyIos' : 'mobileBody');
   renderTheme(); renderCapabilities(); renderStatus(); renderUnlock();
-  renderProfiles(); buildTuningControls(); syncTuningControls();
+  renderProfiles(); buildTuningControls(); syncTuningControls(); buildMacroControls();
   profileDropdown?.setOptions(PROFILES, state.tuningProfile);
   renderChecklist(); renderImageCard(); refreshFlash();
   renderButtonsGrid(); renderCalibStatus();
 }
 $('lang-toggle').onclick = () => {
-  lang = lang === 'ru' ? 'en' : 'ru';
+  lang = LANGS[(LANGS.indexOf(lang) + 1) % LANGS.length];
   localStorage.setItem('stadia-lang', lang); applyLang();
 };
 
@@ -713,10 +915,13 @@ async function refreshCard() {
       if (options) {
         $('opt-battery').checked = (options.value & 1) !== 0;
         $('opt-debug').checked = (options.value & 2) !== 0;
+        $('opt-audio-row').hidden = !(options.supported & 8);
+        $('opt-audio').checked = (options.value & 8) !== 0;
       }
     } catch (e) { log(`options: ${e.message}`); }
   }
   renderUnlock(); renderProfiles(); renderStatus();
+  loadMacros().catch(e => log(`macros: ${e.message}`));
   clearInterval(state.telemetryTimer);
   const poll = async () => {
     if (!state.device || state.flashing) return;
@@ -1433,7 +1638,7 @@ $('range-cancel').onclick = async () => { await calibrate(3)(); setRangeActive(f
 $('calibration-reset').onclick = async () => {
   const r = await calibrate(5)(); if (r === true) calibrationDone('calibResetDone', 'calibResetManual'); else if (r) calibrationDone('calibResetDone', 'calibResetManual');
 };
-for (const [id, bit] of [['opt-battery', 1], ['opt-debug', 2]]) {
+for (const [id, bit] of [['opt-battery', 1], ['opt-debug', 2], ['opt-audio', 8]]) {
   $(id).onchange = async e => {
     try {
       await checked(OP.SET_OPTIONS, new Uint8Array([bit, e.target.checked ? bit : 0]));
@@ -2231,13 +2436,11 @@ $('stage-sdp-btn').onclick = async () => {
       throw new Error(t('unlockResultLocked'));
     }
     transport = new WebHidTransport(device);
-    setFlashStatus(lang === 'ru' ? 'Загружаю flashloader…' : 'Loading the flashloader…');
+    setFlashStatus(t('flashLoadingLoader'));
     await loadFlashloader(transport, state.files.flashloader);
     log('flashloader loaded, controller re-enumerates as 15a2:0073', 'ok');
     state.flashStage = 'flashloader';
-    setFlashStatus(lang === 'ru'
-      ? 'Flashloader запущен. Теперь выберите его в окне браузера.'
-      : 'Flashloader is running. Now pick it in the chooser.');
+    setFlashStatus(t('flashLoaderRunning'));
   } catch (e) {
     state.flashError = true;
     log(`flashloader load failed: ${e.message}`); setFlashStatus(e.message); endFlash();
@@ -2287,3 +2490,182 @@ showTab(null);
 refreshFlash();
 if (supported) log('WebHID ready. Connect the controller over USB.', 'ok');
 else if (!isMobile) log('WebHID is not available in this browser', 'warn');
+
+// ------------------------------------------------------------------ macros
+async function loadMacros() {
+  if (!supports(CAP.MACROS)) {
+    state.macros = null;
+    state.macroDraft = null;
+    buildMacroControls();
+    return;
+  }
+  const slots = [];
+  for (let slot = 0; slot < MACRO_SLOTS; slot++) {
+    const image = new Uint8Array(MACRO_SLOT_BYTES);
+    let offset = 0;
+    while (offset < MACRO_SLOT_BYTES) {
+      const payload = await checked(OP.GET_MACRO,
+        new Uint8Array([slot, offset & 0xFF, offset >> 8]));
+      const [confirmed, lo, hi, totalLo, totalHi, ...rest] = payload;
+      if (confirmed !== slot || (lo | hi << 8) !== offset
+        || (totalLo | totalHi << 8) !== MACRO_SLOT_BYTES || !rest.length
+        || offset + rest.length > MACRO_SLOT_BYTES) {
+        throw new Error(t('macroLoadFailed'));
+      }
+      image.set(rest, offset);
+      offset += rest.length;
+    }
+    slots.push(decodeMacroSlot(image) || { enabled: false, trigger: 0, steps: [] });
+  }
+  state.macros = slots;
+  state.macroDraft = structuredClone(slots[state.macroSlot]);
+  buildMacroControls();
+}
+
+function macroStepSummary(step, index) {
+  const names = t('btnNames');
+  const parts = names.filter((_, i) => step.buttons & (1 << i));
+  if (step.lx || step.ly) parts.push(`L(${step.lx},${step.ly})`);
+  if (step.rx || step.ry) parts.push(`R(${step.rx},${step.ry})`);
+  if (step.lt) parts.push(`LT ${step.lt}%`);
+  if (step.rt) parts.push(`RT ${step.rt}%`);
+  if (!parts.length) parts.push(t('macroWait'));
+  return `${index + 1}. ${parts.join(' + ')} · ${step.durationMs} ms`;
+}
+
+function buildMacroControls() {
+  const host = $('tuning-macros');
+  if (!host) return;
+  host.innerHTML = '';
+  if (!state.macros || !state.macroDraft) {
+    host.append(card('subMacros', [hintEl('macroNeedFirmware')]));
+    return;
+  }
+  const draft = state.macroDraft;
+  const names = t('btnNames');
+  const chipGrid = (mask, onChange) => {
+    const grid = document.createElement('div');
+    grid.className = 'turbo-grid';
+    names.forEach((name, i) => {
+      const wrap = document.createElement('label');
+      wrap.className = 'turbo-chip';
+      const input = document.createElement('input');
+      input.type = 'checkbox';
+      input.disabled = (MACRO_FORBIDDEN_BITS & (1 << i)) !== 0;
+      input.checked = (mask & (1 << i)) !== 0;
+      input.onchange = () => onChange(input.checked ? mask | (1 << i) : mask & ~(1 << i));
+      const label = document.createElement('span');
+      if ('↑↓←→'.includes(name)) label.className = 'arrow-label';
+      label.textContent = name;
+      wrap.append(input, label);
+      grid.append(wrap);
+    });
+    return grid;
+  };
+  const rangeRow = (label, min, max, value, unit, onChange, step = 1) => {
+    const row = document.createElement('div');
+    row.className = 'slider-row';
+    row.innerHTML = `<label>${label}</label><output>${value}${unit}</output>`;
+    const input = document.createElement('input');
+    input.type = 'range'; input.min = min; input.max = max; input.value = value; input.step = step;
+    input.oninput = () => {
+      row.querySelector('output').textContent = input.value + unit;
+      onChange(+input.value);
+    };
+    row.append(input);
+    return row;
+  };
+
+  const slotSeg = document.createElement('div');
+  slotSeg.className = 'connected-group small';
+  for (let i = 0; i < MACRO_SLOTS; i++) {
+    const btn = document.createElement('button');
+    btn.type = 'button'; btn.className = 'btn'; btn.textContent = String(i + 1);
+    btn.setAttribute('aria-pressed', String(state.macroSlot === i));
+    btn.onclick = () => {
+      state.macroSlot = i;
+      state.macroDraft = structuredClone(state.macros[i]);
+      buildMacroControls();
+    };
+    slotSeg.append(btn);
+  }
+  const enabledRow = document.createElement('label');
+  enabledRow.className = 'option-row';
+  enabledRow.innerHTML = `<span>${t('macroEnabled')}</span>`;
+  const enabledInput = document.createElement('input');
+  enabledInput.type = 'checkbox'; enabledInput.className = 'switch';
+  enabledInput.checked = draft.enabled;
+  enabledInput.onchange = () => { draft.enabled = enabledInput.checked; };
+  enabledRow.append(enabledInput);
+
+  const stepList = document.createElement('div');
+  draft.steps.forEach((step, i) => {
+    const row = document.createElement('div');
+    row.className = 'row';
+    const text = document.createElement('span');
+    text.textContent = macroStepSummary(step, i);
+    const remove = document.createElement('button');
+    remove.type = 'button'; remove.className = 'btn text';
+    remove.textContent = t('macroRemove');
+    remove.onclick = () => { draft.steps.splice(i, 1); buildMacroControls(); };
+    row.append(text, remove);
+    stepList.append(row);
+  });
+  if (!draft.steps.length) stepList.append(hintEl('macroNoSteps'));
+
+  const form = { buttons: 0, lx: 0, ly: 0, rx: 0, ry: 0, lt: 0, rt: 0, durationMs: 100 };
+  const actions = document.createElement('div');
+  actions.className = 'row wrap';
+  const add = document.createElement('button');
+  add.type = 'button'; add.className = 'btn outlined'; add.textContent = t('macroAddStep');
+  add.disabled = draft.steps.length >= MACRO_MAX_STEPS;
+  add.onclick = () => { draft.steps.push({ ...form }); buildMacroControls(); };
+  const clear = document.createElement('button');
+  clear.type = 'button'; clear.className = 'btn text'; clear.textContent = t('macroClearSteps');
+  clear.disabled = !draft.steps.length;
+  clear.onclick = () => { draft.steps = []; buildMacroControls(); };
+  const save = document.createElement('button');
+  save.type = 'button'; save.className = 'btn filled'; save.textContent = t('macroSave');
+  save.onclick = async () => {
+    if (!macroSlotValid(draft)) { toast(t('macroInvalid')); return; }
+    try {
+      for (const payload of macroWritePayloads(state.macroSlot, encodeMacroSlot(draft))) {
+        await checked(OP.SET_MACRO, payload);
+      }
+      state.macros[state.macroSlot] = structuredClone(draft);
+      toast(t('macroSaved'));
+      log(`macro ${state.macroSlot + 1} saved, ${draft.steps.length} steps`);
+    } catch (e) { log(`macro: ${e.message}`); }
+  };
+  actions.append(add, clear, save);
+
+  const triggerLabel = document.createElement('div');
+  triggerLabel.className = 'select-block';
+  triggerLabel.innerHTML = `<span>${t('macroTrigger')}</span>`;
+  const stepsLabel = document.createElement('div');
+  stepsLabel.className = 'select-block';
+  stepsLabel.innerHTML = `<span>${t('macroSteps')} (${draft.steps.length})</span>`;
+  const newStepLabel = document.createElement('div');
+  newStepLabel.className = 'select-block';
+  newStepLabel.innerHTML = `<span>${t('macroNewStep')}</span>`;
+
+  host.append(card('subMacros', [
+    hintEl('macroHint'), slotSeg, enabledRow, triggerLabel,
+    chipGrid(draft.trigger, mask => {
+      draft.trigger = mask & ~MACRO_FORBIDDEN_BITS;
+      buildMacroControls();
+    }),
+    hintEl('macroForbidden'), stepsLabel, stepList, newStepLabel,
+    chipGrid(form.buttons, mask => { form.buttons = mask & ~MACRO_FORBIDDEN_BITS; }),
+    rangeRow('LX', -100, 100, 0, '%', v => { form.lx = v; }),
+    rangeRow('LY', -100, 100, 0, '%', v => { form.ly = v; }),
+    rangeRow('RX', -100, 100, 0, '%', v => { form.rx = v; }),
+    rangeRow('RY', -100, 100, 0, '%', v => { form.ry = v; }),
+    rangeRow('LT', 0, 100, 0, '%', v => { form.lt = v; }),
+    rangeRow('RT', 0, 100, 0, '%', v => { form.rt = v; }),
+    rangeRow(t('macroDuration'), 10, 2550, 100, ' ms',
+      v => { form.durationMs = v; }, 10),
+    actions,
+  ]));
+}
+buildMacroControls();

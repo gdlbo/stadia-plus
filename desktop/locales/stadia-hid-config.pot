@@ -1721,3 +1721,191 @@ msgstr ""
 
 msgid "Battery {}% is below {}%: charge the controller before flashing"
 msgstr ""
+
+msgid "100% is linear. Lower reacts faster, higher is finer at the start of the pull"
+msgstr ""
+
+msgid "100% uses the preset above. Lower reacts faster, higher is finer near the center"
+msgstr ""
+
+msgid "Blinking white"
+msgstr ""
+
+msgid "Both directions are sent as pressed"
+msgstr ""
+
+msgid "Breathing orange"
+msgstr ""
+
+msgid "Breathing white"
+msgstr ""
+
+msgid "Curve exponent"
+msgstr ""
+
+msgid "D-pad SOCD"
+msgstr ""
+
+msgid "Hair trigger"
+msgstr ""
+
+msgid "Last input"
+msgstr ""
+
+msgid "Left anti-deadzone"
+msgstr ""
+
+msgid "Left edge zone"
+msgstr ""
+
+msgid "Light pattern"
+msgstr ""
+
+msgid "Locks profile switching, tuning and turbo. Unlock with Capture + Options + Menu held 2 s on the controller"
+msgstr ""
+
+msgid "Neutral"
+msgstr ""
+
+msgid "Opposite directions cancel each other"
+msgstr ""
+
+msgid "Output snaps to full at the click point and back to zero on release"
+msgstr ""
+
+msgid "Profile, tuning and turbo are locked. Hold Capture + Options + Menu on the controller for 2 s to unlock"
+msgstr ""
+
+msgid "Replaces the status light in this mode. Calibration, charging and low battery still show over it"
+msgstr ""
+
+msgid "Right anti-deadzone"
+msgstr ""
+
+msgid "Right edge zone"
+msgstr ""
+
+msgid "Round deadzone keeps diagonals smooth; per axis makes straight lines easier to hold, at the cost of diagonals"
+msgstr ""
+
+msgid "Shared by all modes. Also Assistant + D-pad up/down on the controller. While charging, the light shows the charge instead"
+msgstr ""
+
+msgid "Software stop: full output from here, before the end of travel. There is no physical stop"
+msgstr ""
+
+msgid "Solid orange"
+msgstr ""
+
+msgid "Solid white"
+msgstr ""
+
+msgid "Status light"
+msgstr ""
+
+msgid "The direction pressed last wins; releasing it brings back the other"
+msgstr ""
+
+msgid "Tournament lock"
+msgstr ""
+
+msgid "Trigger curve exponent"
+msgstr ""
+
+msgid "Up priority"
+msgstr ""
+
+msgid "Up wins over Down; Left and Right cancel each other"
+msgstr ""
+
+msgid "What happens when opposite D-pad directions are held together, as fighting games expect"
+msgstr ""
+
+msgid "Where the trigger counts as pressed for games that read it as a button"
+msgstr ""
+
+msgid "Tournament lock is on: hold Capture + Options + Menu on the controller to unlock"
+msgstr ""
+
+msgid "Capture + Options + Menu 2 s"
+msgstr ""
+
+msgid "Tournament lock: profile, tuning and turbo stay locked until the same chord"
+msgstr ""
+
+msgid "Macros"
+msgstr ""
+
+msgid "A macro plays its steps when the trigger buttons are pressed together. Any other button, stick or trigger cancels it. Press Save macro to write it to the controller"
+msgstr ""
+
+msgid "Macro enabled"
+msgstr ""
+
+msgid "Trigger buttons"
+msgstr ""
+
+msgid "Stadia and Assistant cannot be part of a macro: their chords belong to controller gestures"
+msgstr ""
+
+msgid "Steps ({})"
+msgstr ""
+
+msgid "Remove"
+msgstr ""
+
+msgid "No steps yet. Pick buttons below and add the first step"
+msgstr ""
+
+msgid "New step buttons"
+msgstr ""
+
+msgid "Left stick X"
+msgstr ""
+
+msgid "Left stick Y"
+msgstr ""
+
+msgid "Right stick X"
+msgstr ""
+
+msgid "Right stick Y"
+msgstr ""
+
+msgid "Step duration"
+msgstr ""
+
+msgid "Add step"
+msgstr ""
+
+msgid "Clear steps"
+msgstr ""
+
+msgid "Save macro"
+msgstr ""
+
+msgid "Audio vibration"
+msgstr ""
+
+msgid "USB headphone audio drives the motors while the game sends no vibration of its own. Not in DualSense mode, where audio already carries haptics"
+msgstr ""
+
+msgid "This macro cannot be saved: check the trigger and steps"
+msgstr ""
+
+msgid "Macro {} saved · {} steps"
+msgstr ""
+
+msgid "Wait"
+msgstr ""
+
+msgid "LT"
+msgstr ""
+
+
+msgid "RT"
+msgstr ""
+
+
+msgid " ms"
+msgstr ""

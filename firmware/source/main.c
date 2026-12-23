@@ -28,6 +28,16 @@ static battery_alert_t g_battery_alert;
 static report_pacer_t g_report_pacer;
 #if STADIA_A20
 #include "a20_tuning.h"
+#include "macro.h"
+#include "audio_rumble.h"
+static macro_slot_t g_macro_slots[MACRO_SLOTS];
+static macro_state_t g_macro_state = {.active = -1};
+static uint8_t g_macro_led; /* a macro is playing: status light shows it */
+/* Tournament lock blocks macro playback and edits (see macro_apply's
+ * locked argument and SET_MACRO); reads stay open. */
+static int macro_locked(void) {
+    return tournament_locked();
+}
 static uint8_t g_a20_cal_request;
 static uint8_t g_a20_led_refresh;          /* calibration state changed: redraw LED */
 static volatile uint8_t g_usb_restart_req; /* re-enumerate USB (debug mode change) */
@@ -1262,16 +1272,35 @@ static void battery_apply(const battery_reading_t *rd, int log_now) {
             g_a20_battery_flags |= 32u;
     }
 #endif
-    if (soc_ok)
+    static uint8_t soc_failures;
+    if (soc_ok) {
         g_bat_soc = soc;
+        soc_failures = 0u;
+    } else {
+        if (++soc_failures >= 3u) {
+            soc_failures = 0u;
+            g_bat_soc = 0xFFFFu; /* unknown, not a stale percent */
+        }
+    }
     if (mv_ok)
         g_bat_mv = mv;
     if (ma_ok) {
         g_bat_ma = ma;
         g_bat_ma_ok = 1u;
     }
-    if (chg_ok)
+    static uint8_t chg_failures;
+    if (chg_ok) {
         g_chg_reg08 = reg08;
+        chg_failures = 0u;
+    } else {
+        /* A charger that stops answering must not leave a stale
+         * "charging" state owning the LED (and the battery alert)
+         * forever; three failed polls (~16 s) mark it unread. */
+        if (++chg_failures >= 3u) {
+            chg_failures = 0u;
+            g_chg_reg08 = 0xFFu;
+        }
+    }
 
     uint8_t level_nibble = 0x80u; /* Full default */
     if (soc_ok) {
@@ -2087,7 +2116,8 @@ static void hall_probe_poll(void) {
         } else if (ch == 'B') {
             nvm_diag_readonly();
         } else if (ch == 'W') {
-            nvm_diag_write_test();
+            if (!tournament_locked())
+                nvm_diag_write_test();
         } else if (ch == 'E') {
             nvm_diag_bee_enable();
         } else if (ch == 'D') {
@@ -2095,11 +2125,13 @@ static void hall_probe_poll(void) {
         } else if (ch == 'K') {
             nvm_diag_dump_kvs();
         } else if (ch == 'S') {
-            nvm_diag_enter_sdp();
+            if (!tournament_locked())
+                nvm_diag_enter_sdp();
         } else if (ch == 'R') {
             nvm_diag_dump_rom();
         } else if (ch == 'T') {
-            nvm_diag_test_bump();
+            if (!tournament_locked())
+                nvm_diag_test_bump();
         } else if (ch == 'N') {
             nvm_diag_status();
         } else if (ch == 'Y') {
@@ -2601,6 +2633,106 @@ static uint8_t g_profile_last_peer_valid[PROFILE_COUNT];
 #define g_last_peer_bd (g_profile_last_peer_bd[g_controller_profile])
 #define g_last_peer_valid (g_profile_last_peer_valid[g_controller_profile])
 
+/* Host-slot last-peer mirrors. g_profile_last_peer_* / ble_store last-peer
+ * always hold the *selected slot's* peer for the current profile/identity
+ * (that is what reconnect, disconnect and reset read), while the legacy
+ * slot-1 values are kept aside here so an NVM capture never persists a
+ * dedicated slot's peer as the legacy one. Ownership is tracked so a
+ * profile/slot switch can stash the mirror back to its own context. */
+static host_slot_led_t g_host_led;
+static uint8_t g_host_mirror_profile, g_host_mirror_ble;
+static uint8_t g_host_legacy_last_valid, g_host_legacy_last_bd[6];
+static uint8_t g_host_legacy_ble_valid, g_host_legacy_ble_type, g_host_legacy_ble_peer[6];
+static void host_mirrors_stash(void) {
+    uint8_t profile = g_host_mirror_profile;
+    uint8_t slot = profile < HOST_CLASSIC_CONTEXTS ? g_host_slot_classic[profile] : 0u;
+    if (slot && profile < PROFILE_COUNT) {
+        g_host_last_classic_valid[profile][slot - 1u] = g_profile_last_peer_valid[profile];
+        for (unsigned i = 0; i < 6; i++) {
+            g_host_last_classic[profile][slot - 1u][i] = g_profile_last_peer_bd[profile][i];
+            g_profile_last_peer_bd[profile][i] = g_host_legacy_last_bd[i];
+        }
+        g_profile_last_peer_valid[profile] = g_host_legacy_last_valid;
+    }
+#if STADIA_XBOX_BLE
+    uint8_t ble_id = g_host_mirror_ble ? 1u : 0u;
+    uint8_t ble_slot = g_host_slot_ble[ble_id];
+    if (ble_slot) {
+        g_host_last_ble_valid[ble_id][ble_slot - 1u] = ble_store[ble_id].valid;
+        g_host_last_ble_type[ble_id][ble_slot - 1u] = ble_store[ble_id].type;
+        for (unsigned i = 0; i < 6; i++) {
+            g_host_last_ble[ble_id][ble_slot - 1u][i] = ble_store[ble_id].peer[i];
+            ble_store[ble_id].peer[i] = g_host_legacy_ble_peer[i];
+        }
+        ble_store[ble_id].valid = g_host_legacy_ble_valid;
+        ble_store[ble_id].type = g_host_legacy_ble_type;
+    }
+#endif
+}
+static void host_mirrors_load(void) {
+    uint8_t profile = g_controller_profile;
+    g_host_mirror_profile = profile;
+    g_host_mirror_ble = g_xbox_ble ? 1u : 0u;
+    if (profile >= PROFILE_COUNT)
+        return;
+    g_host_legacy_last_valid = g_profile_last_peer_valid[profile];
+    for (unsigned i = 0; i < 6; i++)
+        g_host_legacy_last_bd[i] = g_profile_last_peer_bd[profile][i];
+    uint8_t slot = profile < HOST_CLASSIC_CONTEXTS ? g_host_slot_classic[profile] : 0u;
+    if (slot) {
+        g_profile_last_peer_valid[profile] = g_host_last_classic_valid[profile][slot - 1u];
+        for (unsigned i = 0; i < 6; i++)
+            g_profile_last_peer_bd[profile][i] = g_host_last_classic[profile][slot - 1u][i];
+    }
+#if STADIA_XBOX_BLE
+    uint8_t ble_id = g_host_mirror_ble;
+    g_host_legacy_ble_valid = ble_store[ble_id].valid;
+    g_host_legacy_ble_type = ble_store[ble_id].type;
+    for (unsigned i = 0; i < 6; i++)
+        g_host_legacy_ble_peer[i] = ble_store[ble_id].peer[i];
+    uint8_t ble_slot = g_host_slot_ble[ble_id];
+    if (ble_slot) {
+        ble_store[ble_id].valid = g_host_last_ble_valid[ble_id][ble_slot - 1u];
+        ble_store[ble_id].type = g_host_last_ble_type[ble_id][ble_slot - 1u];
+        for (unsigned i = 0; i < 6; i++)
+            ble_store[ble_id].peer[i] = g_host_last_ble[ble_id][ble_slot - 1u][i];
+    }
+#endif
+}
+static void host_mirrors_refresh(void) {
+    host_mirrors_stash();
+    host_mirrors_load();
+}
+/* Copy the live mirrors into the per-slot store without disturbing them,
+ * so nvm_capture can persist both the legacy and dedicated last peers. */
+static void host_mirrors_sync(void) {
+    uint8_t profile = g_host_mirror_profile;
+    uint8_t slot = profile < HOST_CLASSIC_CONTEXTS ? g_host_slot_classic[profile] : 0u;
+    if (slot && profile < PROFILE_COUNT) {
+        g_host_last_classic_valid[profile][slot - 1u] = g_profile_last_peer_valid[profile];
+        for (unsigned i = 0; i < 6; i++)
+            g_host_last_classic[profile][slot - 1u][i] = g_profile_last_peer_bd[profile][i];
+    }
+#if STADIA_XBOX_BLE
+    uint8_t ble_id = g_host_mirror_ble ? 1u : 0u;
+    uint8_t ble_slot = g_host_slot_ble[ble_id];
+    if (ble_slot) {
+        g_host_last_ble_valid[ble_id][ble_slot - 1u] = ble_store[ble_id].valid;
+        g_host_last_ble_type[ble_id][ble_slot - 1u] = ble_store[ble_id].type;
+        for (unsigned i = 0; i < 6; i++)
+            g_host_last_ble[ble_id][ble_slot - 1u][i] = ble_store[ble_id].peer[i];
+    }
+#endif
+}
+static int host_slot_occupied(void) {
+    uint8_t slot = host_current_slot();
+    if (!slot)
+        return bt_link_key_count() > 0u;
+    if (g_controller_profile == PROFILE_STADIA_BLE)
+        return g_ble_bonds[slot].valid;
+    return g_link_keys[slot].valid;
+}
+
 /* ---- Persistent record: profile + link keys + BLE bonds ------------------
  * Written to the unused tail of slot A (see nvm_flash.h).  Everything here is
  * fail-safe: a bad magic/CRC leaves RAM defaults untouched, and a failed
@@ -2759,7 +2891,31 @@ typedef struct {
     uint32_t options_magic;
     uint8_t options, options_pad[3];
     uint32_t options_crc;
+    /* Canonical tail order: tuning schema v2 first, then macros (MAC1),
+     * then host slots (HST1, below). Each record is versioned with its
+     * own magic so a future schema can be told apart instead of guessed.
+     * Blobs written before a record end before it and read as erased
+     * flash, which migrates to defaults / empty slots; nvm_apply also
+     * relocates a MAC1 (and an HST1 right after it) written by an image
+     * that had no v2 record. The alignment gap between profile_v2_crc
+     * and macro_magic (0 or 2 bytes, by PROFILE_COUNT) is written as
+     * zeroes. */
+    uint32_t profile_v2_magic;
+    uint8_t profile_v2_version, profile_v2_size, profile_v2_pad[2];
+    uint8_t profile_v2[PROFILE_COUNT][A20_V2_SIZE];
+    uint32_t profile_v2_crc;
+    /* Macro slots: own versioned tail, one CRC per slot. Older blobs end
+     * before this record and read as erased flash, which is empty slots. */
+    uint32_t macro_magic;
+    uint8_t macro_version, macro_pad[3];
+    macro_slot_t macros[MACRO_SLOTS];
 #endif
+    /* Host slots: own versioned tail after macros. Older blobs end
+     * before this record and read as erased flash = slot 1 everywhere,
+     * existing keys/bonds untouched. Downgrading to older firmware
+     * keeps the prefix (keys/bonds) valid; its next save drops this
+     * tail, so slot selection resets but no bond is lost. */
+    host_slot_record_t host_slots;
 } nvm_blob_t;
 _Static_assert(sizeof(nvm_blob_t) <= 4096u, "application settings exceed NVM sector");
 
@@ -2775,6 +2931,7 @@ static uint8_t a20_tuning_profile(uint8_t profile, uint8_t xbox_ble);
 #endif
 
 static void nvm_capture(void) {
+    host_mirrors_sync();
     g_nvm.magic = NVM_MAGIC;
     g_nvm.version = NVM_VERSION;
     g_nvm.profile_count = (uint32_t)PROFILE_COUNT;
@@ -2798,6 +2955,25 @@ static void nvm_capture(void) {
         for (uint32_t k = 0u; k < 4u; ++k)
             g_nvm.ble[s].bonds[k] = ble_store[s].bonds[k];
     }
+    /* The live last-peer fields hold the selected slot's peer; persist
+     * the legacy slot-1 values in the legacy fields. */
+    if (g_host_mirror_profile < PROFILE_COUNT &&
+        g_host_mirror_profile < HOST_CLASSIC_CONTEXTS &&
+        g_host_slot_classic[g_host_mirror_profile]) {
+        g_nvm.last_valid[g_host_mirror_profile] = g_host_legacy_last_valid;
+        for (uint32_t i = 0u; i < 6u; ++i)
+            g_nvm.last_peer[g_host_mirror_profile][i] = g_host_legacy_last_bd[i];
+    }
+#if STADIA_XBOX_BLE
+    if (g_host_slot_ble[g_host_mirror_ble ? 1u : 0u]) {
+        uint32_t s = g_host_mirror_ble ? 1u : 0u;
+        g_nvm.ble[s].valid = g_host_legacy_ble_valid;
+        g_nvm.ble[s].type = g_host_legacy_ble_type;
+        for (uint32_t i = 0u; i < 6u; ++i)
+            g_nvm.ble[s].peer[i] = g_host_legacy_ble_peer[i];
+    }
+#endif
+    host_slot_record_capture(&g_nvm.host_slots);
     for (uint32_t i = 0u; i < 6u; ++i)
         g_nvm.bt_base[i] = g_factory_bt_addr[i];
     g_nvm.bt_base_valid = 0x5Au;
@@ -2831,12 +3007,84 @@ static void nvm_capture(void) {
     g_nvm.options = g_options;
     g_nvm.options_pad[0] = g_nvm.options_pad[1] = g_nvm.options_pad[2] = 0u;
     g_nvm.options_crc = nvm_crc32(&g_nvm.options_magic, 8u);
+    g_nvm.profile_v2_magic = 0x33505441u;
+    g_nvm.profile_v2_version = 1u;
+    g_nvm.profile_v2_size = A20_V2_SIZE;
+    g_nvm.profile_v2_pad[0] = g_nvm.profile_v2_pad[1] = 0u;
+    for (unsigned p = 0; p < PROFILE_COUNT; p++)
+        for (unsigned i = 0; i < A20_V2_SIZE; i++)
+            g_nvm.profile_v2[p][i] = g_a20_committed_profiles[p][A20_V1_SIZE + i];
+    g_nvm.profile_v2_crc =
+        nvm_crc32(&g_nvm.profile_v2_magic,
+                  (uint32_t)(offsetof(nvm_blob_t, profile_v2_crc) -
+                             offsetof(nvm_blob_t, profile_v2_magic)));
+    /* Zero the alignment gap so the blob signature is stable and a
+     * canonical blob never looks like an unpadded legacy MAC1 (below). */
+    for (uint8_t *gap = (uint8_t *)&g_nvm.profile_v2_crc + sizeof(g_nvm.profile_v2_crc);
+         gap < (uint8_t *)&g_nvm.macro_magic; gap++)
+        *gap = 0u;
+    g_nvm.macro_magic = 0x3143414du; /* "MAC1" */
+    g_nvm.macro_version = MACRO_VERSION;
+    g_nvm.macro_pad[0] = g_nvm.macro_pad[1] = g_nvm.macro_pad[2] = 0u;
+    for (unsigned i = 0; i < MACRO_SLOTS; i++)
+        g_nvm.macros[i] = g_macro_slots[i];
 #endif
     g_nvm.crc = nvm_crc32(&g_nvm, (uint32_t)offsetof(nvm_blob_t, crc));
 }
 
 static void nvm_apply(void) {
 #if STADIA_A20
+    /* Relocate a MAC1 record written before both tail records existed,
+     * to its canonical place after the v2 record; the next save writes
+     * the tail in canonical v2 -> MAC1 -> HST1 order. Two legacy
+     * layouts: the macro-only image put MAC1 where the v2 record
+     * belongs (the v2 check below then sees no v2 magic and migrates
+     * to defaults), and the v2-only image preserved MAC1 verbatim right
+     * after the v2 CRC, without the alignment gap the typed
+     * macro_magic needs when PROFILE_COUNT makes the v2 record end 2
+     * bytes short of a 4-byte boundary. An HST1 record right after a
+     * legacy MAC1 (the multi-host image had no v2 record) moves with
+     * it: the MAC1 copy alone would overwrite it. Copy backwards: the
+     * ranges overlap. */
+    {
+        uint8_t *tail = (uint8_t *)&g_nvm.profile_v2_magic;
+        unsigned macro_off =
+            (unsigned)(offsetof(nvm_blob_t, macro_magic) - offsetof(nvm_blob_t, profile_v2_magic));
+        unsigned v2_bytes = (unsigned)(offsetof(nvm_blob_t, profile_v2_crc) -
+                                       offsetof(nvm_blob_t, profile_v2_magic)) +
+                            (unsigned)sizeof(g_nvm.profile_v2_crc);
+        unsigned macro_bytes = 8u + MACRO_SLOTS * MACRO_SLOT_BYTES;
+        unsigned legacy_off = macro_off; /* == canonical: nothing to move */
+        if (tail[0] == 'M' && tail[1] == 'A' && tail[2] == 'C' && tail[3] == '1')
+            legacy_off = 0u;
+        else if (g_nvm.profile_v2_magic == 0x33505441u && macro_off > v2_bytes &&
+                 tail[v2_bytes] == 'M' && tail[v2_bytes + 1u] == 'A' &&
+                 tail[v2_bytes + 2u] == 'C' && tail[v2_bytes + 3u] == '1')
+            legacy_off = v2_bytes;
+        if (legacy_off != macro_off) {
+            host_slot_record_t host_rec;
+            uint8_t *legacy_host = tail + legacy_off + macro_bytes;
+            int have_host = legacy_host[0] == 'H' && legacy_host[1] == 'S' &&
+                            legacy_host[2] == 'T' && legacy_host[3] == '1';
+            if (have_host)
+                memcpy(&host_rec, legacy_host, sizeof(host_rec));
+            for (unsigned i = macro_bytes; i-- > 0u;)
+                tail[macro_off + i] = tail[legacy_off + i];
+            if (legacy_off == 0u) {
+                /* The copy overwrote the source tail; drop its magic so
+                 * a second apply cannot relocate the shifted bytes
+                 * again. */
+                g_nvm.profile_v2_magic = 0xFFFFFFFFu;
+            } else {
+                for (unsigned i = v2_bytes; i < macro_off; i++)
+                    tail[i] = 0u;
+            }
+            if (have_host)
+                g_nvm.host_slots = host_rec;
+            else
+                memset(&g_nvm.host_slots, 0, sizeof(g_nvm.host_slots));
+        }
+    }
     g_controller_profile = g_nvm.profile < PROFILE_COUNT ? g_nvm.profile : 0u;
 #if STADIA_XBOX_BLE
     g_xbox_ble = g_nvm.xbox_ble ? 1u : 0u;
@@ -2851,6 +3099,13 @@ static void nvm_apply(void) {
     int ext_records_ok =
         profile_records_ok && g_nvm.profile_ext_magic == 0x32505441u &&
         g_nvm.profile_ext_crc == nvm_crc32(g_nvm.profile_ext, sizeof(g_nvm.profile_ext));
+    int v2_records_ok =
+        profile_records_ok && g_nvm.profile_v2_magic == 0x33505441u &&
+        g_nvm.profile_v2_version == 1u && g_nvm.profile_v2_size == A20_V2_SIZE &&
+        g_nvm.profile_v2_crc ==
+            nvm_crc32(&g_nvm.profile_v2_magic,
+                      (uint32_t)(offsetof(nvm_blob_t, profile_v2_crc) -
+                                 offsetof(nvm_blob_t, profile_v2_magic)));
     for (unsigned p = 0; p < PROFILE_COUNT; p++) {
         static const uint8_t defaults[A20_TUNING_SIZE] = {A20_DEFAULT_VALUES};
         uint8_t rec[A20_TUNING_SIZE];
@@ -2862,6 +3117,11 @@ static void nvm_apply(void) {
                 rec[A20_BASE_SIZE + i] = g_nvm.profile_ext[p][i];
         else
             a20_ext_defaults(rec);
+        if (v2_records_ok && a20_v2_valid(g_nvm.profile_v2[p]))
+            for (unsigned i = 0; i < A20_V2_SIZE; i++)
+                rec[A20_V1_SIZE + i] = g_nvm.profile_v2[p][i];
+        else
+            a20_v2_defaults(rec);
         const uint8_t *use = a20_valid(rec) ? rec : defaults;
         for (unsigned i = 0; i < A20_TUNING_SIZE; i++)
             g_a20_profile_tuning[p][i] = use[i];
@@ -2872,6 +3132,15 @@ static void nvm_apply(void) {
     if (g_nvm.options_magic == 0x3154504fu &&
         g_nvm.options_crc == nvm_crc32(&g_nvm.options_magic, 8u))
         g_options = g_nvm.options & STADIA_OPTIONS_MASK;
+    /* A slot that fails its CRC or validation is empty; the rest of the
+     * configuration is unaffected. */
+    for (unsigned i = 0; i < MACRO_SLOTS; i++) {
+        if (g_nvm.macro_magic == 0x3143414du && g_nvm.macro_version == MACRO_VERSION &&
+            macro_slot_valid(&g_nvm.macros[i]))
+            g_macro_slots[i] = g_nvm.macros[i];
+        else
+            macro_slot_clear(&g_macro_slots[i]);
+    }
     g_controller_profile = g_nvm.profile < PROFILE_COUNT ? g_nvm.profile : 0u;
     a20_profile_select(a20_tuning_profile(g_controller_profile, g_xbox_ble));
     g_a20_tuning[0] = g_led_level; /* LED brightness is shared across profiles. */
@@ -2918,6 +3187,8 @@ static void nvm_apply(void) {
         g_factory_bt_addr_valid = 1u;
         g_bt_base_saved = 1u;
     }
+    (void)host_slot_record_apply(&g_nvm.host_slots);
+    host_mirrors_load();
 }
 
 /* CRC of the whole blob with the stored CRC field zeroed. The stored
@@ -3074,7 +3345,9 @@ static int a20_cfg_ble_paired(void) {
     if (g_ble.cfg_retained_bond == 1u)
         return 0;
     for (unsigned i = 0; i < 4; i++)
-        if (g_ble_bonds[i].valid && g_ble_bonds[i].type == g_ble.type &&
+        if (host_slot_entry_visible(host_current_slot(), i,
+                                    g_host_dedicated_ble[g_xbox_ble ? 1u : 0u]) &&
+            g_ble_bonds[i].valid && g_ble_bonds[i].type == g_ble.type &&
             ble_equal(g_ble_bonds[i].peer, g_ble.peer, 6))
             return 1;
 #endif
@@ -3140,7 +3413,7 @@ static void hid_cfg_reply(uint8_t op, const uint8_t *payload, uint8_t len, uint8
     }
     b[0] = HID_CFG_MAGIC;
 #if STADIA_A20
-    if (op == 0x05u || (op >= 0x20u && op <= 0x2Cu))
+    if (op == 0x05u || (op >= 0x20u && op <= 0x30u))
         b[62] = g_a20_transaction;
 #endif
     for (uint32_t i = 0u; i < 63u; ++i)
@@ -3230,10 +3503,12 @@ static void hid_cfg_poll(void) {
         }
         /* Caps: tuning, telemetry, calibration, rumble, per-profile tuning,
          * extended record (0x28/0x29), range calibration, options (0x2A/0x2B),
-         * host output log (0x2C, bit 8), calibration autosave (bit 9). */
+         * host output log (0x2C, bit 8), calibration autosave (bit 9),
+         * tuning schema v2 record (0x2D/0x2E, bit 10), macros
+         * (0x2F/0x30, bit 11), audio-to-rumble option (bit 12). */
         r[0] = 1u;
         r[1] = 0xFFu;
-        r[2] = 0x03u;
+        r[2] = 0x1Fu;
         unsigned len = sizeof(STADIA_BUILD_ID) - 1u;
         if (len > 56u)
             len = 56u;
@@ -3251,6 +3526,10 @@ static void hid_cfg_poll(void) {
         hid_cfg_reply(op, g_a20_tuning, A20_BASE_SIZE, 0u);
         break;
     case 0x22u:
+        if (tournament_locked()) {
+            hid_cfg_reply(op, 0, 0u, HID_CFG_STATUS_LOCKED);
+            break;
+        }
         if (g_hid_cfg_from_ble && !a20_cfg_ble_paired()) {
             hid_cfg_reply(op, 0, 0u, 7u);
             break;
@@ -3290,6 +3569,10 @@ static void hid_cfg_poll(void) {
         hid_cfg_reply(op, r, 16u, 0u);
         break;
     case 0x24u:
+        if (tournament_locked()) {
+            hid_cfg_reply(op, 0, 0u, HID_CFG_STATUS_LOCKED);
+            break;
+        }
         if (g_hid_cfg_from_ble && !a20_cfg_ble_paired()) {
             hid_cfg_reply(op, 0, 0u, 7u);
             break;
@@ -3386,6 +3669,10 @@ static void hid_cfg_poll(void) {
         hid_cfg_reply(op, r, (uint8_t)(A20_BASE_SIZE + 1u), 0u);
         break;
     case 0x27u: /* SET_PROFILE_TUNING: UI index, key, value. */
+        if (tournament_locked()) {
+            hid_cfg_reply(op, 0, 0u, HID_CFG_STATUS_LOCKED);
+            break;
+        }
         if (g_hid_cfg_from_ble && !a20_cfg_ble_paired()) {
             hid_cfg_reply(op, 0, 0u, 7u);
             break;
@@ -3419,7 +3706,134 @@ static void hid_cfg_poll(void) {
             hid_cfg_reply(op, r, (uint8_t)(A20_BASE_SIZE + 1u), 0u);
             break;
         }
-    case 0x28u: /* GET_PROFILE_RECORD: UI index -> index, size, whole record. */
+    case 0x28u: /* GET_PROFILE_RECORD: UI index -> index, size, record. The size stays
+     * the 36-key v1 record; schema v2 lives behind 0x2D/0x2E. */
+        if (n != 1u || c[3] >= 5u) {
+            hid_cfg_reply(op, 0, 0u, 4u);
+            break;
+        }
+        if (c[3] == a20_tuning_profile(g_controller_profile, g_xbox_ble)) {
+            g_a20_tuning[0] = g_led_level;
+            a20_profile_store_live(c[3]);
+        }
+        r[0] = c[3];
+        r[1] = A20_V1_SIZE;
+        for (unsigned i = 0; i < A20_V1_SIZE; i++)
+            r[2u + i] = g_a20_profile_tuning[c[3]][i];
+        hid_cfg_reply(op, r, (uint8_t)(A20_V1_SIZE + 2u), 0u);
+        break;
+    case 0x29u: { /* SET_PROFILE_RECORD: UI index, first key, count, values.
+                   * Applied only if the whole resulting record is valid, so a
+                   * preset or an import never leaves a half-written profile. */
+        if (tournament_locked()) {
+            hid_cfg_reply(op, 0, 0u, HID_CFG_STATUS_LOCKED);
+            break;
+        }
+        if (g_hid_cfg_from_ble && !a20_cfg_ble_paired()) {
+            hid_cfg_reply(op, 0, 0u, 7u);
+            break;
+        }
+        uint8_t ui = c[3], first = c[4], count = c[5];
+        if (n < 3u || ui >= 5u || count == 0u || (unsigned)count + 3u != n ||
+            (unsigned)first + count > A20_V1_SIZE) {
+            hid_cfg_reply(op, 0, 0u, 4u);
+            break;
+        }
+        uint8_t rec[A20_TUNING_SIZE];
+        for (unsigned i = 0; i < A20_TUNING_SIZE; i++)
+            rec[i] = g_a20_profile_tuning[ui][i];
+        for (unsigned i = 0; i < count; i++)
+            rec[first + i] = c[6u + i];
+        if (!a20_valid(rec)) {
+            hid_cfg_reply(op, 0, 0u, 4u);
+            break;
+        }
+        for (unsigned i = 0; i < A20_TUNING_SIZE; i++)
+            g_a20_profile_tuning[ui][i] = rec[i];
+        if (first == 0u) {
+            g_led_level = rec[0];
+            g_req_led_level = g_led_level;
+            for (unsigned p = 0; p < PROFILE_COUNT; p++)
+                g_a20_profile_tuning[p][0] = g_led_level;
+        }
+        if (ui == a20_tuning_profile(g_controller_profile, g_xbox_ble)) {
+            a20_profile_select(ui);
+            g_a20_tuning[0] = g_led_level;
+        }
+        r[0] = ui;
+        r[1] = A20_V1_SIZE;
+        for (unsigned i = 0; i < A20_V1_SIZE; i++)
+            r[2u + i] = g_a20_profile_tuning[ui][i];
+        hid_cfg_reply(op, r, (uint8_t)(A20_V1_SIZE + 2u), 0u);
+        break;
+    }
+    case 0x2Au: /* GET_OPTIONS: options, options the image supports. */
+        if (n != 0u) {
+            hid_cfg_reply(op, 0, 0u, 4u);
+            break;
+        }
+        r[0] = g_options;
+        r[1] = (uint8_t)(STADIA_OPT_BATTERY_ALERT | STADIA_OPT_TOURNAMENT_LOCK |
+                         STADIA_OPT_AUDIO_RUMBLE |
+                         (STADIA_PRODUCTION_NO_CDC ? STADIA_OPT_DEBUG : 0u));
+        r[2] = usb_no_cdc() ? 0u : 1u; /* CDC console enumerated right now */
+        hid_cfg_reply(op, r, 3u, 0u);
+        break;
+    case 0x2Bu: { /* SET_OPTIONS: mask, value. Saved at once; a debug-mode
+                   * change re-enumerates USB after the reply is read. While
+                   * the tournament lock is on, options are read-only here:
+                   * the lock chord is the only way out. */
+        if (tournament_locked()) {
+            hid_cfg_reply(op, 0, 0u, HID_CFG_STATUS_LOCKED);
+            break;
+        }
+        if (g_hid_cfg_from_ble && !a20_cfg_ble_paired()) {
+            hid_cfg_reply(op, 0, 0u, 7u);
+            break;
+        }
+        if (n != 2u || (c[3] & ~STADIA_OPTIONS_MASK)) {
+            hid_cfg_reply(op, 0, 0u, 4u);
+            break;
+        }
+        uint8_t before = g_options;
+        g_options = (uint8_t)((g_options & ~c[3]) | (c[4] & c[3]));
+        if (!STADIA_PRODUCTION_NO_CDC)
+            g_options &= (uint8_t)~STADIA_OPT_DEBUG;
+        int rc = nvm_save_options();
+        if ((before ^ g_options) & STADIA_OPT_DEBUG) {
+            g_usb_restart_req = 1u;
+            g_usb_restart_wait = 400u;
+        }
+        r[0] = g_options;
+        hid_cfg_reply(op, r, 1u, rc == 0 ? 0u : 5u);
+        break;
+    }
+    case 0x2Cu: { /* HOST_LOG: start index from the oldest record, or
+                   * 0xFF to clear. Reply page format: host_log.h. */
+        if (n != 1u) {
+            hid_cfg_reply(op, 0, 0u, 4u);
+            break;
+        }
+        uint8_t start = c[3];
+        if (start == 0xFFu) {
+            if (tournament_locked()) {
+                hid_cfg_reply(op, 0, 0u, HID_CFG_STATUS_LOCKED);
+                break;
+            }
+            /* Clearing is a write, so it takes the paired-BLE gate the
+             * other writes have; reading the log does not. */
+            if (g_hid_cfg_from_ble && !a20_cfg_ble_paired()) {
+                hid_cfg_reply(op, 0, 0u, 7u);
+                break;
+            }
+            host_log_clear();
+            start = 0u;
+        }
+        unsigned len = host_log_page(start, wired_out_count, wired_bad, r);
+        hid_cfg_reply(op, r, (uint8_t)len, 0u);
+        break;
+    }
+    case 0x2Du: /* GET_PROFILE_RECORD_V2: as 0x28, whole schema v2 record. */
         if (n != 1u || c[3] >= 5u) {
             hid_cfg_reply(op, 0, 0u, 4u);
             break;
@@ -3434,9 +3848,11 @@ static void hid_cfg_poll(void) {
             r[2u + i] = g_a20_profile_tuning[c[3]][i];
         hid_cfg_reply(op, r, (uint8_t)(A20_TUNING_SIZE + 2u), 0u);
         break;
-    case 0x29u: { /* SET_PROFILE_RECORD: UI index, first key, count, values.
-                   * Applied only if the whole resulting record is valid, so a
-                   * preset or an import never leaves a half-written profile. */
+    case 0x2Eu: { /* SET_PROFILE_RECORD_V2: as 0x29, keys up to schema v2. */
+        if (tournament_locked()) {
+            hid_cfg_reply(op, 0, 0u, HID_CFG_STATUS_LOCKED);
+            break;
+        }
         if (g_hid_cfg_from_ble && !a20_cfg_ble_paired()) {
             hid_cfg_reply(op, 0, 0u, 7u);
             break;
@@ -3475,59 +3891,92 @@ static void hid_cfg_poll(void) {
         hid_cfg_reply(op, r, (uint8_t)(A20_TUNING_SIZE + 2u), 0u);
         break;
     }
-    case 0x2Au: /* GET_OPTIONS: options, options the image supports. */
-        if (n != 0u) {
+    case 0x2Fu: { /* GET_MACRO: slot, offset -> slot, offset, total, bytes.
+                   * The slot image is the NVM record (macro.h), CRC and
+                   * all, so the editor sees exactly what is stored. */
+        if (n != 3u || c[3] >= MACRO_SLOTS) {
             hid_cfg_reply(op, 0, 0u, 4u);
             break;
         }
-        r[0] = g_options;
-        r[1] = (uint8_t)(STADIA_OPT_BATTERY_ALERT |
-                         (STADIA_PRODUCTION_NO_CDC ? STADIA_OPT_DEBUG : 0u));
-        r[2] = usb_no_cdc() ? 0u : 1u; /* CDC console enumerated right now */
-        hid_cfg_reply(op, r, 3u, 0u);
+        unsigned offset = (unsigned)c[4] | ((unsigned)c[5] << 8);
+        if (offset > MACRO_SLOT_BYTES) {
+            hid_cfg_reply(op, 0, 0u, 4u);
+            break;
+        }
+        unsigned chunk = MACRO_SLOT_BYTES - offset;
+        if (chunk > 54u)
+            chunk = 54u;
+        r[0] = c[3];
+        r[1] = (uint8_t)offset;
+        r[2] = (uint8_t)(offset >> 8);
+        r[3] = (uint8_t)MACRO_SLOT_BYTES;
+        r[4] = (uint8_t)(MACRO_SLOT_BYTES >> 8);
+        const uint8_t *src = (const uint8_t *)&g_macro_slots[c[3]];
+        for (unsigned i = 0; i < chunk; i++)
+            r[5u + i] = src[offset + i];
+        hid_cfg_reply(op, r, (uint8_t)(5u + chunk), 0u);
         break;
-    case 0x2Bu: { /* SET_OPTIONS: mask, value. Saved at once; a debug-mode
-                   * change re-enumerates USB after the reply is read. */
+    }
+    case 0x30u: { /* SET_MACRO: slot, offset, flags, bytes. Chunks stage in
+                   * RAM in order from offset 0; the chunk with flag bit 0
+                   * commits: validate, swap the slot in and save once, so
+                   * the flash write window is a single NVM save and a
+                   * dropped transfer changes nothing. */
+        static uint8_t stage[MACRO_SLOT_BYTES];
+        static uint8_t stage_slot = 0xFFu;
+        static unsigned stage_len;
         if (g_hid_cfg_from_ble && !a20_cfg_ble_paired()) {
             hid_cfg_reply(op, 0, 0u, 7u);
             break;
         }
-        if (n != 2u || (c[3] & ~STADIA_OPTIONS_MASK)) {
+        if (macro_locked()) {
+            hid_cfg_reply(op, 0, 0u, HID_CFG_STATUS_LOCKED);
+            break;
+        }
+        if (n < 4u || c[3] >= MACRO_SLOTS || (c[6] & ~1u)) {
             hid_cfg_reply(op, 0, 0u, 4u);
             break;
         }
-        uint8_t before = g_options;
-        g_options = (uint8_t)((g_options & ~c[3]) | (c[4] & c[3]));
-        if (!STADIA_PRODUCTION_NO_CDC)
-            g_options &= (uint8_t)~STADIA_OPT_DEBUG;
-        int rc = nvm_save_options();
-        if ((before ^ g_options) & STADIA_OPT_DEBUG) {
-            g_usb_restart_req = 1u;
-            g_usb_restart_wait = 400u;
+        unsigned offset = (unsigned)c[4] | ((unsigned)c[5] << 8);
+        unsigned chunk = (unsigned)n - 4u;
+        if (offset == 0u) {
+            stage_slot = c[3];
+            stage_len = 0u;
         }
-        r[0] = g_options;
-        hid_cfg_reply(op, r, 1u, rc == 0 ? 0u : 5u);
-        break;
-    }
-    case 0x2Cu: { /* HOST_LOG: start index from the oldest record, or
-                   * 0xFF to clear. Reply page format: host_log.h. */
-        if (n != 1u) {
+        if (c[3] != stage_slot || offset != stage_len ||
+            offset + chunk > MACRO_SLOT_BYTES) {
+            stage_slot = 0xFFu;
             hid_cfg_reply(op, 0, 0u, 4u);
             break;
         }
-        uint8_t start = c[3];
-        if (start == 0xFFu) {
-            /* Clearing is a write, so it takes the paired-BLE gate the
-             * other writes have; reading the log does not. */
-            if (g_hid_cfg_from_ble && !a20_cfg_ble_paired()) {
-                hid_cfg_reply(op, 0, 0u, 7u);
-                break;
-            }
-            host_log_clear();
-            start = 0u;
+        for (unsigned i = 0; i < chunk; i++)
+            stage[offset + i] = c[7u + i];
+        stage_len += chunk;
+        if (!(c[6] & 1u)) {
+            r[0] = c[3];
+            r[1] = (uint8_t)stage_len;
+            r[2] = (uint8_t)(stage_len >> 8);
+            hid_cfg_reply(op, r, 3u, 0u);
+            break;
         }
-        unsigned len = host_log_page(start, wired_out_count, wired_bad, r);
-        hid_cfg_reply(op, r, (uint8_t)len, 0u);
+        stage_slot = 0xFFu;
+        macro_slot_t slot;
+        for (unsigned i = 0; i < MACRO_SLOT_BYTES; i++)
+            ((uint8_t *)&slot)[i] = stage[i];
+        if (stage_len != MACRO_SLOT_BYTES || !macro_slot_valid(&slot)) {
+            hid_cfg_reply(op, 0, 0u, 4u);
+            break;
+        }
+        macro_slot_t previous = g_macro_slots[c[3]];
+        g_macro_slots[c[3]] = slot;
+        if (g_macro_state.active == (int8_t)c[3])
+            g_macro_state.active = -1;
+        int rc = nvm_save();
+        if (rc != 0)
+            g_macro_slots[c[3]] = previous;
+        r[0] = c[3];
+        r[1] = slot.step_count;
+        hid_cfg_reply(op, r, 2u, rc == 0 ? 0u : 5u);
         break;
     }
 #endif
@@ -3548,6 +3997,10 @@ static void hid_cfg_poll(void) {
         hid_cfg_reply(op, r, 10u, 0u);
         break;
     case 0x03u: /* SET_PROFILE */
+        if (tournament_locked()) {
+            hid_cfg_reply(op, 0, 0u, HID_CFG_STATUS_LOCKED);
+            break;
+        }
         if (n < 1u || c[3] >= (uint8_t)PROFILE_COUNT) {
             hid_cfg_reply(op, 0, 0u, 4u);
             break;
@@ -3561,7 +4014,9 @@ static void hid_cfg_poll(void) {
             hid_cfg_reply(op, 0, 0u, 4u);
             break;
         }
-        if (c[3] == 0x01u && c[4] < (uint8_t)PROFILE_COUNT) {
+        if (c[3] == 0x01u && tournament_locked()) {
+            hid_cfg_reply(op, 0, 0u, HID_CFG_STATUS_LOCKED);
+        } else if (c[3] == 0x01u && c[4] < (uint8_t)PROFILE_COUNT) {
             g_hid_profile_req = (int8_t)profile_config_target(c[4]);
             g_hid_profile_wait = 200u;
             hid_cfg_reply(op, 0, 0u, 0u);
@@ -3570,6 +4025,10 @@ static void hid_cfg_poll(void) {
         }
         break;
     case 0x05u: { /* SAVE */
+        if (tournament_locked()) {
+            hid_cfg_reply(op, 0, 0u, HID_CFG_STATUS_LOCKED);
+            break;
+        }
 #if STADIA_A20
         int rc;
         if (g_hid_cfg_from_ble && !a20_cfg_ble_paired()) {
@@ -3587,6 +4046,10 @@ static void hid_cfg_poll(void) {
         break;
     }
     case 0x06u: { /* RESET_DEFAULTS */
+        if (tournament_locked()) {
+            hid_cfg_reply(op, 0, 0u, HID_CFG_STATUS_LOCKED);
+            break;
+        }
         int rc = nvm_erase_sector();
         if (rc == 0) {
             uint8_t before = g_options;
@@ -3611,6 +4074,12 @@ static void hid_cfg_poll(void) {
             g_stick_range_committed.valid = 0u;
             g_a20_reset_centers = 1u;
             a20_snapshot_live(&g_a20_committed, g_stick_center_cal, 0u);
+            /* Reset drops v2 tuning (defaults above) and macros (slots
+             * cleared below); the next capture rewrites both records. */
+            for (unsigned i = 0; i < MACRO_SLOTS; i++)
+                macro_slot_clear(&g_macro_slots[i]);
+            macro_state_init(&g_macro_state);
+            g_macro_led = 0u;
         }
 #endif
         g_hid_profile_req = PROFILE_STADIA;
@@ -3618,6 +4087,10 @@ static void hid_cfg_poll(void) {
         break;
     }
     case 0x0Au: /* ENTER_SDP: reboot into ROM serial download (update mode) */
+        if (tournament_locked()) {
+            hid_cfg_reply(op, 0, 0u, HID_CFG_STATUS_LOCKED);
+            break;
+        }
         g_hid_sdp_req = 1u;
         g_hid_sdp_wait = 400u;
         hid_cfg_reply(op, 0, 0u, 0u);
@@ -4318,23 +4791,35 @@ static int bd_addr_eq(const uint8_t a[6], const uint8_t b[6]) {
 
 static void bt_link_key_save(const uint8_t bd[6], const uint8_t key[16]) {
     int slot = -1;
-    for (int i = 0; i < 4; ++i) {
-        if (g_link_keys[i].valid && bd_addr_eq(g_link_keys[i].bd_addr, bd)) {
-            slot = i;
-            break;
-        }
-    }
-    if (slot < 0) {
+    uint8_t host_slot = host_current_slot();
+    uint8_t dedicated = g_controller_profile < HOST_CLASSIC_CONTEXTS
+                            ? g_host_dedicated_classic[g_controller_profile]
+                            : 0u;
+    if (host_slot) {
+        /* Dedicated slot: write only its own entry. */
+        slot = host_slot;
+        if (g_controller_profile < HOST_CLASSIC_CONTEXTS)
+            g_host_dedicated_classic[g_controller_profile] |= (uint8_t)(1u << host_slot);
+    } else {
+        /* Legacy slot: same peer keeps its entry, then first free, then
+         * round-robin eviction that never touches a dedicated bond. */
         for (int i = 0; i < 4; ++i) {
-            if (!g_link_keys[i].valid) {
+            if (!(dedicated & (uint8_t)(1u << i)) && g_link_keys[i].valid &&
+                bd_addr_eq(g_link_keys[i].bd_addr, bd)) {
                 slot = i;
                 break;
             }
         }
-    }
-    if (slot < 0) {
-        slot = (int)(g_link_key_next & 3u);
-        g_link_key_next++;
+        if (slot < 0) {
+            for (int i = 0; i < 4; ++i) {
+                if (!g_link_keys[i].valid) {
+                    slot = i;
+                    break;
+                }
+            }
+        }
+        if (slot < 0)
+            slot = (int)host_slot_evict_index(&g_link_key_next, dedicated);
     }
     g_link_keys[slot].valid = 1u;
     for (uint32_t i = 0u; i < 6u; ++i) {
@@ -4353,8 +4838,12 @@ static void bt_link_key_save(const uint8_t bd[6], const uint8_t key[16]) {
 }
 
 static int bt_link_key_find(const uint8_t bd[6], uint8_t key_out[16]) {
+    uint8_t dedicated = g_controller_profile < HOST_CLASSIC_CONTEXTS
+                            ? g_host_dedicated_classic[g_controller_profile]
+                            : 0u;
     for (int i = 0; i < 4; ++i) {
-        if (g_link_keys[i].valid && bd_addr_eq(g_link_keys[i].bd_addr, bd)) {
+        if (host_slot_entry_visible(host_current_slot(), (unsigned)i, dedicated) &&
+            g_link_keys[i].valid && bd_addr_eq(g_link_keys[i].bd_addr, bd)) {
             for (uint32_t j = 0u; j < 16u; ++j)
                 key_out[j] = g_link_keys[i].link_key[j];
             return 1;
@@ -4365,8 +4854,12 @@ static int bt_link_key_find(const uint8_t bd[6], uint8_t key_out[16]) {
 
 static void bt_link_key_clear_peer(const uint8_t bd[6]) {
     uint8_t changed = 0u;
+    uint8_t dedicated = g_controller_profile < HOST_CLASSIC_CONTEXTS
+                            ? g_host_dedicated_classic[g_controller_profile]
+                            : 0u;
     for (int i = 0; i < 4; ++i) {
-        if (g_link_keys[i].valid && bd_addr_eq(g_link_keys[i].bd_addr, bd)) {
+        if (host_slot_entry_visible(host_current_slot(), (unsigned)i, dedicated) &&
+            g_link_keys[i].valid && bd_addr_eq(g_link_keys[i].bd_addr, bd)) {
             g_link_keys[i].valid = 0u;
             for (uint32_t j = 0u; j < 16u; ++j)
                 g_link_keys[i].link_key[j] = 0u;
@@ -4377,6 +4870,9 @@ static void bt_link_key_clear_peer(const uint8_t bd[6]) {
         g_last_peer_valid = 0u;
         changed = 1u;
     }
+    if (changed && host_current_slot() && g_controller_profile < HOST_CLASSIC_CONTEXTS)
+        g_host_dedicated_classic[g_controller_profile] &=
+            (uint8_t)~(1u << host_current_slot());
     if (changed)
         g_bt_link_dirty = 1u;
 }
@@ -4453,6 +4949,10 @@ static void bt_user_disconnect_or_reset(int clear_key) {
         if (clear_key)
             bt_link_key_clear_peer(g_user_blocked_peer); /* current profile/current peer ONLY */
     }
+    if (clear_key && host_current_slot() && g_link_keys[host_current_slot()].valid)
+        /* Dedicated slot reset clears its entry even when the last-peer
+         * mirror is empty (e.g. a stranded legacy bond in that entry). */
+        bt_link_key_clear_peer(g_link_keys[host_current_slot()].bd_addr);
     if (g_bt.connected) {
         uint8_t disc[3] = {(uint8_t)g_bt.acl_handle, (uint8_t)((g_bt.acl_handle >> 8) & 15u),
                            0x13u};
@@ -4558,13 +5058,19 @@ static uint32_t bt_link_key_count(void) {
     if (g_controller_profile == PROFILE_STADIA_BLE) {
         unsigned keys = 0;
         for (unsigned i = 0; i < 4; ++i)
-            keys += g_ble_bonds[i].valid ? 1u : 0u;
+            if (host_slot_entry_visible(host_current_slot(), i,
+                                        g_host_dedicated_ble[g_xbox_ble ? 1u : 0u]))
+                keys += g_ble_bonds[i].valid ? 1u : 0u;
         return keys;
     }
 #endif
     uint32_t n = 0u;
+    uint8_t dedicated = g_controller_profile < HOST_CLASSIC_CONTEXTS
+                            ? g_host_dedicated_classic[g_controller_profile]
+                            : 0u;
     for (int i = 0; i < 4; ++i) {
-        if (g_link_keys[i].valid)
+        if (host_slot_entry_visible(host_current_slot(), (unsigned)i, dedicated) &&
+            g_link_keys[i].valid)
             n++;
     }
     return n;
@@ -4694,7 +5200,14 @@ static void bt_handle_hci_event(const uint8_t *buf, uint32_t len) {
             return;
         }
 #endif
-        if (bt_peer_blocked(p) || g_radio_muted) {
+        if (bt_peer_blocked(p) || g_radio_muted ||
+            !host_slot_classic_accept(host_current_slot(), host_slot_occupied(),
+                                      host_current_slot() &&
+                                          g_link_keys[host_current_slot()].valid &&
+                                          bd_addr_eq(g_link_keys[host_current_slot()].bd_addr,
+                                                     p))) {
+            /* Dedicated slot occupied by another host: reject instead of
+             * letting a second host pair over the slot's bond. */
             p[6] = 0x0fu;
             hci_send_cmd_nb(0x040au, p, 7u);
             return;
@@ -5160,6 +5673,10 @@ stop:
 #endif
 
 static uint8_t g_led_logical[4], g_led_written[4], g_led_written_valid = 0u;
+/* Tournament lock toggle feedback: blink until this time, orange when the
+ * lock just engaged, white when it released. */
+static uint32_t g_lock_led_until;
+static uint8_t g_lock_led_locked;
 static uint32_t g_led_written_base;
 static uint8_t g_led_written_addr;
 static uint8_t g_led_retry_wait = 0u;
@@ -5180,6 +5697,8 @@ static void lp5562_render(uint32_t base, uint8_t addr, uint32_t now, int force) 
     }
     uint8_t desired[4], orange = 0u, white = 0u;
     int overlay = 0;
+    int overlay_final = 0; /* levels are final: manual brightness is off */
+    int overlay_min_visible = 1;
     /* Host-assigned player slot: blink white that many times whenever
      * it changes (DualSense pad lights, Switch player LEDs and the
      * Xbox guide-LED mode all land in g_player_index). The slot is the
@@ -5218,17 +5737,43 @@ static void lp5562_render(uint32_t base, uint8_t addr, uint32_t now, int force) 
         overlay = 1;
     } else
 #endif
-        if ((g_options & STADIA_OPT_BATTERY_ALERT) && g_ux_timer_ready &&
-            battery_alert_led(&g_battery_alert, now, &orange)) {
-        white = 0u;
+        if (g_ux_timer_ready && (int32_t)(g_lock_led_until - now) > 0) {
+        uint8_t ph = (uint8_t)((now / 150000u) & 1u);
+        orange = g_lock_led_locked && !ph ? 255u : 0u;
+        white = !g_lock_led_locked && !ph ? 255u : 0u;
+        overlay = 1;
+    } else if (g_ux_timer_ready && host_slot_led_step(&g_host_led, now, &orange, &white)) {
         overlay = 1;
     } else if (player_blink) {
         overlay = 1;
-    } else
-        overlay = assistant_ui_led(&g_assistant_ui, now, &orange, &white);
+    } else if (g_ux_timer_ready &&
+               led_charge_indication(g_chg_reg08, g_bat_soc, now,
+                                     (g_options & STADIA_OPT_BATTERY_ALERT) != 0u, &orange,
+                                     &white)) {
+        /* Charging (or a low battery) owns the light at its own levels:
+         * the manual brightness setting does not dim it. */
+        overlay = 1;
+        overlay_final = 1;
+    } else if ((g_options & STADIA_OPT_BATTERY_ALERT) && g_ux_timer_ready &&
+               battery_alert_led(&g_battery_alert, now, &orange)) {
+        white = 0u;
+        overlay = 1;
+    } else if (assistant_ui_led(&g_assistant_ui, now, &orange, &white)) {
+        overlay = 1;
+#if STADIA_A20
+    } else if (g_ux_timer_ready &&
+               led_pattern(g_a20_tuning[A20_K_LED_PATTERN], now, &orange, &white)) {
+        /* A chosen pattern is ambient light: manual brightness, including
+         * zero, applies in full. */
+        overlay = 1;
+        overlay_min_visible = 0;
+#endif
+    }
     if (overlay) {
-        uint32_t scale = g_led_level < LED_LEVEL_COUNT ? k_led_pwm[g_led_level] : 0u;
-        if (scale < 64u)
+        uint32_t scale = overlay_final
+                             ? 255u
+                             : (g_led_level < LED_LEVEL_COUNT ? k_led_pwm[g_led_level] : 0u);
+        if (overlay_min_visible && scale < 64u)
             scale = 64u; /* Explicit UX stays visible at ordinary brightness 0. */
         desired[0] = desired[2] = 0u;
         desired[1] = (uint8_t)(((uint32_t)orange * scale + 127u) / 255u);
@@ -5859,6 +6404,54 @@ static void disable_watchdogs(void) {
     watchdog_disable();
 }
 
+/* Switch the host slot of the current identity. Slots 2-4 are separate
+ * BD_ADDRs, so this reboots the radio exactly like a profile switch
+ * (full HCD download) but leaves USB alone: the wired identity, serial
+ * and Steam GUID do not change. Selection is persisted before the radio
+ * reboot; if that save fails the switch still applies in RAM and the
+ * old selection returns on the next boot. */
+static void host_slot_switch(int direction, int *has_bt, int has_led, uint32_t i2c_base,
+                             uint8_t lp_addr) {
+    uint8_t next = host_slot_step(host_current_slot(), direction);
+    host_mirrors_stash();
+    if (g_controller_profile == PROFILE_STADIA_BLE)
+        g_host_slot_ble[g_xbox_ble ? 1u : 0u] = next;
+    else if (g_controller_profile < HOST_CLASSIC_CONTEXTS)
+        g_host_slot_classic[g_controller_profile] = next;
+    host_mirrors_load();
+    g_user_block_valid = 0u;
+    g_user_block_until_reconnect = 0u;
+    assistant_ui_cancel(&g_assistant_ui);
+    haptics_stop_all();
+    if (g_ux_timer_ready)
+        host_slot_led_show(&g_host_led, ux_now_us(), next, host_slot_occupied());
+    if (g_usb_cfg && g_usb_dtr) {
+        usb_cdc_puts("HOST SLOT ");
+        usb_cdc_put_u32((uint32_t)next + 1u);
+        usb_cdc_puts(host_slot_occupied() ? " (occupied)\r\n" : " (empty, pairing)\r\n");
+    }
+    if (!*has_bt) {
+        /* USB-powered session: radio was never initialised. The new
+         * identity applies at the next radio boot. */
+#if STADIA_NOR
+        (void)nvm_save();
+#endif
+        return;
+    }
+    if (g_bt.connected) {
+        uint8_t disc[3] = {(uint8_t)g_bt.acl_handle, (uint8_t)((g_bt.acl_handle >> 8) & 15u),
+                           0x13u};
+        hci_send_cmd_nb(0x0406u, disc, sizeof(disc));
+    }
+#if STADIA_NOR
+    (void)nvm_save(); /* persist selection before the identity changes */
+#endif
+    *has_bt = bt_boot_and_advertise(has_led, i2c_base, lp_addr);
+    if (*has_bt && g_last_peer_valid)
+        bt_start_reconnect(); /* Classic pages the slot peer; BLE advertises */
+    ux_rearm_from_buttons();
+}
+
 static void controller_set_profile(uint8_t target, int *has_bt, int has_led, uint32_t i2c_base,
                                    uint8_t lp_addr) {
 #if STADIA_XBOX_A2DP
@@ -5905,10 +6498,12 @@ static void controller_set_profile(uint8_t target, int *has_bt, int has_led, uin
     if (g_controller_profile != target) {
         a20_profile_store_live(a20_tuning_profile(g_controller_profile, g_xbox_ble));
     }
+    host_mirrors_stash();
     g_controller_profile = target;
 #if STADIA_XBOX_BLE
     g_xbox_ble = target == PROFILE_STADIA_BLE && g_request_xbox_ble;
 #endif
+    host_mirrors_load();
 #if STADIA_A20
     uint8_t tuning_profile = a20_tuning_profile(g_controller_profile, g_xbox_ble);
     a20_profile_select(tuning_profile);
@@ -6159,6 +6754,7 @@ static void __attribute__((used, noinline)) app_entry(void) {
         if (nvm_snvs_rc == 0)
             g_controller_profile = sp;
     }
+    host_mirrors_refresh();
 #endif
     usb_clock_init();
 #if STADIA_NOR_TRACE
@@ -6295,8 +6891,11 @@ static void __attribute__((used, noinline)) app_entry(void) {
     uint8_t calibration_count[4] = {0};
 #endif
     uint32_t poweroff_chord_at = 0u;
+    uint32_t lock_chord_at = 0u;
+    uint8_t lock_chord_latched = 0u;
     uint32_t idle_ticks = 0u;
     led_chord_t light_chord = {0};
+    host_slot_chord_t host_chord = {0};
     pair_reset_chord_t reset_chord = {0};
 #if STADIA_START_RECONNECT
     start_reconnect_t start_reconnect = {0};
@@ -6668,6 +7267,8 @@ static void __attribute__((used, noinline)) app_entry(void) {
             usb_cdc_put_u32((uint32_t)has_bt);
             usb_cdc_puts(" KEYS=");
             usb_cdc_put_u32(bt_link_key_count());
+            usb_cdc_puts(" HOST_SLOT=");
+            usb_cdc_put_u32((uint32_t)host_current_slot() + 1u);
             usb_cdc_puts(" SLEEP_MODE=");
             usb_cdc_put_u32(g_sleep_mode);
             usb_cdc_puts(" BD=");
@@ -6713,6 +7314,8 @@ static void __attribute__((used, noinline)) app_entry(void) {
         int top_y_held = (act2 & (1u << 3)) != 0u;
         int up_held = (act3 & (1u << 0)) != 0u;
         int down_held = (act3 & (1u << 1)) != 0u;
+        int left_held = (act3 & (1u << 2)) != 0u;
+        int right_held = (act3 & (1u << 3)) != 0u;
 
         /* Quick power-off chord: Assistant + Options (Select/Minus) + Menu
          * (Start/Plus), held ~5 s.  Checked before the calibration chord and
@@ -6729,6 +7332,34 @@ static void __attribute__((used, noinline)) app_entry(void) {
             }
         } else
             poweroff_chord_at = 0u;
+        /* Tournament lock chord: Capture + Options + Menu held 2 s toggles
+         * the lock. Saved at once with the other options; the LED blinks
+         * orange for locked, white for unlocked. Latched until the chord
+         * is released so one hold toggles once. */
+        {
+            int lock_chord = capture_held && (act2 & (1u << 13)) != 0u &&
+                             (act2 & (1u << 12)) != 0u && !asst_held && !stadia_held;
+            if (!lock_chord) {
+                lock_chord_at = 0u;
+                lock_chord_latched = 0u;
+            } else if (!lock_chord_latched) {
+                if (!lock_chord_at)
+                    lock_chord_at = loop_now;
+                else if ((uint32_t)(loop_now - lock_chord_at) >= 2000000u) {
+                    lock_chord_latched = 1u;
+                    g_options ^= STADIA_OPT_TOURNAMENT_LOCK;
+                    (void)nvm_save_options();
+                    assistant_ui_cancel(&g_assistant_ui);
+                    g_assistant_ui.consume_inputs = 1u;
+                    g_lock_led_locked = tournament_locked() ? 1u : 0u;
+                    g_lock_led_until = loop_now + 900000u;
+                    last_led_state = 0xffu;
+                    if (g_usb_cfg && g_usb_dtr)
+                        usb_cdc_puts(g_lock_led_locked ? "TOURNAMENT LOCK ON\r\n"
+                                                       : "TOURNAMENT LOCK OFF\r\n");
+                }
+            }
+        }
 #if STADIA_A20
         if (g_a20_cal_request) {
             g_a20_cal_request = 0u;
@@ -6745,7 +7376,8 @@ static void __attribute__((used, noinline)) app_entry(void) {
         /* Long Assistant+Capture+Stadia is reserved for center calibration in
          * A20. Sample only the four stick axes; released trigger zero points and
          * their digital hysteresis are deliberately left unchanged. */
-        int calibration_chord = asst_held && capture_held && stadia_held;
+        int calibration_chord =
+            asst_held && capture_held && stadia_held && !tournament_locked();
         if (calibration_chord && !poweroff_chord) {
             if (!calibration_chord_at)
                 calibration_chord_at = loop_now;
@@ -6803,25 +7435,48 @@ static void __attribute__((used, noinline)) app_entry(void) {
         assistant_event_t gesture = {0};
         uint8_t was_selecting = g_assistant_ui.selecting;
         int brightness_blocks_gesture = 0;
+        /* Assistant+Left/Right: previous/next host slot of this identity.
+         * Blocked while selecting a profile or in the calibration /
+         * power-off chords, like the brightness chord, and by the
+         * tournament lock, like profile switching. */
+        int host_slot_step_dir = host_slot_chord_step(
+            &host_chord, asst_held, left_held, right_held,
+            stadia_held || capture_held || was_selecting || poweroff_chord ||
+                tournament_locked());
+        if (host_slot_step_dir) {
+            host_slot_switch(host_slot_step_dir, &has_bt, has_led, i2c_base, lp_addr);
+            in = (pro_input_t){.lx = 2048u, .ly = 2048u, .rx = 2048u, .ry = 2048u};
+            printed_banner = 0u;
+            last_led_state = 0xffu;
+            continue;
+        }
 #if STADIA_ASSISTANT_BRIGHTNESS
         int light_step = assistant_brightness_step(&light_chord, asst_held, stadia_held, up_held,
                                                    down_held, capture_held, x_held, was_selecting,
                                                    &brightness_blocks_gesture);
 #endif
+        if (host_chord.latched || host_chord.masked_directions)
+            brightness_blocks_gesture = 1;
         if (g_ux_timer_ready)
             gesture = assistant_ui_step(
                 &g_assistant_ui, loop_now, asst_held, (uint8_t)(act2 & 15u),
-                stadia_held || capture_held || brightness_blocks_gesture, g_controller_profile);
+                stadia_held || capture_held || brightness_blocks_gesture || tournament_locked(),
+                g_controller_profile);
         int reset_event = 0;
         if (g_ux_timer_ready)
             reset_event = pair_reset_chord_step(&reset_chord, loop_now, stadia_held, top_y_held,
                                                 asst_held || capture_held || was_selecting ||
-                                                    g_assistant_ui.selecting);
+                                                    g_assistant_ui.selecting ||
+                                                    tournament_locked());
 #if !STADIA_ASSISTANT_BRIGHTNESS
         int light_step =
             led_chord_step(&light_chord, stadia_held, up_held, down_held,
                            asst_held || capture_held || x_held || g_assistant_ui.selecting);
 #endif
+        if (tournament_locked()) {
+            light_step = 0;
+            g_req_led_level = 0xffu;
+        }
         if (light_step || g_req_led_level != 0xffu) {
             if (g_req_led_level != 0xffu) {
                 g_led_level = g_req_led_level;
@@ -6877,6 +7532,11 @@ static void __attribute__((used, noinline)) app_entry(void) {
         if (gesture.flags & UX_SELECT_CANCEL) {
             if (g_ux_timer_ready)
                 assistant_ui_show(&g_assistant_ui, loop_now, g_controller_profile);
+        }
+        if (tournament_locked()) {
+            g_req_profile_toggle = 0u;
+            g_req_pair_reset = 0u;
+            g_hid_profile_req = -1;
         }
         if ((gesture.flags & UX_SELECT_COMMIT) || g_req_profile_toggle ||
             (g_hid_profile_req >= 0 && g_hid_profile_wait == 0)) {
@@ -7065,7 +7725,7 @@ static void __attribute__((used, noinline)) app_entry(void) {
             in.btn_left |= (1u << 2); /* Right */
         if (act3 & (1u << 2))
             in.btn_left |= (1u << 3); /* Left */
-        in.btn_left &= (uint8_t)~light_chord.masked_directions;
+        in.btn_left &= (uint8_t)~(light_chord.masked_directions | host_chord.masked_directions);
         if (act4 & (1u << 0))
             in.btn_left |= (1u << 6); /* L (L1) */
         if (zl_pressed)
@@ -7097,24 +7757,51 @@ static void __attribute__((used, noinline)) app_entry(void) {
 #if STADIA_A20
         if (asst_held && !stadia_held && !capture_held && !g_assistant_ui.selecting)
             in.btn_shared |= 64u;
+        pro_input_t physical = in; /* macro trigger/cancel see raw input */
         a20_remap(&in, g_controller_profile);
         /* Switch reports have no Assistant button; do not set reserved bits. */
         if (g_controller_profile == PROFILE_SWITCH)
             in.btn_shared &= (uint8_t)~64u;
+        {
+            static a20_socd_t socd_state;
+            a20_socd(&in, &socd_state);
+        }
         a20_sticks(&in, XBOX_STICK_SPAN);
-        in.lt = a20_trigger(in.lt);
-        in.rt = a20_trigger(in.rt);
-        /* Digital LT/RT from the processed analog value and the player's press
-         * point; this replaces the fixed raw-count hysteresis above. */
+        in.lt = a20_trigger_ex(in.lt, g_a20_tuning[A20_K_TRIG_LO], g_a20_tuning[A20_K_TRIG_HI],
+                               g_a20_tuning[A20_K_LT_EXPONENT]);
+        in.rt = a20_trigger_ex(in.rt, g_a20_tuning[A20_K_R_TRIG_LO],
+                               g_a20_tuning[A20_K_R_TRIG_HI], g_a20_tuning[A20_K_RT_EXPONENT]);
+        /* Digital LT/RT from the processed analog value and the player's
+         * per-trigger press point; this replaces the fixed raw-count
+         * hysteresis above. A hair trigger snaps the analog value to the
+         * same press and release points. */
         {
             static uint8_t lt_digital, rt_digital;
-            lt_digital = a20_trigger_digital(in.lt, lt_digital);
-            rt_digital = a20_trigger_digital(in.rt, rt_digital);
+            if (g_a20_tuning[A20_K_TRIG_HAIR] & 1u)
+                in.lt = a20_hair_trigger(in.lt, g_a20_tuning[A20_K_TRIG_DIGITAL], &lt_digital);
+            else
+                lt_digital = a20_trigger_digital(in.lt, lt_digital);
+            if (g_a20_tuning[A20_K_TRIG_HAIR] & 2u)
+                in.rt =
+                    a20_hair_trigger(in.rt, g_a20_tuning[A20_K_R_TRIG_DIGITAL], &rt_digital);
+            else
+                rt_digital = a20_trigger_digital_ex(in.rt, rt_digital,
+                                                    g_a20_tuning[A20_K_R_TRIG_DIGITAL]);
             in.btn_left = (uint8_t)((in.btn_left & 0x7fu) | (lt_digital ? 0x80u : 0u));
             in.btn_right = (uint8_t)((in.btn_right & 0x7fu) | (rt_digital ? 0x80u : 0u));
         }
+        /* Turbo is a macro-class feature: the tournament lock disables
+         * it, and macro_apply's locked argument cancels a running macro
+         * and refuses new starts. macro_apply still runs while locked
+         * so that cancellation (and the macro LED) actually happens. */
         if (g_ux_timer_ready) {
-            a20_turbo(&in, loop_now, g_controller_profile);
+            if (!tournament_locked())
+                a20_turbo(&in, loop_now, g_controller_profile);
+            g_macro_led = (uint8_t)macro_apply(
+                &g_macro_state, g_macro_slots, &physical, &in, loop_now,
+                g_controller_profile == PROFILE_SWITCH,
+                macro_locked() || g_stick_calibrating || g_assistant_ui.selecting ||
+                    g_assistant_ui.consume_inputs);
         }
 #endif
         if (g_assistant_ui.selecting || g_assistant_ui.consume_inputs)
@@ -7187,7 +7874,9 @@ static void __attribute__((used, noinline)) app_entry(void) {
             uint8_t on = led_phase(&led_blink, now_us,
                                    g_bt.reconn_state == 1u ? 150000u : 600000u);
             uint32_t st;
-            if (g_wired_input) {
+            if (g_macro_led) {
+                st = ((now_us / 150000u) & 1u) ? 7u : 0u; /* macro playing */
+            } else if (g_wired_input) {
                 st = 4u; /* USB input active: steady LED, never a pairing blink */
             } else {
                 st = (g_bt.hid_ready || (g_controller_profile == PROFILE_XBOX && g_usb_cfg))
@@ -7212,6 +7901,8 @@ static void __attribute__((used, noinline)) app_entry(void) {
                     lp5562_set_logical(0x00u, 0x00u, 0x00u, 0xFFu);
                 } else if (st == 0u) {
                     lp5562_set_logical(0x00u, 0x00u, 0x00u, 0x00u);
+                } else if (st == 7u) {
+                    lp5562_set_logical(0xFFu, 0x00u, 0xFFu, 0x00u); /* macro */
                 } else if (st == 5u) {
                     lp5562_set_logical(0xFFu, 0x00u, 0x00u, 0x00u);
                 } else {

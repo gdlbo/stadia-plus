@@ -17,6 +17,10 @@ Custom firmware for the Google Stadia Controller.
   trigger, remap of all 17 buttons, turbo, LED brightness, rumble
   strength, idle timers, stick calibration. Applied live, saved to
   flash on request
+- **Macros and audio vibration** — four macro slots of up to 32 steps
+  (buttons, sticks, triggers), started by a button chord and cancelled
+  by any other input; optional vibration driven by USB headphone audio
+  while the game sends none. Edited in the desktop and web apps
 - **Audio** — headset audio over USB in every profile except Switch
   Pro; DualSense also works over Bluetooth Classic, like Switch Pro
   and Stadia Classic, while Xbox and Stadia BLE use Bluetooth LE

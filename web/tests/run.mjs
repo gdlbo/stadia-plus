@@ -1,12 +1,14 @@
 // Node tests: protocol vectors + the flasher against a fake transport,
 // mirroring desktop/tests/unit/flasher.rs. Run: node tests/run.mjs
 import assert from 'node:assert';
+import { readFileSync } from 'node:fs';
 import {
-  OP, CAP, frame, requestFrame, parseResponse, responseMatches, parseInfo,
-  parseRecord, recordWrite, exportRecord, importRecord, DEFAULT_RECORD,
+  OP, CAP, KEY, frame, requestFrame, parseResponse, responseMatches, parseInfo,
+  parseRecord, recordWrite, recordValid, exportRecord, importRecord, DEFAULT_RECORD, statusName,
   validateImage, IMAGE_SIZE,
   HOST_LOG_CLEAR, parseHostLogPage, formatHostLog, formatHostLogEntry,
   MIN_FLASH_BATTERY_PERCENT, flashBatteryCheck,
+  MACRO_SLOT_BYTES, macroSlotValid, encodeMacroSlot, decodeMacroSlot, macroWritePayloads,
 } from '../protocol.js';
 import { Flashloader, loadFlashloader, sdpUnlocked, sdpUnlockState, WebHidTransport, outputReportSizes, pickHidDevice } from '../flasher.js';
 
@@ -53,6 +55,11 @@ import { Flashloader, loadFlashloader, sdpUnlocked, sdpUnlockState, WebHidTransp
 }
 // record write/parse + export/import
 {
+  assert.equal(DEFAULT_RECORD.length, 36);
+  assert.equal(OP.GET_MACRO, 0x2F);
+  assert.equal(OP.SET_MACRO, 0x30);
+  assert.equal(CAP.MACROS, 1 << 11);
+  assert.equal(CAP.AUDIO_RUMBLE, 1 << 12);
   const payload = recordWrite(2, 0, DEFAULT_RECORD);
   assert.deepEqual([...payload.slice(0, 3)], [2, 0, 36]);
   const reply = new Uint8Array([2, 36, ...DEFAULT_RECORD]);
@@ -284,4 +291,58 @@ for (const flashId of [0x17EF, 0x17C8]) {
   await assert.rejects(() => badFcb.flash(sampleImage(), () => {}), /512/);
 }
 
+// i18n: every language carries the same keys. app.js needs a DOM, so the
+// STRINGS literal is read from source and evaluated on its own.
+{
+  const src = readFileSync(new URL('../app.js', import.meta.url), 'utf8');
+  const start = src.indexOf('const STRINGS =');
+  const end = src.indexOf('\n};', start);
+  assert.ok(start >= 0 && end > start, 'STRINGS literal found');
+  const strings = eval(`(${src.slice(start + 'const STRINGS ='.length, end + 2)})`);
+  assert.deepEqual(Object.keys(strings).sort(), ['en', 'ru', 'zh']);
+  const keys = Object.keys(strings.en).sort();
+  const placeholders = v => [...String(v).matchAll(/\{(\w+)\}/g)].map(m => m[1]).sort();
+  for (const [name, table] of Object.entries(strings)) {
+    assert.deepEqual(Object.keys(table).sort(), keys, `${name} key parity`);
+    for (const [key, value] of Object.entries(table)) {
+      if (Array.isArray(value)) {
+        assert.equal(value.length, strings.en[key].length, `${name}.${key} length`);
+        assert.ok(value.every(v => typeof v === 'string' && v), `${name}.${key} entries`);
+      } else {
+        assert.ok(typeof value === 'string' && value, `${name}.${key} non-empty`);
+      }
+      assert.deepEqual(placeholders(value), placeholders(strings.en[key]),
+        `${name}.${key} placeholders`);
+    }
+  }
+}
+
 console.log('all tests passed');
+
+// macro slot codec + chunked write payloads
+{
+  const slot = {
+    enabled: true, trigger: 1 << 15,
+    steps: [
+      { buttons: 1, lx: 100, ly: 0, rx: 0, ry: -50, lt: 100, rt: 0, durationMs: 100 },
+      { buttons: 2, lx: 0, ly: 0, rx: 0, ry: 0, lt: 0, rt: 0, durationMs: 2550 },
+    ],
+  };
+  assert.ok(macroSlotValid(slot));
+  const image = encodeMacroSlot(slot);
+  assert.equal(image.length, MACRO_SLOT_BYTES);
+  assert.deepEqual(decodeMacroSlot(image), slot);
+  const damaged = new Uint8Array(image); damaged[10] ^= 1;
+  assert.equal(decodeMacroSlot(damaged), null);
+  assert.equal(macroSlotValid({ ...slot, trigger: 1 << 16 }), false); // Assistant
+  assert.equal(macroSlotValid({ ...slot, trigger: 0 }), false);
+  const payloads = macroWritePayloads(2, image);
+  let offset = 0;
+  payloads.forEach((payload, i) => {
+    assert.equal(payload[0], 2);
+    assert.equal(payload[1] | payload[2] << 8, offset);
+    assert.equal(payload[3], i + 1 === payloads.length ? 1 : 0);
+    offset += payload.length - 4;
+  });
+  assert.equal(offset, MACRO_SLOT_BYTES);
+}

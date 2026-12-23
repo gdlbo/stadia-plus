@@ -54,8 +54,25 @@
  * layout is chosen at enumeration time from this flag. */
 #define STADIA_OPT_BATTERY_ALERT 1u
 #define STADIA_OPT_DEBUG 2u
-#define STADIA_OPTIONS_MASK 3u
+/* Tournament lock: profile switching, tuning writes, calibration, turbo,
+ * macros, audio-to-rumble and options changes are refused until the lock
+ * chord is held again. Persisted with the other options so it survives
+ * power off. */
+#define STADIA_OPT_TOURNAMENT_LOCK 4u
+/* Audio-to-rumble: USB headphone audio drives the motors while the host
+ * sends no rumble of its own (see audio_rumble.h). The tournament lock
+ * above silences it without clearing the option. */
+#define STADIA_OPT_AUDIO_RUMBLE 8u
+#define STADIA_OPTIONS_MASK 15u
 static uint8_t g_options = STADIA_OPT_BATTERY_ALERT;
+/* Tournament lock: while set, profile switching, tuning writes,
+ * calibration, turbo, macro playback/edits, audio-to-rumble and options
+ * changes are refused or silenced (config status 8 for writes). Reads
+ * stay open; the lock chord on the pad is the way back out. */
+#define HID_CFG_STATUS_LOCKED 8u
+static int tournament_locked(void) {
+    return (g_options & STADIA_OPT_TOURNAMENT_LOCK) != 0u;
+}
 static uint8_t g_usb_layout_no_cdc;
 /* Player slot the host assigned (1..4), 0 = not assigned yet. The index
  * itself is always the host's choice (SDL/Steam/browser slot order); the
@@ -121,6 +138,17 @@ static uint8_t g_xbox_ble, g_request_xbox_ble;
 #else
 #define g_xbox_ble 0
 #endif
+#include "host_slots.h"
+/* Host slot of a profile's radio identity: BLE identities select by
+ * g_xbox_ble, Classic profiles by profile index. */
+static uint8_t host_slot_for_profile(uint8_t profile) {
+    if (profile == PROFILE_STADIA_BLE)
+        return host_slot_clamp(g_host_slot_ble[g_xbox_ble ? 1u : 0u]);
+    return host_slot_clamp(g_host_slot_classic[profile < HOST_CLASSIC_CONTEXTS ? profile : 0u]);
+}
+static uint8_t host_current_slot(void) {
+    return host_slot_for_profile(g_controller_profile);
+}
 
 /* The desktop protocol uses the profile list shown to the user. On A15 and
  * newer, the Xbox entry is a selector for the Xbox-shaped BLE identity, while
@@ -286,6 +314,9 @@ static void profile_bt_address(const uint8_t base[6], uint8_t profile, uint8_t o
     if (profile == PROFILE_STADIA)
         out[2] ^= 0x20u;
 #endif
+    /* Host slots 2-4 are separate identities; slot 1 keeps the address
+     * existing pairings were made under. */
+    host_slot_identity(out, host_slot_for_profile(profile));
 }
 
 static uint16_t profile_trigger(uint16_t raw, uint16_t idle) {

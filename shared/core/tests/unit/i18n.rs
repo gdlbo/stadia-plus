@@ -88,3 +88,51 @@ fn unknown_messages_fall_back_to_the_msgid() {
     assert_eq!(language_index(), 0);
     assert_eq!(t("Connected"), "Connected");
 }
+
+#[test]
+fn chinese_codes_select_simplified_chinese() {
+    let _guard = test_language_guard();
+    for code in ["zh", "zh_CN", "zh_CN.UTF-8", "zh-Hans-CN", "ZH-cn"] {
+        set_language(code);
+        // The code doubles as the Slint bundled-translation folder name.
+        assert_eq!(language(), "zh_CN", "{code}");
+        assert_eq!(language_index(), 2, "{code}");
+    }
+    set_language("de_DE.UTF-8");
+    assert_eq!(language(), "en");
+    assert_eq!(language_index(), 0);
+}
+
+#[test]
+fn language_for_index_inverts_language_index() {
+    let _guard = test_language_guard();
+    for (index, code) in [(0, "en"), (1, "ru"), (2, "zh_CN")] {
+        assert_eq!(language_for_index(index), code);
+        set_language(language_for_index(index));
+        assert_eq!(language_index(), index);
+        assert_eq!(language(), code);
+    }
+    assert_eq!(language_for_index(3), "en");
+    assert_eq!(language_for_index(-1), "en");
+}
+
+#[test]
+fn registered_catalogs_translate_per_language() {
+    let _guard = test_language_guard();
+    register_catalog("msgid \"Connected\"\nmsgstr \"Подключено\"\n");
+    register_catalog_for(
+        "zh_CN",
+        "msgid \"Connected\"\nmsgstr \"已连接\"\n\nmsgid \"Profile {} of {}\"\nmsgstr \"模式 {} / {}\"\n",
+    );
+    set_language("ru");
+    assert_eq!(t("Connected"), "Подключено");
+    set_language("zh_CN");
+    assert_eq!(t("Connected"), "已连接");
+    assert_eq!(tf("Profile {} of {}", &[&2, &5]), "模式 2 / 5");
+    assert_eq!(
+        t("This string is not in the catalog"),
+        "This string is not in the catalog"
+    );
+    set_language("en");
+    assert_eq!(t("Connected"), "Connected");
+}

@@ -11,17 +11,23 @@ export const OP = {
   TELEMETRY: 0x23, CALIBRATE: 0x24, TEST_RUMBLE: 0x25,
   GET_PROFILE_TUNING: 0x26, SET_PROFILE_TUNING: 0x27,
   GET_PROFILE_RECORD: 0x28, SET_PROFILE_RECORD: 0x29,
-  GET_OPTIONS: 0x2A, SET_OPTIONS: 0x2B, HOST_LOG: 0x2C, NVM_DIAGNOSTICS: 0x70,
+  GET_OPTIONS: 0x2A, SET_OPTIONS: 0x2B, HOST_LOG: 0x2C,
+  GET_PROFILE_RECORD_V2: 0x2D, SET_PROFILE_RECORD_V2: 0x2E,
+  GET_MACRO: 0x2F, SET_MACRO: 0x30, NVM_DIAGNOSTICS: 0x70,
 };
 
 export const CAP = {
   TUNING: 1, TELEMETRY: 2, CALIBRATION: 4, RUMBLE: 8,
   PROFILE_TUNING: 16, RECORD: 32, RANGE_CALIBRATION: 64, OPTIONS: 128,
-  HOST_LOG: 1 << 8, CALIBRATION_AUTOSAVE: 1 << 9,
+  HOST_LOG: 1 << 8, CALIBRATION_AUTOSAVE: 1 << 9, TUNING_V2: 1 << 10,
+  MACROS: 1 << 11, AUDIO_RUMBLE: 1 << 12,
 };
 
+export const OPTION = { BATTERY_ALERT: 1, DEBUG: 2, TOURNAMENT_LOCK: 4 };
+
 export const TUNING_LEN = 25;
-export const RECORD_LEN = 36;
+export const LEGACY_RECORD_LEN = 36;
+export const RECORD_LEN = 50;
 
 export const KEY = {
   LED: 0, DEADZONE: 1, CURVE: 2, TRIGGER_LOW: 3, TRIGGER_HIGH: 4,
@@ -29,13 +35,25 @@ export const KEY = {
   RIGHT_DEADZONE: 25, RIGHT_CURVE: 26, OUTER_DEADZONE: 27,
   ANTI_DEADZONE: 28, STICK_FLAGS: 29, TRIGGER_DIGITAL: 30,
   DEADZONE_SHAPE: 31, TURBO: 32, TURBO_RATE: 35,
+  RIGHT_OUTER_DEADZONE: 36, RIGHT_ANTI_DEADZONE: 37, RIGHT_DEADZONE_SHAPE: 38,
+  LEFT_EXPONENT: 39, RIGHT_EXPONENT: 40,
+  RIGHT_TRIGGER_LOW: 41, RIGHT_TRIGGER_HIGH: 42,
+  LEFT_TRIGGER_EXPONENT: 43, RIGHT_TRIGGER_EXPONENT: 44,
+  TRIGGER_HAIR: 45, SOCD: 46, LED_PATTERN: 47, RIGHT_TRIGGER_DIGITAL: 48,
+  V2_RESERVED: 49,
 };
+
+export const EXPONENT_MIN = 8;
+export const EXPONENT_LINEAR = 16;
+export const EXPONENT_MAX = 48;
 
 export const DEFAULT_TUNING = [
   4, 0, 0, 0, 100, 100, 3, 10, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16,
 ];
 export const DEFAULT_EXTENSION = [0, 0, 0, 0, 0, 30, 0, 0, 0, 0, 10];
-export const DEFAULT_RECORD = new Uint8Array([...DEFAULT_TUNING, ...DEFAULT_EXTENSION]);
+export const DEFAULT_V2_EXTENSION = [0, 0, 0, 16, 16, 0, 100, 16, 16, 0, 0, 0, 30, 0];
+export const DEFAULT_RECORD = new Uint8Array(
+  [...DEFAULT_TUNING, ...DEFAULT_EXTENSION, ...DEFAULT_V2_EXTENSION]);
 
 export const PROFILES = ['Switch Pro', 'Xbox', 'Stadia Classic', 'Stadia BLE', 'DualSense'];
 export const PROFILE_DETAILS = [
@@ -70,14 +88,20 @@ export const FLASHLOADER_ID = { vendorId: 0x15A2, productId: 0x0073 };
 export function keyMaximum(key) {
   switch (key) {
     case KEY.LED: return 4;
-    case KEY.DEADZONE: case KEY.RIGHT_DEADZONE: case KEY.ANTI_DEADZONE: return 40;
+    case KEY.DEADZONE: case KEY.RIGHT_DEADZONE:
+    case KEY.ANTI_DEADZONE: case KEY.RIGHT_ANTI_DEADZONE: return 40;
     case KEY.CURVE: case KEY.RIGHT_CURVE: return 2;
-    case KEY.TRIGGER_LOW: return 99;
-    case KEY.TRIGGER_HIGH: case KEY.RUMBLE: case KEY.TRIGGER_DIGITAL: return 100;
+    case KEY.TRIGGER_LOW: case KEY.RIGHT_TRIGGER_LOW: return 99;
+    case KEY.TRIGGER_HIGH: case KEY.RIGHT_TRIGGER_HIGH: case KEY.RUMBLE:
+    case KEY.TRIGGER_DIGITAL: case KEY.RIGHT_TRIGGER_DIGITAL: return 100;
     case KEY.IDLE: case KEY.IDLE_LINKED: return 60;
-    case KEY.OUTER_DEADZONE: case KEY.TURBO_RATE: return 30;
+    case KEY.OUTER_DEADZONE: case KEY.RIGHT_OUTER_DEADZONE: case KEY.TURBO_RATE: return 30;
     case KEY.STICK_FLAGS: return 31;
-    case KEY.DEADZONE_SHAPE: return 1;
+    case KEY.DEADZONE_SHAPE: case KEY.RIGHT_DEADZONE_SHAPE: return 1;
+    case KEY.LEFT_EXPONENT: case KEY.RIGHT_EXPONENT:
+    case KEY.LEFT_TRIGGER_EXPONENT: case KEY.RIGHT_TRIGGER_EXPONENT: return EXPONENT_MAX;
+    case KEY.TRIGGER_HAIR: case KEY.SOCD: return 3;
+    case KEY.LED_PATTERN: return 6;
     case KEY.TURBO: case KEY.TURBO + 1: return 255;
     case KEY.TURBO + 2: return 1;
     default:
@@ -91,7 +115,29 @@ export function recordValid(record) {
   return record[KEY.TRIGGER_LOW] < record[KEY.TRIGGER_HIGH]
     && record[KEY.TRIGGER_HIGH] >= 1
     && record[KEY.TRIGGER_DIGITAL] >= 1
-    && record[KEY.TURBO_RATE] >= 2;
+    && record[KEY.TURBO_RATE] >= 2
+    && record[KEY.RIGHT_TRIGGER_LOW] < record[KEY.RIGHT_TRIGGER_HIGH]
+    && record[KEY.RIGHT_TRIGGER_HIGH] >= 1
+    && record[KEY.RIGHT_TRIGGER_DIGITAL] >= 1
+    && [KEY.LEFT_EXPONENT, KEY.RIGHT_EXPONENT,
+        KEY.LEFT_TRIGGER_EXPONENT, KEY.RIGHT_TRIGGER_EXPONENT]
+      .every(k => record[k] >= EXPONENT_MIN);
+}
+
+function v2Defaults(record) {
+  record[KEY.RIGHT_OUTER_DEADZONE] = record[KEY.OUTER_DEADZONE];
+  record[KEY.RIGHT_ANTI_DEADZONE] = record[KEY.ANTI_DEADZONE];
+  record[KEY.RIGHT_DEADZONE_SHAPE] = record[KEY.DEADZONE_SHAPE];
+  record[KEY.RIGHT_TRIGGER_LOW] = record[KEY.TRIGGER_LOW];
+  record[KEY.RIGHT_TRIGGER_HIGH] = record[KEY.TRIGGER_HIGH];
+  record[KEY.RIGHT_TRIGGER_DIGITAL] = record[KEY.TRIGGER_DIGITAL];
+  return record;
+}
+
+export function extendRecordV1(legacy) {
+  const record = new Uint8Array(DEFAULT_RECORD);
+  record.set(legacy.subarray(0, LEGACY_RECORD_LEN));
+  return v2Defaults(record);
 }
 
 export function extendRecord(legacy) {
@@ -99,15 +145,19 @@ export function extendRecord(legacy) {
   record.set(legacy.subarray(0, TUNING_LEN));
   record[KEY.RIGHT_DEADZONE] = legacy[KEY.DEADZONE];
   record[KEY.RIGHT_CURVE] = legacy[KEY.CURVE];
-  return record;
+  return v2Defaults(record);
 }
 
 export function parseRecord(payload) {
   if (payload.length < 2) return null;
   const [profile, size] = payload;
-  if (size !== RECORD_LEN || payload.length < 2 + RECORD_LEN || profile >= 5) return null;
-  const record = payload.slice(2, 2 + RECORD_LEN);
-  return recordValid(record) ? { profile, record } : null;
+  if (profile >= 5 || payload.length < 2 + size) return null;
+  let record = null;
+  if (size === RECORD_LEN) record = payload.slice(2, 2 + RECORD_LEN);
+  else if (size === LEGACY_RECORD_LEN) {
+    record = extendRecordV1(payload.slice(2, 2 + LEGACY_RECORD_LEN));
+  }
+  return record && recordValid(record) ? { profile, record } : null;
 }
 
 export function recordWrite(profile, first, values) {
@@ -139,6 +189,7 @@ export function importRecord(text) {
   if (bytes[bytes.length - 1] !== (sum ^ 0xA5)) return null;
   let record = null;
   if (data.length === RECORD_LEN) record = new Uint8Array(data);
+  else if (data.length === LEGACY_RECORD_LEN) record = extendRecordV1(data);
   else if (data.length === TUNING_LEN && parseTuning(data)) record = extendRecord(data);
   return record && recordValid(record) ? record : null;
 }
@@ -153,6 +204,7 @@ export function statusName(s) {
     0: 'OK', 1: 'BAD_MAGIC', 2: 'BAD_CRC', 3: 'UNKNOWN_OP', 4: 'BAD_ARG',
     5: 'BUSY', 6: 'NOT_SUPPORTED',
     7: 'Pair the controller in Bluetooth settings, then reconnect',
+    8: 'Tournament lock is on: hold Capture + Options + Menu on the controller to unlock',
   }[s] || 'ERROR';
 }
 
@@ -171,7 +223,7 @@ let nextTag = 0;
 export function requestFrame(op, payload = new Uint8Array(0), taggedSave = false) {
   const request = frame(op, payload);
   let tag = 0;
-  if ((op >= OP.BUILD && op <= OP.HOST_LOG) || (op === OP.SAVE && taggedSave)) {
+  if ((op >= OP.BUILD && op <= OP.SET_MACRO) || (op === OP.SAVE && taggedSave)) {
     do { nextTag = (nextTag + 1) & 0xFF; } while (nextTag === 0);
     tag = nextTag;
   }
@@ -371,4 +423,97 @@ export async function validateImage(bytes, filename) {
     official: OFFICIAL_IMAGE_SHA256.includes(sha256),
     build: buildStampFromImage(bytes),
   };
+}
+
+// Button macros (firmware macro.h): 4 slots of up to 32 steps. The slot
+// image is the NVM record itself, CRC included, moved in chunks.
+export const MACRO_SLOTS = 4;
+export const MACRO_MAX_STEPS = 32;
+export const MACRO_SLOT_BYTES = 8 + MACRO_MAX_STEPS * 10 + 4;
+export const MACRO_FORBIDDEN_BITS = (1 << 10) | (1 << 16); // Stadia, Assistant
+export const OPTION_AUDIO_RUMBLE = 8;
+
+function macroCrc32(data) {
+  let crc = 0xFFFFFFFF;
+  for (const byte of data) {
+    crc ^= byte;
+    for (let bit = 0; bit < 8; bit++) crc = (crc >>> 1) ^ (0xEDB88320 & -(crc & 1));
+  }
+  return (~crc) >>> 0;
+}
+
+export function macroSlotValid(slot) {
+  if (!slot || slot.steps.length > MACRO_MAX_STEPS) return false;
+  const maskOk = mask => (mask & ~((1 << 17) - 1)) === 0 && (mask & MACRO_FORBIDDEN_BITS) === 0;
+  if (!maskOk(slot.trigger) || (slot.steps.length && !slot.trigger)) return false;
+  let total = 0;
+  for (const step of slot.steps) {
+    if (!maskOk(step.buttons)
+      || [step.lx, step.ly, step.rx, step.ry].some(v => v < -100 || v > 100)
+      || step.lt > 100 || step.rt > 100
+      || !step.durationMs || step.durationMs % 10 || step.durationMs > 2550) return false;
+    total += step.durationMs;
+  }
+  return total <= 30000;
+}
+
+export function encodeMacroSlot(slot) {
+  const image = new Uint8Array(MACRO_SLOT_BYTES);
+  image[0] = 1;
+  image[1] = slot.steps.length;
+  image.set([slot.trigger & 0xFF, (slot.trigger >> 8) & 0xFF, (slot.trigger >> 16) & 0xFF], 2);
+  image[5] = slot.enabled ? 1 : 0;
+  slot.steps.forEach((step, i) => {
+    const at = 8 + i * 10;
+    image.set([step.buttons & 0xFF, (step.buttons >> 8) & 0xFF, (step.buttons >> 16) & 0xFF], at);
+    image[at + 3] = step.lx & 0xFF;
+    image[at + 4] = step.ly & 0xFF;
+    image[at + 5] = step.rx & 0xFF;
+    image[at + 6] = step.ry & 0xFF;
+    image[at + 7] = step.lt;
+    image[at + 8] = step.rt;
+    image[at + 9] = step.durationMs / 10;
+  });
+  const crc = macroCrc32(image.subarray(0, MACRO_SLOT_BYTES - 4));
+  image.set([crc & 0xFF, (crc >> 8) & 0xFF, (crc >> 16) & 0xFF, (crc >> 24) & 0xFF],
+    MACRO_SLOT_BYTES - 4);
+  return image;
+}
+
+export function decodeMacroSlot(image) {
+  if (!image || image.length !== MACRO_SLOT_BYTES || image[0] !== 1
+    || (image[5] & ~1) !== 0 || image[6] !== 0 || image[7] !== 0) return null;
+  const stored = (image[MACRO_SLOT_BYTES - 4] | image[MACRO_SLOT_BYTES - 3] << 8
+    | image[MACRO_SLOT_BYTES - 2] << 16 | image[MACRO_SLOT_BYTES - 1] << 24) >>> 0;
+  if (stored !== macroCrc32(image.subarray(0, MACRO_SLOT_BYTES - 4))) return null;
+  const count = image[1];
+  if (count > MACRO_MAX_STEPS) return null;
+  const mask = at => image[at] | image[at + 1] << 8 | image[at + 2] << 16;
+  const i8 = v => v > 127 ? v - 256 : v;
+  const steps = [];
+  for (let i = 0; i < count; i++) {
+    const at = 8 + i * 10;
+    steps.push({
+      buttons: mask(at), lx: i8(image[at + 3]), ly: i8(image[at + 4]),
+      rx: i8(image[at + 5]), ry: i8(image[at + 6]),
+      lt: image[at + 7], rt: image[at + 8], durationMs: image[at + 9] * 10,
+    });
+  }
+  const slot = { enabled: (image[5] & 1) !== 0, trigger: mask(2), steps };
+  return macroSlotValid(slot) ? slot : null;
+}
+
+export function macroWritePayloads(slot, image) {
+  const payloads = [];
+  let offset = 0;
+  for (;;) {
+    const chunk = Math.min(MACRO_SLOT_BYTES - offset, 52);
+    const last = offset + chunk === MACRO_SLOT_BYTES;
+    const payload = new Uint8Array(4 + chunk);
+    payload.set([slot, offset & 0xFF, offset >> 8, last ? 1 : 0]);
+    payload.set(image.subarray(offset, offset + chunk), 4);
+    payloads.push(payload);
+    offset += chunk;
+    if (last) return payloads;
+  }
 }

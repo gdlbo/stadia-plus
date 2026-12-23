@@ -1,0 +1,1904 @@
+msgid ""
+msgstr ""
+"Content-Type: text/plain; charset=UTF-8\n"
+"Language: zh_CN\n"
+"Plural-Forms: nplurals=1; plural=0;\n"
+
+msgid "1. Unplug the USB cable. If the controller is on, hold the Stadia button (center) for about 4 seconds to power it off first"
+msgstr "1. 拔下 USB 线。如果手柄开着，先长按 Stadia 键（中央）约 4 秒将其关机"
+
+msgid "2. Hold Options (three dots, left of the pad) while plugging USB-C back in, then release Options. The status light should stay off"
+msgstr "2. 按住 Options（十字键左侧的三个点），同时重新插入 USB-C，然后松开 Options。状态灯应保持熄灭"
+
+msgid "3. Press and hold Options + Assistant + A + Y together for about 1 second"
+msgstr "3. 同时按住 Options + Assistant + A + Y 约 1 秒"
+
+msgid "Activity log"
+msgstr "活动日志"
+
+msgid "Application A"
+msgstr "应用程序 A"
+
+msgid "Application B"
+msgstr "应用程序 B"
+
+msgid "Automatic"
+msgstr "自动"
+
+msgid "Automatic gamepad"
+msgstr "自动手柄"
+
+msgid "BLE settings controller not found"
+msgstr "未找到 BLE 设置手柄"
+
+msgid "Battery"
+msgstr "电池"
+
+msgid "Bluetooth"
+msgstr "蓝牙"
+
+msgid "Bluetooth cannot be used for flashing. Connect the controller over USB"
+msgstr "蓝牙不能用于刷机。请通过 USB 连接手柄"
+
+msgid "Bluetooth response timed out"
+msgstr "蓝牙响应超时"
+
+msgid "Bluetooth scan failed on {} adapter(s): {}"
+msgstr "蓝牙扫描在 {} 个适配器上失败：{}"
+
+msgid "Bluetooth write failed: {}"
+msgstr "蓝牙写入失败：{}"
+
+msgid "Bootloader images are not supported; choose an application image"
+msgstr "不支持引导程序镜像；请选择应用程序镜像"
+
+msgid "Bootloader mode (18D1:946B)"
+msgstr "引导程序模式 (18D1:946B)"
+
+msgid "Bundled release: {}"
+msgstr "内置版本：{}"
+
+msgid "Button mapping"
+msgstr "按键映射"
+
+msgid "Calibrate sticks"
+msgstr "校准摇杆"
+
+msgid "Calibrating · Keep both sticks centered"
+msgstr "校准中 · 请保持双摇杆居中"
+
+msgid "Calibrating · keep both sticks centered"
+msgstr "校准中 · 请保持双摇杆居中"
+
+msgid "Calibration complete · Save to keep the centers"
+msgstr "校准完成 · 保存以保留中心位置"
+
+msgid "Calibration result unavailable · Refresh details"
+msgstr "校准结果不可用 · 请刷新详情"
+
+msgid "Cancel"
+msgstr "取消"
+
+msgid "Cannot determine target partition for reset handler {}"
+msgstr "无法确定复位处理程序 {} 的目标分区"
+
+msgid "Catalog SHA-256 matches"
+msgstr "与目录中的 SHA-256 一致"
+
+msgid "Changes applied. Save settings to keep them"
+msgstr "更改已应用。保存设置以保留更改"
+
+msgid "Changes apply to the active controller tuning block. Per-profile tuning is available only when the connected firmware advertises and supports it"
+msgstr "更改应用于当前的手柄调节块。仅当已连接固件声明并支持时，才能按模式分别调节"
+
+msgid "Charging"
+msgstr "充电中"
+
+msgid "Checking controller settings after profile change"
+msgstr "正在检查模式切换后的手柄设置"
+
+msgid "Checking…"
+msgstr "检查中…"
+
+msgid "Choose .bin file"
+msgstr "选择 .bin 文件"
+
+msgid "Choose a BLE settings target in Tools"
+msgstr "在“工具”中选择 BLE 设置目标"
+
+msgid "Choose a USB settings target in Tools"
+msgstr "在“工具”中选择 USB 设置目标"
+
+msgid "Choose an output for each physical button. Targets may repeat; firmware control chords remain available"
+msgstr "为每个物理按键选择输出。目标可以重复；固件控制组合键仍然可用"
+
+msgid "Clear"
+msgstr "清除"
+
+msgid "Collecting samples"
+msgstr "正在采集样本"
+
+msgid "Configuration source"
+msgstr "配置来源"
+
+msgid "Connect (USB HID)"
+msgstr "连接 (USB HID)"
+
+msgid "Connect Bluetooth"
+msgstr "连接蓝牙"
+
+msgid "Connect a controller first"
+msgstr "请先连接手柄"
+
+msgid "Connect a controller to read its version"
+msgstr "连接手柄以读取其版本"
+
+msgid "Connect a controller to see its details"
+msgstr "连接手柄以查看其详情"
+
+msgid "Connect a controller to test its buttons and sticks"
+msgstr "连接手柄以测试其按键和摇杆"
+
+msgid "Connect a controller to see how the preview settings change its input"
+msgstr "连接手柄以查看预览设置如何改变其输入"
+
+msgid "Connect controller to load modes"
+msgstr "连接手柄以加载模式"
+
+msgid "Connect to the selected settings target"
+msgstr "连接到所选的设置目标"
+
+msgid "Connected idle (minutes)"
+msgstr "已连接空闲（分钟）"
+
+msgid "Connected via {}"
+msgstr "已通过 {} 连接"
+
+msgid "Connection"
+msgstr "连接"
+
+msgid "Controller"
+msgstr "手柄"
+
+msgid "Controller confirmed a different profile"
+msgstr "手柄确认了不同的模式"
+
+msgid "Controller controls"
+msgstr "手柄控件"
+
+msgid "Controller details"
+msgstr "手柄详情"
+
+msgid "Controller details refreshed"
+msgstr "手柄详情已刷新"
+
+msgid "Controller image"
+msgstr "手柄镜像"
+
+msgid "Controller is paired, but its Bluetooth settings link is offline. Reconnect it in Windows Bluetooth and retry"
+msgstr "手柄已配对，但其蓝牙设置链路离线。请在 Windows 蓝牙中重新连接后重试"
+
+msgid "Controller is restarting into update mode…"
+msgstr "手柄正在重启进入更新模式…"
+
+msgid "Controller modes"
+msgstr "手柄模式"
+
+msgid "Controller reported a different value"
+msgstr "手柄报告了不同的值"
+
+msgid "Controller reset · reconnect to refresh settings"
+msgstr "手柄已重置 · 请重新连接以刷新设置"
+
+msgid "Controller settings are ready"
+msgstr "手柄设置已就绪"
+
+msgid "Controller settings notification characteristic is missing"
+msgstr "缺少手柄设置通知特征"
+
+msgid "Controller settings write characteristic is missing"
+msgstr "缺少手柄设置写入特征"
+
+msgid "Controller tuning"
+msgstr "手柄调节"
+
+msgid "Controller views"
+msgstr "手柄视图"
+
+msgid "Could not enter update mode. Keep the controller connected over USB and retry"
+msgstr "无法进入更新模式。请保持手柄通过 USB 连接并重试"
+
+msgid "Could not enumerate controller settings characteristics"
+msgstr "无法枚举手柄设置特征"
+
+msgid "Could not subscribe to controller replies: {}"
+msgstr "无法订阅手柄回复：{}"
+
+msgid "Custom firmware is connected: Install firmware reboots directly into SDP automatically. This guide is only needed when the app cannot enter update mode"
+msgstr "已连接自定义固件：“安装固件”会自动直接重启进入 SDP。仅当应用无法进入更新模式时才需要本指南"
+
+msgid "Custom firmware · Bluetooth (use USB to flash)"
+msgstr "自定义固件 · 蓝牙（刷机请使用 USB）"
+
+msgid "Custom firmware · USB connected"
+msgstr "自定义固件 · USB 已连接"
+
+msgid "Custom image: not in the repository catalog"
+msgstr "自定义镜像：不在仓库目录中"
+
+msgid "Device"
+msgstr "设备"
+
+msgid "Device & firmware"
+msgstr "设备与固件"
+
+msgid "Diagnostic release"
+msgstr "诊断版本"
+
+msgid "Disconnected idle (minutes)"
+msgstr "未连接空闲（分钟）"
+
+msgid "Dismiss"
+msgstr "关闭"
+
+msgid "DualSense-compatible USB input · USB audio"
+msgstr "兼容 DualSense 的 USB 输入 · USB 音频"
+
+msgid "Expected a {}-byte image"
+msgstr "预期为 {} 字节的镜像"
+
+msgid "FIELD_RETURN eFuse"
+msgstr "FIELD_RETURN eFuse"
+
+msgid "FW {}.{} · NVM {} · profile {}/{}{}"
+msgstr "FW {}.{} · NVM {} · 模式 {}/{}{}"
+
+msgid "Factory reset"
+msgstr "恢复出厂设置"
+
+msgid "Factory reset?"
+msgstr "恢复出厂设置？"
+
+msgid "Fast"
+msgstr "快速"
+
+msgid "Firmware"
+msgstr "固件"
+
+msgid "Firmware install failed"
+msgstr "固件安装失败"
+
+msgid "Firmware installed"
+msgstr "固件已安装"
+
+msgid "Firmware installed successfully. Controller restarted and connected"
+msgstr "固件安装成功。手柄已重启并连接"
+
+msgid "Firmware installed · reconnecting"
+msgstr "固件已安装 · 正在重新连接"
+
+msgid "Firmware written · reconnect controller"
+msgstr "固件已写入 · 请重新连接手柄"
+
+msgid "Firmware written. Reconnect the controller over USB and click Connect to verify"
+msgstr "固件已写入。请通过 USB 重新连接手柄并点击“连接”以验证"
+
+msgid "Firmware written. Waiting for the controller to restart…"
+msgstr "固件已写入。正在等待手柄重启…"
+
+msgid "Flashloader ready (15A2:0073)"
+msgstr "Flashloader 已就绪 (15A2:0073)"
+
+msgid "GATT service discovery status {}"
+msgstr "GATT 服务发现状态 {}"
+
+msgid "Hide controls"
+msgstr "隐藏控件"
+
+msgid "Hide preview settings"
+msgstr "隐藏预览设置"
+
+msgid "Hollow dot: controller  ·  Solid dot: preview  ·  Outline: movement range"
+msgstr "空心点：手柄  ·  实心点：预览  ·  轮廓：移动范围"
+
+msgid "I2C"
+msgstr "I2C"
+
+msgid "If the controller is not running our custom firmware, the app cannot reboot it into update mode by itself. Put it into NXP SDP mode manually:"
+msgstr "如果手柄运行的不是我们的自定义固件，应用无法自行将其重启进入更新模式。请手动将其置于 NXP SDP 模式："
+
+msgid "Image could not be verified"
+msgstr "无法验证镜像"
+
+msgid "Image does not match the packaged release"
+msgstr "镜像与打包的版本不一致"
+
+msgid "Image file unavailable"
+msgstr "镜像文件不可用"
+
+msgid "Input"
+msgstr "输入"
+
+msgid "Input source"
+msgstr "输入源"
+
+msgid "Controller input"
+msgstr "手柄输入"
+
+msgid "Input tester"
+msgstr "输入测试器"
+
+msgid "Install failed. Reconnect the controller over USB and retry. {}"
+msgstr "安装失败。请通过 USB 重新连接手柄并重试。{}"
+
+msgid "Install failed: USB connection required. Bluetooth cannot be used for flashing"
+msgstr "安装失败：需要 USB 连接。蓝牙不能用于刷机"
+
+msgid "Install failed: {}"
+msgstr "安装失败：{}"
+
+msgid "Install firmware"
+msgstr "安装固件"
+
+msgid "Install firmware?"
+msgstr "安装固件？"
+
+msgid "Install writes the selected image to the controller via USB (SDP → flashloader). On stock firmware, follow the SDP steps below; the app waits for the controller"
+msgstr "安装会通过 USB 将所选镜像写入手柄（SDP → flashloader）。在原厂固件上，请按照下面的 SDP 步骤操作；应用会等待手柄"
+
+msgid "Installing firmware…"
+msgstr "正在安装固件…"
+
+msgid "Invalid settings readback"
+msgstr "设置回读无效"
+
+msgid "Keep the USB cable connected until installation finishes"
+msgstr "在安装完成前请保持 USB 线连接"
+
+msgid "LED brightness"
+msgstr "LED 亮度"
+
+msgid "Language"
+msgstr "语言"
+
+msgid "Large timing spikes"
+msgstr "较大的时序尖峰"
+
+msgid "Last change could not be applied"
+msgstr "上次更改无法应用"
+
+msgid "Left stick"
+msgstr "左摇杆"
+
+msgid "Linear"
+msgstr "线性"
+
+msgid "Live settings unavailable"
+msgstr "实时设置不可用"
+
+msgid "Loaded from controller"
+msgstr "已从手柄加载"
+
+msgid "Locked controller (SP/SE Blank): unsigned/custom firmware needs a one-time permanent FIELD_RETURN eFuse unlock. Burning the fuse is done only from this desktop app — follow the unlock guide first, then return here. FR Blank controllers need no unlock, and official signed stock images can be flashed without unlocking"
+msgstr "锁定的手柄 (SP/SE Blank)：未签名/自定义固件需要一次性的永久 FIELD_RETURN eFuse 解锁。熔断只能在此桌面应用中完成——请先按照解锁指南操作，然后返回此处。FR Blank 手柄无需解锁，官方签名的原厂镜像无需解锁即可刷入"
+
+msgid "Log"
+msgstr "日志"
+
+msgid "Log cleared"
+msgstr "日志已清除"
+
+msgid "Move either stick to see how it responds"
+msgstr "移动任一摇杆以查看其响应"
+
+msgid "NVM/bond diagnostics (0x7F)"
+msgstr "NVM/配对诊断 (0x7F)"
+
+msgid "No HID input"
+msgstr "无 HID 输入"
+
+msgid "No controller details available"
+msgstr "无手柄详情可用"
+
+msgid "No controller detected"
+msgstr "未检测到手柄"
+
+msgid "No controller found over Bluetooth"
+msgstr "未通过蓝牙找到手柄"
+
+msgid "No controller settings connection over USB"
+msgstr "无通过 USB 的手柄设置连接"
+
+msgid "No log entries yet"
+msgstr "暂无日志条目"
+
+msgid "No paired Xbox or Stadia Bluetooth controller was found"
+msgstr "未找到已配对的 Xbox 或 Stadia 蓝牙手柄"
+
+msgid "No saved settings loaded"
+msgstr "未加载已保存的设置"
+
+msgid "Not a Stadia Controller application image (invalid BuildInfo)"
+msgstr "不是 Stadia 手柄应用程序镜像（BuildInfo 无效）"
+
+msgid "Not calibrated · center readings L({},{}) R({},{})"
+msgstr "未校准 · 中心读数 L({},{}) R({},{})"
+
+msgid "Observed input benchmark · {} reports/s · {} samples · interval median {} ms · p95 {} ms · p99 {} ms · min/max {}/{} ms\n{}. Measures report arrival at this app. Host, transport, and controller scheduling all affect it, so compare the same controller and connection across runs"
+msgstr "观测到的输入基准 · {} 报告/秒 · {} 个样本 · 间隔中位数 {} ms · p95 {} ms · p99 {} ms · 最小/最大 {}/{} ms\n{}。测量的是报告到达此应用的时间。主机、传输方式和手柄调度都会影响结果，因此请在多次运行间比较同一手柄和同一连接"
+
+msgid "Observed input rate: measuring…"
+msgstr "观测到的输入速率：测量中…"
+
+msgid "Observed input rate: {} reports/s"
+msgstr "观测到的输入速率：{} 报告/秒"
+
+msgid "Off"
+msgstr "关闭"
+
+msgid "Official Google-signed stock image: Bruce PVT A"
+msgstr "官方 Google 签名的原厂镜像：Bruce PVT A"
+
+msgid "Official Google-signed stock image: no eFuse unlock is needed, even when the controller reports SP/SE Blank"
+msgstr "官方 Google 签名的原厂镜像：无需 eFuse 解锁，即使手柄报告为 SP/SE Blank"
+
+msgid "Only needed to boot unsigned/custom firmware on a locked (SP/SE Blank) controller. The burn is permanent and is done only from the desktop app; Android and web only check the state. FR Blank (FIELD_RETURN) controllers are already unlocked. Google-signed stock images do not require it"
+msgstr "仅在锁定 (SP/SE Blank) 的手柄上启动未签名/自定义固件时需要。熔断是永久的，且只能从桌面应用完成；Android 和网页只能检查状态。FR Blank (FIELD_RETURN) 手柄已经解锁。Google 签名的原厂镜像不需要它"
+
+msgid "Only profile settings could be read"
+msgstr "仅能读取模式设置"
+
+msgid "Opening USB"
+msgstr "正在打开 USB"
+
+msgid "Pair the controller in Bluetooth settings, then reconnect"
+msgstr "在蓝牙设置中配对手柄，然后重新连接"
+
+msgid "Paired controller settings unavailable: {}"
+msgstr "已配对手柄设置不可用：{}"
+
+msgid "Pairings waiting to be saved"
+msgstr "等待保存的配对"
+
+msgid "Precision"
+msgstr "精确"
+
+msgid "Preparing controller for update mode…"
+msgstr "正在准备手柄进入更新模式…"
+
+msgid "Pressed: {}"
+msgstr "已按下：{}"
+
+msgid "Pressed: —"
+msgstr "已按下：—"
+
+msgid "Preview settings"
+msgstr "预览设置"
+
+msgid "Preview · {}\n{}"
+msgstr "预览 · {}\n{}"
+
+msgid "Previous release"
+msgstr "上一版本"
+
+msgid "Profile"
+msgstr "模式"
+
+msgid "Profile changed · reconnecting"
+msgstr "模式已更改 · 正在重新连接"
+
+msgid "Profile response interrupted · checking controller: {}"
+msgstr "模式响应中断 · 正在检查手柄：{}"
+
+msgid "Reading file and checking the image format…"
+msgstr "正在读取文件并检查镜像格式…"
+
+msgid "Ready · center readings L({},{}) R({},{})"
+msgstr "就绪 · 中心读数 L({},{}) R({},{})"
+
+msgid "Reboot to SDP"
+msgstr "重启到 SDP"
+
+msgid "Reboot to SDP?"
+msgstr "重启到 SDP？"
+
+msgid "Reconnect to refresh settings"
+msgstr "请重新连接以刷新设置"
+
+msgid "Refresh"
+msgstr "刷新"
+
+msgid "Reset preview"
+msgstr "重置预览"
+
+msgid "Reset requested · reconnect"
+msgstr "已请求重置 · 请重新连接"
+
+msgid "Resolve the rejected edit or refresh details before saving"
+msgstr "保存前请解决被拒绝的编辑或刷新详情"
+
+msgid "Right stick"
+msgstr "右摇杆"
+
+msgid "Rumble strength (%)"
+msgstr "震动强度 (%)"
+
+msgid "SDP mode · FR Blank — permanently unlocked"
+msgstr "SDP 模式 · FR Blank — 已永久解锁"
+
+msgid "SDP mode · SP/SE Blank — locked (secure boot)"
+msgstr "SDP 模式 · SP/SE Blank — 已锁定（安全启动）"
+
+msgid "SPI"
+msgstr "SPI"
+
+msgid "Save failed · {}"
+msgstr "保存失败 · {}"
+
+msgid "Save settings"
+msgstr "保存设置"
+
+msgid "Save to flash"
+msgstr "保存到闪存"
+
+msgid "Saved settings"
+msgstr "已保存的设置"
+
+msgid "Scanning BLE"
+msgstr "正在扫描 BLE"
+
+msgid "Scanning Bluetooth…"
+msgstr "正在扫描蓝牙…"
+
+msgid "Select a BLE settings target or use Connect USB"
+msgstr "选择 BLE 设置目标或使用“连接 USB”"
+
+msgid "Select a USB settings target or use Connect BLE"
+msgstr "选择 USB 设置目标或使用“连接 BLE”"
+
+msgid "Select a regular file"
+msgstr "选择一个普通文件"
+
+msgid "Select a target and connect over USB or BLE"
+msgstr "选择一个目标并通过 USB 或 BLE 连接"
+
+msgid "Selected BLE controller unavailable"
+msgstr "所选 BLE 手柄不可用"
+
+msgid "Selected controller unavailable"
+msgstr "所选手柄不可用"
+
+msgid "Selected gamepad unavailable"
+msgstr "所选手柄不可用"
+
+msgid "Settings"
+msgstr "设置"
+
+msgid "Settings disconnected"
+msgstr "设置已断开"
+
+msgid "Settings saved to the controller"
+msgstr "设置已保存到手柄"
+
+msgid "Settings target changed"
+msgstr "设置目标已更改"
+
+msgid "Show controls"
+msgstr "显示控件"
+
+msgid "Some timing variation"
+msgstr "有一些时序变化"
+
+msgid "Stadia BLE HID · BLE settings · USB audio"
+msgstr "Stadia BLE HID · BLE 设置 · USB 音频"
+
+msgid "Stadia Classic HID · wired settings · USB audio"
+msgstr "Stadia Classic HID · 有线设置 · USB 音频"
+
+msgid "Stadia Controller"
+msgstr "Stadia 手柄"
+
+msgid "Stadia Controller could not start.\n\n{}"
+msgstr "Stadia 手柄无法启动。\n\n{}"
+
+msgid "Stadia Controller could not start: {}"
+msgstr "Stadia 手柄无法启动：{}"
+
+msgid "Stadia Controller with BLE config service not found"
+msgstr "未找到带 BLE 配置服务的 Stadia 手柄"
+
+msgid "Stadia configuration"
+msgstr "Stadia 配置"
+
+msgid "Start button fix"
+msgstr "Start 键修复"
+
+msgid "Starting firmware install…"
+msgstr "正在开始安装固件…"
+
+msgid "Steady delivery"
+msgstr "传输稳定"
+
+msgid "Stick curve"
+msgstr "摇杆曲线"
+
+msgid "Stick deadzone (%)"
+msgstr "摇杆死区 (%)"
+
+msgid "Stick health"
+msgstr "摇杆状态"
+
+msgid "Stick movement will appear here when a controller is connected"
+msgstr "连接手柄后，摇杆移动将显示在此处"
+
+msgid "Stick response"
+msgstr "摇杆响应"
+
+msgid "Sticks & triggers"
+msgstr "摇杆与扳机"
+
+msgid "Stock firmware / SDP update mode"
+msgstr "原厂固件 / SDP 更新模式"
+
+msgid "Stock or other firmware · update from SDP"
+msgstr "原厂或其他固件 · 从 SDP 更新"
+
+msgid "Stuck or the controller is not detected? Unplug it, hold the Stadia button for about 4 seconds to power it off, then repeat from step 1"
+msgstr "卡住了或未检测到手柄？拔下它，长按 Stadia 键约 4 秒将其关机，然后从第 1 步重试"
+
+msgid "Switch Pro layout · classic Bluetooth · no USB audio"
+msgstr "Switch Pro 布局 · 经典蓝牙 · 无 USB 音频"
+
+msgid "Switch to dark theme"
+msgstr "切换到深色主题"
+
+msgid "Switch to light theme"
+msgstr "切换到浅色主题"
+
+msgid "Tester"
+msgstr "测试器"
+
+msgid "The app cannot reboot a stock controller by itself: follow the SDP steps in the guide now — it will wait for the controller"
+msgstr "应用无法自行重启原厂手柄：请立即按照指南中的 SDP 步骤操作——它会等待手柄"
+
+msgid "The controller will disconnect and enter Serial Download Protocol mode for firmware updates"
+msgstr "手柄将断开连接并进入串行下载协议模式以更新固件"
+
+msgid "The controller will restart into update mode automatically"
+msgstr "手柄将自动重启进入更新模式"
+
+msgid "This controller is locked (SP/SE Blank) and the image is unsigned/custom. Read the eFuse note below before installing"
+msgstr "此手柄已锁定 (SP/SE Blank)，且镜像未签名/为自定义镜像。安装前请阅读下面的 eFuse 说明"
+
+msgid "This controller is locked (SP/SE Blank) and the selected image is unsigned/custom. Booting it requires the one-time, irreversible FIELD_RETURN eFuse unlock. The fuse burn is done only from the desktop app — follow the unlock guide above, then return and install. Android and web can only check the state. Controllers already showing FR Blank need no unlock"
+msgstr "此手柄已锁定 (SP/SE Blank)，且所选镜像未签名/为自定义镜像。启动它需要一次性的、不可逆的 FIELD_RETURN eFuse 解锁。熔断只能从桌面应用完成——请按照上面的解锁指南操作，然后返回并安装。Android 和网页只能检查状态。已显示 FR Blank 的手柄无需解锁"
+
+msgid "This controller supports profile changes"
+msgstr "此手柄支持模式切换"
+
+msgid "This firmware does not support the action"
+msgstr "此固件不支持该操作"
+
+msgid "This restores the controller’s factory settings and replaces your saved configuration"
+msgstr "这会恢复手柄的出厂设置并替换您保存的配置"
+
+msgid "Tools"
+msgstr "工具"
+
+msgid "Trigger maximum (%)"
+msgstr "扳机最大值 (%)"
+
+msgid "Trigger minimum (%)"
+msgstr "扳机最小值 (%)"
+
+msgid "Try adjustments here before changing your controller settings"
+msgstr "先在此处试调，再更改手柄设置"
+
+msgid "Tuning is unavailable for this controller or connection"
+msgstr "此手柄或连接不支持调节"
+
+msgid "USB"
+msgstr "USB"
+
+msgid "USB settings interface unavailable"
+msgstr "USB 设置接口不可用"
+
+msgid "USB settings unavailable ({}); Bluetooth settings unavailable ({})"
+msgstr "USB 设置不可用 ({})；蓝牙设置不可用 ({})"
+
+msgid "Unavailable"
+msgstr "不可用"
+
+msgid "Unknown"
+msgstr "未知"
+
+msgid "Unknown image: no catalog match"
+msgstr "未知镜像：无目录匹配"
+
+msgid "Unknown setting"
+msgstr "未知设置"
+
+msgid "Update mode requested"
+msgstr "已请求更新模式"
+
+msgid "Version {}.{}"
+msgstr "版本 {}.{}"
+
+msgid "Vibrate left"
+msgstr "左震动"
+
+msgid "Vibrate right"
+msgstr "右震动"
+
+msgid "Vibration test sent"
+msgstr "振动测试已发送"
+
+msgid "Waiting for SDP mode. Follow the update-mode steps while the app watches for the controller…"
+msgstr "正在等待 SDP 模式。请按照更新模式步骤操作，应用会监视手柄…"
+
+msgid "Waiting for a controller"
+msgstr "正在等待手柄"
+
+msgid "When you click Install firmware, the app waits up to 120 seconds for the controller in SDP (or a running flashloader) mode. Do not unplug USB during writing"
+msgstr "点击“安装固件”后，应用最多等待 120 秒让手柄进入 SDP（或运行中的 flashloader）模式。写入期间请勿拔下 USB"
+
+msgid "Windows could not establish a Bluetooth settings connection"
+msgstr "Windows 无法建立蓝牙设置连接"
+
+msgid "Windows should list the controller as SP Blank / SE Blank RT Family (locked) or FR Blank RT Family (unlocked) at 1FC9:0135. SDP stays active until power is removed; a USB replug alone does not exit it"
+msgstr "Windows 应将手柄列为 SP Blank / SE Blank RT Family（已锁定）或 FR Blank RT Family（已解锁），位于 1FC9:0135。SDP 会一直保持活动，直到断电；仅重新插拔 USB 无法退出"
+
+msgid "Write {}?\n\n{}. This erases the selected partition, writes the image and restarts the controller. Keep the USB cable connected until installation finishes"
+msgstr "写入 {}？\n\n{}。这会擦除所选分区，写入镜像并重启手柄。在安装完成前请保持 USB 线连接"
+
+msgid "Xbox BLE identity · XUSB input · BLE settings"
+msgstr "Xbox BLE 身份 · XUSB 输入 · BLE 设置"
+
+msgid "Xbox Bluetooth"
+msgstr "Xbox 蓝牙"
+
+msgid "Xbox USB detected · opening controller settings"
+msgstr "已检测到 Xbox USB · 正在打开手柄设置"
+
+msgid "Xbox USB input is available. Connect Bluetooth to change profiles or settings"
+msgstr "Xbox USB 输入可用。连接蓝牙以更改模式或设置"
+
+msgid "Xbox USB · settings unavailable"
+msgstr "Xbox USB · 设置不可用"
+
+msgid "Xbox USB · settings via Bluetooth"
+msgstr "Xbox USB · 通过蓝牙设置"
+
+msgid "Xbox XInput"
+msgstr "Xbox XInput"
+
+msgid "Xbox controller {}"
+msgstr "Xbox 手柄 {}"
+
+msgid "apply a profile (0 Switch, 1 Xbox, 2 Stadia, 3 Stadia BLE, 4 DualSense)"
+msgstr "应用一个模式（0 Switch、1 Xbox、2 Stadia、3 Stadia BLE、4 DualSense）"
+
+msgid "apply a profile over BLE"
+msgstr "通过 BLE 应用一个模式"
+
+msgid "ble notification timeout"
+msgstr "BLE 通知超时"
+
+msgid "calibration"
+msgstr "校准"
+
+msgid "commands:"
+msgstr "命令："
+
+msgid "config HID not found"
+msgstr "未找到配置 HID"
+
+msgid "config RX characteristic not found"
+msgstr "未找到配置 RX 特征"
+
+msgid "config TX characteristic not found"
+msgstr "未找到配置 TX 特征"
+
+msgid "configuration HID interface (0xFF00/0x01) not found"
+msgstr "未找到配置 HID 接口 (0xFF00/0x01)"
+
+msgid "connected; type 'help' for commands"
+msgstr "已连接；输入 'help' 查看命令"
+
+msgid "dump decoded gamepad input (HID/XInput)"
+msgstr "转储解码后的手柄输入 (HID/XInput)"
+
+msgid "dump raw feature reports for an opcode (debug)"
+msgstr "转储某个操作码的原始特征报告（调试）"
+
+msgid "empty"
+msgstr "空"
+
+msgid "entering serial download"
+msgstr "正在进入串行下载"
+
+msgid "erase persisted settings"
+msgstr "擦除持久化设置"
+
+msgid "erase persisted settings over BLE"
+msgstr "通过 BLE 擦除持久化设置"
+
+msgid "error: {}"
+msgstr "错误：{}"
+
+msgid "event: {}"
+msgstr "事件：{}"
+
+msgid "gamepad read error (disconnected?)"
+msgstr "手柄读取错误（已断开？）"
+
+msgid "invalid BUILD reply"
+msgstr "BUILD 回复无效"
+
+msgid "invalid INFO (proto {}, profile {}/{})"
+msgstr "INFO 无效（协议 {}，模式 {}/{}）"
+
+msgid "invalid controller INFO"
+msgstr "手柄 INFO 无效"
+
+msgid "list HID interfaces (VID/PID/usage) for debugging"
+msgstr "列出 HID 接口（VID/PID/usage）以供调试"
+
+msgid "list nearby Stadia BLE devices"
+msgstr "列出附近的 Stadia BLE 设备"
+
+msgid "menu-driven session"
+msgstr "菜单驱动的会话"
+
+msgid "native GUI"
+msgstr "原生 GUI"
+
+msgid "no Bluetooth adapter available"
+msgstr "无可用的蓝牙适配器"
+
+msgid "no gamepad found (HID or XInput)"
+msgstr "未找到手柄 (HID 或 XInput)"
+
+msgid "no reply for op {}"
+msgstr "操作 {} 无回复"
+
+msgid "not a regular file"
+msgstr "不是普通文件"
+
+msgid "not connected"
+msgstr "未连接"
+
+msgid "ok"
+msgstr "正常"
+
+msgid "open the native GUI when built with --features gui"
+msgstr "使用 --features gui 构建时打开原生 GUI"
+
+msgid "persist settings over BLE"
+msgstr "通过 BLE 持久化设置"
+
+msgid "persist settings to flash"
+msgstr "将设置持久化到闪存"
+
+msgid "profile must be 0..4"
+msgstr "模式必须为 0..4"
+
+msgid "raw GET_SETTINGS reply (debug)"
+msgstr "原始 GET_SETTINGS 回复（调试）"
+
+msgid "read controller info"
+msgstr "读取手柄信息"
+
+msgid "read controller info over BLE"
+msgstr "通过 BLE 读取手柄信息"
+
+msgid "read current settings"
+msgstr "读取当前设置"
+
+msgid "read settings over BLE"
+msgstr "通过 BLE 读取设置"
+
+msgid "reading {} for {}s (press buttons / move sticks)..."
+msgstr "正在读取 {}，持续 {} 秒（按按键 / 移动摇杆）..."
+
+msgid "reboot to SDP over BLE"
+msgstr "通过 BLE 重启到 SDP"
+
+msgid "rebuild with --features gui"
+msgstr "使用 --features gui 重新构建"
+
+msgid "reports: {}"
+msgstr "报告：{}"
+
+msgid "reset"
+msgstr "重置"
+
+msgid "rumble test"
+msgstr "震动测试"
+
+msgid "save"
+msgstr "保存"
+
+msgid "short INFO"
+msgstr "INFO 过短"
+
+msgid "short INFO payload"
+msgstr "INFO 负载过短"
+
+msgid "short SETTINGS"
+msgstr "SETTINGS 过短"
+
+msgid "short SETTINGS payload"
+msgstr "SETTINGS 负载过短"
+
+msgid "unknown BLE command '{}'"
+msgstr "未知 BLE 命令 '{}'"
+
+msgid "unknown command '{}'"
+msgstr "未知命令 '{}'"
+
+msgid "update mode"
+msgstr "更新模式"
+
+msgid "usage: ble-set-profile <0..4>"
+msgstr "用法：ble-set-profile <0..4>"
+
+msgid "usage: set-profile <0..4>"
+msgstr "用法：set-profile <0..4>"
+
+msgid "{}\nCenter estimates include the sampled motion. Release sticks to check drift"
+msgstr "{}\n中心估计包含采样到的移动。松开摇杆以检查漂移"
+
+msgid "{}\nNot installable: {}"
+msgstr "{}\n不可安装：{}"
+
+msgid "{}\n{} bytes\n{} ({})\nSHA-256: {}"
+msgstr "{}\n{} 字节\n{} ({})\nSHA-256：{}"
+
+msgid "{}\n{} · {} bytes\n{}\n{}"
+msgstr "{}\n{} · {} 字节\n{}\n{}"
+
+msgid "{} HID"
+msgstr "{} HID"
+
+msgid "{} [{}] center {} drift {}"
+msgstr "{} [{}] 中心 {} 漂移 {}"
+
+msgid "{} output target"
+msgstr "{} 输出目标"
+
+msgid "{} samples: {}"
+msgstr "{} 个样本：{}"
+
+msgid "{} · Charging"
+msgstr "{} · 充电中"
+
+msgid "{} · Recommended"
+msgstr "{} · 推荐"
+
+msgid "{} · {}"
+msgstr "{} · {}"
+
+msgid "{} · {} · HID rev {}{}"
+msgstr "{} · {} · HID 修订版 {}{}"
+
+msgid "{} → {} (slot {}, {})"
+msgstr "{} → {}（槽位 {}，{}）"
+
+msgid "{}. Hollow dot is the controller. Solid dot is the preview. The outline shows the movement range"
+msgstr "{}。空心点是手柄。实心点是预览。轮廓显示移动范围"
+
+msgid "{}: {}"
+msgstr "{}：{}"
+
+msgid "{}; Bluetooth scan: {}"
+msgstr "{}；蓝牙扫描：{}"
+
+msgid "Stick deadzone"
+msgstr "摇杆死区"
+
+msgid "Trigger minimum"
+msgstr "扳机最小值"
+
+msgid "Trigger maximum"
+msgstr "扳机最大值"
+
+msgid "Rumble strength"
+msgstr "震动强度"
+
+msgid "Disconnected idle"
+msgstr "未连接空闲"
+
+msgid "Connected idle"
+msgstr "已连接空闲"
+
+msgid "Save failed"
+msgstr "保存失败"
+
+msgid "Could not connect to the controller"
+msgstr "无法连接手柄"
+
+msgid "Firmware build"
+msgstr "固件构建"
+
+msgid "Built"
+msgstr "构建时间"
+
+msgid "Build {} · {} · {}"
+msgstr "构建 {} · {} · {}"
+
+msgid "Waiting for the controller in update mode…"
+msgstr "正在等待手柄进入更新模式…"
+
+msgid "Update mode: unlocked controller (FR Blank)"
+msgstr "更新模式：已解锁的手柄 (FR Blank)"
+
+msgid "Update mode: locked controller, official image · no unlock needed"
+msgstr "更新模式：已锁定的手柄，官方镜像 · 无需解锁"
+
+msgid "Loading the flashloader…"
+msgstr "正在加载 flashloader…"
+
+msgid "Flashloader ready"
+msgstr "Flashloader 已就绪"
+
+msgid "Target {} at {} · {} bytes"
+msgstr "目标 {}，位于 {} · {} 字节"
+
+msgid "Detecting the processor…"
+msgstr "正在检测处理器…"
+
+msgid "Detecting the flash chip…"
+msgstr "正在检测闪存芯片…"
+
+msgid "Writing the bootloader region…"
+msgstr "正在写入引导程序区域…"
+
+msgid "Erased {} of {} bytes"
+msgstr "已擦除 {} / {} 字节"
+
+msgid "Wrote {} of {} bytes"
+msgstr "已写入 {} / {} 字节"
+
+msgid "Restarting the controller…"
+msgstr "正在重启手柄…"
+
+msgid "The controller did not enter update mode. Keep it connected over USB and retry"
+msgstr "手柄未进入更新模式。请保持其通过 USB 连接并重试"
+
+msgid "Controller is locked (SP/SE Blank). Unsigned or custom firmware needs the one-time, permanent FIELD_RETURN eFuse unlock first"
+msgstr "手柄已锁定 (SP/SE Blank)。未签名或自定义固件需要先进行一次性的永久 FIELD_RETURN eFuse 解锁"
+
+msgid "The flashloader did not appear after loading it"
+msgstr "加载后 flashloader 未出现"
+
+msgid "Undo changes"
+msgstr "撤销更改"
+
+msgid "Reset to defaults"
+msgstr "重置为默认"
+
+msgid "Reset tuning?"
+msgstr "重置调节？"
+
+msgid "Reset tuning"
+msgstr "重置调节"
+
+msgid "Every tuning value and button mapping returns to its default. Nothing is saved to the controller until you save"
+msgstr "每个调节值和按键映射都会恢复默认。在您保存之前，不会有任何内容保存到手柄"
+
+msgid "Nothing to undo"
+msgstr "无可撤销的内容"
+
+msgid "Tuning reset to defaults"
+msgstr "调节已重置为默认"
+
+msgid "Changes undone"
+msgstr "更改已撤销"
+
+msgid "Copy"
+msgstr "复制"
+
+msgid "Log copied"
+msgstr "日志已复制"
+
+msgid "Tuning"
+msgstr "调节"
+
+msgid "No settings connection (for example Xbox over USB on Windows)? Change the mode on the controller itself: tap Assistant, then hold it 3 s. See Controller gestures below"
+msgstr "没有设置连接（例如 Windows 上的 Xbox USB）？在手柄本身上更改模式：点按 Assistant，然后长按 3 秒。见下面的“手柄手势”"
+
+msgid "Controller options"
+msgstr "手柄选项"
+
+msgid "Low battery warning"
+msgstr "低电量警告"
+
+msgid "Short vibrations and amber flashes at 15% and 5%"
+msgstr "电量为 15% 和 5% 时短振动并闪烁琥珀色灯"
+
+msgid "Debug mode"
+msgstr "调试模式"
+
+msgid "A USB serial console (COM port) with logs is active. Turn off for everyday play"
+msgstr "带日志的 USB 串行控制台（COM 端口）处于活动状态。日常游玩请关闭"
+
+msgid "Adds a USB serial console with logs for troubleshooting. The controller reconnects when you switch it"
+msgstr "添加带日志的 USB 串行控制台以便排查问题。切换时手柄会重新连接"
+
+msgid "Controller gestures"
+msgstr "手柄手势"
+
+msgid "In mode selection press:"
+msgstr "在模式选择中按下："
+
+msgid "Update mode"
+msgstr "更新模式"
+
+msgid "Deadzone shape"
+msgstr "死区形状"
+
+msgid "Round"
+msgstr "圆形"
+
+msgid "Per axis"
+msgstr "按轴"
+
+msgid "Round keeps diagonals smooth; best for most games"
+msgstr "圆形可保持对角线平滑；适合大多数游戏"
+
+msgid "Per axis makes straight lines easier to hold, at the cost of diagonals"
+msgstr "按轴更容易保持直线，代价是对角线"
+
+msgid "Left stick deadzone"
+msgstr "左摇杆死区"
+
+msgid "Right stick deadzone"
+msgstr "右摇杆死区"
+
+msgid "Left stick curve"
+msgstr "左摇杆曲线"
+
+msgid "Right stick curve"
+msgstr "右摇杆曲线"
+
+msgid "Edge zone"
+msgstr "边缘区"
+
+msgid "Full deflection is reached this much before the physical edge"
+msgstr "在到达物理边缘之前这么多时达到完全偏转"
+
+msgid "Anti-deadzone"
+msgstr "反死区"
+
+msgid "Skips a game's own deadzone so small movements register"
+msgstr "跳过游戏自身的死区，使小幅移动也能被识别"
+
+msgid "Invert and swap"
+msgstr "反转与交换"
+
+msgid "Left X"
+msgstr "左 X"
+
+msgid "Left Y"
+msgstr "左 Y"
+
+msgid "Right X"
+msgstr "右 X"
+
+msgid "Right Y"
+msgstr "右 Y"
+
+msgid "Swap sticks"
+msgstr "交换摇杆"
+
+msgid "Trigger start"
+msgstr "扳机起始"
+
+msgid "Pull ignored before the trigger starts to register"
+msgstr "扳机开始被识别之前忽略的扣压量"
+
+msgid "Trigger full press"
+msgstr "扳机完全按下"
+
+msgid "Lower it for a hair trigger: full output before the end of travel"
+msgstr "调低它可实现快速扳机：在行程结束前达到完全输出"
+
+msgid "Click point"
+msgstr "点击点"
+
+msgid "Where LT and RT count as pressed for games that read them as buttons"
+msgstr "对于将 LT 和 RT 读取为按键的游戏，LT 和 RT 在何处算作已按下"
+
+msgid "{} sends"
+msgstr "{} 发送"
+
+msgid "Nothing"
+msgstr "无"
+
+msgid "Reset"
+msgstr "重置"
+
+msgid "Tuning · {}"
+msgstr "调节 · {}"
+
+msgid "Connect the controller in the Controller tab to change its settings"
+msgstr "在“手柄”选项卡中连接手柄以更改其设置"
+
+msgid "This firmware has no tuning. Install the latest firmware from the Firmware tab"
+msgstr "此固件没有调节功能。请从“固件”选项卡安装最新固件"
+
+msgid "Each mode keeps its own settings. Changes apply at once; Save keeps them after power off"
+msgstr "每个模式保留自己的设置。更改立即生效；保存后关机也能保留"
+
+msgid "Save"
+msgstr "保存"
+
+msgid "Undo"
+msgstr "撤销"
+
+msgid "Defaults"
+msgstr "默认"
+
+msgid "Export"
+msgstr "导出"
+
+msgid "Import"
+msgstr "导入"
+
+msgid "Copy these settings to another mode"
+msgstr "将这些设置复制到另一个模式"
+
+msgid "Copy to…"
+msgstr "复制到…"
+
+msgid "Share this code or keep it as a backup. Import it on any controller to get the same settings"
+msgstr "分享此代码或将其留作备份。在任何手柄上导入即可获得相同设置"
+
+msgid "That code is not valid. Paste the whole code, starting with STADIA1-"
+msgstr "该代码无效。请粘贴完整代码，以 STADIA1- 开头"
+
+msgid "Paste a settings code. It replaces this mode's settings except light brightness"
+msgstr "粘贴设置代码。它会替换此模式的设置，灯光亮度除外"
+
+msgid "Settings code"
+msgstr "设置代码"
+
+msgid "Copy code"
+msgstr "复制代码"
+
+msgid "Settings code copied"
+msgstr "设置代码已复制"
+
+msgid "Paste"
+msgstr "粘贴"
+
+msgid "Apply"
+msgstr "应用"
+
+msgid "Per-stick settings, click point, turbo, import and copy need the latest firmware"
+msgstr "按摇杆设置、点击点、连发、导入和复制需要最新固件"
+
+msgid "Sticks"
+msgstr "摇杆"
+
+msgid "Calibration"
+msgstr "校准"
+
+msgid "Center: let go of both sticks, then press Center. Range: press Start, roll both sticks around their edges a few times, then Finish. Save to keep the result"
+msgstr "中心：松开双摇杆，然后按“中心”。范围：按“开始”，将双摇杆沿边缘滚动几圈，然后“完成”。保存以保留结果"
+
+msgid "Center"
+msgstr "中心"
+
+msgid "Range: Start"
+msgstr "范围：开始"
+
+msgid "Finish"
+msgstr "完成"
+
+msgid "Forget range"
+msgstr "忘记范围"
+
+msgid "Recording… the light alternates amber and white"
+msgstr "记录中…灯光在琥珀色和白色之间交替"
+
+msgid "Range calibrated"
+msgstr "范围已校准"
+
+msgid "Factory range"
+msgstr "出厂范围"
+
+msgid "Triggers"
+msgstr "扳机"
+
+msgid "Buttons"
+msgstr "按键"
+
+msgid "Names follow the {} mode"
+msgstr "名称遵循 {} 模式"
+
+msgid "Pick what each Stadia button sends. Two buttons may send the same output. Controller gestures (Assistant, Stadia chords) keep working"
+msgstr "选择每个 Stadia 按键发送的内容。两个按键可以发送相同输出。手柄手势（Assistant、Stadia 组合键）继续有效"
+
+msgid "Swap A / B"
+msgstr "交换 A / B"
+
+msgid "Swap X / Y"
+msgstr "交换 X / Y"
+
+msgid "Reset buttons"
+msgstr "重置按键"
+
+msgid "Turbo"
+msgstr "连发"
+
+msgid "Held turbo buttons repeat on their own. Chosen by output, so a remapped button keeps its turbo"
+msgstr "按住的连发按键会自动重复。按输出选择，因此重映射的按键会保留其连发"
+
+msgid "Turbo speed"
+msgstr "连发速度"
+
+msgid " per s"
+msgstr " /秒"
+
+msgid "Light, vibration and sleep"
+msgstr "灯光、振动和睡眠"
+
+msgid "Light brightness"
+msgstr "灯光亮度"
+
+msgid "Shared by all modes. Also Assistant + D-pad up/down on the controller"
+msgstr "所有模式共享。也可以在手柄上用 Assistant + 十字键上/下调节"
+
+msgid "Vibration strength"
+msgstr "振动强度"
+
+msgid "Test left motor"
+msgstr "测试左电机"
+
+msgid "Test right motor"
+msgstr "测试右电机"
+
+msgid "Sleep when not connected"
+msgstr "未连接时睡眠"
+
+msgid "0 never sleeps"
+msgstr "0 表示永不睡眠"
+
+msgid " min"
+msgstr " 分钟"
+
+msgid "Sleep when idle while connected"
+msgstr "已连接空闲时睡眠"
+
+msgid "No buttons or sticks touched for this long. 0 never sleeps"
+msgstr "这么长时间未触摸按键或摇杆。0 表示永不睡眠"
+
+msgid "Menu"
+msgstr "Menu"
+
+msgid "Options"
+msgstr "Options"
+
+msgid "D-pad up"
+msgstr "十字键上"
+
+msgid "D-pad down"
+msgstr "十字键下"
+
+msgid "D-pad left"
+msgstr "十字键左"
+
+msgid "D-pad right"
+msgstr "十字键右"
+
+msgid "Capture"
+msgstr "Capture"
+
+msgid "L stick"
+msgstr "L 摇杆"
+
+msgid "R stick"
+msgstr "R 摇杆"
+
+msgid "View"
+msgstr "View"
+
+msgid "Share"
+msgstr "Share"
+
+msgid "Cross"
+msgstr "叉号"
+
+msgid "Circle"
+msgstr "圆圈"
+
+msgid "Square"
+msgstr "方块"
+
+msgid "Triangle"
+msgstr "三角"
+
+msgid "Create"
+msgstr "Create"
+
+msgid "Touchpad"
+msgstr "触摸板"
+
+msgid "Hold Assistant 1 s"
+msgstr "长按 Assistant 1 秒"
+
+msgid "Show the current mode on the light: 1 pulse Stadia Classic or Switch, 2 Xbox or Stadia BLE, 3 DualSense"
+msgstr "在灯光上显示当前模式：1 次脉冲为 Stadia Classic 或 Switch，2 次为 Xbox 或 Stadia BLE，3 次为 DualSense"
+
+msgid "Tap Assistant, then hold it 3 s"
+msgstr "点按 Assistant，然后长按 3 秒"
+
+msgid "Choose a mode: the light blinks amber, then press a face button (list below). Stadia or Capture cancels; it times out after 15 s"
+msgstr "选择模式：灯光闪烁琥珀色，然后按一个正面按键（见下表）。Stadia 或 Capture 可取消；15 秒后超时"
+
+msgid "Assistant three times"
+msgstr "按 Assistant 三次"
+
+msgid "Disconnect from the current host (the pairing is kept)"
+msgstr "断开与当前主机的连接（配对保留）"
+
+msgid "Stadia + Y"
+msgstr "Stadia + Y"
+
+msgid "Forget the pairing of this mode and pair again"
+msgstr "忘记此模式的配对并重新配对"
+
+msgid "Assistant + D-pad up / down"
+msgstr "Assistant + 十字键上 / 下"
+
+msgid "Assistant + Capture + Stadia 1 s"
+msgstr "Assistant + Capture + Stadia 1 秒"
+
+msgid "Calibrate stick centers: let go of the sticks. Save in the app to keep it"
+msgstr "校准摇杆中心：松开摇杆。在应用中保存以保留"
+
+msgid "Assistant + Options + Menu 5 s"
+msgstr "Assistant + Options + Menu 5 秒"
+
+msgid "Power off"
+msgstr "关机"
+
+msgid "Assistant alone"
+msgstr "单独按 Assistant"
+
+msgid "Sends Assistant in Stadia modes; reserved for gestures in other modes"
+msgstr "在 Stadia 模式下发送 Assistant；在其他模式下保留用于手势"
+
+msgid "D-pad right + B"
+msgstr "十字键右 + B"
+
+msgid "Hold Options while plugging in USB, then hold Options + Assistant + A + Y about 1 s. The light stays off; the update tool finds the controller"
+msgstr "插入 USB 时按住 Options，然后按住 Options + Assistant + A + Y 约 1 秒。灯光保持熄灭；更新工具会找到手柄"
+
+msgid "Stick range"
+msgstr "摇杆范围"
+
+msgid "Recording · move both sticks around"
+msgstr "记录中 · 移动双摇杆"
+
+msgid "Calibrated"
+msgstr "已校准"
+
+msgid "Update the controller firmware to use this setting"
+msgstr "更新手柄固件以使用此设置"
+
+msgid "These settings are already applied"
+msgstr "这些设置已经应用"
+
+msgid "Settings applied · Save to keep them"
+msgstr "设置已应用 · 保存以保留"
+
+msgid "Move both sticks around their full circle a few times, then press Finish"
+msgstr "将双摇杆沿完整圆圈移动几圈，然后按“完成”"
+
+msgid "Stick range calibrated · Save to keep it"
+msgstr "摇杆范围已校准 · 保存以保留"
+
+msgid "Stick range calibration removed · Save to keep it"
+msgstr "摇杆范围校准已移除 · 保存以保留"
+
+msgid "Stick range calibration cancelled"
+msgstr "摇杆范围校准已取消"
+
+msgid "Not enough stick movement recorded. Move both sticks to every edge and try again"
+msgstr "记录到的摇杆移动不足。请将双摇杆移动到每个边缘并重试"
+
+msgid "Debug mode on · the controller reconnects with a serial console"
+msgstr "调试模式开启 · 手柄将以串行控制台重新连接"
+
+msgid "Debug mode off · the controller reconnects"
+msgstr "调试模式关闭 · 手柄将重新连接"
+
+msgid "Copied to {} · Save to keep it"
+msgstr "已复制到 {} · 保存以保留"
+
+msgid "Windows Bluetooth request could not be opened"
+msgstr "无法打开 Windows 蓝牙请求"
+
+msgid "Bluetooth permission request timed out"
+msgstr "蓝牙权限请求超时"
+
+msgid "Bluetooth access was denied. Allow it in Windows Bluetooth settings and retry"
+msgstr "蓝牙访问被拒绝。请在 Windows 蓝牙设置中允许后重试"
+
+msgid "Windows blocked Bluetooth access. Check the Bluetooth and device privacy settings"
+msgstr "Windows 阻止了蓝牙访问。请检查蓝牙和设备隐私设置"
+
+msgid "Windows could not determine Bluetooth access"
+msgstr "Windows 无法确定蓝牙访问权限"
+
+msgid "USB access was denied. Check system permissions for the controller"
+msgstr "USB 访问被拒绝。请检查手柄的系统权限"
+
+msgid "Bluetooth access was denied. Check system Bluetooth permissions and retry"
+msgstr "蓝牙访问被拒绝。请检查系统蓝牙权限并重试"
+
+msgid "Already unlocked (FR Blank): no unlock needed, do not burn again"
+msgstr "已解锁 (FR Blank)：无需解锁，请勿再次熔断"
+
+msgid "Battery {}%"
+msgstr "电池 {}%"
+
+msgid "Battery {}% but charging: keep the USB cable connected"
+msgstr "电池 {}% 但正在充电：请保持 USB 线连接"
+
+msgid "Battery {}% is below {}%: charge the controller before unlocking"
+msgstr "电池 {}% 低于 {}%：解锁前请为手柄充电"
+
+msgid "Battery level unknown in update mode: charge the controller before unlocking"
+msgstr "更新模式下电池电量未知：解锁前请为手柄充电"
+
+msgid "Confirm below that the unlock is one-time and irreversible"
+msgstr "在下方确认解锁是一次性且不可逆的"
+
+msgid "I understand: the unlock is one-time and irreversible"
+msgstr "我明白：解锁是一次性且不可逆的"
+
+msgid "Irreversibility confirmed"
+msgstr "不可逆性已确认"
+
+msgid "Lock state unknown: the SDP name matches neither SP/SE Blank nor FR Blank"
+msgstr "锁定状态未知：SDP 名称与 SP/SE Blank 和 FR Blank 都不匹配"
+
+msgid "Lock state unknown: the controller in update mode reports neither SP/SE Blank nor FR Blank. Unsigned or custom firmware is not installed until the state can be read"
+msgstr "锁定状态未知：更新模式下的手柄既不报告 SP/SE Blank 也不报告 FR Blank。在能读取状态之前，不会安装未签名或自定义固件"
+
+msgid "Lock state unknown: the controller in update mode reports neither SP/SE Blank nor FR Blank, so unsigned/custom firmware is not installed. Power the controller off fully, re-enter update mode, and check the unlock state again"
+msgstr "锁定状态未知：更新模式下的手柄既不报告 SP/SE Blank 也不报告 FR Blank，因此不会安装未签名/自定义固件。请将手柄完全关机，重新进入更新模式，然后再次检查解锁状态"
+
+msgid "Locked (SP/SE Blank): secure boot is on"
+msgstr "已锁定 (SP/SE Blank)：安全启动已开启"
+
+msgid "Not in update mode (SDP 1FC9:0135): the lock state cannot be read yet"
+msgstr "不在更新模式 (SDP 1FC9:0135)：尚无法读取锁定状态"
+
+msgid "Not ready to unlock: fix the failed checks below first"
+msgstr "尚未准备好解锁：请先修复下面失败的检查"
+
+msgid "Ready to unlock from this desktop app: every check passes. Burning the fuse is a desktop-only step"
+msgstr "已准备好从此桌面应用解锁：所有检查均通过。熔断是仅限桌面端的一步"
+
+msgid "SDP mode · lock state unknown"
+msgstr "SDP 模式 · 锁定状态未知"
+
+msgid "Serial could not be read: check the label — 91–94 engineering samples must never be unlocked"
+msgstr "无法读取序列号：请检查标签——91–94 工程样品绝不能解锁"
+
+msgid "Serial prefix {} is an engineering sample (91–94): never unlock this controller"
+msgstr "序列号前缀 {} 是工程样品 (91–94)：切勿解锁此手柄"
+
+msgid "Serial prefix {} is not an engineering sample (91–94)"
+msgstr "序列号前缀 {} 不是工程样品 (91–94)"
+
+msgid "Unlock confirmed: the controller now reports FR Blank in update mode. No further unlock is needed"
+msgstr "解锁已确认：手柄现在在更新模式下报告 FR Blank。无需进一步解锁"
+
+msgid "Unlock state unknown: enter SDP update mode to check it"
+msgstr "解锁状态未知：进入 SDP 更新模式以检查"
+
+msgid "Unlocked (FR Blank): FIELD_RETURN is already burned"
+msgstr "已解锁 (FR Blank)：FIELD_RETURN 已熔断"
+
+msgid "Update mode (SDP 1FC9:0135) detected"
+msgstr "已检测到更新模式 (SDP 1FC9:0135)"
+
+msgid "Update mode: lock state unknown, official image · no unlock needed"
+msgstr "更新模式：锁定状态未知，官方镜像 · 无需解锁"
+
+msgid "1. Checks are not passed yet: fix the failed checks above first. Do not burn the fuse until every check passes"
+msgstr "1. 检查尚未通过：请先修复上面失败的检查。在所有检查通过之前请勿熔断"
+
+msgid "1. Checks passed above. Keep this controller in update mode (SDP) and do not swap it for another one"
+msgstr "1. 上面的检查已通过。请让此手柄保持在更新模式 (SDP)，不要换成另一个"
+
+msgid "2. Burn the fuse from this desktop app: open the guide below and follow the desktop unlock step for your system. Android and web can only check the state — they cannot burn the fuse"
+msgstr "2. 从此桌面应用熔断：打开下面的指南，按照适用于您系统的桌面解锁步骤操作。Android 和网页只能检查状态——它们不能熔断"
+
+msgid "3. After the desktop unlock step finishes, come back here, reconnect the same controller in update mode (SDP), then press Check the result"
+msgstr "3. 桌面解锁步骤完成后，返回此处，在更新模式 (SDP) 下重新连接同一手柄，然后按“检查结果”"
+
+msgid "Check the result"
+msgstr "检查结果"
+
+msgid "Copy guide link"
+msgstr "复制指南链接"
+
+msgid "Different controller: the serial number does not match the controller checked before the unlock, so this result says nothing about it. Reconnect the original controller in update mode and check again"
+msgstr "手柄不同：序列号与解锁前检查的手柄不匹配，因此此结果不能说明它的问题。请在更新模式下重新连接原手柄并再次检查"
+
+msgid "Guide link copied"
+msgstr "指南链接已复制"
+
+msgid "Not reconnected in update mode: no controller was found in SDP. Reconnect the same controller in update mode (SDP), then check again"
+msgstr "未在更新模式下重新连接：在 SDP 中未找到手柄。请在更新模式 (SDP) 下重新连接同一手柄，然后再次检查"
+
+msgid "Result unknown: the controller is in update mode, but its name matches neither SP/SE Blank nor FR Blank. Power it off fully, re-enter update mode, and check again"
+msgstr "结果未知：手柄在更新模式下，但其名称与 SP/SE Blank 和 FR Blank 都不匹配。请将其完全关机，重新进入更新模式，然后再次检查"
+
+msgid "Still locked: the controller reports SP/SE Blank in update mode, so the unlock did not take. You can retry the desktop unlock step; checking damaged nothing"
+msgstr "仍已锁定：手柄在更新模式下报告 SP/SE Blank，因此解锁未生效。您可以重试桌面解锁步骤；检查没有损坏任何东西"
+
+msgid "Unlock guide: check → burn the fuse from the desktop app → check the result"
+msgstr "解锁指南：检查 → 从桌面应用熔断 → 检查结果"
+
+msgid "Unlock result"
+msgstr "解锁结果"
+
+msgid "Host packet log"
+msgstr "主机数据包日志"
+
+msgid "Clear host packet log"
+msgstr "清除主机数据包日志"
+
+msgid "Host packet log: {} entries · out {} · bad {}"
+msgstr "主机数据包日志：{} 条 · 输出 {} · 错误 {}"
+
+msgid "Host packet log cleared"
+msgstr "主机数据包日志已清除"
+
+msgid "This firmware does not support the host packet log. Update the controller firmware"
+msgstr "此固件不支持主机数据包日志。请更新手柄固件"
+
+msgid "Invalid host packet log response from the controller"
+msgstr "来自手柄的主机数据包日志响应无效"
+
+msgid "Diagnostics"
+msgstr "诊断"
+
+msgid "Packets the controller sent to the host, as recorded by the firmware. Entries are written to the Log tab"
+msgstr "固件记录的手柄发送给主机的数据包。条目会写入“日志”选项卡"
+
+msgid "Host packet log: {} entries written to the Log tab"
+msgstr "主机数据包日志：{} 条已写入“日志”选项卡"
+
+msgid "1 · Center — fix drift"
+msgstr "1 · 中心 — 修复漂移"
+
+msgid "If a stick pulls on its own: let go of both sticks, press the button and do not touch them"
+msgstr "如果摇杆自行偏移：松开双摇杆，按下按钮且不要触摸它们"
+
+msgid "Calibrate center"
+msgstr "校准中心"
+
+msgid "2 · Range — reach the edges"
+msgstr "2 · 范围 — 到达边缘"
+
+msgid "If a stick does not reach 100%: press Start, roll both sticks around their edges, then press Finish"
+msgstr "如果摇杆达不到 100%：按“开始”，将双摇杆沿边缘滚动，然后按“完成”"
+
+msgid "Start"
+msgstr "开始"
+
+msgid "Back to the factory center and range"
+msgstr "恢复出厂中心和范围"
+
+msgid "Reset calibration"
+msgstr "重置校准"
+
+msgid "Calibration reset · Save to keep it"
+msgstr "校准已重置 · 保存以保留"
+
+msgid "Latency estimate: measuring… move a stick"
+msgstr "延迟估计：测量中…移动一个摇杆"
+
+msgid "Latency estimate ~{} ms · {} reports/s · interval {} ms"
+msgstr "延迟估计 ~{} ms · {} 报告/秒 · 间隔 {} ms"
+
+msgid "Latency estimate: ~{} ms average wait for the next report (half the median interval); the physical button press itself is not visible to the app, so this is not a button-to-photon measurement"
+msgstr "延迟估计：~{} ms 是等待下一个报告的平均时间（间隔中位数的一半）；应用看不到物理按键本身，因此这不是按键到光子的测量"
+
+msgid "Battery {}% is below {}%: charge the controller before flashing"
+msgstr "电池 {}% 低于 {}%：刷机前请为手柄充电"
+
+msgid "100% is linear. Lower reacts faster, higher is finer at the start of the pull"
+msgstr "100% 为线性。数值越小响应越快，越大在扳机行程开始时越精细"
+
+msgid "100% uses the preset above. Lower reacts faster, higher is finer near the center"
+msgstr "100% 使用上面的预设。数值越小响应越快，越大在中心附近越精细"
+
+msgid "Blinking white"
+msgstr "白色闪烁"
+
+msgid "Both directions are sent as pressed"
+msgstr "两个方向都作为按下发送"
+
+msgid "Breathing orange"
+msgstr "橙色呼吸"
+
+msgid "Breathing white"
+msgstr "白色呼吸"
+
+msgid "Curve exponent"
+msgstr "曲线指数"
+
+msgid "D-pad SOCD"
+msgstr "十字键 SOCD"
+
+msgid "Hair trigger"
+msgstr "Hair-trigger"
+
+msgid "Last input"
+msgstr "最后输入"
+
+msgid "Left anti-deadzone"
+msgstr "左侧反死区"
+
+msgid "Left edge zone"
+msgstr "左侧外死区"
+
+msgid "Light pattern"
+msgstr "灯光模式"
+
+msgid "Locks profile switching, tuning and turbo. Unlock with Capture + Options + Menu held 2 s on the controller"
+msgstr "锁定模式切换、调节和连发。在手柄上按住 Capture + Options + Menu 2 秒解锁"
+
+msgid "Neutral"
+msgstr "中立"
+
+msgid "Opposite directions cancel each other"
+msgstr "相反方向相互抵消"
+
+msgid "Output snaps to full at the click point and back to zero on release"
+msgstr "输出在点击点跳至满值，松开时回到零"
+
+msgid "Profile, tuning and turbo are locked. Hold Capture + Options + Menu on the controller for 2 s to unlock"
+msgstr "模式、调节和连发已锁定。在手柄上按住 Capture + Options + Menu 2 秒解锁"
+
+msgid "Replaces the status light in this mode. Calibration, charging and low battery still show over it"
+msgstr "在此模式下替代状态灯。校准、充电和低电量仍会优先显示"
+
+msgid "Right anti-deadzone"
+msgstr "右侧反死区"
+
+msgid "Right edge zone"
+msgstr "右侧外死区"
+
+msgid "Round deadzone keeps diagonals smooth; per axis makes straight lines easier to hold, at the cost of diagonals"
+msgstr "圆形死区使斜向移动平滑；按轴死区更容易保持直线，但斜向会受影响"
+
+msgid "Shared by all modes. Also Assistant + D-pad up/down on the controller. While charging, the light shows the charge instead"
+msgstr "所有模式共用。也可用手柄上的 Assistant + 十字键上/下。充电时灯光改为显示电量"
+
+msgid "Software stop: full output from here, before the end of travel. There is no physical stop"
+msgstr "软件限位：从此处起输出满值，无需走完行程。没有物理限位"
+
+msgid "Solid orange"
+msgstr "橙色常亮"
+
+msgid "Solid white"
+msgstr "白色常亮"
+
+msgid "Status light"
+msgstr "状态灯"
+
+msgid "The direction pressed last wins; releasing it brings back the other"
+msgstr "最后按下的方向优先；松开后恢复另一个方向"
+
+msgid "Tournament lock"
+msgstr "锦标赛锁"
+
+msgid "Trigger curve exponent"
+msgstr "扳机曲线指数"
+
+msgid "Up priority"
+msgstr "上优先"
+
+msgid "Up wins over Down; Left and Right cancel each other"
+msgstr "上优先于下；左右相互抵消"
+
+msgid "What happens when opposite D-pad directions are held together, as fighting games expect"
+msgstr "当十字键相反方向同时按住时的处理方式，符合格斗游戏的预期"
+
+msgid "Where the trigger counts as pressed for games that read it as a button"
+msgstr "对于将扳机读作按键的游戏，扳机在此处视为按下"
+
+msgid "Tournament lock is on: hold Capture + Options + Menu on the controller to unlock"
+msgstr "锦标赛锁已开启：在手柄上按住 Capture + Options + Menu 解锁"
+
+msgid "Capture + Options + Menu 2 s"
+msgstr "Capture + Options + Menu 2 秒"
+
+msgid "Tournament lock: profile, tuning and turbo stay locked until the same chord"
+msgstr "锦标赛锁：模式、调节和连发将保持锁定，直到再次按下同一组合键"
+
+msgid "Macros"
+msgstr "宏"
+
+msgid "A macro plays its steps when the trigger buttons are pressed together. Any other button, stick or trigger cancels it. Press Save macro to write it to the controller"
+msgstr "当触发按键同时按下时，宏会播放其步骤。任何其他按键、摇杆或扳机都会取消它。按“保存宏”将其写入手柄"
+
+msgid "Macro enabled"
+msgstr "宏已启用"
+
+msgid "Trigger buttons"
+msgstr "触发按键"
+
+msgid "Stadia and Assistant cannot be part of a macro: their chords belong to controller gestures"
+msgstr "Stadia 和 Assistant 不能成为宏的一部分：它们的组合键属于手柄手势"
+
+msgid "Steps ({})"
+msgstr "步骤 ({})"
+
+msgid "Remove"
+msgstr "移除"
+
+msgid "No steps yet. Pick buttons below and add the first step"
+msgstr "暂无步骤。在下方选择按键并添加第一步"
+
+msgid "New step buttons"
+msgstr "新步骤按键"
+
+msgid "Left stick X"
+msgstr "左摇杆 X"
+
+msgid "Left stick Y"
+msgstr "左摇杆 Y"
+
+msgid "Right stick X"
+msgstr "右摇杆 X"
+
+msgid "Right stick Y"
+msgstr "右摇杆 Y"
+
+msgid "Step duration"
+msgstr "步骤持续时间"
+
+msgid "Add step"
+msgstr "添加步骤"
+
+msgid "Clear steps"
+msgstr "清除步骤"
+
+msgid "Save macro"
+msgstr "保存宏"
+
+msgid "Audio vibration"
+msgstr "音频振动"
+
+msgid "USB headphone audio drives the motors while the game sends no vibration of its own. Not in DualSense mode, where audio already carries haptics"
+msgstr "当游戏不发送自己的振动时，USB 耳机音频会驱动电机。DualSense 模式下不适用，因为音频已携带触觉反馈"
+
+msgid "This macro cannot be saved: check the trigger and steps"
+msgstr "无法保存此宏：请检查触发器和步骤"
+
+msgid "Macro {} saved · {} steps"
+msgstr "宏 {} 已保存 · {} 步"
+
+msgid "Wait"
+msgstr "等待"
+
+msgid "LT"
+msgstr "LT"
+
+msgid "RT"
+msgstr "RT"
+
+msgid " ms"
+msgstr " ms"

@@ -29,6 +29,11 @@ test = r'''
 #include "controller_profile.h"
 #include "host_log.h"
 #include "a20_tuning.h"
+#include "macro.h"
+static macro_slot_t g_macro_slots[MACRO_SLOTS];
+static macro_state_t g_macro_state={.active=-1};
+static int macro_locked(void){return 0;}
+#define HID_CFG_STATUS_LOCKED 8u
 static struct { uint8_t connected,encrypted,type,peer[6],cfg_retained_bond; } g_ble;
 static struct { uint8_t valid,type,peer[6]; } g_ble_bonds[4];
 static int ble_equal(const uint8_t *a,const uint8_t *b,unsigned n){return !memcmp(a,b,n);}
@@ -92,6 +97,21 @@ int main(void) {
     command(0x24,1,0,0); assert(result==0 && g_a20_cal_request && g_cal_autosave); /* center alias [0] */
     command(0x24,0,0,0); assert(result==0); /* repeated center: idempotent */
     g_stick_calibrating=1; command(0x24,0,0,0); assert(result==0); /* while sampling */
+    /* Tournament lock: writes and save refused with status 8, reads open. */
+    g_options |= STADIA_OPT_TOURNAMENT_LOCK;
+    command(0x21,0,0,0); assert(result==0);
+    command(0x22,2,1,20); assert(result==8 && g_a20_tuning[1]!=20);
+    command(0x24,0,0,0); assert(result==8);
+    command(0x05,0,0,0); assert(result==8);
+    g_options &= (uint8_t)~STADIA_OPT_TOURNAMENT_LOCK;
+    command(0x22,2,1,20); assert(result==0 && g_a20_tuning[1]==20);
+    /* Macros: reading a slot is open, writing takes the paired-BLE gate. */
+    g_hid_cfg_from_ble=1; g_ble.connected=1; g_ble.encrypted=0;
+    command(0x2F,3,0,0); assert(result==0); /* unpaired read */
+    command(0x30,4,0,0); assert(result==7); /* unpaired write */
+    command(0x2F,3,9,0); assert(result==4); /* bad slot */
+    g_hid_cfg_from_ble=0;
+    command(0x30,4,0,0); assert(result==0); /* USB chunk staged */
     return 0;
 }
 '''

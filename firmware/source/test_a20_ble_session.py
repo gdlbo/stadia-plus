@@ -35,6 +35,9 @@ test = r'''
 enum { BLE_SMP_IDLE, BLE_SMP_ENCRYPT, BLE_SMP_KEY_REPLY, BLE_SMP_BONDED };
 enum { SC_WAIT_ENCRYPT=1 };
 ''' + bond + "\n" + session + r'''
+#include "host_slots.h"
+static uint8_t g_xbox_ble, test_host_slot;
+static uint8_t host_current_slot(void){return test_host_slot;}
 static ble_bond_t g_ble_bonds[4];
 static uint8_t g_ble_bond_next,g_ble_last_valid,g_ble_last_type,g_ble_last_peer[6],g_ble_bond_dirty;
 static struct { int negotiated,stage; } g_sc;
@@ -68,12 +71,25 @@ int main(void) {
     ble_encryption(0);assert(!g_ble.cfg_retained_bond && !a20_cfg_ble_paired());
     ble_link_reset(own);g_ble.connected=1;g_ble.encrypted=1;g_ble.peer[0]=9;
     assert(a20_cfg_ble_paired()); /* exact-address newly saved bond remains accepted */
+    /* Dedicated slot 3: the slot-1 SC bond must not answer LTK requests
+     * or authorize config; only entry 2 is visible. */
+    test_host_slot=2; g_host_dedicated_ble[0]=(uint8_t)(1u<<2);
+    ble_link_reset(own);g_ble.connected=1;g_ble.peer[0]=1;
+    ble_ltk_request(nonce,0);assert(!g_ble.cfg_retained_bond);
+    g_ble_bonds[2].valid=1;g_ble_bonds[2].sc=1;g_ble_bonds[2].peer[0]=7;
+    ble_ltk_request(nonce,0);assert(g_ble.cfg_retained_bond==1);
+    ble_encryption(1);assert(a20_cfg_ble_paired());
+    /* Back in slot 1, the dedicated entry is invisible there too. */
+    test_host_slot=0;g_ble_bonds[0].valid=0;
+    ble_link_reset(own);g_ble.connected=1;g_ble.peer[0]=7;g_ble.encrypted=1;
+    assert(!a20_cfg_ble_paired());
+    ble_ltk_request(nonce,0);assert(!g_ble.cfg_retained_bond);
     return 0;
 }
 '''
 with tempfile.TemporaryDirectory() as d:
     c, exe = Path(d) / "session.c", Path(d) / "session"
     c.write_text(test, encoding="utf-8")
-    subprocess.run(["cc", "-std=c11", "-Wall", "-Wextra", str(c), "-o", str(exe)], check=True)
+    subprocess.run(["cc", "-std=c11", "-Wall", "-Wextra", "-Wno-unused-function", "-Wno-unused-variable", "-I", str(here), str(c), "-o", str(exe)], check=True)
     subprocess.run([str(exe)], check=True)
 print("A20 retained-bond lifecycle passed")

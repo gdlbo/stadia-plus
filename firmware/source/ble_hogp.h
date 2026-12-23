@@ -141,6 +141,20 @@ static void ble_smp(const uint8_t *p, uint16_t n) {
             ble_pair_fail(8);
             return;
         }
+        /* Dedicated host slot: an occupied slot never re-pairs in place.
+         * The user resets the slot explicitly (Stadia+Y) first, so a
+         * second host cannot silently take over the slot's bond. */
+        {
+            uint8_t host_slot = host_current_slot();
+            int occupied = host_slot && g_ble_bonds[host_slot].valid;
+            int peer_bonded = occupied && !g_ble_bonds[host_slot].sc &&
+                              g_ble_bonds[host_slot].type == g_ble.type &&
+                              ble_equal(g_ble_bonds[host_slot].peer, g_ble.peer, 6);
+            if (!host_slot_ble_pairing_allowed(host_slot, occupied, peer_bonded)) {
+                ble_pair_fail(5); /* Pairing Not Supported */
+                return;
+            }
+        }
         /* Hosts can propose LinkKey/CTKD (bit3) alongside normal LE keys.
          * A8 does not implement CTKD/SC; negotiate unsupported bits OFF instead
          * of rejecting an otherwise valid request solely for proposing them.
@@ -273,10 +287,15 @@ static void ble_ltk_request(const uint8_t rand[8], uint16_t ediv) {
     }
 #endif
     for (unsigned i = 0; i < 4; ++i) {
+        if (!host_slot_entry_visible(host_current_slot(), i,
+                                        g_host_dedicated_ble[g_xbox_ble ? 1u : 0u]))
+            continue;
         ble_bond_t *b = &g_ble_bonds[i];
         /* SC bonds use EDIV=0/RAND=0 and the central may rotate its RPA, so
-         * match SC by the LTK slot, not by the peer address. Legacy bonds keep
-         * the address match. */
+         * match SC by the LTK slot, not by the peer address. The selected
+         * host slot is what disambiguates several SC bonds: each slot has
+         * its own identity address, so only its host auto-reconnects here.
+         * Legacy bonds keep the address match. */
         int addr_ok = b->sc || (b->type == g_ble.type && ble_equal(b->peer, g_ble.peer, 6));
         if (b->valid && addr_ok && b->ediv == ediv && ble_equal(b->rand, rand, 8)) {
 #if STADIA_A20
@@ -326,13 +345,32 @@ static void ble_encryption(int enabled) {
             ble_put16(out + 1, ble_u16(g_ble.random + 32));
             ble_copy(out + 3, g_ble.random + 32, 8);
             ble_send(6, out, 11);
-            unsigned slot = g_ble_bond_next++ & 3u;
-            for (unsigned i = 0; i < 4; ++i)
-                if (g_ble_bonds[i].valid && g_ble_bonds[i].type == g_ble.type &&
-                    ble_equal(g_ble_bonds[i].peer, g_ble.peer, 6)) {
-                    slot = i;
-                    break;
-                }
+            unsigned slot = host_current_slot();
+            if (slot) {
+                /* Dedicated slot: write only its own entry. */
+                g_host_dedicated_ble[g_xbox_ble ? 1u : 0u] |= (uint8_t)(1u << slot);
+            } else {
+                /* Legacy slot: same peer keeps its entry, then first
+                 * free, then round-robin eviction that never touches a
+                 * dedicated slot's bond. */
+                slot = HOST_SLOTS;
+                for (unsigned i = 0; i < 4; ++i)
+                    if (!(g_host_dedicated_ble[g_xbox_ble ? 1u : 0u] & (uint8_t)(1u << i)) &&
+                        g_ble_bonds[i].valid && g_ble_bonds[i].type == g_ble.type &&
+                        ble_equal(g_ble_bonds[i].peer, g_ble.peer, 6)) {
+                        slot = i;
+                        break;
+                    }
+                if (slot == HOST_SLOTS)
+                    for (unsigned i = 0; i < 4; ++i)
+                        if (!g_ble_bonds[i].valid) {
+                            slot = i;
+                            break;
+                        }
+                if (slot == HOST_SLOTS)
+                    slot = host_slot_evict_index(
+                        &g_ble_bond_next, g_host_dedicated_ble[g_xbox_ble ? 1u : 0u]);
+            }
             ble_bond_t *b = &g_ble_bonds[slot];
             *b = (ble_bond_t){.valid = 1, .type = g_ble.type};
             ble_copy(b->peer, g_ble.peer, 6);
@@ -348,14 +386,18 @@ static void ble_encryption(int enabled) {
     }
     int cccd_restored = 0;
     for (unsigned i = 0; i < 4; ++i)
-        if (g_ble_bonds[i].valid && g_ble_bonds[i].type == g_ble.type &&
+        if (host_slot_entry_visible(host_current_slot(), i,
+                                        g_host_dedicated_ble[g_xbox_ble ? 1u : 0u]) && g_ble_bonds[i].valid &&
+            g_ble_bonds[i].type == g_ble.type &&
             ble_equal(g_ble_bonds[i].peer, g_ble.peer, 6)) {
             g_ble.cccd_input = g_ble_bonds[i].cccd;
             cccd_restored = 1;
         }
     if (!cccd_restored)
         for (unsigned i = 0; i < 4; ++i)
-            if (g_ble_bonds[i].valid && g_ble_bonds[i].sc) {
+            if (host_slot_entry_visible(host_current_slot(), i,
+                                        g_host_dedicated_ble[g_xbox_ble ? 1u : 0u]) && g_ble_bonds[i].valid &&
+                g_ble_bonds[i].sc) {
                 g_ble.cccd_input = g_ble_bonds[i].cccd;
                 break;
             }
@@ -369,14 +411,24 @@ static void ble_encryption(int enabled) {
 static void ble_clear_peer(void) {
     const uint8_t *peer = g_ble.connected ? g_ble.peer : g_ble_last_peer;
     uint8_t type = g_ble.connected ? g_ble.type : g_ble_last_type;
-    if (!g_ble.connected && !g_ble_last_valid)
+    uint8_t host_slot = host_current_slot();
+    if (!host_slot && !g_ble.connected && !g_ble_last_valid)
         return;
-    for (unsigned i = 0; i < 4; ++i)
-        if (g_ble_bonds[i].valid && g_ble_bonds[i].type == type &&
-            ble_equal(g_ble_bonds[i].peer, peer, 6))
-            g_ble_bonds[i] = (ble_bond_t){0};
-    if (g_ble_last_valid && g_ble_last_type == type && ble_equal(g_ble_last_peer, peer, 6))
+    if (host_slot) {
+        /* Explicit reset of a dedicated slot clears exactly its entry,
+         * even when disconnected (the peer may be an unresolvable RPA). */
+        g_ble_bonds[host_slot] = (ble_bond_t){0};
+        g_host_dedicated_ble[g_xbox_ble ? 1u : 0u] &= (uint8_t)~(1u << host_slot);
         g_ble_last_valid = 0;
+    } else {
+        for (unsigned i = 0; i < 4; ++i)
+            if (!(g_host_dedicated_ble[g_xbox_ble ? 1u : 0u] & (uint8_t)(1u << i)) &&
+                g_ble_bonds[i].valid && g_ble_bonds[i].type == type &&
+                ble_equal(g_ble_bonds[i].peer, peer, 6))
+                g_ble_bonds[i] = (ble_bond_t){0};
+        if (g_ble_last_valid && g_ble_last_type == type && ble_equal(g_ble_last_peer, peer, 6))
+            g_ble_last_valid = 0;
+    }
     g_ble_bond_dirty = 1u;
 }
 
@@ -794,14 +846,18 @@ static void ble_att(const uint8_t *p, uint16_t n) {
                 g_ble.cccd_input = c;
                 int stored = 0;
                 for (unsigned i = 0; i < 4; ++i)
-                    if (g_ble_bonds[i].valid && g_ble_bonds[i].type == g_ble.type &&
+                    if (host_slot_entry_visible(host_current_slot(), i,
+                                        g_host_dedicated_ble[g_xbox_ble ? 1u : 0u]) && g_ble_bonds[i].valid &&
+                        g_ble_bonds[i].type == g_ble.type &&
                         ble_equal(g_ble_bonds[i].peer, g_ble.peer, 6)) {
                         g_ble_bonds[i].cccd = c;
                         stored = 1;
                     }
                 if (!stored)
                     for (unsigned i = 0; i < 4; ++i)
-                        if (g_ble_bonds[i].valid && g_ble_bonds[i].sc) {
+                        if (host_slot_entry_visible(host_current_slot(), i,
+                                        g_host_dedicated_ble[g_xbox_ble ? 1u : 0u]) &&
+                            g_ble_bonds[i].valid && g_ble_bonds[i].sc) {
                             g_ble_bonds[i].cccd = c;
                             break;
                         }

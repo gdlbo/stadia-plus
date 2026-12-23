@@ -26,7 +26,7 @@ export component SettingsView inherits M3ScrollView {
     in property <[string]> profiles;
     in property <[string]> profile-details;
     in property <int> current-profile;
-    // 0 = English, 1 = Русский (endonyms below are intentionally not @tr).
+    // 0 = English, 1 = Русский, 2 = 简体中文 (endonyms below are intentionally not @tr).
     in property <int> language-index;
     // Global option bits (1 low-battery alert, 2 debug console); -1 unknown.
     in property <int> options: -1;
@@ -333,7 +333,7 @@ export component SettingsView inherits M3ScrollView {
             }
 
             M3Segmented {
-                options: ["English", "Русский"];
+                options: ["English", "Русский", "简体中文"];
                 selected: root.language-index;
                 enabled: root.active;
                 chosen(index) => { root.language-chosen(index); }

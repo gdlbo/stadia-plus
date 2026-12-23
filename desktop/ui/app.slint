@@ -43,7 +43,7 @@ export component AppWindow inherits Window {
     in-out property <[string]> log-lines;
     in-out property <string> log-text;
     in-out property <bool> ble-busy: false;
-    // 0 = English, 1 = Русский; Rust owns persistence + select_bundled_translation.
+    // 0 = English, 1 = Русский, 2 = 简体中文; Rust owns persistence + select_bundled_translation.
     in property <int> language-index;
     callback language-chosen(int);
 
@@ -78,6 +78,11 @@ export component AppWindow inherits Window {
     in property <int> tools-options: -1;
     in property <int> tools-options-supported: 0;
     in property <bool> tools-console-active: false;
+    in property <bool> tools-macro-supported: false;
+    in property <int> tools-macro-slot: 0;
+    in property <bool> tools-macro-enabled: false;
+    in property <int> tools-macro-trigger: 0;
+    in property <[string]> tools-macro-steps: [];
     in property <string> tools-input-details: "";
     in property <[string]> tools-input-sources: [@tr("Automatic")];
     in property <int> tools-input-index: 0;
@@ -175,6 +180,13 @@ export component AppWindow inherits Window {
     callback tools-rumble(int);
     callback tools-range-calibration(int);
     callback tools-copy-to-profile(int);
+    callback tools-macro-select(int);
+    callback tools-macro-set-enabled(bool);
+    callback tools-macro-set-trigger(int);
+    callback tools-macro-add-step(int, int, int, int, int, int, int, int);
+    callback tools-macro-remove-step(int);
+    callback tools-macro-clear-steps();
+    callback tools-macro-save();
     callback tools-set-option(int, bool);
     callback tools-reset-buttons();
     callback tools-export-record([int]) -> string;
@@ -415,6 +427,23 @@ export component AppWindow inherits Window {
                             can-rumble: root.tools-can-rumble;
                             range-status: root.tools-range-status;
                             status: root.tools-status;
+                            options: root.tools-options;
+                            options-supported: root.tools-options-supported;
+                            set-option(bit, on) => { root.tools-set-option(bit, on); }
+                            macro-supported: root.tools-macro-supported;
+                            macro-slot: root.tools-macro-slot;
+                            macro-enabled: root.tools-macro-enabled;
+                            macro-trigger: root.tools-macro-trigger;
+                            macro-steps: root.tools-macro-steps;
+                            macro-select(slot) => { root.tools-macro-select(slot); }
+                            macro-set-enabled(on) => { root.tools-macro-set-enabled(on); }
+                            macro-set-trigger(mask) => { root.tools-macro-set-trigger(mask); }
+                            macro-add-step(buttons, lx, ly, rx, ry, lt, rt, duration) => {
+                                root.tools-macro-add-step(buttons, lx, ly, rx, ry, lt, rt, duration);
+                            }
+                            macro-remove-step(index) => { root.tools-macro-remove-step(index); }
+                            macro-clear-steps => { root.tools-macro-clear-steps(); }
+                            macro-save => { root.tools-macro-save(); }
                             change-setting(key, value) => { root.tools-change-setting(key, value); }
                             undo-settings => { root.tools-undo-settings(); }
                             default-settings => {
