@@ -43,6 +43,14 @@ pub enum Request {
     CopyToProfile(u8),
     /// Global option bit on or off.
     SetOption(u8, bool),
+    /// Macro editor: pick a slot, edit the draft, save it to the pad.
+    MacroSelect(u8),
+    MacroSetEnabled(bool),
+    MacroSetTrigger(u32),
+    MacroAddStep(MacroStep),
+    MacroRemoveStep(usize),
+    MacroClearSteps,
+    MacroSave,
     Rumble(u8),
     /// Read every page of the firmware's host packet log into the app log.
     HostLog,
@@ -179,6 +187,7 @@ struct Session {
     /// Tuning as last read from the controller (connect or save): the Undo target.
     baseline: Option<[u8; RECORD_LEN]>,
     options: Option<Options>,
+    macros: Option<[MacroSlot; MACRO_SLOTS]>,
     diagnostics: Option<[u8; 6]>,
     telemetry: Option<Telemetry>,
     battery_percent: Option<u8>,
@@ -208,6 +217,7 @@ impl Session {
             tuning: None,
             baseline: None,
             options: None,
+            macros: None,
             diagnostics: None,
             telemetry: None,
             battery_percent: None,
@@ -253,8 +263,60 @@ impl Session {
         }
     }
 
+    fn read_macro(&self, slot: u8) -> Option<MacroSlot> {
+        let mut image = [0u8; MACRO_SLOT_BYTES];
+        let mut offset = 0usize;
+        while offset < MACRO_SLOT_BYTES {
+            let reply = self
+                .transport
+                .command(OP_GET_MACRO, &[slot, offset as u8, (offset >> 8) as u8])
+                .ok()?;
+            let payload = reply.checked_payload().ok()?;
+            let [confirmed, lo, hi, total_lo, total_hi, rest @ ..] = payload else {
+                return None;
+            };
+            if *confirmed != slot
+                || usize::from(*lo) | usize::from(*hi) << 8 != offset
+                || usize::from(*total_lo) | usize::from(*total_hi) << 8 != MACRO_SLOT_BYTES
+                || rest.is_empty()
+                || offset + rest.len() > MACRO_SLOT_BYTES
+            {
+                return None;
+            }
+            image[offset..offset + rest.len()].copy_from_slice(rest);
+            offset += rest.len();
+        }
+        // A slot the firmware could not validate reads as empty there too.
+        Some(MacroSlot::decode(&image).unwrap_or_default())
+    }
+
+    fn read_macros(&mut self) {
+        if self.supports(CAP_MACROS) {
+            let mut slots: [MacroSlot; MACRO_SLOTS] = Default::default();
+            for (index, slot) in slots.iter_mut().enumerate() {
+                match self.read_macro(index as u8) {
+                    Some(read) => *slot = read,
+                    None => return,
+                }
+            }
+            self.macros = Some(slots);
+        }
+    }
+
+    fn write_macro(&self, slot: u8, value: &MacroSlot) -> Result<(), String> {
+        if !value.valid() {
+            return Err(t("This macro cannot be saved: check the trigger and steps"));
+        }
+        for payload in macro_write_payloads(slot, &value.encode()) {
+            let reply = self.transport.command(OP_SET_MACRO, &payload)?;
+            reply.checked_payload()?;
+        }
+        Ok(())
+    }
+
     fn refresh_tools(&mut self) {
         self.read_options();
+        self.read_macros();
         self.read_tuning();
         if self.tuning.is_some() {
             self.unapplied_edit = false;
@@ -598,6 +660,9 @@ struct Worker {
     /// session to republish from). Dynamic texts clear the key.
     status_msgid: Option<&'static str>,
     tools_msgid: Option<&'static str>,
+    /// Macro editor draft for the selected slot.
+    macro_slot: u8,
+    macro_draft: MacroSlot,
 }
 
 impl Worker {
@@ -999,6 +1064,12 @@ impl Worker {
         }
     }
 
+    fn sync_macro_draft(&mut self) {
+        if let Some(slots) = self.session.as_ref().and_then(|session| session.macros.as_ref()) {
+            self.macro_draft = slots[usize::from(self.macro_slot)].clone();
+        }
+    }
+
     fn publish(&self, connection_changed: bool) {
         let Some(session) = &self.session else {
             post(&self.weak, |ui| {
@@ -1013,6 +1084,7 @@ impl Worker {
                 ui.set_tools_options(-1);
                 ui.set_tools_options_supported(0);
                 ui.set_tools_console_active(false);
+                ui.set_tools_macro_supported(false);
             });
             return;
         };
@@ -1029,6 +1101,17 @@ impl Worker {
             -1
         };
         let options = session.options;
+        let macro_supported = session.macros.is_some();
+        let macro_slot = i32::from(self.macro_slot);
+        let macro_enabled = self.macro_draft.enabled;
+        let macro_trigger = self.macro_draft.trigger as i32;
+        let macro_steps: Vec<slint::SharedString> = self
+            .macro_draft
+            .steps
+            .iter()
+            .enumerate()
+            .map(|(index, step)| macro_step_summary(index, step).into())
+            .collect();
         let (info, settings) = (session.info, session.settings);
         let how = session.transport.label();
         post(&self.weak, move |ui| {
@@ -1053,6 +1136,11 @@ impl Worker {
                 options.map_or(0, |options| i32::from(options.supported)),
             );
             ui.set_tools_console_active(options.is_some_and(|options| options.console_active));
+            ui.set_tools_macro_supported(macro_supported);
+            ui.set_tools_macro_slot(macro_slot);
+            ui.set_tools_macro_enabled(macro_enabled);
+            ui.set_tools_macro_trigger(macro_trigger);
+            ui.set_tools_macro_steps(slint::ModelRc::new(slint::VecModel::from(macro_steps)));
         });
     }
 
@@ -1179,6 +1267,7 @@ impl Worker {
                     self.log(format!("Firmware build: {}", build.id));
                 }
                 self.session = Some(session);
+                self.sync_macro_draft();
                 self.publish(true);
                 if !via_ble && crate::gamepad::xinput_available() {
                     post(&self.weak, |ui| {
@@ -1427,6 +1516,35 @@ impl Worker {
         }
     }
 
+    fn save_macro(&mut self) {
+        let slot = self.macro_slot;
+        let draft = self.macro_draft.clone();
+        let result = self
+            .session
+            .as_mut()
+            .ok_or_else(|| t("Connect a controller first"))
+            .and_then(|session| {
+                session.write_macro(slot, &draft)?;
+                if let Some(slots) = &mut session.macros {
+                    slots[usize::from(slot)] = draft.clone();
+                }
+                Ok(())
+            });
+        match result {
+            Ok(()) => {
+                self.status(tf(
+                    "Macro {} saved · {} steps",
+                    &[&(slot + 1), &draft.steps.len()],
+                ));
+                self.publish(false);
+            }
+            Err(err) => {
+                self.status(err);
+                self.publish(false);
+            }
+        }
+    }
+
     fn set_option(&mut self, bit: u8, on: bool) {
         let result = self
             .session
@@ -1667,6 +1785,7 @@ impl Worker {
                         Ok(settings) => {
                             session.settings = settings;
                             session.refresh_tools();
+                            self.sync_macro_draft();
                             self.publish(true);
                             self.status(t("Controller details refreshed"));
                         }
@@ -1702,6 +1821,38 @@ impl Worker {
             Request::ApplyRecord(record) => self.apply_record(record),
             Request::CopyToProfile(profile) => self.copy_to_profile(profile),
             Request::SetOption(bit, on) => self.set_option(bit, on),
+            Request::MacroSelect(slot) => {
+                if usize::from(slot) < MACRO_SLOTS {
+                    self.macro_slot = slot;
+                    self.sync_macro_draft();
+                    self.publish(false);
+                }
+            }
+            Request::MacroSetEnabled(on) => {
+                self.macro_draft.enabled = on;
+                self.publish(false);
+            }
+            Request::MacroSetTrigger(mask) => {
+                self.macro_draft.trigger = mask & !MACRO_FORBIDDEN_BITS;
+                self.publish(false);
+            }
+            Request::MacroAddStep(step) => {
+                if self.macro_draft.steps.len() < MACRO_MAX_STEPS {
+                    self.macro_draft.steps.push(step);
+                    self.publish(false);
+                }
+            }
+            Request::MacroRemoveStep(index) => {
+                if index < self.macro_draft.steps.len() {
+                    self.macro_draft.steps.remove(index);
+                    self.publish(false);
+                }
+            }
+            Request::MacroClearSteps => {
+                self.macro_draft.steps.clear();
+                self.publish(false);
+            }
+            Request::MacroSave => self.save_macro(),
             Request::Rumble(motor) => self.action(OP_TEST_RUMBLE, &[motor]),
             Request::HostLog => self.host_log(false),
             Request::ClearHostLog => self.host_log(true),
@@ -1925,6 +2076,8 @@ pub fn spawn(weak: slint::Weak<AppWindow>, log: Log) -> Sender<Request> {
             fuse_published: String::new(),
             status_msgid: None,
             tools_msgid: None,
+            macro_slot: 0,
+            macro_draft: MacroSlot::default(),
         };
         let mut pending = None;
         let mut last_poll = Instant::now();
@@ -1976,3 +2129,44 @@ pub fn spawn(weak: slint::Weak<AppWindow>, log: Log) -> Sender<Request> {
 #[cfg(test)]
 #[path = "../tests/unit/device_tools.rs"]
 mod tests;
+
+/// Canonical macro button names (the remap order), for step summaries.
+fn macro_button_name(index: usize) -> String {
+    match index {
+        8 => t("Menu"),
+        9 => t("Options"),
+        11 => t("D-pad up"),
+        12 => t("D-pad down"),
+        13 => t("D-pad left"),
+        14 => t("D-pad right"),
+        15 => t("Capture"),
+        _ => [
+            "A", "B", "X", "Y", "L1", "R1", "L3", "R3", "", "", "Stadia", "", "", "", "",
+            "", "Assistant",
+        ][index]
+            .to_owned(),
+    }
+}
+
+fn macro_step_summary(index: usize, step: &MacroStep) -> String {
+    let mut parts: Vec<String> = (0..MACRO_BUTTONS)
+        .filter(|&i| step.buttons & (1 << i) != 0)
+        .map(macro_button_name)
+        .collect();
+    if step.lx != 0 || step.ly != 0 {
+        parts.push(format!("L({},{})", step.lx, step.ly));
+    }
+    if step.rx != 0 || step.ry != 0 {
+        parts.push(format!("R({},{})", step.rx, step.ry));
+    }
+    if step.lt != 0 {
+        parts.push(format!("LT {}%", step.lt));
+    }
+    if step.rt != 0 {
+        parts.push(format!("RT {}%", step.rt));
+    }
+    if parts.is_empty() {
+        parts.push(t("Wait"));
+    }
+    format!("{}. {} · {} ms", index + 1, parts.join(" + "), step.duration_ms)
+}

@@ -333,6 +333,7 @@
         <button type="button" role="tab" data-subtab="triggers" aria-selected="false" data-i18n="subTriggers"></button>
         <button type="button" role="tab" data-subtab="buttons" aria-selected="false" data-i18n="subButtons"></button>
         <button type="button" role="tab" data-subtab="power" aria-selected="false" data-i18n="subPower"></button>
+        <button type="button" role="tab" data-subtab="macros" aria-selected="false" data-i18n="subMacros"></button>
       </nav>
 
       <div class="tuning-subpanel" data-subpanel="sticks">
@@ -408,6 +409,10 @@
         <div class="tuning-main" id="tuning-buttons"></div>
       </div>
 
+      <div class="tuning-subpanel" data-subpanel="macros" hidden>
+        <div class="tuning-main" id="tuning-macros"></div>
+      </div>
+
       <div class="tuning-subpanel" data-subpanel="power" hidden>
         <div class="tuning-power-grid">
           <div class="tuning-main" id="tuning-power"></div>
@@ -422,6 +427,8 @@
                 <input type="checkbox" id="opt-debug" class="switch"></label>
               <label class="option-row" id="opt-tournament-row" hidden><span><span data-i18n="optTournament"></span><small data-i18n="optTournamentHint"></small></span>
                 <input type="checkbox" id="opt-tournament" class="switch"></label>
+              <label class="option-row" id="opt-audio-row" hidden><span><span data-i18n="optAudio"></span><small data-i18n="optAudioHint"></small></span>
+                <input type="checkbox" id="opt-audio" class="switch"></label>
             </div>
           </div>
         </div>

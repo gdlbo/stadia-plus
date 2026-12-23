@@ -1832,3 +1832,80 @@ msgstr ""
 
 msgid "Tournament lock: profile, tuning and turbo stay locked until the same chord"
 msgstr ""
+
+msgid "Macros"
+msgstr ""
+
+msgid "A macro plays its steps when the trigger buttons are pressed together. Any other button, stick or trigger cancels it. Press Save macro to write it to the controller"
+msgstr ""
+
+msgid "Macro enabled"
+msgstr ""
+
+msgid "Trigger buttons"
+msgstr ""
+
+msgid "Stadia and Assistant cannot be part of a macro: their chords belong to controller gestures"
+msgstr ""
+
+msgid "Steps ({})"
+msgstr ""
+
+msgid "Remove"
+msgstr ""
+
+msgid "No steps yet. Pick buttons below and add the first step"
+msgstr ""
+
+msgid "New step buttons"
+msgstr ""
+
+msgid "Left stick X"
+msgstr ""
+
+msgid "Left stick Y"
+msgstr ""
+
+msgid "Right stick X"
+msgstr ""
+
+msgid "Right stick Y"
+msgstr ""
+
+msgid "Step duration"
+msgstr ""
+
+msgid "Add step"
+msgstr ""
+
+msgid "Clear steps"
+msgstr ""
+
+msgid "Save macro"
+msgstr ""
+
+msgid "Audio vibration"
+msgstr ""
+
+msgid "USB headphone audio drives the motors while the game sends no vibration of its own. Not in DualSense mode, where audio already carries haptics"
+msgstr ""
+
+msgid "This macro cannot be saved: check the trigger and steps"
+msgstr ""
+
+msgid "Macro {} saved · {} steps"
+msgstr ""
+
+msgid "Wait"
+msgstr ""
+
+msgid "LT"
+msgstr ""
+
+
+msgid "RT"
+msgstr ""
+
+
+msgid " ms"
+msgstr ""

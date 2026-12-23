@@ -877,6 +877,62 @@ pub fn run() -> Result<(), slint::PlatformError> {
             }
         }
     });
+    ui.on_tools_macro_select({
+        let request = request.clone();
+        move |slot| {
+            if let Ok(slot) = u8::try_from(slot) {
+                let _ = request.send(Request::MacroSelect(slot));
+            }
+        }
+    });
+    ui.on_tools_macro_set_enabled({
+        let request = request.clone();
+        move |on| {
+            let _ = request.send(Request::MacroSetEnabled(on));
+        }
+    });
+    ui.on_tools_macro_set_trigger({
+        let request = request.clone();
+        move |mask| {
+            let _ = request.send(Request::MacroSetTrigger(mask as u32));
+        }
+    });
+    ui.on_tools_macro_add_step({
+        let request = request.clone();
+        move |buttons, lx, ly, rx, ry, lt, rt, duration| {
+            let step = crate::protocol::MacroStep {
+                buttons: buttons as u32,
+                lx: lx.clamp(-100, 100) as i8,
+                ly: ly.clamp(-100, 100) as i8,
+                rx: rx.clamp(-100, 100) as i8,
+                ry: ry.clamp(-100, 100) as i8,
+                lt: lt.clamp(0, 100) as u8,
+                rt: rt.clamp(0, 100) as u8,
+                duration_ms: (duration.clamp(10, 2550) / 10 * 10) as u16,
+            };
+            let _ = request.send(Request::MacroAddStep(step));
+        }
+    });
+    ui.on_tools_macro_remove_step({
+        let request = request.clone();
+        move |index| {
+            if let Ok(index) = usize::try_from(index) {
+                let _ = request.send(Request::MacroRemoveStep(index));
+            }
+        }
+    });
+    ui.on_tools_macro_clear_steps({
+        let request = request.clone();
+        move || {
+            let _ = request.send(Request::MacroClearSteps);
+        }
+    });
+    ui.on_tools_macro_save({
+        let request = request.clone();
+        move || {
+            let _ = request.send(Request::MacroSave);
+        }
+    });
     ui.on_tools_reset_buttons({
         let request = request.clone();
         move || {

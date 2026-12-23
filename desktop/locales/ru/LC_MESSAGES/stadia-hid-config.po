@@ -1835,3 +1835,80 @@ msgstr "Capture + Options + Menu, 2 с"
 
 msgid "Tournament lock: profile, tuning and turbo stay locked until the same chord"
 msgstr "Турнирный лок: профиль, тюнинг и турбо заблокированы до того же аккорда"
+
+msgid "Macros"
+msgstr "Макросы"
+
+msgid "A macro plays its steps when the trigger buttons are pressed together. Any other button, stick or trigger cancels it. Press Save macro to write it to the controller"
+msgstr "Макрос играет шаги, когда кнопки-триггеры нажаты вместе. Любая другая кнопка, стик или триггер отменяет его. Нажмите «Сохранить макрос», чтобы записать его на контроллер"
+
+msgid "Macro enabled"
+msgstr "Макрос включён"
+
+msgid "Trigger buttons"
+msgstr "Кнопки-триггеры"
+
+msgid "Stadia and Assistant cannot be part of a macro: their chords belong to controller gestures"
+msgstr "Stadia и Assistant не могут входить в макрос: их аккорды заняты жестами контроллера"
+
+msgid "Steps ({})"
+msgstr "Шаги ({})"
+
+msgid "Remove"
+msgstr "Убрать"
+
+msgid "No steps yet. Pick buttons below and add the first step"
+msgstr "Шагов пока нет. Выберите кнопки ниже и добавьте первый шаг"
+
+msgid "New step buttons"
+msgstr "Кнопки нового шага"
+
+msgid "Left stick X"
+msgstr "Левый стик X"
+
+msgid "Left stick Y"
+msgstr "Левый стик Y"
+
+msgid "Right stick X"
+msgstr "Правый стик X"
+
+msgid "Right stick Y"
+msgstr "Правый стик Y"
+
+msgid "Step duration"
+msgstr "Длительность шага"
+
+msgid "Add step"
+msgstr "Добавить шаг"
+
+msgid "Clear steps"
+msgstr "Очистить шаги"
+
+msgid "Save macro"
+msgstr "Сохранить макрос"
+
+msgid "Audio vibration"
+msgstr "Вибрация от звука"
+
+msgid "USB headphone audio drives the motors while the game sends no vibration of its own. Not in DualSense mode, where audio already carries haptics"
+msgstr "Звук USB-наушников крутит моторы, пока игра не шлёт свою вибрацию. Не в режиме DualSense, где звук уже несёт хаптику"
+
+msgid "This macro cannot be saved: check the trigger and steps"
+msgstr "Этот макрос нельзя сохранить: проверьте триггер и шаги"
+
+msgid "Macro {} saved · {} steps"
+msgstr "Макрос {} сохранён · шагов: {}"
+
+msgid "Wait"
+msgstr "Пауза"
+
+msgid "LT"
+msgstr "LT"
+
+
+msgid "RT"
+msgstr "RT"
+
+
+msgid " ms"
+msgstr " мс"

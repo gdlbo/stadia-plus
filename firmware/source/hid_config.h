@@ -14,7 +14,7 @@
  *   [1] opcode
  *   [2] payload length (0..59)
  *   [3..] payload
- *   [62] optional transaction byte, echoed by A20 SAVE and opcodes 0x20..0x2E
+ *   [62] optional transaction byte, echoed by A20 SAVE and opcodes 0x20..0x30
  *   [63] XOR of bytes 0..62
  * Replies use opcode|0x80; errors use 0xFF + [status, opcode].
  * ---------------------------------------------------------------------- */

@@ -23,6 +23,8 @@ test = r'''
 static uint8_t g_options=1;
 typedef struct { uint8_t btn_right,btn_shared,btn_left; uint16_t lx,ly,rx,ry,lt,rt; } pro_input_t;
 #include "a20_tuning.h"
+#include "macro.h"
+static macro_slot_t g_macro_slots[MACRO_SLOTS];
 typedef struct { uint8_t valid, value; } bt_link_key_t;
 typedef struct { uint8_t valid, value; } ble_bond_t;
 static uint8_t g_controller_profile, g_xbox_ble, g_led_level=4;
@@ -124,28 +126,51 @@ int main(void) {
     g_nvm=fake_flash; g_nvm.profile_v2_crc^=1; a20_reset(); nvm_apply();
     assert(g_a20_tuning[A20_K_SOCD]==0 && g_a20_tuning[A20_K_R_DEADZONE]==17);
 
-    /* Joint tails: a MAC1 record after the v2 record is preserved
-     * verbatim across saves, and the audio-rumble option bit survives. */
-    g_nvm=fake_flash;
-    memcpy(g_nvm.macro_tail,"MAC1",4); g_nvm.macro_tail[4]=1; g_nvm.macro_tail[100]=0x5a;
-    g_nvm.options=1|4|8; g_nvm.options_crc=nvm_crc32(&g_nvm.options_magic,8u);
-    nvm_apply();
-    assert(g_options==(1|4|8));
+    assert(g_macro_slots[0].step_count==0); /* pre-macro blob: empty slots */
+
+    /* Macro slots round-trip; one corrupt slot leaves the others. */
+    for(unsigned i=0;i<MACRO_SLOTS;i++) macro_slot_clear(&g_macro_slots[i]);
+    g_macro_slots[1].flags=MACRO_FLAG_ENABLED;
+    macro_store_mask24(g_macro_slots[1].trigger,1u<<15);
+    g_macro_slots[1].step_count=1;
+    macro_store_mask24(g_macro_slots[1].steps[0],1u);
+    g_macro_slots[1].steps[0][9]=10;
+    macro_slot_seal(&g_macro_slots[1]);
+    g_macro_slots[2]=g_macro_slots[1];
     assert(nvm_save()==0);
-    assert(!memcmp(fake_flash.macro_tail,"MAC1",4) && fake_flash.macro_tail[100]==0x5a);
-    assert(fake_flash.profile_v2_magic==0x33505441u && fake_flash.options==(1|4|8));
+    assert(fake_flash.macro_magic==0x3143414du && fake_flash.macros[1].step_count==1);
+    for(unsigned i=0;i<MACRO_SLOTS;i++) macro_slot_clear(&g_macro_slots[i]);
+    g_nvm=fake_flash; g_nvm.macros[2].steps[0][3]^=1; /* break slot 2 CRC */
+    nvm_apply();
+    assert(g_macro_slots[1].step_count==1 && g_macro_slots[1].flags==MACRO_FLAG_ENABLED);
+    assert(g_macro_slots[2].step_count==0);
+
+    /* Joint tails: v2 tuning, macro slots and both new option bits
+     * (tournament lock + audio rumble) survive together. */
+    g_nvm=fake_flash; nvm_apply();
+    g_a20_tuning[A20_K_SOCD]=2; g_options=1|4|8;
+    assert(nvm_save_a20_user()==0);
+    assert(fake_flash.profile_v2_magic==0x33505441u && fake_flash.macro_magic==0x3143414du);
+    assert(fake_flash.options==(1|4|8) && fake_flash.macros[1].step_count==1);
+    a20_reset(); g_options=1;
+    for(unsigned i=0;i<MACRO_SLOTS;i++) macro_slot_clear(&g_macro_slots[i]);
+    g_nvm=fake_flash; nvm_apply();
+    assert(g_a20_tuning[A20_K_SOCD]==2 && g_options==(1|4|8));
+    assert(g_macro_slots[1].step_count==1 && g_macro_slots[1].flags==MACRO_FLAG_ENABLED);
     /* Legacy macro-only blob: MAC1 at the v2 offset moves after the v2
-     * record, v2 tuning migrates to defaults. */
+     * record, v2 tuning migrates to defaults, macros survive. */
     g_nvm=fake_flash;
     memset(&g_nvm.profile_v2_magic,0xff,sizeof(g_nvm)-offsetof(nvm_blob_t,profile_v2_magic));
     memcpy(&g_nvm.profile_v2_magic,"MAC1",4);
     ((uint8_t *)&g_nvm.profile_v2_magic)[4]=1;
-    ((uint8_t *)&g_nvm.profile_v2_magic)[100]=0x33;
+    memcpy((uint8_t *)&g_nvm.profile_v2_magic+8,&g_macro_slots[1],sizeof(macro_slot_t));
+    for(unsigned i=0;i<MACRO_SLOTS;i++) macro_slot_clear(&g_macro_slots[i]);
     a20_reset(); nvm_apply();
     assert(g_a20_tuning[A20_K_SOCD]==0);
+    assert(g_macro_slots[0].step_count==1 && g_macro_slots[0].flags==MACRO_FLAG_ENABLED);
     assert(nvm_save()==0);
-    assert(fake_flash.profile_v2_magic==0x33505441u);
-    assert(!memcmp(fake_flash.macro_tail,"MAC1",4) && fake_flash.macro_tail[100]==0x33);
+    assert(fake_flash.profile_v2_magic==0x33505441u && fake_flash.macro_magic==0x3143414du);
+    assert(fake_flash.macros[0].step_count==1 && fake_flash.macros[1].step_count==0);
     return 0;
 }
 '''

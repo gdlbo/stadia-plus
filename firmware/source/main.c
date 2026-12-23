@@ -28,6 +28,16 @@ static battery_alert_t g_battery_alert;
 static report_pacer_t g_report_pacer;
 #if STADIA_A20
 #include "a20_tuning.h"
+#include "macro.h"
+#include "audio_rumble.h"
+static macro_slot_t g_macro_slots[MACRO_SLOTS];
+static macro_state_t g_macro_state = {.active = -1};
+static uint8_t g_macro_led; /* a macro is playing: status light shows it */
+/* Tournament lock blocks macro playback and edits (see macro_apply's
+ * locked argument and SET_MACRO); reads stay open. */
+static int macro_locked(void) {
+    return tournament_locked();
+}
 static uint8_t g_a20_cal_request;
 static uint8_t g_a20_led_refresh;          /* calibration state changed: redraw LED */
 static volatile uint8_t g_usb_restart_req; /* re-enumerate USB (debug mode change) */
@@ -2781,20 +2791,22 @@ typedef struct {
     uint32_t options_magic;
     uint8_t options, options_pad[3];
     uint32_t options_crc;
-    /* Tuning schema v2 (keys 36..), versioned so a future schema can be
-     * told apart instead of guessed. Appended last: blobs written before
-     * it end here and read as erased flash, which migrates to defaults;
-     * older firmware ignores the tail and its next save drops it. */
+    /* Canonical tail order: tuning schema v2 first, then macros (MAC1).
+     * Each record is versioned with its own magic so a future schema can
+     * be told apart instead of guessed. Blobs written before a record
+     * end before it and read as erased flash, which migrates to
+     * defaults / empty slots; nvm_apply also relocates a MAC1 record
+     * written by an image that had only one of the two records. The
+     * alignment gap between profile_v2_crc and macro_magic (0 or 2
+     * bytes, by PROFILE_COUNT) is written as zeroes. */
     uint32_t profile_v2_magic;
     uint8_t profile_v2_version, profile_v2_size, profile_v2_pad[2];
     uint8_t profile_v2[PROFILE_COUNT][A20_V2_SIZE];
     uint32_t profile_v2_crc;
-    /* Macro tail ("MAC1", separate change), appended after the v2 record:
-     * this is the canonical order when both changes are present. This
-     * image does not interpret the record; it preserves it verbatim in
-     * g_nvm across saves so flashing this image does not erase macros.
-     * Size: 8-byte header + 4 slots of 8 + 32*10 + 4 bytes. */
-    uint8_t macro_tail[8u + 4u * (8u + 32u * 10u + 4u)];
+    /* Macro slots: own versioned tail, one CRC per slot. */
+    uint32_t macro_magic;
+    uint8_t macro_version, macro_pad[3];
+    macro_slot_t macros[MACRO_SLOTS];
 #endif
 } nvm_blob_t;
 _Static_assert(sizeof(nvm_blob_t) <= 4096u, "application settings exceed NVM sector");
@@ -2878,32 +2890,52 @@ static void nvm_capture(void) {
         nvm_crc32(&g_nvm.profile_v2_magic,
                   (uint32_t)(offsetof(nvm_blob_t, profile_v2_crc) -
                              offsetof(nvm_blob_t, profile_v2_magic)));
-    /* Preserve a loaded macro tail verbatim; anything else (erased flash,
-     * a pre-macro blob, RAM zeroes before the first load) is written back
-     * as erased flash so the signature stays stable. */
-    if (!(g_nvm.macro_tail[0] == 'M' && g_nvm.macro_tail[1] == 'A' &&
-          g_nvm.macro_tail[2] == 'C' && g_nvm.macro_tail[3] == '1'))
-        for (unsigned i = 0; i < sizeof(g_nvm.macro_tail); i++)
-            g_nvm.macro_tail[i] = 0xFFu;
+    /* Zero the alignment gap so the blob signature is stable and a
+     * canonical blob never looks like an unpadded legacy MAC1 (below). */
+    for (uint8_t *gap = (uint8_t *)&g_nvm.profile_v2_crc + sizeof(g_nvm.profile_v2_crc);
+         gap < (uint8_t *)&g_nvm.macro_magic; gap++)
+        *gap = 0u;
+    g_nvm.macro_magic = 0x3143414du; /* "MAC1" */
+    g_nvm.macro_version = MACRO_VERSION;
+    g_nvm.macro_pad[0] = g_nvm.macro_pad[1] = g_nvm.macro_pad[2] = 0u;
+    for (unsigned i = 0; i < MACRO_SLOTS; i++)
+        g_nvm.macros[i] = g_macro_slots[i];
 #endif
     g_nvm.crc = nvm_crc32(&g_nvm, (uint32_t)offsetof(nvm_blob_t, crc));
 }
 
 static void nvm_apply(void) {
 #if STADIA_A20
-    /* A blob written by the macro-only image carries MAC1 where the v2
-     * record belongs here (both were appended after options). Move it to
-     * its canonical place after the v2 record; the v2 check below then
-     * sees no v2 magic and migrates to defaults, and the next save writes
-     * both records in canonical order. Copy backwards: the ranges overlap. */
-    if (g_nvm.profile_v2_magic != 0x33505441u) {
-        const uint8_t *legacy = (const uint8_t *)&g_nvm.profile_v2_magic;
-        if (legacy[0] == 'M' && legacy[1] == 'A' && legacy[2] == 'C' && legacy[3] == '1') {
-            for (unsigned i = sizeof(g_nvm.macro_tail); i-- > 0u;)
-                g_nvm.macro_tail[i] = legacy[i];
+    /* Relocate a MAC1 record written before both tail records existed,
+     * to its canonical place after the v2 record; the next save writes
+     * both in canonical order. Two legacy layouts: the macro-only image
+     * put MAC1 where the v2 record belongs (the v2 check below then
+     * sees no v2 magic and migrates to defaults), and the v2-only image
+     * preserved MAC1 verbatim right after the v2 CRC, without the
+     * alignment gap the typed macro_magic needs when PROFILE_COUNT
+     * makes the v2 record end 2 bytes short of a 4-byte boundary.
+     * Copy backwards: the ranges overlap. */
+    {
+        uint8_t *tail = (uint8_t *)&g_nvm.profile_v2_magic;
+        unsigned macro_off =
+            (unsigned)(offsetof(nvm_blob_t, macro_magic) - offsetof(nvm_blob_t, profile_v2_magic));
+        unsigned v2_bytes = (unsigned)(offsetof(nvm_blob_t, profile_v2_crc) -
+                                       offsetof(nvm_blob_t, profile_v2_magic)) +
+                            (unsigned)sizeof(g_nvm.profile_v2_crc);
+        unsigned macro_bytes = 8u + MACRO_SLOTS * MACRO_SLOT_BYTES;
+        if (tail[0] == 'M' && tail[1] == 'A' && tail[2] == 'C' && tail[3] == '1') {
+            for (unsigned i = macro_bytes; i-- > 0u;)
+                tail[macro_off + i] = tail[i];
             /* The copy overwrote the source tail; drop its magic so a
              * second apply cannot relocate the shifted bytes again. */
             g_nvm.profile_v2_magic = 0xFFFFFFFFu;
+        } else if (g_nvm.profile_v2_magic == 0x33505441u && macro_off > v2_bytes &&
+                   tail[v2_bytes] == 'M' && tail[v2_bytes + 1u] == 'A' &&
+                   tail[v2_bytes + 2u] == 'C' && tail[v2_bytes + 3u] == '1') {
+            for (unsigned i = macro_bytes; i-- > 0u;)
+                tail[macro_off + i] = tail[v2_bytes + i];
+            for (unsigned i = v2_bytes; i < macro_off; i++)
+                tail[i] = 0u;
         }
     }
     g_controller_profile = g_nvm.profile < PROFILE_COUNT ? g_nvm.profile : 0u;
@@ -2953,6 +2985,15 @@ static void nvm_apply(void) {
     if (g_nvm.options_magic == 0x3154504fu &&
         g_nvm.options_crc == nvm_crc32(&g_nvm.options_magic, 8u))
         g_options = g_nvm.options & STADIA_OPTIONS_MASK;
+    /* A slot that fails its CRC or validation is empty; the rest of the
+     * configuration is unaffected. */
+    for (unsigned i = 0; i < MACRO_SLOTS; i++) {
+        if (g_nvm.macro_magic == 0x3143414du && g_nvm.macro_version == MACRO_VERSION &&
+            macro_slot_valid(&g_nvm.macros[i]))
+            g_macro_slots[i] = g_nvm.macros[i];
+        else
+            macro_slot_clear(&g_macro_slots[i]);
+    }
     g_controller_profile = g_nvm.profile < PROFILE_COUNT ? g_nvm.profile : 0u;
     a20_profile_select(a20_tuning_profile(g_controller_profile, g_xbox_ble));
     g_a20_tuning[0] = g_led_level; /* LED brightness is shared across profiles. */
@@ -3221,7 +3262,7 @@ static void hid_cfg_reply(uint8_t op, const uint8_t *payload, uint8_t len, uint8
     }
     b[0] = HID_CFG_MAGIC;
 #if STADIA_A20
-    if (op == 0x05u || (op >= 0x20u && op <= 0x2Eu))
+    if (op == 0x05u || (op >= 0x20u && op <= 0x30u))
         b[62] = g_a20_transaction;
 #endif
     for (uint32_t i = 0u; i < 63u; ++i)
@@ -3312,10 +3353,11 @@ static void hid_cfg_poll(void) {
         /* Caps: tuning, telemetry, calibration, rumble, per-profile tuning,
          * extended record (0x28/0x29), range calibration, options (0x2A/0x2B),
          * host output log (0x2C, bit 8), calibration autosave (bit 9),
-         * tuning schema v2 record (0x2D/0x2E, bit 10). */
+         * tuning schema v2 record (0x2D/0x2E, bit 10), macros
+         * (0x2F/0x30, bit 11), audio-to-rumble option (bit 12). */
         r[0] = 1u;
         r[1] = 0xFFu;
-        r[2] = 0x07u;
+        r[2] = 0x1Fu;
         unsigned len = sizeof(STADIA_BUILD_ID) - 1u;
         if (len > 56u)
             len = 56u;
@@ -3581,6 +3623,7 @@ static void hid_cfg_poll(void) {
         }
         r[0] = g_options;
         r[1] = (uint8_t)(STADIA_OPT_BATTERY_ALERT | STADIA_OPT_TOURNAMENT_LOCK |
+                         STADIA_OPT_AUDIO_RUMBLE |
                          (STADIA_PRODUCTION_NO_CDC ? STADIA_OPT_DEBUG : 0u));
         r[2] = usb_no_cdc() ? 0u : 1u; /* CDC console enumerated right now */
         hid_cfg_reply(op, r, 3u, 0u);
@@ -3597,11 +3640,9 @@ static void hid_cfg_poll(void) {
             hid_cfg_reply(op, 0, 0u, 7u);
             break;
         }
-        /* Only the bits this image implements are writable; a reserved
-         * bit loaded from NVM (audio-to-rumble) is preserved, not set. */
         if (n != 2u ||
             (c[3] & ~(STADIA_OPT_BATTERY_ALERT | STADIA_OPT_DEBUG |
-                      STADIA_OPT_TOURNAMENT_LOCK))) {
+                      STADIA_OPT_TOURNAMENT_LOCK | STADIA_OPT_AUDIO_RUMBLE))) {
             hid_cfg_reply(op, 0, 0u, 4u);
             break;
         }
@@ -3701,6 +3742,96 @@ static void hid_cfg_poll(void) {
         hid_cfg_reply(op, r, (uint8_t)(A20_TUNING_SIZE + 2u), 0u);
         break;
     }
+    case 0x2Fu: { /* GET_MACRO: slot, offset -> slot, offset, total, bytes.
+                   * The slot image is the NVM record (macro.h), CRC and
+                   * all, so the editor sees exactly what is stored. */
+        if (n != 3u || c[3] >= MACRO_SLOTS) {
+            hid_cfg_reply(op, 0, 0u, 4u);
+            break;
+        }
+        unsigned offset = (unsigned)c[4] | ((unsigned)c[5] << 8);
+        if (offset > MACRO_SLOT_BYTES) {
+            hid_cfg_reply(op, 0, 0u, 4u);
+            break;
+        }
+        unsigned chunk = MACRO_SLOT_BYTES - offset;
+        if (chunk > 54u)
+            chunk = 54u;
+        r[0] = c[3];
+        r[1] = (uint8_t)offset;
+        r[2] = (uint8_t)(offset >> 8);
+        r[3] = (uint8_t)MACRO_SLOT_BYTES;
+        r[4] = (uint8_t)(MACRO_SLOT_BYTES >> 8);
+        const uint8_t *src = (const uint8_t *)&g_macro_slots[c[3]];
+        for (unsigned i = 0; i < chunk; i++)
+            r[5u + i] = src[offset + i];
+        hid_cfg_reply(op, r, (uint8_t)(5u + chunk), 0u);
+        break;
+    }
+    case 0x30u: { /* SET_MACRO: slot, offset, flags, bytes. Chunks stage in
+                   * RAM in order from offset 0; the chunk with flag bit 0
+                   * commits: validate, swap the slot in and save once, so
+                   * the flash write window is a single NVM save and a
+                   * dropped transfer changes nothing. */
+        static uint8_t stage[MACRO_SLOT_BYTES];
+        static uint8_t stage_slot = 0xFFu;
+        static unsigned stage_len;
+        if (g_hid_cfg_from_ble && !a20_cfg_ble_paired()) {
+            stage_slot = 0xFFu;
+            hid_cfg_reply(op, 0, 0u, 7u);
+            break;
+        }
+        if (macro_locked()) {
+            stage_slot = 0xFFu;
+            hid_cfg_reply(op, 0, 0u, HID_CFG_STATUS_LOCKED);
+            break;
+        }
+        if (n < 4u || c[3] >= MACRO_SLOTS || (c[6] & ~1u)) {
+            hid_cfg_reply(op, 0, 0u, 4u);
+            break;
+        }
+        unsigned offset = (unsigned)c[4] | ((unsigned)c[5] << 8);
+        unsigned chunk = (unsigned)n - 4u;
+        if (offset == 0u) {
+            stage_slot = c[3];
+            stage_len = 0u;
+        }
+        if (c[3] != stage_slot || offset != stage_len ||
+            offset + chunk > MACRO_SLOT_BYTES) {
+            stage_slot = 0xFFu;
+            hid_cfg_reply(op, 0, 0u, 4u);
+            break;
+        }
+        for (unsigned i = 0; i < chunk; i++)
+            stage[offset + i] = c[7u + i];
+        stage_len += chunk;
+        if (!(c[6] & 1u)) {
+            r[0] = c[3];
+            r[1] = (uint8_t)stage_len;
+            r[2] = (uint8_t)(stage_len >> 8);
+            hid_cfg_reply(op, r, 3u, 0u);
+            break;
+        }
+        stage_slot = 0xFFu;
+        macro_slot_t slot;
+        for (unsigned i = 0; i < MACRO_SLOT_BYTES; i++)
+            ((uint8_t *)&slot)[i] = stage[i];
+        if (stage_len != MACRO_SLOT_BYTES || !macro_slot_valid(&slot)) {
+            hid_cfg_reply(op, 0, 0u, 4u);
+            break;
+        }
+        macro_slot_t previous = g_macro_slots[c[3]];
+        g_macro_slots[c[3]] = slot;
+        if (g_macro_state.active == (int8_t)c[3])
+            g_macro_state.active = -1;
+        int rc = nvm_save();
+        if (rc != 0)
+            g_macro_slots[c[3]] = previous;
+        r[0] = c[3];
+        r[1] = slot.step_count;
+        hid_cfg_reply(op, r, 2u, rc == 0 ? 0u : 5u);
+        break;
+    }
 #endif
     case 0x01u: /* GET_INFO */
         r[0] = 1u;
@@ -3794,10 +3925,14 @@ static void hid_cfg_poll(void) {
             g_range_capture.active = 0u;
             g_stick_range.valid = 0u;
             g_stick_range_committed.valid = 0u;
-            for (unsigned i = 0; i < sizeof(g_nvm.macro_tail); i++)
-                g_nvm.macro_tail[i] = 0xFFu; /* factory reset drops macros too */
             g_a20_reset_centers = 1u;
             a20_snapshot_live(&g_a20_committed, g_stick_center_cal, 0u);
+            /* Reset drops v2 tuning (defaults above) and macros (slots
+             * cleared below); the next capture rewrites both records. */
+            for (unsigned i = 0; i < MACRO_SLOTS; i++)
+                macro_slot_clear(&g_macro_slots[i]);
+            macro_state_init(&g_macro_state);
+            g_macro_led = 0u;
         }
 #endif
         g_hid_profile_req = PROFILE_STADIA;
@@ -7360,6 +7495,7 @@ static void __attribute__((used, noinline)) app_entry(void) {
 #if STADIA_A20
         if (asst_held && !stadia_held && !capture_held && !g_assistant_ui.selecting)
             in.btn_shared |= 64u;
+        pro_input_t physical = in; /* macro trigger/cancel see raw input */
         a20_remap(&in, g_controller_profile);
         /* Switch reports have no Assistant button; do not set reserved bits. */
         if (g_controller_profile == PROFILE_SWITCH)
@@ -7392,9 +7528,18 @@ static void __attribute__((used, noinline)) app_entry(void) {
             in.btn_left = (uint8_t)((in.btn_left & 0x7fu) | (lt_digital ? 0x80u : 0u));
             in.btn_right = (uint8_t)((in.btn_right & 0x7fu) | (rt_digital ? 0x80u : 0u));
         }
-        /* Turbo is a macro-class feature: the tournament lock disables it. */
-        if (g_ux_timer_ready && !tournament_locked()) {
-            a20_turbo(&in, loop_now, g_controller_profile);
+        /* Turbo is a macro-class feature: the tournament lock disables
+         * it, and macro_apply's locked argument cancels a running macro
+         * and refuses new starts. macro_apply still runs while locked
+         * so that cancellation (and the macro LED) actually happens. */
+        if (g_ux_timer_ready) {
+            if (!tournament_locked())
+                a20_turbo(&in, loop_now, g_controller_profile);
+            g_macro_led = (uint8_t)macro_apply(
+                &g_macro_state, g_macro_slots, &physical, &in, loop_now,
+                g_controller_profile == PROFILE_SWITCH,
+                macro_locked() || g_stick_calibrating || g_assistant_ui.selecting ||
+                    g_assistant_ui.consume_inputs);
         }
 #endif
         if (g_assistant_ui.selecting || g_assistant_ui.consume_inputs)
@@ -7467,7 +7612,9 @@ static void __attribute__((used, noinline)) app_entry(void) {
             uint8_t on = led_phase(&led_blink, now_us,
                                    g_bt.reconn_state == 1u ? 150000u : 600000u);
             uint32_t st;
-            if (g_wired_input) {
+            if (g_macro_led) {
+                st = ((now_us / 150000u) & 1u) ? 7u : 0u; /* macro playing */
+            } else if (g_wired_input) {
                 st = 4u; /* USB input active: steady LED, never a pairing blink */
             } else {
                 st = (g_bt.hid_ready || (g_controller_profile == PROFILE_XBOX && g_usb_cfg))
@@ -7492,6 +7639,8 @@ static void __attribute__((used, noinline)) app_entry(void) {
                     lp5562_set_logical(0x00u, 0x00u, 0x00u, 0xFFu);
                 } else if (st == 0u) {
                     lp5562_set_logical(0x00u, 0x00u, 0x00u, 0x00u);
+                } else if (st == 7u) {
+                    lp5562_set_logical(0xFFu, 0x00u, 0xFFu, 0x00u); /* macro */
                 } else if (st == 5u) {
                     lp5562_set_logical(0xFFu, 0x00u, 0x00u, 0x00u);
                 } else {

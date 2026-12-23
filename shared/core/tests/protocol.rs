@@ -220,3 +220,98 @@ fn xbox_ble_uses_its_user_profile_tuning_index() {
     };
     assert_eq!(stadia_ble.ui_profile_index(), 3);
 }
+
+#[test]
+fn macro_slot_round_trip() {
+    use stadia_core::protocol::{MacroSlot, MacroStep, MACRO_SLOT_BYTES};
+    let slot = MacroSlot {
+        enabled: true,
+        trigger: 1 << 15, // Capture
+        steps: vec![
+            MacroStep {
+                buttons: 1,
+                lx: 100,
+                lt: 100,
+                duration_ms: 100,
+                ..Default::default()
+            },
+            MacroStep {
+                buttons: 2,
+                ry: -50,
+                duration_ms: 2550,
+                ..Default::default()
+            },
+        ],
+    };
+    assert!(slot.valid());
+    let image = slot.encode();
+    assert_eq!(image.len(), MACRO_SLOT_BYTES);
+    assert_eq!(MacroSlot::decode(&image), Some(slot));
+    // A damaged image reads as no slot, like the firmware.
+    let mut damaged = image;
+    damaged[10] ^= 1;
+    assert_eq!(MacroSlot::decode(&damaged), None);
+    // Empty slot round-trips too.
+    let empty = MacroSlot::default();
+    assert_eq!(MacroSlot::decode(&empty.encode()), Some(empty));
+}
+
+#[test]
+fn macro_slot_validation() {
+    use stadia_core::protocol::{MacroSlot, MacroStep};
+    let step = MacroStep {
+        duration_ms: 100,
+        ..Default::default()
+    };
+    // Steps without a trigger, forbidden trigger buttons, bad durations.
+    assert!(!MacroSlot {
+        trigger: 0,
+        steps: vec![step],
+        ..Default::default()
+    }
+    .valid());
+    assert!(!MacroSlot {
+        trigger: 1 << 16, // Assistant
+        steps: vec![step],
+        ..Default::default()
+    }
+    .valid());
+    assert!(!MacroSlot {
+        trigger: 1,
+        steps: vec![MacroStep {
+            duration_ms: 15,
+            ..Default::default()
+        }],
+        ..Default::default()
+    }
+    .valid());
+    // Total duration is capped.
+    assert!(!MacroSlot {
+        trigger: 1,
+        steps: vec![
+            MacroStep {
+                duration_ms: 2550,
+                ..Default::default()
+            };
+            12
+        ],
+        ..Default::default()
+    }
+    .valid());
+}
+
+#[test]
+fn macro_write_payloads_chunk_and_commit() {
+    use stadia_core::protocol::{macro_write_payloads, MacroSlot, MACRO_SLOT_BYTES};
+    let image = MacroSlot::default().encode();
+    let payloads = macro_write_payloads(2, &image);
+    let mut offset = 0usize;
+    for (i, payload) in payloads.iter().enumerate() {
+        assert_eq!(payload[0], 2);
+        assert_eq!(usize::from(payload[1]) | usize::from(payload[2]) << 8, offset);
+        assert_eq!(payload[3], u8::from(i + 1 == payloads.len()));
+        assert!(payload.len() <= 56);
+        offset += payload.len() - 4;
+    }
+    assert_eq!(offset, MACRO_SLOT_BYTES);
+}
