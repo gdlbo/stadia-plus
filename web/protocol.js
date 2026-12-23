@@ -13,13 +13,14 @@ export const OP = {
   GET_PROFILE_RECORD: 0x28, SET_PROFILE_RECORD: 0x29,
   GET_OPTIONS: 0x2A, SET_OPTIONS: 0x2B, HOST_LOG: 0x2C,
   GET_PROFILE_RECORD_V2: 0x2D, SET_PROFILE_RECORD_V2: 0x2E,
-  NVM_DIAGNOSTICS: 0x70,
+  GET_MACRO: 0x2F, SET_MACRO: 0x30, NVM_DIAGNOSTICS: 0x70,
 };
 
 export const CAP = {
   TUNING: 1, TELEMETRY: 2, CALIBRATION: 4, RUMBLE: 8,
   PROFILE_TUNING: 16, RECORD: 32, RANGE_CALIBRATION: 64, OPTIONS: 128,
   HOST_LOG: 1 << 8, CALIBRATION_AUTOSAVE: 1 << 9, TUNING_V2: 1 << 10,
+  MACROS: 1 << 11, AUDIO_RUMBLE: 1 << 12,
 };
 
 export const OPTION = { BATTERY_ALERT: 1, DEBUG: 2, TOURNAMENT_LOCK: 4 };
@@ -222,7 +223,7 @@ let nextTag = 0;
 export function requestFrame(op, payload = new Uint8Array(0), taggedSave = false) {
   const request = frame(op, payload);
   let tag = 0;
-  if ((op >= OP.BUILD && op <= OP.SET_PROFILE_RECORD_V2) || (op === OP.SAVE && taggedSave)) {
+  if ((op >= OP.BUILD && op <= OP.SET_MACRO) || (op === OP.SAVE && taggedSave)) {
     do { nextTag = (nextTag + 1) & 0xFF; } while (nextTag === 0);
     tag = nextTag;
   }
@@ -422,4 +423,97 @@ export async function validateImage(bytes, filename) {
     official: OFFICIAL_IMAGE_SHA256.includes(sha256),
     build: buildStampFromImage(bytes),
   };
+}
+
+// Button macros (firmware macro.h): 4 slots of up to 32 steps. The slot
+// image is the NVM record itself, CRC included, moved in chunks.
+export const MACRO_SLOTS = 4;
+export const MACRO_MAX_STEPS = 32;
+export const MACRO_SLOT_BYTES = 8 + MACRO_MAX_STEPS * 10 + 4;
+export const MACRO_FORBIDDEN_BITS = (1 << 10) | (1 << 16); // Stadia, Assistant
+export const OPTION_AUDIO_RUMBLE = 8;
+
+function macroCrc32(data) {
+  let crc = 0xFFFFFFFF;
+  for (const byte of data) {
+    crc ^= byte;
+    for (let bit = 0; bit < 8; bit++) crc = (crc >>> 1) ^ (0xEDB88320 & -(crc & 1));
+  }
+  return (~crc) >>> 0;
+}
+
+export function macroSlotValid(slot) {
+  if (!slot || slot.steps.length > MACRO_MAX_STEPS) return false;
+  const maskOk = mask => (mask & ~((1 << 17) - 1)) === 0 && (mask & MACRO_FORBIDDEN_BITS) === 0;
+  if (!maskOk(slot.trigger) || (slot.steps.length && !slot.trigger)) return false;
+  let total = 0;
+  for (const step of slot.steps) {
+    if (!maskOk(step.buttons)
+      || [step.lx, step.ly, step.rx, step.ry].some(v => v < -100 || v > 100)
+      || step.lt > 100 || step.rt > 100
+      || !step.durationMs || step.durationMs % 10 || step.durationMs > 2550) return false;
+    total += step.durationMs;
+  }
+  return total <= 30000;
+}
+
+export function encodeMacroSlot(slot) {
+  const image = new Uint8Array(MACRO_SLOT_BYTES);
+  image[0] = 1;
+  image[1] = slot.steps.length;
+  image.set([slot.trigger & 0xFF, (slot.trigger >> 8) & 0xFF, (slot.trigger >> 16) & 0xFF], 2);
+  image[5] = slot.enabled ? 1 : 0;
+  slot.steps.forEach((step, i) => {
+    const at = 8 + i * 10;
+    image.set([step.buttons & 0xFF, (step.buttons >> 8) & 0xFF, (step.buttons >> 16) & 0xFF], at);
+    image[at + 3] = step.lx & 0xFF;
+    image[at + 4] = step.ly & 0xFF;
+    image[at + 5] = step.rx & 0xFF;
+    image[at + 6] = step.ry & 0xFF;
+    image[at + 7] = step.lt;
+    image[at + 8] = step.rt;
+    image[at + 9] = step.durationMs / 10;
+  });
+  const crc = macroCrc32(image.subarray(0, MACRO_SLOT_BYTES - 4));
+  image.set([crc & 0xFF, (crc >> 8) & 0xFF, (crc >> 16) & 0xFF, (crc >> 24) & 0xFF],
+    MACRO_SLOT_BYTES - 4);
+  return image;
+}
+
+export function decodeMacroSlot(image) {
+  if (!image || image.length !== MACRO_SLOT_BYTES || image[0] !== 1
+    || (image[5] & ~1) !== 0 || image[6] !== 0 || image[7] !== 0) return null;
+  const stored = (image[MACRO_SLOT_BYTES - 4] | image[MACRO_SLOT_BYTES - 3] << 8
+    | image[MACRO_SLOT_BYTES - 2] << 16 | image[MACRO_SLOT_BYTES - 1] << 24) >>> 0;
+  if (stored !== macroCrc32(image.subarray(0, MACRO_SLOT_BYTES - 4))) return null;
+  const count = image[1];
+  if (count > MACRO_MAX_STEPS) return null;
+  const mask = at => image[at] | image[at + 1] << 8 | image[at + 2] << 16;
+  const i8 = v => v > 127 ? v - 256 : v;
+  const steps = [];
+  for (let i = 0; i < count; i++) {
+    const at = 8 + i * 10;
+    steps.push({
+      buttons: mask(at), lx: i8(image[at + 3]), ly: i8(image[at + 4]),
+      rx: i8(image[at + 5]), ry: i8(image[at + 6]),
+      lt: image[at + 7], rt: image[at + 8], durationMs: image[at + 9] * 10,
+    });
+  }
+  const slot = { enabled: (image[5] & 1) !== 0, trigger: mask(2), steps };
+  return macroSlotValid(slot) ? slot : null;
+}
+
+export function macroWritePayloads(slot, image) {
+  const payloads = [];
+  let offset = 0;
+  for (;;) {
+    const chunk = Math.min(MACRO_SLOT_BYTES - offset, 52);
+    const last = offset + chunk === MACRO_SLOT_BYTES;
+    const payload = new Uint8Array(4 + chunk);
+    payload.set([slot, offset & 0xFF, offset >> 8, last ? 1 : 0]);
+    payload.set(image.subarray(offset, offset + chunk), 4);
+    payloads.push(payload);
+    offset += chunk;
+    if (last) return payloads;
+  }
 }

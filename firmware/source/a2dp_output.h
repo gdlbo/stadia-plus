@@ -150,6 +150,25 @@ static uint8_t wired_owner, wired_haptic[2], wired_effect_active;
 static uint32_t wired_haptic_sumsq[2], wired_haptic_count;
 static uint8_t wired_haptic_env[2];
 static uint32_t wired_effect_at, wired_jack_at, wired_media_at;
+/* Audio-to-rumble state (audio_rumble.h): taps the headphone channels
+ * while the option is on and the host sends no rumble of its own. */
+static audio_rumble_t g_audio_rumble;
+static uint8_t audio_rumble_active;
+static uint32_t audio_rumble_at;
+static int audio_rumble_now_allowed(void) {
+    /* Tournament lock disables it like turbo and macros. */
+    return !(g_options & STADIA_OPT_TOURNAMENT_LOCK) &&
+           audio_rumble_allowed((g_options & STADIA_OPT_AUDIO_RUMBLE) != 0u,
+                                g_controller_profile == PROFILE_DS, g_rumble_classic[0],
+                                g_rumble_classic[1], wired_effect_active);
+}
+static void audio_rumble_stop(void) {
+    if (audio_rumble_active) {
+        bt_set_haptics(0, 0);
+        audio_rumble_active = 0;
+    }
+    audio_rumble_reset(&g_audio_rumble);
+}
 static void wired_release(void) {
     if (wired_owner) {
         audio_hardware_stop();
@@ -159,6 +178,7 @@ static void wired_release(void) {
         bt_set_haptics(0, 0);
         wired_effect_active = 0;
     }
+    audio_rumble_stop();
     wired_haptic[0] = wired_haptic[1] = 0;
     wired_haptic_env[0] = wired_haptic_env[1] = 0;
     wired_haptic_sumsq[0] = wired_haptic_sumsq[1] = 0;
@@ -388,6 +408,9 @@ static void wired_pcm(const uint8_t *p, unsigned n) {
                     wired_haptic_count++;
             }
         }
+    if (audio_rumble_now_allowed())
+        for (unsigned i = 0; i < frames; i++)
+            audio_rumble_feed(&g_audio_rumble, pcm[2 * i], pcm[2 * i + 1]);
     wired_media_at = ux_now_us();
     if (wired_owner && g_audio_running && audio_pcm_put(&g_pcm, g_a2dp_buffers.pcm, pcm, frames))
         wired_drops++;
@@ -397,6 +420,12 @@ static int wired_audio_poll(void) {
     if (!wired_alt || !g_ux_timer_ready || (now - wired_media_at) > 150000u) {
         wired_release();
         return 0;
+    }
+    if (g_controller_profile == PROFILE_DS && audio_rumble_active)
+        audio_rumble_stop(); /* audio source must not leak into DS haptics */
+    if (g_controller_profile != PROFILE_DS && wired_effect_active) {
+        wired_effect_active = 0;
+        bt_set_haptics(0, 0); /* stale DS envelope must not block audio */
     }
     if (g_controller_profile == PROFILE_DS && now - wired_effect_at >= 8000) {
         /* Envelope, not raw peak: blend peak with RMS (a sine reads its
@@ -427,6 +456,18 @@ static int wired_audio_poll(void) {
         wired_haptic_sumsq[0] = wired_haptic_sumsq[1] = 0;
         wired_haptic_count = 0;
         wired_effect_at = now;
+    }
+    if (g_controller_profile != PROFILE_DS && now - audio_rumble_at >= 8000) {
+        audio_rumble_at = now;
+        if (audio_rumble_now_allowed()) {
+            uint8_t out[2];
+            audio_rumble_window(&g_audio_rumble, out);
+            if (out[0] || out[1] || audio_rumble_active)
+                bt_set_haptics(out[0], out[1]);
+            audio_rumble_active = !!(out[0] || out[1]);
+        } else {
+            audio_rumble_stop();
+        }
     }
     if (g_a2dp.state == A2DP_STREAMING)
         return 0;

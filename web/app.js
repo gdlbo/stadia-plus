@@ -7,6 +7,8 @@ import {
   HOST_LOG_CLEAR, HOST_LOG_TRANSPORTS, HOST_LOG_PROFILES, HOST_LOG_RESULTS,
   parseHostLogPage, formatHostLog, formatHostLogBytes,
   MIN_FLASH_BATTERY_PERCENT, flashBatteryCheck,
+  MACRO_SLOTS, MACRO_MAX_STEPS, MACRO_SLOT_BYTES, MACRO_FORBIDDEN_BITS,
+  macroSlotValid, encodeMacroSlot, decodeMacroSlot, macroWritePayloads,
 } from './protocol.js?v=20261222q';
 import { WebHidTransport, loadFlashloader, Flashloader, sdpUnlockState, pickHidDevice, outputReportSizes } from './flasher.js?v=20261222q';
 
@@ -124,7 +126,7 @@ const STRINGS = {
     tuningCodeHint:'The code carries every setting of this profile — paste it here or in the app to copy the setup',
     tuningCodeExport:'Code for the current settings', tuningCodeImport:'Apply a code from elsewhere',
     tuningCopy:'Copy', close:'Close',
-    subSticks:'Sticks', subTriggers:'Triggers', subButtons:'Buttons and auto-repeat', subPower:'Power and system',
+    subSticks:'Sticks', subTriggers:'Triggers', subButtons:'Buttons and auto-repeat', subPower:'Power and system', subMacros:'Macros',
     cardSticks:'Dead zones and curves', cardStickOptions:'Stick options', cardTriggers:'Travel and actuation (LT / RT)',
     cardResponse:'Rumble and LED', cardPowerOptions:'Power and options', cardTurbo:'Auto-repeat', cardRemap:'Button remap',
     remapChanged:'Changed', remapReset:'Reset remap',
@@ -169,6 +171,16 @@ const STRINGS = {
     tuningShareTitle:'Profile code', tuningExport:'Copy', tuningImport:'Apply code',
     calibrate:'Calibrate center', rangeStart:'Start', rangeFinish:'Done', rangeCancel:'Cancel',
     optBattery:'Low-battery alert', optDebug:'Debug console',
+    optAudio:'Audio vibration', optAudioHint:'USB headphone audio drives the motors while the game sends no vibration of its own. Not in DualSense mode',
+    macroHint:'A macro plays its steps when the trigger buttons are pressed together. Any other button, stick or trigger cancels it. Press Save macro to write it to the controller',
+    macroSlot:'Slot', macroEnabled:'Macro enabled', macroTrigger:'Trigger buttons',
+    macroForbidden:'Stadia and Assistant cannot be part of a macro: their chords belong to controller gestures',
+    macroSteps:'Steps', macroNoSteps:'No steps yet. Pick buttons below and add the first step',
+    macroNewStep:'New step buttons', macroAddStep:'Add step', macroClearSteps:'Clear steps',
+    macroSave:'Save macro', macroRemove:'Remove', macroWait:'Wait', macroDuration:'Step duration',
+    macroSaved:'Macro saved', macroInvalid:'This macro cannot be saved: check the trigger and steps',
+    macroNeedFirmware:'Macros need newer firmware. Update it from the Firmware tab',
+    macroLoadFailed:'Could not read macros from the controller',
     unsavedChanges:'Unsaved changes', revert:'Revert', tuningApply:'Apply', tuningSave:'Save to flash',
     savedToast:'Saved to flash', appliedToast:'Tuning applied', connectedToast:'Controller connected',
     profilesBody:'Switching a profile re-enumerates the controller over USB — reconnect it in the browser afterwards. Each profile has its own Bluetooth pairing and tuning',
@@ -289,7 +301,7 @@ const STRINGS = {
     tuningCodeHint:'Код содержит все настройки этого профиля — вставьте его здесь или в приложении, чтобы перенести настройку',
     tuningCodeExport:'Код текущих настроек', tuningCodeImport:'Применить код из другого места',
     tuningCopy:'Копировать', close:'Закрыть',
-    subSticks:'Стики', subTriggers:'Триггеры', subButtons:'Кнопки и автоповтор', subPower:'Питание и система',
+    subSticks:'Стики', subTriggers:'Триггеры', subButtons:'Кнопки и автоповтор', subPower:'Питание и система', subMacros:'Макросы',
     cardSticks:'Мёртвые зоны и кривые', cardStickOptions:'Опции стиков', cardTriggers:'Ход и срабатывание (LT / RT)',
     cardResponse:'Вибрация и подсветка', cardPowerOptions:'Питание и опции', cardTurbo:'Автоповтор', cardRemap:'Переназначение кнопок',
     remapChanged:'Изменено', remapReset:'Сбросить ремап',
@@ -336,6 +348,16 @@ const STRINGS = {
     tuningShareTitle:'Код профиля', tuningExport:'Копировать', tuningImport:'Применить код',
     calibrate:'Калибровать центр', rangeStart:'Старт', rangeFinish:'Готово', rangeCancel:'Отмена',
     optBattery:'Оповещение о разряде', optDebug:'Отладочная консоль',
+    optAudio:'Вибрация от звука', optAudioHint:'Звук USB-наушников крутит моторы, пока игра не шлёт свою вибрацию. Не в режиме DualSense',
+    macroHint:'Макрос играет шаги, когда кнопки-триггеры нажаты вместе. Любая другая кнопка, стик или триггер отменяет его. Нажмите «Сохранить макрос», чтобы записать его на контроллер',
+    macroSlot:'Слот', macroEnabled:'Макрос включён', macroTrigger:'Кнопки-триггеры',
+    macroForbidden:'Stadia и Assistant не могут входить в макрос: их аккорды заняты жестами контроллера',
+    macroSteps:'Шаги', macroNoSteps:'Шагов пока нет. Выберите кнопки ниже и добавьте первый шаг',
+    macroNewStep:'Кнопки нового шага', macroAddStep:'Добавить шаг', macroClearSteps:'Очистить шаги',
+    macroSave:'Сохранить макрос', macroRemove:'Убрать', macroWait:'Пауза', macroDuration:'Длительность шага',
+    macroSaved:'Макрос сохранён', macroInvalid:'Этот макрос нельзя сохранить: проверьте триггер и шаги',
+    macroNeedFirmware:'Для макросов нужна новая прошивка. Обновите её на вкладке прошивки',
+    macroLoadFailed:'Не удалось прочитать макросы с контроллера',
     unsavedChanges:'Есть несохранённые изменения', revert:'Отменить', tuningApply:'Применить', tuningSave:'Сохранить во флеш',
     savedToast:'Сохранено во флеш', appliedToast:'Тюнинг применён', connectedToast:'Контроллер подключён',
     profilesBody:'При смене профиля контроллер переподключается по USB — после перезапуска подключите его снова в окне браузера. У каждого профиля свой Bluetooth-пейринг и тюнинг',
@@ -428,6 +450,7 @@ const state = {
   record: new Uint8Array(DEFAULT_RECORD), savedRecord: new Uint8Array(DEFAULT_RECORD), calibrationDirty: false, calibStatus: null,
   tuningProfile: 2, unlockStatus: 'unknown', unlockProduct: '', awaitingUnlockCheck: false,
   tab: null, logCount: 0, logErrors: 0, flashloaderExpanded: false,
+  macros: null, macroSlot: 0, macroDraft: null,
 };
 
 // ------------------------------------------------------------------ toast / log
@@ -519,7 +542,7 @@ function applyLang() {
   $('log-open').setAttribute('aria-label', t('logLabel'));
   $('mobile-body').textContent = t(isIos ? 'mobileBodyIos' : 'mobileBody');
   renderTheme(); renderCapabilities(); renderStatus(); renderUnlock();
-  renderProfiles(); buildTuningControls(); syncTuningControls();
+  renderProfiles(); buildTuningControls(); syncTuningControls(); buildMacroControls();
   profileDropdown?.setOptions(PROFILES, state.tuningProfile);
   renderChecklist(); renderImageCard(); refreshFlash();
   renderButtonsGrid(); renderCalibStatus();
@@ -743,10 +766,13 @@ async function refreshCard() {
         $('opt-debug').checked = (options.value & 2) !== 0;
         $('opt-tournament-row').hidden = (options.supported & 4) === 0;
         $('opt-tournament').checked = (options.value & 4) !== 0;
+        $('opt-audio-row').hidden = !(options.supported & 8);
+        $('opt-audio').checked = (options.value & 8) !== 0;
       }
     } catch (e) { log(`options: ${e.message}`); }
   }
   renderUnlock(); renderProfiles(); renderStatus();
+  loadMacros().catch(e => log(`macros: ${e.message}`));
   clearInterval(state.telemetryTimer);
   const poll = async () => {
     if (!state.device || state.flashing) return;
@@ -1533,7 +1559,7 @@ $('range-cancel').onclick = async () => { await calibrate(3)(); setRangeActive(f
 $('calibration-reset').onclick = async () => {
   const r = await calibrate(5)(); if (r === true) calibrationDone('calibResetDone', 'calibResetManual'); else if (r) calibrationDone('calibResetDone', 'calibResetManual');
 };
-for (const [id, bit] of [['opt-battery', 1], ['opt-debug', 2], ['opt-tournament', 4]]) {
+for (const [id, bit] of [['opt-battery', 1], ['opt-debug', 2], ['opt-tournament', 4], ['opt-audio', 8]]) {
   $(id).onchange = async e => {
     try {
       await checked(OP.SET_OPTIONS, new Uint8Array([bit, e.target.checked ? bit : 0]));
@@ -2387,3 +2413,182 @@ showTab(null);
 refreshFlash();
 if (supported) log('WebHID ready. Connect the controller over USB.', 'ok');
 else if (!isMobile) log('WebHID is not available in this browser', 'warn');
+
+// ------------------------------------------------------------------ macros
+async function loadMacros() {
+  if (!supports(CAP.MACROS)) {
+    state.macros = null;
+    state.macroDraft = null;
+    buildMacroControls();
+    return;
+  }
+  const slots = [];
+  for (let slot = 0; slot < MACRO_SLOTS; slot++) {
+    const image = new Uint8Array(MACRO_SLOT_BYTES);
+    let offset = 0;
+    while (offset < MACRO_SLOT_BYTES) {
+      const payload = await checked(OP.GET_MACRO,
+        new Uint8Array([slot, offset & 0xFF, offset >> 8]));
+      const [confirmed, lo, hi, totalLo, totalHi, ...rest] = payload;
+      if (confirmed !== slot || (lo | hi << 8) !== offset
+        || (totalLo | totalHi << 8) !== MACRO_SLOT_BYTES || !rest.length
+        || offset + rest.length > MACRO_SLOT_BYTES) {
+        throw new Error(t('macroLoadFailed'));
+      }
+      image.set(rest, offset);
+      offset += rest.length;
+    }
+    slots.push(decodeMacroSlot(image) || { enabled: false, trigger: 0, steps: [] });
+  }
+  state.macros = slots;
+  state.macroDraft = structuredClone(slots[state.macroSlot]);
+  buildMacroControls();
+}
+
+function macroStepSummary(step, index) {
+  const names = t('btnNames');
+  const parts = names.filter((_, i) => step.buttons & (1 << i));
+  if (step.lx || step.ly) parts.push(`L(${step.lx},${step.ly})`);
+  if (step.rx || step.ry) parts.push(`R(${step.rx},${step.ry})`);
+  if (step.lt) parts.push(`LT ${step.lt}%`);
+  if (step.rt) parts.push(`RT ${step.rt}%`);
+  if (!parts.length) parts.push(t('macroWait'));
+  return `${index + 1}. ${parts.join(' + ')} · ${step.durationMs} ms`;
+}
+
+function buildMacroControls() {
+  const host = $('tuning-macros');
+  if (!host) return;
+  host.innerHTML = '';
+  if (!state.macros || !state.macroDraft) {
+    host.append(card('subMacros', [hintEl('macroNeedFirmware')]));
+    return;
+  }
+  const draft = state.macroDraft;
+  const names = t('btnNames');
+  const chipGrid = (mask, onChange) => {
+    const grid = document.createElement('div');
+    grid.className = 'turbo-grid';
+    names.forEach((name, i) => {
+      const wrap = document.createElement('label');
+      wrap.className = 'turbo-chip';
+      const input = document.createElement('input');
+      input.type = 'checkbox';
+      input.disabled = (MACRO_FORBIDDEN_BITS & (1 << i)) !== 0;
+      input.checked = (mask & (1 << i)) !== 0;
+      input.onchange = () => onChange(input.checked ? mask | (1 << i) : mask & ~(1 << i));
+      const label = document.createElement('span');
+      if ('↑↓←→'.includes(name)) label.className = 'arrow-label';
+      label.textContent = name;
+      wrap.append(input, label);
+      grid.append(wrap);
+    });
+    return grid;
+  };
+  const rangeRow = (label, min, max, value, unit, onChange, step = 1) => {
+    const row = document.createElement('div');
+    row.className = 'slider-row';
+    row.innerHTML = `<label>${label}</label><output>${value}${unit}</output>`;
+    const input = document.createElement('input');
+    input.type = 'range'; input.min = min; input.max = max; input.value = value; input.step = step;
+    input.oninput = () => {
+      row.querySelector('output').textContent = input.value + unit;
+      onChange(+input.value);
+    };
+    row.append(input);
+    return row;
+  };
+
+  const slotSeg = document.createElement('div');
+  slotSeg.className = 'connected-group small';
+  for (let i = 0; i < MACRO_SLOTS; i++) {
+    const btn = document.createElement('button');
+    btn.type = 'button'; btn.className = 'btn'; btn.textContent = String(i + 1);
+    btn.setAttribute('aria-pressed', String(state.macroSlot === i));
+    btn.onclick = () => {
+      state.macroSlot = i;
+      state.macroDraft = structuredClone(state.macros[i]);
+      buildMacroControls();
+    };
+    slotSeg.append(btn);
+  }
+  const enabledRow = document.createElement('label');
+  enabledRow.className = 'option-row';
+  enabledRow.innerHTML = `<span>${t('macroEnabled')}</span>`;
+  const enabledInput = document.createElement('input');
+  enabledInput.type = 'checkbox'; enabledInput.className = 'switch';
+  enabledInput.checked = draft.enabled;
+  enabledInput.onchange = () => { draft.enabled = enabledInput.checked; };
+  enabledRow.append(enabledInput);
+
+  const stepList = document.createElement('div');
+  draft.steps.forEach((step, i) => {
+    const row = document.createElement('div');
+    row.className = 'row';
+    const text = document.createElement('span');
+    text.textContent = macroStepSummary(step, i);
+    const remove = document.createElement('button');
+    remove.type = 'button'; remove.className = 'btn text';
+    remove.textContent = t('macroRemove');
+    remove.onclick = () => { draft.steps.splice(i, 1); buildMacroControls(); };
+    row.append(text, remove);
+    stepList.append(row);
+  });
+  if (!draft.steps.length) stepList.append(hintEl('macroNoSteps'));
+
+  const form = { buttons: 0, lx: 0, ly: 0, rx: 0, ry: 0, lt: 0, rt: 0, durationMs: 100 };
+  const actions = document.createElement('div');
+  actions.className = 'row wrap';
+  const add = document.createElement('button');
+  add.type = 'button'; add.className = 'btn outlined'; add.textContent = t('macroAddStep');
+  add.disabled = draft.steps.length >= MACRO_MAX_STEPS;
+  add.onclick = () => { draft.steps.push({ ...form }); buildMacroControls(); };
+  const clear = document.createElement('button');
+  clear.type = 'button'; clear.className = 'btn text'; clear.textContent = t('macroClearSteps');
+  clear.disabled = !draft.steps.length;
+  clear.onclick = () => { draft.steps = []; buildMacroControls(); };
+  const save = document.createElement('button');
+  save.type = 'button'; save.className = 'btn filled'; save.textContent = t('macroSave');
+  save.onclick = async () => {
+    if (!macroSlotValid(draft)) { toast(t('macroInvalid')); return; }
+    try {
+      for (const payload of macroWritePayloads(state.macroSlot, encodeMacroSlot(draft))) {
+        await checked(OP.SET_MACRO, payload);
+      }
+      state.macros[state.macroSlot] = structuredClone(draft);
+      toast(t('macroSaved'));
+      log(`macro ${state.macroSlot + 1} saved, ${draft.steps.length} steps`);
+    } catch (e) { log(`macro: ${e.message}`); }
+  };
+  actions.append(add, clear, save);
+
+  const triggerLabel = document.createElement('div');
+  triggerLabel.className = 'select-block';
+  triggerLabel.innerHTML = `<span>${t('macroTrigger')}</span>`;
+  const stepsLabel = document.createElement('div');
+  stepsLabel.className = 'select-block';
+  stepsLabel.innerHTML = `<span>${t('macroSteps')} (${draft.steps.length})</span>`;
+  const newStepLabel = document.createElement('div');
+  newStepLabel.className = 'select-block';
+  newStepLabel.innerHTML = `<span>${t('macroNewStep')}</span>`;
+
+  host.append(card('subMacros', [
+    hintEl('macroHint'), slotSeg, enabledRow, triggerLabel,
+    chipGrid(draft.trigger, mask => {
+      draft.trigger = mask & ~MACRO_FORBIDDEN_BITS;
+      buildMacroControls();
+    }),
+    hintEl('macroForbidden'), stepsLabel, stepList, newStepLabel,
+    chipGrid(form.buttons, mask => { form.buttons = mask & ~MACRO_FORBIDDEN_BITS; }),
+    rangeRow('LX', -100, 100, 0, '%', v => { form.lx = v; }),
+    rangeRow('LY', -100, 100, 0, '%', v => { form.ly = v; }),
+    rangeRow('RX', -100, 100, 0, '%', v => { form.rx = v; }),
+    rangeRow('RY', -100, 100, 0, '%', v => { form.ry = v; }),
+    rangeRow('LT', 0, 100, 0, '%', v => { form.lt = v; }),
+    rangeRow('RT', 0, 100, 0, '%', v => { form.rt = v; }),
+    rangeRow(t('macroDuration'), 10, 2550, 100, ' ms',
+      v => { form.durationMs = v; }, 10),
+    actions,
+  ]));
+}
+buildMacroControls();

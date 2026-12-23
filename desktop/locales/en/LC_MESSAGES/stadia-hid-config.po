@@ -1834,3 +1834,80 @@ msgstr "Capture + Options + Menu 2 s"
 
 msgid "Tournament lock: profile, tuning and turbo stay locked until the same chord"
 msgstr "Tournament lock: profile, tuning and turbo stay locked until the same chord"
+
+msgid "Macros"
+msgstr "Macros"
+
+msgid "A macro plays its steps when the trigger buttons are pressed together. Any other button, stick or trigger cancels it. Press Save macro to write it to the controller"
+msgstr "A macro plays its steps when the trigger buttons are pressed together. Any other button, stick or trigger cancels it. Press Save macro to write it to the controller"
+
+msgid "Macro enabled"
+msgstr "Macro enabled"
+
+msgid "Trigger buttons"
+msgstr "Trigger buttons"
+
+msgid "Stadia and Assistant cannot be part of a macro: their chords belong to controller gestures"
+msgstr "Stadia and Assistant cannot be part of a macro: their chords belong to controller gestures"
+
+msgid "Steps ({})"
+msgstr "Steps ({})"
+
+msgid "Remove"
+msgstr "Remove"
+
+msgid "No steps yet. Pick buttons below and add the first step"
+msgstr "No steps yet. Pick buttons below and add the first step"
+
+msgid "New step buttons"
+msgstr "New step buttons"
+
+msgid "Left stick X"
+msgstr "Left stick X"
+
+msgid "Left stick Y"
+msgstr "Left stick Y"
+
+msgid "Right stick X"
+msgstr "Right stick X"
+
+msgid "Right stick Y"
+msgstr "Right stick Y"
+
+msgid "Step duration"
+msgstr "Step duration"
+
+msgid "Add step"
+msgstr "Add step"
+
+msgid "Clear steps"
+msgstr "Clear steps"
+
+msgid "Save macro"
+msgstr "Save macro"
+
+msgid "Audio vibration"
+msgstr "Audio vibration"
+
+msgid "USB headphone audio drives the motors while the game sends no vibration of its own. Not in DualSense mode, where audio already carries haptics"
+msgstr "USB headphone audio drives the motors while the game sends no vibration of its own. Not in DualSense mode, where audio already carries haptics"
+
+msgid "This macro cannot be saved: check the trigger and steps"
+msgstr "This macro cannot be saved: check the trigger and steps"
+
+msgid "Macro {} saved · {} steps"
+msgstr "Macro {} saved · {} steps"
+
+msgid "Wait"
+msgstr "Wait"
+
+msgid "LT"
+msgstr "LT"
+
+
+msgid "RT"
+msgstr "RT"
+
+
+msgid " ms"
+msgstr " ms"

@@ -7,6 +7,7 @@ import {
   validateImage, IMAGE_SIZE,
   HOST_LOG_CLEAR, parseHostLogPage, formatHostLog, formatHostLogEntry,
   MIN_FLASH_BATTERY_PERCENT, flashBatteryCheck,
+  MACRO_SLOT_BYTES, macroSlotValid, encodeMacroSlot, decodeMacroSlot, macroWritePayloads,
 } from '../protocol.js';
 import { Flashloader, loadFlashloader, sdpUnlocked, sdpUnlockState, WebHidTransport, outputReportSizes, pickHidDevice } from '../flasher.js';
 
@@ -56,7 +57,11 @@ import { Flashloader, loadFlashloader, sdpUnlocked, sdpUnlockState, WebHidTransp
   assert.equal(DEFAULT_RECORD.length, 50);
   assert.equal(OP.GET_PROFILE_RECORD_V2, 0x2D);
   assert.equal(OP.SET_PROFILE_RECORD_V2, 0x2E);
+  assert.equal(OP.GET_MACRO, 0x2F);
+  assert.equal(OP.SET_MACRO, 0x30);
   assert.equal(CAP.TUNING_V2, 1 << 10);
+  assert.equal(CAP.MACROS, 1 << 11);
+  assert.equal(CAP.AUDIO_RUMBLE, 1 << 12);
   assert.equal(OPTION.TOURNAMENT_LOCK, 4);
   assert.match(statusName(8), /Tournament lock/);
   const payload = recordWrite(2, 0, DEFAULT_RECORD);
@@ -318,3 +323,31 @@ for (const flashId of [0x17EF, 0x17C8]) {
 }
 
 console.log('all tests passed');
+
+// macro slot codec + chunked write payloads
+{
+  const slot = {
+    enabled: true, trigger: 1 << 15,
+    steps: [
+      { buttons: 1, lx: 100, ly: 0, rx: 0, ry: -50, lt: 100, rt: 0, durationMs: 100 },
+      { buttons: 2, lx: 0, ly: 0, rx: 0, ry: 0, lt: 0, rt: 0, durationMs: 2550 },
+    ],
+  };
+  assert.ok(macroSlotValid(slot));
+  const image = encodeMacroSlot(slot);
+  assert.equal(image.length, MACRO_SLOT_BYTES);
+  assert.deepEqual(decodeMacroSlot(image), slot);
+  const damaged = new Uint8Array(image); damaged[10] ^= 1;
+  assert.equal(decodeMacroSlot(damaged), null);
+  assert.equal(macroSlotValid({ ...slot, trigger: 1 << 16 }), false); // Assistant
+  assert.equal(macroSlotValid({ ...slot, trigger: 0 }), false);
+  const payloads = macroWritePayloads(2, image);
+  let offset = 0;
+  payloads.forEach((payload, i) => {
+    assert.equal(payload[0], 2);
+    assert.equal(payload[1] | payload[2] << 8, offset);
+    assert.equal(payload[3], i + 1 === payloads.length ? 1 : 0);
+    offset += payload.length - 4;
+  });
+  assert.equal(offset, MACRO_SLOT_BYTES);
+}

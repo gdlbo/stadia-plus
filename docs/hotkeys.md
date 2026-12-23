@@ -62,6 +62,24 @@ factory-reset hotkey on Stadia+ — resetting is done from the apps.
 Remap and turbo are app-only too, and the Assistant and Stadia
 gestures keep working even if you remap those buttons.
 
+## Macros and audio vibration
+
+Stadia+ firmware only, set up in the desktop or web app under Tuning.
+
+Four macro slots hold up to 32 steps each: buttons, stick and trigger
+positions, and a duration per step. Pressing the slot's trigger buttons
+together plays the macro; the light blinks purple while it runs. Any
+other button, stick or trigger input cancels playback at once. Stadia
+and Assistant cannot be part of a macro, because their chords belong to
+the gestures above. Macros are stored on the controller and survive
+power-off; Save macro writes it to the controller at once, apart from
+the tuning Save.
+
+Audio vibration (Tuning, off by default) drives the motors from the
+bass of the USB headphone audio while the game sends no vibration of
+its own. It does not run in DualSense mode, where the audio stream
+already carries haptics, and host vibration always takes over.
+
 ## Update mode (flashing and recovery)
 
 Works with any firmware installed, including stock and broken builds:
