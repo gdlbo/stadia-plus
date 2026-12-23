@@ -8,8 +8,7 @@ use btleplug::api::{Central, Manager as _, Peripheral as _, ScanFilter, WriteTyp
 use btleplug::platform::Manager;
 use futures::executor::block_on;
 use futures::StreamExt;
-use jni::objects::{Global, JByteArray, JClass, JIntArray, JString, JValue};
-use jni::{jni_sig, jni_str, EnvUnowned};
+use jni::objects::{GlobalRef, JClass, JObject, JString, JValue};
 use slint::{ModelRc, SharedString, VecModel};
 use stadia_core::protocol::{
     extend_record, format_host_log, frame, parse_record, Response as Rsp, CAP_CALIBRATION,
@@ -75,7 +74,7 @@ struct Ble {
     notes: Receiver<Vec<u8>>,
 }
 
-static NATIVE_BRIDGE_CLASS: OnceLock<Global<JClass<'static>>> = OnceLock::new();
+static NATIVE_BRIDGE_CLASS: OnceLock<GlobalRef> = OnceLock::new();
 /// Weak handle to the live Slint window: back and language events
 /// arrive on the Android main thread, UI work runs in the event loop.
 static UI_WEAK: Mutex<Option<slint::Weak<AppWindow>>> = Mutex::new(None);
@@ -87,31 +86,36 @@ static BACK_PUSH_ERROR_LOGGED: AtomicBool = AtomicBool::new(false);
 /// log, 1 = settings, 2 = test page), applied by the UI timer so both
 /// cold start and onNewIntent work.
 static PENDING_DESTINATION: AtomicI32 = AtomicI32::new(-1);
-static USB_HID_CLASS: OnceLock<Global<JClass<'static>>> = OnceLock::new();
+static USB_HID_CLASS: OnceLock<GlobalRef> = OnceLock::new();
 static BLE_BRIDGE_READY: OnceLock<bool> = OnceLock::new();
 
 fn with_java_class<T>(
-    class: &OnceLock<Global<JClass<'static>>>,
-    call: impl for<'local> FnOnce(&mut jni::Env<'local>, &JClass<'static>) -> jni::errors::Result<T>,
+    class: &OnceLock<GlobalRef>,
+    call: impl for<'local> FnOnce(&jni::JNIEnv<'local>, JClass<'local>) -> jni::errors::Result<T>,
 ) -> Result<T, String> {
     let class = class.get().ok_or("Android JNI bridge is not initialized")?;
     let ctx = ndk_context::android_context();
-    let vm = unsafe { jni::JavaVM::from_raw(ctx.vm().cast()) };
-    vm.attach_current_thread(|env| {
-        let result = call(env, class);
-        if result.is_err() {
-            // A pending Java exception must not escape into Slint or the Android render loop.
-            env.exception_clear();
-        }
-        result
-    })
-    .map_err(|error| format!("Android JNI: {error}"))
+    let vm = unsafe { jni::JavaVM::from_raw(ctx.vm().cast()) }
+        .map_err(|error| format!("Android JVM: {error}"))?;
+    let env = vm
+        .attach_current_thread()
+        .map_err(|error| format!("Android JNI: {error}"))?;
+    env.push_local_frame(8).map_err(|error| {
+        let _ = env.exception_clear();
+        format!("Android JNI: {error}")
+    })?;
+    let result = call(&env, JClass::from(class.as_obj()));
+    if result.is_err() {
+        // A pending Java exception must not escape into Slint or the Android render loop.
+        let _ = env.exception_clear();
+    }
+    env.pop_local_frame(JObject::null())
+        .map_err(|error| format!("Android JNI: {error}"))?;
+    result.map_err(|error| format!("Android JNI: {error}"))
 }
 
 fn jni_describe_pending() {
-    if let Ok(vm) = unsafe {
-        jni_019::JavaVM::from_raw(ndk_context::android_context().vm().cast())
-    } {
+    if let Ok(vm) = unsafe { jni::JavaVM::from_raw(ndk_context::android_context().vm().cast()) } {
         if let Ok(env) = vm.attach_current_thread() {
             let _ = env.exception_describe();
             let _ = env.exception_clear();
@@ -145,8 +149,8 @@ fn try_open(peripheral: &btleplug::platform::Peripheral) -> Result<Ble, String> 
     let p = peripheral.clone();
     std::thread::spawn(move || {
         let ctx = ndk_context::android_context();
-        let vm = unsafe { jni::JavaVM::from_raw(ctx.vm().cast()) };
-        let _ = vm.attach_current_thread(|_| Ok(()));
+        let vm = unsafe { jni::JavaVM::from_raw(ctx.vm().cast()) }.ok();
+        let _guard = vm.as_ref().and_then(|vm| vm.attach_current_thread().ok());
         if let Ok(mut stream) = block_on(p.notifications()) {
             while let Some(note) = block_on(stream.next()) {
                 if note.uuid == TX_UUID && sender.send(note.value).is_err() {
@@ -166,16 +170,15 @@ fn try_open(peripheral: &btleplug::platform::Peripheral) -> Result<Ble, String> 
 /// Asks the Android bridge whether Bluetooth can be used right now
 /// (permissions, radio, location services on old Android) and turns each
 /// failure into a readable message before any btleplug/JNI call can fail hard.
-fn java_status(class: &OnceLock<Global<JClass<'static>>>, method: &str) -> Result<Option<String>, String> {
+fn java_status(class: &OnceLock<GlobalRef>, method: &str) -> Result<Option<String>, String> {
     with_java_class(class, |env, class| {
-        let name = jni::strings::JNIString::new(method);
         let status = env
-            .call_static_method(class, &name, jni_sig!("()Ljava/lang/String;"), &[])?
+            .call_static_method(class, method, "()Ljava/lang/String;", &[])?
             .l()?;
         if status.is_null() {
             return Ok(None);
         }
-        Ok(Some(env.cast_local::<JString>(status)?.try_to_string(env)?))
+        Ok(Some(env.get_string(JString::from(status))?.into()))
     })
 }
 
@@ -203,11 +206,11 @@ fn open_url(url: &str) {
 fn ble_open() -> Result<Ble, String> {
     ble_access("blePreflight")?;
     // btleplug's Android backend requires the calling thread to be attached
-    // to the JVM (`ThreadDetached` otherwise). Attachment is permanent
-    // for this worker thread.
+    // to the JVM (`ThreadDetached` otherwise). Keep the guard alive for the
+    // duration of all GATT calls on this worker thread.
     let ctx = ndk_context::android_context();
-    let vm = unsafe { jni::JavaVM::from_raw(ctx.vm().cast()) };
-    let _ = vm.attach_current_thread(|_| Ok(()));
+    let vm = unsafe { jni::JavaVM::from_raw(ctx.vm().cast()) }.ok();
+    let _jvm_guard = vm.as_ref().and_then(|vm| vm.attach_current_thread().ok());
 
     let manager = block_on(Manager::new()).map_err(|e| format!("ble: {e:?}"))?;
     let adapters = block_on(manager.adapters()).map_err(|e| format!("adapters: {e:?}"))?;
@@ -274,7 +277,7 @@ static SESSION_LOG: OnceLock<Log> = OnceLock::new();
 
 #[no_mangle]
 pub extern "system" fn Java_dev_stadia_hidconfig_platform_NativeBridge_setSystemInsets(
-    _env: EnvUnowned<'_>,
+    _env: jni::JNIEnv,
     _class: jni::objects::JClass,
     left: f32,
     top: f32,
@@ -286,7 +289,7 @@ pub extern "system" fn Java_dev_stadia_hidconfig_platform_NativeBridge_setSystem
 
 #[no_mangle]
 pub extern "system" fn Java_dev_stadia_hidconfig_platform_NativeBridge_setSystemDark(
-    _env: EnvUnowned<'_>,
+    _env: jni::JNIEnv,
     _class: jni::objects::JClass,
     dark: jni::sys::jboolean,
 ) {
@@ -297,19 +300,15 @@ pub extern "system" fn Java_dev_stadia_hidconfig_platform_NativeBridge_setSystem
 /// colours (accent pairs, then neutral1/neutral2 ramps; see theme.slint).
 #[no_mangle]
 pub extern "system" fn Java_dev_stadia_hidconfig_platform_NativeBridge_setSystemAccents(
-    mut unowned: EnvUnowned<'_>,
+    env: jni::JNIEnv,
     _class: jni::objects::JClass,
-    colors: JIntArray<'_>,
+    colors: jni::sys::jintArray,
 ) {
+    if env.get_array_length(colors).ok() != Some(40) {
+        return;
+    }
     let mut buf = [0i32; 40];
-    let read = unowned.with_env(|env| -> jni::errors::Result<bool> {
-        if colors.len(env)? != 40 {
-            return Ok(false);
-        }
-        colors.get_region(env, 0, &mut buf)?;
-        Ok(true)
-    });
-    if read.resolve::<jni::errors::LogErrorAndDefault>() != Ok(true) {
+    if env.get_int_array_region(colors, 0, &mut buf).is_err() {
         return;
     }
     *SYSTEM_ACCENTS.lock().unwrap() = buf.iter().map(|v| *v as u32).collect();
@@ -318,7 +317,7 @@ pub extern "system" fn Java_dev_stadia_hidconfig_platform_NativeBridge_setSystem
 
 #[no_mangle]
 pub extern "system" fn Java_dev_stadia_hidconfig_platform_NativeBridge_setFontScale(
-    _env: EnvUnowned<'_>,
+    _env: jni::JNIEnv,
     _class: jni::objects::JClass,
     scale: jni::sys::jfloat,
 ) {
@@ -327,7 +326,7 @@ pub extern "system" fn Java_dev_stadia_hidconfig_platform_NativeBridge_setFontSc
 
 #[no_mangle]
 pub extern "system" fn Java_dev_stadia_hidconfig_platform_NativeBridge_setSavedPrefs(
-    _env: EnvUnowned<'_>,
+    _env: jni::JNIEnv,
     _class: jni::objects::JClass,
     theme: jni::sys::jint,
     accent: jni::sys::jint,
@@ -340,19 +339,19 @@ pub extern "system" fn Java_dev_stadia_hidconfig_platform_NativeBridge_setSavedP
 
 #[no_mangle]
 pub extern "system" fn Java_dev_stadia_hidconfig_platform_NativeBridge_setBleAddress(
-    mut unowned: EnvUnowned<'_>,
+    env: jni::JNIEnv,
     _class: jni::objects::JClass,
     addr: jni::objects::JString,
 ) {
-    let read = unowned.with_env(|env| addr.try_to_string(env));
-    if let Ok(s) = read.resolve::<jni::errors::LogErrorAndDefault>() {
+    if let Ok(js) = env.get_string(addr) {
+        let s: String = js.into();
         *BONDED_ADDR.lock().unwrap() = if s.is_empty() { None } else { Some(s) };
     }
 }
 
 #[no_mangle]
 pub extern "system" fn Java_dev_stadia_hidconfig_platform_NativeBridge_updateGamepad(
-    _env: EnvUnowned<'_>,
+    _env: jni::JNIEnv,
     _class: jni::objects::JClass,
     lx: f32,
     ly: f32,
@@ -380,7 +379,7 @@ pub extern "system" fn Java_dev_stadia_hidconfig_platform_NativeBridge_updateGam
 /// closes the topmost layer. Below 13 the UI gets Key.Back instead.
 #[no_mangle]
 pub extern "system" fn Java_dev_stadia_hidconfig_platform_NativeBridge_backPressed(
-    _env: EnvUnowned<'_>,
+    _env: jni::JNIEnv,
     _class: jni::objects::JClass,
 ) {
     let weak = UI_WEAK.lock().unwrap().clone();
@@ -409,7 +408,7 @@ fn set_language_choice(choice: i32) {
 /// LocaleManager.
 #[no_mangle]
 pub extern "system" fn Java_dev_stadia_hidconfig_platform_NativeBridge_applyLanguageChoice(
-    _env: EnvUnowned<'_>,
+    _env: jni::JNIEnv,
     _class: jni::objects::JClass,
     choice: jni::sys::jint,
 ) {
@@ -430,7 +429,7 @@ pub extern "system" fn Java_dev_stadia_hidconfig_platform_NativeBridge_applyLang
 
 #[no_mangle]
 pub extern "system" fn Java_dev_stadia_hidconfig_platform_NativeBridge_openDestination(
-    _env: EnvUnowned<'_>,
+    _env: jni::JNIEnv,
     _class: jni::objects::JClass,
     destination: jni::sys::jint,
 ) {
@@ -485,7 +484,7 @@ fn push_back_enabled(ui: &AppWindow) {
     }
     BACK_ENABLED_PUSHED.store(enabled, Ordering::Relaxed);
     match with_java_class(&NATIVE_BRIDGE_CLASS, |env, class| {
-        env.call_static_method(class, jni_str!("setBackEnabled"), jni_sig!("(I)V"), &[JValue::Int(enabled)])?;
+        env.call_static_method(class, "setBackEnabled", "(I)V", &[JValue::Int(enabled)])?;
         Ok(())
     }) {
         Ok(()) => BACK_PUSH_ERROR_LOGGED.store(false, Ordering::Relaxed),
@@ -683,9 +682,9 @@ static SAVED_TUNING: Mutex<Option<TuningRecord>> = Mutex::new(None);
 fn local_timestamp() -> Result<String, String> {
     with_java_class(&NATIVE_BRIDGE_CLASS, |env, class| {
         let time = env
-            .call_static_method(class, jni_str!("timestamp"), jni_sig!("()Ljava/lang/String;"), &[])?
+            .call_static_method(class, "timestamp", "()Ljava/lang/String;", &[])?
             .l()?;
-        env.cast_local::<JString>(time)?.try_to_string(env)
+        Ok(env.get_string(JString::from(time))?.into())
     })
 }
 
@@ -694,9 +693,9 @@ fn save_pref(key: &str, value: i32) {
         let key = env.new_string(key)?;
         env.call_static_method(
             class,
-            jni_str!("savePref"),
-            jni_sig!("(Ljava/lang/String;I)V"),
-            &[JValue::Object(&key), JValue::Int(value)],
+            "savePref",
+            "(Ljava/lang/String;I)V",
+            &[JValue::Object(JObject::from(key)), JValue::Int(value)],
         )?;
         Ok(())
     }) {
@@ -711,12 +710,11 @@ fn copy_text(text: &str) {
 fn bridge_string_action(method: &str, value: &str) {
     if let Err(error) = with_java_class(&NATIVE_BRIDGE_CLASS, |env, class| {
         let value = env.new_string(value)?;
-        let name = jni::strings::JNIString::new(method);
         env.call_static_method(
             class,
-            &name,
-            jni_sig!("(Ljava/lang/String;)V"),
-            &[JValue::Object(&value)],
+            method,
+            "(Ljava/lang/String;)V",
+            &[JValue::Object(JObject::from(value))],
         )?;
         Ok(())
     }) {
@@ -938,7 +936,7 @@ static ACCENTS_DIRTY: AtomicBool = AtomicBool::new(false);
 /// switch, 3 toggle on, 4 toggle off, 5 reject, 6 gesture threshold.
 fn perform_haptic(kind: i32) {
     if let Err(error) = with_java_class(&NATIVE_BRIDGE_CLASS, |env, class| {
-        env.call_static_method(class, jni_str!("haptic"), jni_sig!("(I)V"), &[JValue::Int(kind)])?;
+        env.call_static_method(class, "haptic", "(I)V", &[JValue::Int(kind)])?;
         Ok(())
     }) {
         eprintln!("Android haptic feedback: {error}");
@@ -1195,15 +1193,14 @@ fn usb_cmd(op: u8, payload: &[u8]) -> Result<Rsp, String> {
     }
     let f = frame(op, payload);
     let bytes = with_java_class(&USB_HID_CLASS, |env, class| {
-        let arg = env.byte_array_from_slice(&f)?;
+        let arg = JObject::from(env.byte_array_from_slice(&f)?);
         let reply = env
-            .call_static_method(class, jni_str!("command"), jni_sig!("([B)[B"), &[JValue::Object(&arg)])?
+            .call_static_method(class, "command", "([B)[B", &[JValue::Object(arg)])?
             .l()?;
         if reply.is_null() {
             return Ok(None);
         }
-        let reply = env.cast_local::<JByteArray>(reply)?;
-        Ok(Some(env.convert_byte_array(&reply)?))
+        Ok(Some(env.convert_byte_array(reply.into_inner())?))
     })?;
     let Some(bytes) = bytes else {
         // The transfer failed (e.g. the cable was pulled): drop the stale handle.
@@ -1376,7 +1373,7 @@ fn usb_is_open() -> bool {
 
 fn usb_forget() -> Result<(), String> {
     with_java_class(&USB_HID_CLASS, |env, class| {
-        env.call_static_method(class, jni_str!("close"), jni_sig!("()V"), &[])?;
+        env.call_static_method(class, "close", "()V", &[])?;
         Ok(())
     })?;
     USB_OPEN.store(false, Ordering::SeqCst);
@@ -1530,8 +1527,8 @@ where
         // Keep the worker attached to the JVM for the whole operation
         // (connect + discover + write/read), not just ble_open().
         let ctx = ndk_context::android_context();
-        let vm = unsafe { jni::JavaVM::from_raw(ctx.vm().cast()) };
-        let _ = vm.attach_current_thread(|_| Ok(()));
+        let vm = unsafe { jni::JavaVM::from_raw(ctx.vm().cast()) }.ok();
+        let _guard = vm.as_ref().and_then(|vm| vm.attach_current_thread().ok());
         // A panic here must not take the whole app down.
         let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(f))
             .unwrap_or_else(|_| Err(t("Unexpected error while talking to the controller")));
@@ -1547,52 +1544,40 @@ where
 /// may only see system classes. btleplug resolves its helpers on this thread too.
 #[no_mangle]
 pub extern "system" fn Java_dev_stadia_hidconfig_platform_NativeBridge_initJavaBridge(
-    mut unowned: EnvUnowned<'_>,
+    env: jni::JNIEnv,
     bridge_class: JClass,
     usb_class: JClass,
 ) {
-    let outcome = unowned.with_env(|env| -> jni::errors::Result<()> {
-        for (cache, class) in [
-            (&NATIVE_BRIDGE_CLASS, &bridge_class),
-            (&USB_HID_CLASS, &usb_class),
-        ] {
-            if cache.get().is_some() {
-                continue;
+    for (cache, class) in [
+        (&NATIVE_BRIDGE_CLASS, bridge_class),
+        (&USB_HID_CLASS, usb_class),
+    ] {
+        if cache.get().is_some() {
+            continue;
+        }
+        match env.new_global_ref(class) {
+            Ok(class) => {
+                let _ = cache.set(class);
             }
-            match env.new_global_ref(class) {
-                Ok(class) => {
-                    let _ = cache.set(class);
-                }
-                Err(error) => {
-                    env.exception_clear();
-                    eprintln!("Android JNI bridge init failed: {error}");
-                }
+            Err(error) => {
+                let _ = env.exception_clear();
+                eprintln!("Android JNI bridge init failed: {error}");
             }
         }
-        BLE_BRIDGE_READY.get_or_init(|| {
-            // jni-utils and the vendored btleplug still use jni 0.19.
-            let env19 = match unsafe { jni_019::JNIEnv::from_raw(env.get_raw().cast()) } {
-                Ok(env19) => env19,
-                Err(error) => {
-                    eprintln!("Android JNI bridge init failed: {error}");
-                    return false;
-                }
-            };
-            if let Err(error) = jni_utils::init(&env19) {
-                let _ = env19.exception_clear();
-                eprintln!("jni-utils init failed: {error:?}");
-                return false;
-            }
-            if let Err(error) = btleplug::platform::init(&env19) {
-                let _ = env19.exception_clear();
-                eprintln!("btleplug init failed: {error:?}");
-                return false;
-            }
-            true
-        });
-        Ok(())
+    }
+    BLE_BRIDGE_READY.get_or_init(|| {
+        if let Err(error) = jni_utils::init(&env) {
+            let _ = env.exception_clear();
+            eprintln!("jni-utils init failed: {error:?}");
+            return false;
+        }
+        if let Err(error) = btleplug::platform::init(&env) {
+            let _ = env.exception_clear();
+            eprintln!("btleplug init failed: {error:?}");
+            return false;
+        }
+        true
     });
-    let _ = outcome.resolve::<jni::errors::LogErrorAndDefault>();
 }
 
 #[no_mangle]
