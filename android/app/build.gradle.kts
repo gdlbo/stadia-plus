@@ -29,10 +29,6 @@ android {
         targetSdk = 37
         versionCode = 1
         versionName = "0.1"
-
-        ndk {
-            abiFilters += selectedAbis
-        }
     }
 
     splits {
@@ -40,7 +36,7 @@ android {
             isEnable = true
             reset()
             include(*selectedAbis.toTypedArray())
-            isUniversalApk = true
+            isUniversalApk = false
         }
     }
 
