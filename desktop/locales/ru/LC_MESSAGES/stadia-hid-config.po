@@ -2184,3 +2184,9 @@ msgstr "Образ прошивки .bin"
 
 msgid "Controller in update mode"
 msgstr "Контроллер в режиме обновления"
+
+msgid "Version {}"
+msgstr "Версия {}"
+
+msgid "Created by Kr3st1k & gdlbo — design, code and ideas, together"
+msgstr "Создали Kr3st1k и gdlbo — дизайн, код и идеи, вместе"

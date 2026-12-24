@@ -60,6 +60,7 @@ export component AppWindow inherits Window {
     pure callback filter-log([string], string) -> [string];
     in-out property <bool> ble-busy: false;
     in property <int> language-index;
+    in property <string> app-version;
     callback language-chosen(int);
 
     in property <string> tools-details: "";
@@ -740,6 +741,7 @@ export component AppWindow inherits Window {
                         active: root.selected-view == 6;
                         visible: self.active;
                         language-index: root.language-index;
+                        app-version: root.app-version;
                         live-pad-open <=> root.live-pad-open;
                         input-details: root.tools-input-details;
                         input-sources: root.tools-input-sources;

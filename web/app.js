@@ -925,3 +925,14 @@ showTab(null);
 flashUi.refreshFlash();
 if (supported) log("WebHID ready. Connect the controller over USB.", "ok");
 else if (!isMobile) log("WebHID is not available in this browser", "warn");
+
+// Build commit in the footer, best effort
+fetch("https://api.github.com/repos/kr3st1k/stadia-plus/commits/main", {
+  headers: { Accept: "application/vnd.github.sha" },
+})
+  .then((r) => (r.ok ? r.text() : ""))
+  .then((sha) => {
+    const el = document.getElementById("build-commit");
+    if (el && /^[0-9a-f]{40}$/.test(sha.trim())) el.textContent = "· " + sha.trim().slice(0, 7);
+  })
+  .catch(() => {});

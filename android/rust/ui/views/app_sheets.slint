@@ -117,9 +117,17 @@ export component AppSheets inherits Rectangle {
             }
         }
 
-        M3Label {
-            text: @tr("Stadia Plus {}", root.app-version);
-            wrap: word-wrap;
+        VerticalLayout {
+            spacing: 2px;
+            M3Label {
+                text: @tr("Stadia Plus {}", root.app-version);
+                horizontal-alignment: center;
+            }
+            M3Label {
+                text: @tr("Created by Kr3st1k & gdlbo — design, code and ideas, together");
+                horizontal-alignment: center;
+                wrap: word-wrap;
+            }
         }
     }
 

@@ -148,6 +148,7 @@ pub fn run() -> Result<(), slint::PlatformError> {
     ui.on_filter_log(gui_storage::filter_log);
     let _ = slint::select_bundled_translation(i18n::language());
     ui.set_language_index(i18n::language_index());
+    ui.set_app_version(format!("{} ({})", env!("CARGO_PKG_VERSION"), env!("STADIA_COMMIT")).into());
     if !cfg!(windows) {
         // Consolas is Windows-only; fontconfig resolves the generic family.
         ui.global::<M3Type>().set_code_family("monospace".into());

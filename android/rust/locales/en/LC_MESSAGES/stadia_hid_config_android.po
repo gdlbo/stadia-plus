@@ -1346,3 +1346,9 @@ msgstr "Valid"
 
 msgid "Invalid"
 msgstr "Invalid"
+
+msgid "Version {}"
+msgstr "Version {}"
+
+msgid "Created by Kr3st1k & gdlbo — design, code and ideas, together"
+msgstr "Created by Kr3st1k & gdlbo — design, code and ideas, together"

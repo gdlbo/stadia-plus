@@ -690,3 +690,9 @@ msgstr ""
 
 msgid "Latency estimate: measuring… move a stick"
 msgstr ""
+
+msgid "Version {}"
+msgstr ""
+
+msgid "Created by Kr3st1k & gdlbo — design, code and ideas, together"
+msgstr ""

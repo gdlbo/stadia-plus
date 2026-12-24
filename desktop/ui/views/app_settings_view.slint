@@ -18,6 +18,7 @@ export component AppSettingsView inherits M3ScrollView {
     in property <int> input-index;
     in property <[string]> config-sources;
     in property <int> config-index;
+    in property <string> app-version;
 
     callback theme-toggled(int);
     callback language-chosen(int);
@@ -195,6 +196,15 @@ export component AppSettingsView inherits M3ScrollView {
                         M3Body {
                             text: root.repo-url;
                             font-size: 12px;
+                        }
+                        M3Body {
+                            text: @tr("Version {}", root.app-version);
+                            font-size: 12px;
+                        }
+                        M3Body {
+                            text: @tr("Created by Kr3st1k & gdlbo — design, code and ideas, together");
+                            font-size: 12px;
+                            wrap: word-wrap;
                         }
                     }
                     M3Button {

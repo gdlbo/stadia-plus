@@ -9,7 +9,7 @@
 </p>
 
 <p align="center">
-  Created by <a href="https://github.com/kr3st1k">Kr3st1k</a> and <a href="https://github.com/gdlbo">@gdlbo</a>
+  Created by <a href="https://github.com/kr3st1k">Kr3st1k</a> and <a href="https://github.com/gdlbo">gdlbo</a>
 </p>
 
 <p align="center">
