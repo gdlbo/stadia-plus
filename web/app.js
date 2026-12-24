@@ -926,17 +926,26 @@ flashUi.refreshFlash();
 if (supported) log("WebHID ready. Connect the controller over USB.", "ok");
 else if (!isMobile) log("WebHID is not available in this browser", "warn");
 
-// Build commit in the footer, best effort
-fetch("https://api.github.com/repos/kr3st1k/stadia-plus/commits/main", {
-  headers: { Accept: "application/vnd.github.sha" },
-})
+// Build commit in the footer: the exact deployed commit stamped by the
+// Pages workflow, falling back to the current main commit
+const showBuildCommit = (sha) => {
+  const el = document.getElementById("build-commit");
+  const full = sha.trim();
+  if (el && /^[0-9a-f]{40}$/.test(full)) {
+    el.textContent = full.slice(0, 7);
+    el.href = "https://github.com/kr3st1k/stadia-plus/commit/" + full;
+    return true;
+  }
+  return false;
+};
+fetch("build-commit.txt", { cache: "no-store" })
   .then((r) => (r.ok ? r.text() : ""))
   .then((sha) => {
-    const el = document.getElementById("build-commit");
-    const full = sha.trim();
-    if (el && /^[0-9a-f]{40}$/.test(full)) {
-      el.textContent = full.slice(0, 7);
-      el.href = "https://github.com/kr3st1k/stadia-plus/commit/" + full;
-    }
+    if (showBuildCommit(sha)) return;
+    return fetch("https://api.github.com/repos/kr3st1k/stadia-plus/commits/main", {
+      headers: { Accept: "application/vnd.github.sha" },
+    })
+      .then((r) => (r.ok ? r.text() : ""))
+      .then(showBuildCommit);
   })
   .catch(() => {});
