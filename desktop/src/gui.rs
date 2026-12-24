@@ -187,6 +187,14 @@ pub fn run() -> Result<(), slint::PlatformError> {
     ui.set_preview_settings(tuning_model(Some(&DEFAULT_RECORD)));
 
     let request = device_tools::spawn(weak.clone(), log.clone());
+    ui.on_open_url(|url| {
+        #[cfg(target_os = "windows")]
+        let _ = std::process::Command::new("cmd")
+            .args(["/C", "start", "", url.as_str()])
+            .spawn();
+        #[cfg(not(target_os = "windows"))]
+        let _ = std::process::Command::new("xdg-open").arg(url.as_str()).spawn();
+    });
     ui.on_language_chosen({
         let request = request.clone();
         let weak = weak.clone();

@@ -1805,5 +1805,5 @@ msgstr ""
 msgid "Version {}"
 msgstr ""
 
-msgid "Created by Kr3st1k & gdlbo — design, code and ideas, together"
+msgid "Authors"
 msgstr ""

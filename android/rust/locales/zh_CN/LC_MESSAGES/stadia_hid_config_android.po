@@ -1348,5 +1348,5 @@ msgstr "无效"
 msgid "Version {}"
 msgstr "版本 {}"
 
-msgid "Created by Kr3st1k & gdlbo — design, code and ideas, together"
-msgstr "由 Kr3st1k 与 gdlbo 共同创作——设计、代码与想法"
+msgid "Authors"
+msgstr "作者"

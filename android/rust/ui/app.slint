@@ -379,6 +379,7 @@ export component AppWindow inherits LogHost {
     callback tuning-changed(int, int);
     callback tuning-reset();
     callback open-github();
+    callback open-url(string);
     callback unlock-check-clicked();
     callback unlock-guide-clicked();
     callback unlock-acknowledged-changed(bool);
@@ -903,6 +904,7 @@ export component AppWindow inherits LogHost {
 
         dynamic-color-changed(enabled) => { root.dynamic-color-changed(enabled); }
         open-github => { root.open-github(); }
+        open-url(url) => { root.open-url(url); }
         connect-clicked => { root.connect-clicked(); }
         ble-connect-clicked => { root.ble-connect-clicked(); }
         remap-chosen(index) => {

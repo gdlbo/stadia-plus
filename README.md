@@ -9,10 +9,6 @@
 </p>
 
 <p align="center">
-  Created by <a href="https://github.com/kr3st1k">Kr3st1k</a> and <a href="https://github.com/gdlbo">gdlbo</a>
-</p>
-
-<p align="center">
   <a href="https://github.com/kr3st1k/stadia-plus/actions/workflows/desktop.yml"><img src="https://github.com/kr3st1k/stadia-plus/actions/workflows/desktop.yml/badge.svg" alt="Desktop"></a>
   <a href="https://github.com/kr3st1k/stadia-plus/actions/workflows/android.yml"><img src="https://github.com/kr3st1k/stadia-plus/actions/workflows/android.yml/badge.svg" alt="Android"></a>
   <a href="https://github.com/kr3st1k/stadia-plus/actions/workflows/firmware.yml"><img src="https://github.com/kr3st1k/stadia-plus/actions/workflows/firmware.yml/badge.svg" alt="Firmware"></a>
@@ -83,3 +79,8 @@ Full walkthrough, safety checks, and recovery notes: [docs/install-firmware.md](
 - [tchebb/nxp-sdp-overrun](https://codeberg.org/tchebb/nxp-sdp-overrun) — Thomas Hebb's unlock exploit, rewritten in `stadia-unlock/`
 
 Not affiliated with Google, Microsoft, Nintendo, or Sony. Stadia, Xbox, Nintendo Switch, and DualSense are trademarks of their respective owners and are used here only for compatibility.
+
+## Authors
+
+- [Kr3st1k](https://github.com/kr3st1k)
+- [gdlbo](https://github.com/gdlbo)

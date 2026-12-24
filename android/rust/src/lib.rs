@@ -161,6 +161,7 @@ fn android_main(app: i_slint_backend_android_activity::AndroidApp) {
         }
     });
     ui.on_open_github(|| open_url("https://github.com/kr3st1k/stadia-plus"));
+    ui.on_open_url(|url| open_url(url.as_str()));
     ui.on_unlock_guide_clicked(|| {
         open_url("https://github.com/kr3st1k/stadia-plus/blob/main/docs/install-firmware.md")
     });

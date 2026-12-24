@@ -396,7 +396,7 @@ export const en = {
       "Battery, profile and firmware are available after connecting over USB",
     footerDisclaimer:
       "Open experimental project, not affiliated with Google, Nintendo, Microsoft or Sony",
-    footerCreators: "Created by Kr3st1k & gdlbo — design, code and ideas, together",
+    footerAuthors: "Authors:",
     themeLight: "Light theme",
     themeDark: "Dark theme",
     btnNames: [

@@ -26,6 +26,7 @@ export component AppSettingsView inherits M3ScrollView {
     callback input-chosen(int);
     callback config-chosen(int);
     callback notify(string);
+    callback open-url(string);
 
     private property <string> repo-url: "https://github.com/kr3st1k/stadia-plus";
 
@@ -193,18 +194,43 @@ export component AppSettingsView inherits M3ScrollView {
                             color: M3Theme.on-surface;
                             font-weight: 600;
                         }
-                        M3Body {
-                            text: root.repo-url;
-                            font-size: 12px;
+                        TouchArea {
+                            height: repo-link.preferred-height;
+                            mouse-cursor: pointer;
+                            clicked => { root.open-url(root.repo-url); }
+                            repo-link := M3Body {
+                                text: root.repo-url;
+                                font-size: 12px;
+                                color: M3Theme.primary;
+                            }
                         }
                         M3Body {
                             text: @tr("Version {}", root.app-version);
                             font-size: 12px;
                         }
                         M3Body {
-                            text: @tr("Created by Kr3st1k & gdlbo — design, code and ideas, together");
+                            text: @tr("Authors");
                             font-size: 12px;
-                            wrap: word-wrap;
+                        }
+                        TouchArea {
+                            height: author-kr3st1k.preferred-height;
+                            mouse-cursor: pointer;
+                            clicked => { root.open-url("https://github.com/kr3st1k"); }
+                            author-kr3st1k := M3Body {
+                                text: "Kr3st1k";
+                                font-size: 12px;
+                                color: M3Theme.primary;
+                            }
+                        }
+                        TouchArea {
+                            height: author-gdlbo.preferred-height;
+                            mouse-cursor: pointer;
+                            clicked => { root.open-url("https://github.com/gdlbo"); }
+                            author-gdlbo := M3Body {
+                                text: "gdlbo";
+                                font-size: 12px;
+                                color: M3Theme.primary;
+                            }
                         }
                     }
                     M3Button {

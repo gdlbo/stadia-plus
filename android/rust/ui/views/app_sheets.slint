@@ -42,6 +42,7 @@ export component AppSheets inherits Rectangle {
 
     callback dynamic-color-changed(bool);
     callback open-github();
+    callback open-url(string);
     callback connect-clicked();
     callback ble-connect-clicked();
     callback remap-chosen(int);
@@ -124,9 +125,30 @@ export component AppSheets inherits Rectangle {
                 horizontal-alignment: center;
             }
             M3Label {
-                text: @tr("Created by Kr3st1k & gdlbo — design, code and ideas, together");
+                text: @tr("Authors");
                 horizontal-alignment: center;
-                wrap: word-wrap;
+            }
+            HorizontalLayout {
+                alignment: center;
+                spacing: 16px;
+                TouchArea {
+                    width: author-kr3st1k.preferred-width;
+                    height: author-kr3st1k.preferred-height;
+                    clicked => { root.open-url("https://github.com/kr3st1k"); }
+                    author-kr3st1k := M3Label {
+                        text: "Kr3st1k";
+                        color: M3Theme.primary;
+                    }
+                }
+                TouchArea {
+                    width: author-gdlbo.preferred-width;
+                    height: author-gdlbo.preferred-height;
+                    clicked => { root.open-url("https://github.com/gdlbo"); }
+                    author-gdlbo := M3Label {
+                        text: "gdlbo";
+                        color: M3Theme.primary;
+                    }
+                }
             }
         }
     }
