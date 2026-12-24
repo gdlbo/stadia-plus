@@ -935,6 +935,7 @@ fetch("build-commit.txt", { cache: "no-store" })
     const full = sha.trim();
     if (el && /^[0-9a-f]{40}$/.test(full)) {
       el.textContent = full.slice(0, 7);
+      document.getElementById("build-commit-row").hidden = false;
       el.href = "https://github.com/kr3st1k/stadia-plus/commit/" + full;
     }
   })

@@ -1908,8 +1908,6 @@ msgstr "Controller mode"
 msgid "Controller state"
 msgstr "Controller state"
 
-msgid "Copy link"
-msgstr "Copy link"
 
 msgid "Copy to mode…"
 msgstr "Copy to mode…"
@@ -1962,8 +1960,6 @@ msgstr "Keeps a compact controller diagram docked on the right side"
 msgid "Light"
 msgstr "Light"
 
-msgid "Link copied"
-msgstr "Link copied"
 
 msgid "Live pad"
 msgstr "Live pad"

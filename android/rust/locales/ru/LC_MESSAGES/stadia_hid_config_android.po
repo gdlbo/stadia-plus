@@ -1348,8 +1348,6 @@ msgstr "Корректный"
 msgid "Invalid"
 msgstr "Некорректный"
 
-msgid "Version {}"
-msgstr "Версия {}"
 
 msgid "Authors"
 msgstr "Авторы"

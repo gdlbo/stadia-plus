@@ -1345,8 +1345,6 @@ msgstr "有效"
 msgid "Invalid"
 msgstr "无效"
 
-msgid "Version {}"
-msgstr "版本 {}"
 
 msgid "Authors"
 msgstr "作者"

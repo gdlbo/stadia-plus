@@ -1909,8 +1909,6 @@ msgstr "Режим контроллера"
 msgid "Controller state"
 msgstr "Состояние контроллера"
 
-msgid "Copy link"
-msgstr "Копировать ссылку"
 
 msgid "Copy to mode…"
 msgstr "Копировать в режим…"
@@ -1963,8 +1961,6 @@ msgstr "Закрепляет компактную схему контролле�
 msgid "Light"
 msgstr "Светлая"
 
-msgid "Link copied"
-msgstr "Ссылка скопирована"
 
 msgid "Live pad"
 msgstr "Схема"

@@ -12,11 +12,39 @@ fn main() {
 
 fn commit() -> String {
     println!("cargo:rerun-if-env-changed=GITHUB_SHA");
-    println!("cargo:rerun-if-changed=../.git/HEAD");
-    let sha = std::env::var("GITHUB_SHA").ok().filter(|s| s.len() >= 7).or_else(|| {
-        std::process::Command::new("git").args(["rev-parse", "HEAD"]).output().ok()
-            .filter(|o| o.status.success())
-            .map(|o| String::from_utf8_lossy(&o.stdout).trim().to_string())
-    });
-    sha.map(|s| s[..7].to_string()).unwrap_or_else(|| "dev".into())
+    // HEAD alone does not change on commit (it holds the branch name), so
+    // watch the ref it points at and packed-refs too. git resolves the
+    // paths, which keeps this correct at any depth and in worktrees.
+    for path in ["HEAD", "packed-refs"] {
+        if let Some(p) = git(&["rev-parse", "--git-path", path]) {
+            println!("cargo:rerun-if-changed={p}");
+        }
+    }
+    if let Some(reference) = git(&["symbolic-ref", "-q", "HEAD"]) {
+        if let Some(p) = git(&["rev-parse", "--git-path", &reference]) {
+            println!("cargo:rerun-if-changed={p}");
+        }
+    }
+    let sha = std::env::var("GITHUB_SHA")
+        .ok()
+        .filter(|s| s.len() >= 7)
+        .or_else(|| {
+            std::process::Command::new("git")
+                .args(["rev-parse", "HEAD"])
+                .output()
+                .ok()
+                .filter(|o| o.status.success())
+                .map(|o| String::from_utf8_lossy(&o.stdout).trim().to_string())
+        });
+    sha.map(|s| s[..7].to_string())
+        .unwrap_or_else(|| "dev".into())
+}
+
+fn git(args: &[&str]) -> Option<String> {
+    let output = std::process::Command::new("git").args(args).output().ok()?;
+    output
+        .status
+        .success()
+        .then(|| String::from_utf8_lossy(&output.stdout).trim().to_string())
+        .filter(|s| !s.is_empty())
 }

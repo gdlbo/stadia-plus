@@ -691,8 +691,6 @@ msgstr ""
 msgid "Latency estimate: measuring… move a stick"
 msgstr ""
 
-msgid "Version {}"
-msgstr ""
 
 msgid "Authors"
 msgstr ""
