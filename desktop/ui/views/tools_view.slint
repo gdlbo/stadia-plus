@@ -72,7 +72,7 @@ export component ToolsView inherits M3ScrollView {
         + (root.flashloader-loaded.length > 2 && root.flashloader-loaded[2] ? 1 : 0);
     private property <color> success-soft-bg: M3Theme.is-dark ? #172B20 : #E3F5EA;
     private property <bool> unlock-guide-visible: root.mode-locked || root.mode-unknown || (root.unlock-post-check != "" && root.unlock-post-verdict != "confirmed_unlocked");
-    private property <string> unlock-guide-url: "https://github.com/gdlbo/stadia-plus/blob/main/docs/install-firmware.md";
+    private property <string> unlock-guide-url: "https://github.com/kr3st1k/stadia-plus/blob/main/docs/install-firmware.md";
     private property <bool> two-col: root.visible-width >= 820px;
 
     content-height: sections.preferred-height;

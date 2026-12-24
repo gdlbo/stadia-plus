@@ -1,6 +1,6 @@
 # Stadia+ Web
 
-Static vanilla-JS companion app using WebHID, hosted on GitHub Pages at `https://gdlbo.github.io/stadia-plus/`. Nothing to install — open it in Chromium (Chrome or Edge) on Windows or Linux with the controller plugged in over USB. Supports English, Russian, and Simplified Chinese, with a light/dark theme toggle.
+Static vanilla-JS companion app using WebHID, hosted on GitHub Pages at `https://kr3st1k.github.io/stadia-plus/`. Nothing to install — open it in Chromium (Chrome or Edge) on Windows or Linux with the controller plugged in over USB. Supports English, Russian, and Simplified Chinese, with a light/dark theme toggle.
 
 > **Use at your own risk.** Flashing firmware can brick your controller, and custom firmware requires a permanent one-time unlock done in the desktop app. Read [docs/install-firmware.md](../docs/install-firmware.md) before flashing.
 
