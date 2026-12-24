@@ -142,7 +142,14 @@ fn android_main(app: i_slint_backend_android_activity::AndroidApp) {
     let _ = slint::select_bundled_translation(i18n::language());
     LAST_LANGUAGE_UI.store(language_choice, Ordering::Relaxed);
     ui.set_language_index(language_choice);
-    ui.set_app_version(env!("CARGO_PKG_VERSION").into());
+    ui.set_app_version(
+        format!(
+            "{}-{}",
+            env!("CARGO_PKG_VERSION").rsplit_once('.').map_or(env!("CARGO_PKG_VERSION"), |(v, _)| v),
+            env!("STADIA_COMMIT")
+        )
+        .into(),
+    );
     ui.global::<M3Theme>()
         .set_system_dark(SYSTEM_DARK.load(Ordering::Relaxed));
     ui.global::<M3Haptics>().on_perform(perform_haptic);
@@ -161,6 +168,7 @@ fn android_main(app: i_slint_backend_android_activity::AndroidApp) {
         }
     });
     ui.on_open_github(|| open_url("https://github.com/kr3st1k/stadia-plus"));
+    ui.on_open_url(|url| open_url(url.as_str()));
     ui.on_unlock_guide_clicked(|| {
         open_url("https://github.com/kr3st1k/stadia-plus/blob/main/docs/install-firmware.md")
     });

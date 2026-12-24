@@ -925,3 +925,18 @@ showTab(null);
 flashUi.refreshFlash();
 if (supported) log("WebHID ready. Connect the controller over USB.", "ok");
 else if (!isMobile) log("WebHID is not available in this browser", "warn");
+
+// Build commit in the footer: the exact deployed commit stamped by the
+// Pages workflow
+fetch("build-commit.txt", { cache: "no-store" })
+  .then((r) => (r.ok ? r.text() : ""))
+  .then((sha) => {
+    const el = document.getElementById("build-commit");
+    const full = sha.trim();
+    if (el && /^[0-9a-f]{40}$/.test(full)) {
+      el.textContent = full.slice(0, 7);
+      document.getElementById("build-commit-row").hidden = false;
+      el.href = "https://github.com/kr3st1k/stadia-plus/commit/" + full;
+    }
+  })
+  .catch(() => {});

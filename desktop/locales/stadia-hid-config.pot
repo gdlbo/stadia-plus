@@ -1801,3 +1801,9 @@ msgstr ""
 
 msgid "Search log"
 msgstr ""
+
+msgid "Version {}"
+msgstr ""
+
+msgid "Authors"
+msgstr ""

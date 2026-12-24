@@ -1344,3 +1344,7 @@ msgstr "有效"
 
 msgid "Invalid"
 msgstr "无效"
+
+
+msgid "Authors"
+msgstr "作者"

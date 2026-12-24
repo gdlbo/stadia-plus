@@ -148,6 +148,7 @@ pub fn run() -> Result<(), slint::PlatformError> {
     ui.on_filter_log(gui_storage::filter_log);
     let _ = slint::select_bundled_translation(i18n::language());
     ui.set_language_index(i18n::language_index());
+    ui.set_app_version(format!("{} ({})", env!("CARGO_PKG_VERSION"), env!("STADIA_COMMIT")).into());
     if !cfg!(windows) {
         // Consolas is Windows-only; fontconfig resolves the generic family.
         ui.global::<M3Type>().set_code_family("monospace".into());
@@ -186,6 +187,14 @@ pub fn run() -> Result<(), slint::PlatformError> {
     ui.set_preview_settings(tuning_model(Some(&DEFAULT_RECORD)));
 
     let request = device_tools::spawn(weak.clone(), log.clone());
+    ui.on_open_url(|url| {
+        #[cfg(target_os = "windows")]
+        let _ = std::process::Command::new("cmd")
+            .args(["/C", "start", "", url.as_str()])
+            .spawn();
+        #[cfg(not(target_os = "windows"))]
+        let _ = std::process::Command::new("xdg-open").arg(url.as_str()).spawn();
+    });
     ui.on_language_chosen({
         let request = request.clone();
         let weak = weak.clone();

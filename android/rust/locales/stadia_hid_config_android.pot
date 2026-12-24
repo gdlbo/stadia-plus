@@ -690,3 +690,7 @@ msgstr ""
 
 msgid "Latency estimate: measuring… move a stick"
 msgstr ""
+
+
+msgid "Authors"
+msgstr ""

@@ -42,6 +42,7 @@ export component AppSheets inherits Rectangle {
 
     callback dynamic-color-changed(bool);
     callback open-github();
+    callback open-url(string);
     callback connect-clicked();
     callback ble-connect-clicked();
     callback remap-chosen(int);
@@ -117,9 +118,33 @@ export component AppSheets inherits Rectangle {
             }
         }
 
+        Caption { text: @tr("Authors"); }
+
+        VerticalLayout {
+            spacing: 2px;
+
+            M3ListItem {
+                first: true;
+                last: false;
+                icon: Icon.link;
+                label: "Kr3st1k";
+                supporting: "github.com/kr3st1k";
+                clicked => { root.open-url("https://github.com/kr3st1k"); }
+            }
+
+            M3ListItem {
+                first: false;
+                last: true;
+                icon: Icon.link;
+                label: "gdlbo";
+                supporting: "github.com/gdlbo";
+                clicked => { root.open-url("https://github.com/gdlbo"); }
+            }
+        }
+
         M3Label {
             text: @tr("Stadia Plus {}", root.app-version);
-            wrap: word-wrap;
+            horizontal-alignment: center;
         }
     }
 

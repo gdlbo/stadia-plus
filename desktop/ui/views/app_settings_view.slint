@@ -4,8 +4,6 @@ import { M3Card } from "../components/m3_card.slint";
 import { M3Segmented } from "../components/m3_segmented.slint";
 import { M3Select } from "../components/m3_select.slint";
 import { M3Switch } from "../components/m3_switch.slint";
-import { M3Button, ButtonVariant } from "../components/m3_button.slint";
-import { Icon } from "../../../shared/ui/m3_icon.slint";
 import { Divider } from "tuning_sticks.slint";
 
 // App Settings destination (gear at bottom of rail): theme, language, live pad pane, sources, about.
@@ -18,6 +16,7 @@ export component AppSettingsView inherits M3ScrollView {
     in property <int> input-index;
     in property <[string]> config-sources;
     in property <int> config-index;
+    in property <string> app-version;
 
     callback theme-toggled(int);
     callback language-chosen(int);
@@ -25,17 +24,12 @@ export component AppSettingsView inherits M3ScrollView {
     callback input-chosen(int);
     callback config-chosen(int);
     callback notify(string);
+    callback open-url(string);
 
     private property <string> repo-url: "https://github.com/kr3st1k/stadia-plus";
 
     enabled: root.active;
     content-height: sections.preferred-height;
-
-    clipboard := TextInput {
-        visible: false;
-        width: 0;
-        height: 0;
-    }
 
     sections := VerticalLayout {
         width: min(root.visible-width, 720px);
@@ -192,20 +186,43 @@ export component AppSettingsView inherits M3ScrollView {
                             color: M3Theme.on-surface;
                             font-weight: 600;
                         }
+                        TouchArea {
+                            height: repo-link.preferred-height;
+                            mouse-cursor: pointer;
+                            clicked => { root.open-url(root.repo-url); }
+                            repo-link := M3Body {
+                                text: root.repo-url;
+                                font-size: 12px;
+                                color: M3Theme.primary;
+                            }
+                        }
                         M3Body {
-                            text: root.repo-url;
+                            text: @tr("Version {}", root.app-version);
                             font-size: 12px;
                         }
-                    }
-                    M3Button {
-                        label: @tr("Copy link");
-                        icon: Icon.copy;
-                        variant: ButtonVariant.tonal;
-                        clicked => {
-                            clipboard.text = root.repo-url;
-                            clipboard.select-all();
-                            clipboard.copy();
-                            root.notify(@tr("Link copied"));
+                        M3Body {
+                            text: @tr("Authors");
+                            font-size: 12px;
+                        }
+                        TouchArea {
+                            height: author-kr3st1k.preferred-height;
+                            mouse-cursor: pointer;
+                            clicked => { root.open-url("https://github.com/kr3st1k"); }
+                            author-kr3st1k := M3Body {
+                                text: "Kr3st1k";
+                                font-size: 12px;
+                                color: M3Theme.primary;
+                            }
+                        }
+                        TouchArea {
+                            height: author-gdlbo.preferred-height;
+                            mouse-cursor: pointer;
+                            clicked => { root.open-url("https://github.com/gdlbo"); }
+                            author-gdlbo := M3Body {
+                                text: "gdlbo";
+                                font-size: 12px;
+                                color: M3Theme.primary;
+                            }
                         }
                     }
                 }
