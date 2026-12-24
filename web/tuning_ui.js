@@ -12,7 +12,7 @@ import {
   exportRecord,
   importRecord,
   statusName,
-} from "./protocol.js?v=20261224a";
+} from "./protocol.js?v=20261224b";
 
 // Firmware remap order without Assistant (index 16): it is reserved for
 // controller gestures, so it is neither remappable nor an output target.
@@ -614,10 +614,15 @@ export function createTuningUi(ctx) {
     try {
       if (!recordValid(state.record))
         throw new Error("record is out of range (check trigger low < high)");
+      const v2 = supports(CAP.TUNING_V2);
       const parsed = parseRecord(
         await checked(
-          OP.SET_PROFILE_RECORD,
-          recordWrite(state.tuningProfile, 0, state.record),
+          v2 ? OP.SET_PROFILE_RECORD_V2 : OP.SET_PROFILE_RECORD,
+          recordWrite(
+            state.tuningProfile,
+            0,
+            v2 ? state.record : state.record.slice(0, 36),
+          ),
         ),
       );
       if (!parsed) throw new Error("invalid record reply");

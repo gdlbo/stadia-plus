@@ -101,12 +101,13 @@ static int led_pattern(uint8_t pattern, uint32_t now, uint8_t *orange, uint8_t *
 }
 
 /* Charging indication from the BQ25601 status register (REG08: CHG_STAT
- * in bits 4:3, PG_STAT/VBUS in bit 2) and the fuel-gauge percent. While
- * charging, the manual brightness does not apply: the orange light pulses
+ * in bits 4:3, PG_STAT/VBUS in bit 2) and the fuel-gauge percent. The
+ * orange light pulses
  * with a peak that grows with the charge, a full battery on VBUS is a
  * steady white, and a low battery off the charger blinks orange. soc is
  * 0..100, or above 100 when unknown; reg08 0xFF means unread. Returns 1
- * while the indication owns the LED; levels are final PWM values. */
+ * while the indication owns the LED; the caller scales the levels by the
+ * manual brightness. */
 #define LED_CHARGE_LOW_PERCENT 15u
 static int led_charge_indication(uint8_t reg08, uint16_t soc, uint32_t now, int low_blink,
                                  uint8_t *orange, uint8_t *white) {

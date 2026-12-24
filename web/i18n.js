@@ -1,6 +1,6 @@
-import { en } from "./i18n_en.js?v=20261224a";
-import { ru } from "./i18n_ru.js?v=20261224a";
-import { zh } from "./i18n_zh.js?v=20261224a";
+import { en } from "./i18n_en.js?v=20261224b";
+import { ru } from "./i18n_ru.js?v=20261224b";
+import { zh } from "./i18n_zh.js?v=20261224b";
 
 const STRINGS = { en, ru, zh };
 
