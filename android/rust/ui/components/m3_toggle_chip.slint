@@ -1,0 +1,68 @@
+import { M3Theme, M3Shape, M3Type, M3Motion } from "../theme.slint";
+import { M3Control } from "m3_control.slint";
+import { Icon, M3Icon } from "../../../../shared/ui/m3_icon.slint";
+
+export component M3ToggleChip inherits M3Control {
+    in property <string> label;
+    in property <bool> checked;
+    in property <length> label-size: M3Type.label-medium;
+    private property <length> corner: root.is-pressed ? M3Shape.radius-xs : root.checked ? 24px : M3Shape.radius-md;
+
+    height: 48px;
+    horizontal-stretch: 1;
+    border-top-left-radius: root.corner;
+    border-top-right-radius: root.corner;
+    border-bottom-left-radius: root.corner;
+    border-bottom-right-radius: root.corner;
+    animate border-top-left-radius, border-top-right-radius, border-bottom-left-radius, border-bottom-right-radius {
+        duration: M3Motion.reduced-motion ? 0ms : M3Motion.spatial-fast;
+        easing: M3Motion.spring;
+    }
+    background: root.checked ? (root.enabled ? M3Theme.secondary-container : M3Theme.disabled-container) : transparent;
+    outlined: !root.checked;
+    ink: !root.enabled ? M3Theme.disabled-label : root.checked ? M3Theme.on-secondary-container : M3Theme.on-surface-variant;
+    accessible-role: checkbox;
+    accessible-label: root.label;
+    accessible-checkable: true;
+    accessible-checked: root.checked;
+
+    HorizontalLayout {
+        x: 0px;
+        y: 0px;
+        width: parent.width;
+        height: parent.height;
+        padding-left: 6px;
+        padding-right: 6px;
+        spacing: root.checked && root.width >= 68px ? 4px : 0px;
+        alignment: center;
+
+        Rectangle {
+            width: root.checked && root.width >= 68px ? 16px : 0px;
+            clip: true;
+            animate width {
+                duration: M3Motion.reduced-motion ? 0ms : M3Motion.spatial-fast;
+                easing: M3Motion.spring;
+            }
+
+            M3Icon {
+                x: 0px;
+                y: (parent.height - self.height) / 2;
+                width: 16px;
+                height: 16px;
+                icon: Icon.check;
+                ink: root.ink;
+            }
+        }
+
+        Text {
+            text: root.label;
+            color: root.ink;
+            font-size: root.label-size;
+            font-weight: 600;
+            horizontal-alignment: center;
+            vertical-alignment: center;
+            wrap: word-wrap;
+            overflow: elide;
+        }
+    }
+}

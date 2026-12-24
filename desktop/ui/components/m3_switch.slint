@@ -1,5 +1,6 @@
 import { M3Theme, M3Type, M3Motion } from "../theme.slint";
 import { M3Control } from "m3_control.slint";
+import { Icon, M3Icon } from "../../../shared/ui/m3_icon.slint";
 
 export component M3Switch inherits M3Control {
     in property <string> label;
@@ -45,27 +46,49 @@ export component M3Switch inherits M3Control {
         VerticalLayout {
             alignment: center;
             track := Rectangle {
-                width: 44px;
-                height: 26px;
-                border-radius: 13px;
+                width: 52px;
+                height: 32px;
+                border-radius: self.height / 2;
                 background: !root.enabled ? M3Theme.disabled-container : root.checked ? M3Theme.primary : M3Theme.surface-container-highest;
                 border-width: root.checked ? 0px : 2px;
-                border-color: root.enabled ? M3Theme.outline : M3Theme.disabled-label;
-                animate background {
-                    duration: M3Motion.standard;
-                    easing: ease-out;
+                border-color: root.enabled ? M3Theme.outline : M3Theme.disabled-content;
+                animate background, border-color {
+                    duration: M3Motion.reduced-motion ? 0ms : M3Motion.effects;
+                    easing: M3Motion.standard-ease;
                 }
-                Rectangle {
-                    property <length> size: root.checked ? 20px : (root.is-pressed ? 22px : 12px);
-                    width: self.size;
-                    height: self.size;
-                    border-radius: self.size / 2;
-                    x: root.checked ? parent.width - self.width - 3px : (parent.height - self.height) / 2;
-                    y: (parent.height - self.height) / 2;
-                    background: !root.enabled ? M3Theme.disabled-label : root.checked ? M3Theme.on-primary : M3Theme.outline;
-                    animate x, width, height {
-                        duration: M3Motion.spatial-fast;
-                        easing: M3Motion.spring;
+                thumb := Rectangle {
+                    private property <color> icon-ink: !root.enabled ? M3Theme.disabled-container :
+                        root.checked ? M3Theme.primary : M3Theme.surface-container-lowest;
+                    private property <length> center-x: root.checked ? track.width - 16px : 16px;
+                    width: root.is-pressed ? 28px : root.checked ? 24px : 20px;
+                    height: self.width;
+                    border-radius: self.width / 2;
+                    x: self.center-x - self.width / 2;
+                    y: (track.height - self.height) / 2;
+                    background: !root.enabled ? M3Theme.disabled-content : root.checked ? M3Theme.on-primary : M3Theme.outline;
+                    animate center-x {
+                        duration: M3Motion.reduced-motion ? 0ms : M3Motion.spatial-fast;
+                        easing: M3Motion.standard-ease;
+                    }
+                    animate width {
+                        duration: M3Motion.reduced-motion ? 0ms : root.is-pressed ? M3Motion.effects-fast : M3Motion.spatial-fast;
+                        easing: M3Motion.standard-ease;
+                    }
+                    animate background {
+                        duration: M3Motion.reduced-motion ? 0ms : M3Motion.effects;
+                        easing: M3Motion.standard-ease;
+                    }
+                    if root.checked: M3Icon {
+                        width: 16px;
+                        height: 16px;
+                        icon: Icon.check;
+                        ink: thumb.icon-ink;
+                    }
+                    if !root.checked: Rectangle {
+                        width: 8px;
+                        height: 2px;
+                        border-radius: 1px;
+                        background: thumb.icon-ink;
                     }
                 }
             }

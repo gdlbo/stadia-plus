@@ -1,9 +1,11 @@
 import { M3ScrollView } from "../components/m3_scroll_view.slint";
-import { M3Theme, M3Body, M3Label, M3Title } from "../theme.slint";
+import { M3Theme, M3Shape, M3Body, M3Label, M3Title } from "../theme.slint";
 import { M3Select } from "../components/m3_select.slint";
 import { M3Card } from "../components/m3_card.slint";
-import { M3Button, ButtonVariant } from "../components/m3_button.slint";
+import { M3Button, ButtonShape, ButtonVariant } from "../components/m3_button.slint";
+import { Icon } from "../../../shared/ui/m3_icon.slint";
 import { M3FilterChip } from "../components/m3_filter_chip.slint";
+import { M3WavyProgress } from "../../../shared/ui/m3_loading.slint";
 export struct ControllerDetail {
     label: string,
     value: string,
@@ -15,10 +17,9 @@ component DetailNote inherits M3Body {
 }
 
 component TextAction inherits M3Button {
-    variant: ButtonVariant.text;
-    control-height: 28px;
+    variant: ButtonVariant.tonal;
+    control-height: 32px;
     horizontal-stretch: 0;
-    ink: M3Theme.primary;
 }
 
 export component ToolsView inherits M3ScrollView {
@@ -112,6 +113,7 @@ export component ToolsView inherits M3ScrollView {
 
                     TextAction {
                         label: @tr("Refresh");
+                        icon: Icon.refresh;
                         clicked => {
                             root.refresh();
                         }
@@ -179,12 +181,13 @@ export component ToolsView inherits M3ScrollView {
                 }
 
                 HorizontalLayout {
-                    spacing: 6px;
+                    spacing: 2px;
 
                     M3Button {
                         label: @tr("Host packet log");
-                        variant: ButtonVariant.outlined;
-                        control-height: 32px;
+                        variant: ButtonVariant.tonal;
+                        shape: ButtonShape.leading;
+                        control-height: 34px;
                         enabled: root.connected;
                         clicked => {
                             root.host-log();
@@ -193,8 +196,9 @@ export component ToolsView inherits M3ScrollView {
 
                     M3Button {
                         label: @tr("Clear host packet log");
-                        variant: ButtonVariant.text;
-                        control-height: 32px;
+                        variant: ButtonVariant.tonal;
+                        shape: ButtonShape.trailing;
+                        control-height: 34px;
                         enabled: root.connected;
                         clicked => {
                             root.clear-host-log();
@@ -243,6 +247,13 @@ export component ToolsView inherits M3ScrollView {
                     text: root.checking-file ? @tr("Reading file and checking the image format…") : root.file-report != "" ? root.file-report : @tr("Bundled release: {}", root.firmware-summary);
                 }
 
+                if root.checking-file || root.flash-busy: M3WavyProgress {
+                    indeterminate: true;
+                    ink: M3Theme.primary;
+                    track: M3Theme.secondary-container;
+                    label: root.checking-file ? @tr("Checking…") : @tr("Installing firmware…");
+                }
+
                 if root.flash-status != "": DetailNote {
                     text: root.flash-status;
                     color: M3Theme.primary;
@@ -287,11 +298,20 @@ export component ToolsView inherits M3ScrollView {
                     }
                 }
 
-                M3Body {
-                    text: root.mode-label;
-                    color: M3Theme.primary;
-                    font-size: 12px;
-                    wrap: word-wrap;
+                Rectangle {
+                    border-radius: M3Shape.radius-sm;
+                    background: root.mode-locked ? M3Theme.error-container :
+                        root.mode-unknown || root.firmware-mode == "stock" ? M3Theme.tertiary-container : M3Theme.secondary-container;
+                    VerticalLayout {
+                        padding: 10px;
+                        M3Body {
+                            text: root.mode-label;
+                            color: root.mode-locked ? M3Theme.on-error-container :
+                                root.mode-unknown || root.firmware-mode == "stock" ? M3Theme.on-tertiary-container : M3Theme.on-secondary-container;
+                            font-size: 12px;
+                            wrap: word-wrap;
+                        }
+                    }
                 }
 
                 if !root.mode-custom: VerticalLayout {
@@ -383,7 +403,7 @@ export component ToolsView inherits M3ScrollView {
                         M3Button {
                             label: @tr("Burn FIELD_RETURN eFuse (permanent)");
                             variant: ButtonVariant.filled;
-                            control-height: 32px;
+                            control-height: 36px;
                             enabled: root.unlock-verdict == "ready" && root.unlock-acknowledged && !root.flash-busy;
                             clicked => {
                                 root.burn-fuse();
@@ -401,6 +421,7 @@ export component ToolsView inherits M3ScrollView {
 
                         TextAction {
                             label: @tr("Copy guide link");
+                            icon: Icon.copy;
                             clicked => {
                                 clipboard.text = root.unlock-guide-url;
                                 clipboard.select-all();
@@ -422,7 +443,7 @@ export component ToolsView inherits M3ScrollView {
                         M3Button {
                             label: @tr("Check the result");
                             variant: ButtonVariant.tonal;
-                            control-height: 32px;
+                            control-height: 34px;
                             clicked => {
                                 root.check-unlock-result();
                             }

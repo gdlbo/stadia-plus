@@ -143,6 +143,16 @@ fn android_main(app: slint::android::AndroidApp) {
         .set_mode(SAVED_THEME.load(Ordering::Relaxed).clamp(0, 2));
     ui.global::<M3Theme>()
         .set_use_system_colors(SAVED_ACCENT.load(Ordering::Relaxed) == 1);
+    ui.on_dynamic_color_changed({
+        let weak = ui.as_weak();
+        move |enabled| {
+            let Some(ui) = weak.upgrade() else { return };
+            ui.global::<M3Theme>().set_use_system_colors(enabled);
+            let accent = i32::from(enabled);
+            SAVED_ACCENT.store(accent, Ordering::Relaxed);
+            save_pref("accent", accent);
+        }
+    });
     ui.on_open_github(|| open_url("https://github.com/gdlbo/stadia-plus"));
     ui.on_unlock_guide_clicked(|| {
         open_url("https://github.com/gdlbo/stadia-plus/blob/main/docs/install-firmware.md")

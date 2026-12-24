@@ -1,5 +1,6 @@
 import { M3Theme, M3Shape, M3Type, M3Motion } from "../theme.slint";
 import { M3Control } from "m3_control.slint";
+import { Icon, M3Icon } from "../../../shared/ui/m3_icon.slint";
 
 export component M3ModeItem inherits M3Control {
     in property <string> label;
@@ -7,17 +8,17 @@ export component M3ModeItem inherits M3Control {
     in property <bool> selected;
     in property <bool> first;
     in property <bool> last;
-    private property <length> top-radius: root.selected || root.first ? M3Shape.radius-lg : M3Shape.radius-xs;
-    private property <length> bottom-radius: root.selected || root.last ? M3Shape.radius-lg : M3Shape.radius-xs;
+    private property <length> top-radius: root.is-pressed ? M3Shape.radius-sm : (root.selected || root.first ? M3Shape.radius-lg : M3Shape.radius-xs);
+    private property <length> bottom-radius: root.is-pressed ? M3Shape.radius-sm : (root.selected || root.last ? M3Shape.radius-lg : M3Shape.radius-xs);
 
-    height: root.description == "" ? 42px : 58px;
+    height: root.description == "" ? 44px : 58px;
     border-top-left-radius: root.top-radius;
     border-top-right-radius: root.top-radius;
     border-bottom-left-radius: root.bottom-radius;
     border-bottom-right-radius: root.bottom-radius;
     animate border-top-left-radius, border-top-right-radius, border-bottom-left-radius, border-bottom-right-radius {
-        duration: M3Motion.standard;
-        easing: ease-out;
+        duration: M3Motion.reduced-motion ? 0ms : M3Motion.spatial-fast;
+        easing: M3Motion.spring;
     }
     background: root.selected ? M3Theme.secondary-container : M3Theme.surface-container-low;
     hover-layer: root.selected ? root.ink.with-alpha(0.08) : M3Theme.surface-container;
@@ -29,27 +30,8 @@ export component M3ModeItem inherits M3Control {
 
     HorizontalLayout {
         padding-left: 16px;
-        padding-right: 16px;
+        padding-right: 14px;
         spacing: 12px;
-        Rectangle {
-            width: 16px;
-            height: 16px;
-            y: (parent.height - self.height) / 2;
-            border-radius: M3Shape.radius-full;
-            border-width: 1px;
-            border-color: root.selected ? M3Theme.primary : M3Theme.outline-variant;
-            Rectangle {
-                width: 8px;
-                height: 8px;
-                border-radius: M3Shape.radius-full;
-                background: M3Theme.primary;
-                opacity: root.selected ? 1 : 0;
-                animate opacity {
-                    duration: M3Motion.standard;
-                    easing: ease-out;
-                }
-            }
-        }
 
         VerticalLayout {
             alignment: center;
@@ -59,7 +41,7 @@ export component M3ModeItem inherits M3Control {
                 text: root.label;
                 color: root.ink;
                 font-size: M3Type.label-large;
-                font-weight: root.selected ? 600 : 400;
+                font-weight: root.selected ? 700 : 500;
                 overflow: elide;
             }
 
@@ -67,7 +49,36 @@ export component M3ModeItem inherits M3Control {
                 text: root.description;
                 color: root.selected ? M3Theme.on-secondary-container : M3Theme.on-surface-variant;
                 font-size: M3Type.label-medium;
+                font-weight: 400;
                 overflow: elide;
+            }
+        }
+
+        Rectangle {
+            width: 24px;
+            height: 24px;
+            y: (parent.height - self.height) / 2;
+            border-radius: M3Shape.radius-full;
+            background: root.selected ? M3Theme.primary : transparent;
+            border-width: root.selected ? 0px : 1.5px;
+            border-color: root.enabled ? M3Theme.outline-variant : M3Theme.disabled-content;
+            animate background {
+                duration: M3Motion.reduced-motion ? 0ms : M3Motion.effects;
+                easing: M3Motion.standard-ease;
+            }
+
+            M3Icon {
+                x: (parent.width - self.width) / 2;
+                y: (parent.height - self.height) / 2;
+                width: 14px;
+                height: 14px;
+                icon: Icon.check;
+                ink: M3Theme.on-primary;
+                opacity: root.selected ? 1 : 0;
+                animate opacity {
+                    duration: M3Motion.reduced-motion ? 0ms : M3Motion.effects;
+                    easing: M3Motion.standard-ease;
+                }
             }
         }
     }

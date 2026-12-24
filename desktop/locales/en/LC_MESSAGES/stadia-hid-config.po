@@ -1853,3 +1853,6 @@ msgstr "Locks profile switching, tuning and auto-repeat. Unlock with Capture + O
 
 msgid "Tournament lock on · hold Capture + Options + Menu for 2 s on the controller to unlock"
 msgstr "Tournament lock on · hold Capture + Options + Menu for 2 s on the controller to unlock"
+
+msgid "Search log"
+msgstr "Search log"

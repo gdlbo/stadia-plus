@@ -1,6 +1,6 @@
 import { M3ScrollView } from "../components/m3_scroll_view.slint";
 import { SmoothAxis } from "../../../shared/ui/motion.slint";
-import { M3Theme, M3Shape, M3Body, M3Title } from "../theme.slint";
+import { M3Theme, M3Shape, M3Body, M3Title, M3Motion } from "../theme.slint";
 import { M3Card } from "../components/m3_card.slint";
 import { StickSettings, TriggerSettings } from "tuning_view.slint";
 import { M3Button, ButtonVariant } from "../components/m3_button.slint";
@@ -38,25 +38,25 @@ component StickPlot inherits Rectangle {
         target: root.preview-y;
     }
 
-    private property <length> margin: 7px;
+    private property <length> margin: 8px;
     private property <length> span: max(0px, min(root.width, root.height) - 2 * root.margin);
     background: M3Theme.surface-container;
     border-color: M3Theme.outline-variant;
-    border-width: 1px;
-    border-radius: M3Shape.radius-sm;
+    border-width: 2px;
+    border-radius: min(root.width, root.height) / 2;
     accessible-role: image;
     accessible-label: @tr("{}. Hollow dot is the controller. Solid dot is the preview. The outline shows the movement range", root.label);
 
     Rectangle {
         x: root.margin;
-        y: root.height / 2;
+        y: (root.height - 1px) / 2;
         width: root.span;
         height: 1px;
         background: M3Theme.outline-variant;
     }
 
     Rectangle {
-        x: root.width / 2;
+        x: (root.width - 1px) / 2;
         y: root.margin;
         width: 1px;
         height: root.span;
@@ -244,10 +244,9 @@ export component InputView inherits M3ScrollView {
 
                     M3Button {
                         label: root.tuning-open ? @tr("Hide preview settings") : @tr("Preview settings");
-                        variant: ButtonVariant.text;
-                        control-height: 28px;
+                        variant: ButtonVariant.tonal;
+                        control-height: 32px;
                         horizontal-stretch: 0;
-                        ink: M3Theme.primary;
                         clicked => {
                             root.tuning-open = !root.tuning-open;
                         }
@@ -300,43 +299,60 @@ export component InputView inherits M3ScrollView {
             }
         }
 
-        if root.tuning-open: M3Card {
-            preferred-height: tuning.preferred-height;
+        Rectangle {
+            clip: true;
+            visible: self.height > 0.5px;
+            height: root.tuning-open ? preview-card.preferred-height : 0px;
+            animate height {
+                duration: M3Motion.reduced-motion ? 0ms : M3Motion.spatial-fast;
+                easing: M3Motion.emphasized;
+            }
 
-            tuning := VerticalLayout {
-                padding: 16px;
-                spacing: 8px;
-
-                M3Title {
-                    text: @tr("Preview settings");
-                    font-size: 13px;
+            preview-card := M3Card {
+                width: parent.width;
+                height: tuning.preferred-height;
+                opacity: root.tuning-open ? 1 : 0;
+                animate opacity {
+                    duration: M3Motion.reduced-motion ? 0ms : (root.tuning-open ? M3Motion.effects : M3Motion.effects-fast);
+                    easing: M3Motion.standard-ease;
                 }
 
-                M3Body {
-                    text: @tr("Try adjustments here before changing your controller settings");
-                    font-size: 11px;
-                    wrap: word-wrap;
-                }
+                tuning := VerticalLayout {
+                    padding: 16px;
+                    spacing: 8px;
 
-                StickSettings {
-                    settings: root.preview-settings;
-                    change-setting(key, value) => {
-                        root.preview-change-setting(key, value);
+                    M3Title {
+                        text: @tr("Preview settings");
+                        font-size: 13px;
                     }
-                }
 
-                TriggerSettings {
-                    settings: root.preview-settings;
-                    change-setting(key, value) => {
-                        root.preview-change-setting(key, value);
+                    M3Body {
+                        text: @tr("Try adjustments here before changing your controller settings");
+                        font-size: 11px;
+                        wrap: word-wrap;
                     }
-                }
 
-                M3Button {
-                    label: @tr("Reset preview");
-                    variant: ButtonVariant.outlined;
-                    clicked => {
-                        root.preview-reset();
+                    StickSettings {
+                        settings: root.preview-settings;
+                        change-setting(key, value) => {
+                            root.preview-change-setting(key, value);
+                        }
+                    }
+
+                    TriggerSettings {
+                        settings: root.preview-settings;
+                        change-setting(key, value) => {
+                            root.preview-change-setting(key, value);
+                        }
+                    }
+
+                    M3Button {
+                        label: @tr("Reset preview");
+                        variant: ButtonVariant.tonal;
+                        control-height: 34px;
+                        clicked => {
+                            root.preview-reset();
+                        }
                     }
                 }
             }

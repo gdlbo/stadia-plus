@@ -1854,3 +1854,6 @@ msgstr "Блокирует смену профиля, тюнинг и автоп
 
 msgid "Tournament lock on · hold Capture + Options + Menu for 2 s on the controller to unlock"
 msgstr "Турнирный лок включён · удерживайте Capture + Options + Menu на контроллере 2 с, чтобы снять"
+
+msgid "Search log"
+msgstr "Поиск по журналу"

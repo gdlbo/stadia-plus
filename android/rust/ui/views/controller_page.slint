@@ -7,8 +7,9 @@ import {
     M3Body,
     M3Code,
 } from "../theme.slint";
-import { M3Button, ButtonVariant } from "../components/m3_button.slint";
+import { M3Button, ButtonShape, ButtonVariant } from "../components/m3_button.slint";
 import { Icon, M3Icon } from "../../../../shared/ui/m3_icon.slint";
+import { M3WavyProgress } from "../../../../shared/ui/m3_loading.slint";
 import { M3Card, M3Section } from "../components/m3_card.slint";
 import { M3ModeItem } from "../components/m3_mode_item.slint";
 import { M3ListItem } from "../components/m3_list_item.slint";
@@ -70,7 +71,7 @@ export component ControllerPage inherits Page {
             Rectangle {
                 height: hero-backing.preferred-height;
                 border-radius: 16px;
-                background: M3Theme.surface-container;
+                background: M3Theme.is-dark ? M3Theme.surface-container : M3Theme.surface-container-high;
 
                 hero-backing := HorizontalLayout {
                     padding: 8px;
@@ -79,7 +80,7 @@ export component ControllerPage inherits Page {
                     StadiaPad {
                         max-width: 240px;
                         height: self.preferred-height;
-                        opacity: 0.7;
+                        opacity: M3Theme.is-dark ? 0.85 : 0.96;
                         label-ink: M3Theme.on-surface-variant;
                         stick-travel: 8px;
                         down-is-positive: true;
@@ -195,7 +196,7 @@ export component ControllerPage inherits Page {
                     fill: true;
                     label: @tr("Unlock guide");
                     icon: Icon.info;
-                    variant: ButtonVariant.outlined;
+                    variant: ButtonVariant.tonal;
                     clicked => { root.unlock-guide-clicked(); }
                 }
             }
@@ -284,12 +285,13 @@ export component ControllerPage inherits Page {
         }
 
         HorizontalLayout {
-            spacing: 8px;
+            spacing: 3px;
 
             M3Button {
                 horizontal-stretch: 1;
                 label: @tr("Choose .bin file");
-                variant: ButtonVariant.outlined;
+                variant: ButtonVariant.tonal;
+                shape: ButtonShape.leading;
                 enabled: !root.flash-busy;
                 clicked => { root.pick-firmware-clicked(); }
             }
@@ -298,6 +300,7 @@ export component ControllerPage inherits Page {
                 horizontal-stretch: 1;
                 label: root.flash-busy ? @tr("Flashing…") : @tr("Install firmware");
                 variant: ButtonVariant.filled;
+                shape: ButtonShape.trailing;
                 enabled: root.flash-image-ready && !root.flash-busy;
                 clicked => { root.arm-flash(); }
             }
@@ -316,20 +319,11 @@ export component ControllerPage inherits Page {
             wrap: word-wrap;
         }
 
-        if root.flash-busy || root.flash-progress > 0: Rectangle {
-            height: 6px;
-            border-radius: 3px;
-            background: M3Theme.secondary-container;
-            clip: true;
-
-            Rectangle {
-                x: 0;
-                y: 0;
-                height: parent.height;
-                width: parent.width * clamp(root.flash-progress, 0, 1);
-                border-radius: 3px;
-                background: M3Theme.primary;
-            }
+        if root.flash-busy || root.flash-progress > 0: M3WavyProgress {
+            progress: root.flash-progress;
+            ink: M3Theme.primary;
+            track: M3Theme.secondary-container;
+            label: root.flash-status == "" ? @tr("Working…") : root.flash-status;
         }
 
         if root.flash-status != "": M3Body {
@@ -419,7 +413,7 @@ export component ControllerPage inherits Page {
                     fill: true;
                     label: @tr("Reconnect");
                     icon: Icon.swap;
-                    variant: ButtonVariant.outlined;
+                    variant: ButtonVariant.tonal;
                     enabled: !root.ble-busy;
                     clicked => { root.open-connect(); }
                 }

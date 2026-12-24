@@ -1,13 +1,14 @@
 import { M3Body, M3Label } from "../theme.slint";
 import { M3Slider } from "../components/m3_slider.slint";
 import { M3Segmented } from "../components/m3_segmented.slint";
-import { M3Card } from "../components/m3_card.slint";
 import { M3Switch } from "../components/m3_switch.slint";
-import { M3Button, ButtonVariant } from "../components/m3_button.slint";
+import { M3Button, ButtonShape, ButtonVariant } from "../components/m3_button.slint";
+import { Icon } from "../../../shared/ui/m3_icon.slint";
 import { PadGuide } from "../../../shared/ui/pad_guide.slint";
-import { Keys, SectionTitle, Hint, ChipGrid } from "tuning_sticks.slint";
+import { TuningSection } from "tuning_section.slint";
+import { Keys, Hint, ChipGrid } from "tuning_sticks.slint";
 
-export component MacroCard inherits M3Card {
+export component MacroCard inherits TuningSection {
     in property <int> macro-slot: 0;
     in property <bool> macro-enabled: false;
     in property <int> macro-trigger: 0;
@@ -51,17 +52,12 @@ export component MacroCard inherits M3Card {
         ];
     }
 
-    preferred-height: macros.preferred-height;
+    title: @tr("Macros");
+    summary: (root.macro-slot + 1) + " · " + @tr("Steps ({})", root.macro-steps.length) +
+        (root.macro-enabled ? " · " + @tr("Macro enabled") : " · " + @tr("Off"));
 
-    macros := VerticalLayout {
-        padding: 14px;
-        padding-left: 16px;
-        padding-right: 16px;
+    VerticalLayout {
         spacing: 8px;
-
-        SectionTitle {
-            text: @tr("Macros");
-        }
 
         Hint {
             text: @tr("A macro plays its steps when the trigger buttons are pressed together. Any other button, stick or trigger cancels it. Press Save macro to write it to the controller");
@@ -114,8 +110,8 @@ export component MacroCard inherits M3Card {
 
             M3Button {
                 label: @tr("Remove");
-                variant: ButtonVariant.text;
-                control-height: 30px;
+                variant: ButtonVariant.tonal;
+                control-height: 28px;
                 clicked => { root.macro-remove-step(i); }
             }
         }
@@ -202,12 +198,13 @@ export component MacroCard inherits M3Card {
         }
 
         HorizontalLayout {
-            spacing: 6px;
+            spacing: 2px;
 
             M3Button {
                 label: @tr("Add step");
-                variant: ButtonVariant.outlined;
-                control-height: 32px;
+                variant: ButtonVariant.tonal;
+                shape: ButtonShape.leading;
+                control-height: 34px;
                 enabled: root.macro-steps.length < 32;
                 clicked => {
                     root.macro-add-step(root.step-buttons, root.step-lx, root.step-ly, root.step-rx, root.step-ry, root.step-lt, root.step-rt, root.step-duration);
@@ -216,8 +213,9 @@ export component MacroCard inherits M3Card {
 
             M3Button {
                 label: @tr("Clear steps");
-                variant: ButtonVariant.text;
-                control-height: 32px;
+                variant: ButtonVariant.tonal;
+                shape: ButtonShape.trailing;
+                control-height: 34px;
                 enabled: root.macro-steps.length > 0;
                 clicked => { root.macro-clear-steps(); }
             }
@@ -228,7 +226,9 @@ export component MacroCard inherits M3Card {
 
             M3Button {
                 label: @tr("Save macro");
-                control-height: 32px;
+                icon: Icon.save;
+                variant: ButtonVariant.filled;
+                control-height: 34px;
                 clicked => { root.macro-save(); }
             }
         }

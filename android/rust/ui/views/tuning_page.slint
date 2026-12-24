@@ -5,16 +5,17 @@ import {
     M3Motion,
     M3Body,
 } from "../theme.slint";
-import { M3Button, ButtonVariant } from "../components/m3_button.slint";
+import { M3Button, ButtonShape, ButtonVariant } from "../components/m3_button.slint";
 import { M3IconButton } from "../components/m3_icon_button.slint";
 import { Icon, M3Icon } from "../../../../shared/ui/m3_icon.slint";
-import { M3Section } from "../components/m3_card.slint";
+import { M3CollapsibleSection } from "../components/m3_collapsible_section.slint";
 import { M3Slider } from "../components/m3_slider.slint";
 import { M3RangeSlider } from "../components/m3_range_slider.slint";
 import { M3Segmented } from "../components/m3_segmented.slint";
-import { M3Switch } from "../components/m3_switch.slint";
+import { M3SwitchRow } from "../components/m3_switch_row.slint";
 import { M3Tooltip } from "../components/m3_tooltip.slint";
-import { M3Control } from "../components/m3_control.slint";
+import { M3ToggleChip } from "../components/m3_toggle_chip.slint";
+import { PadGuide } from "../../../../shared/ui/pad_guide.slint";
 import { Page, Caption, TuningBits } from "common.slint";
 import { MacrosSection } from "macros_section.slint";
 
@@ -53,6 +54,21 @@ export component TuningPage inherits Page {
     callback macro-remove-step(int);
     callback macro-clear-steps();
     callback macro-save();
+
+    // The app passes the canonical, untranslated profile name.
+    private property <int> profile-index: root.profile-name == "Switch Pro" ? 0 :
+        root.profile-name == "Xbox" ? 1 : root.profile-name == "Stadia Classic" ? 2 :
+        root.profile-name == "Stadia BLE" ? 3 : root.profile-name == "DualSense" ? 4 : -1;
+    private property <[string]> output-names: PadGuide.output-names(root.profile-index);
+    private property <int> remap-key: root.remap-button + 8;
+    private property <int> remap-output: root.has-tuning && root.remap-button >= 0 &&
+        root.remap-button < PadGuide.physical-names.length && root.remap-key < root.tuning-values.length
+        ? root.tuning-values[root.remap-key] : -1;
+    private property <string> remap-output-name: root.remap-output < 0 ? "—" :
+        root.profile-index >= 0 && root.remap-output < root.output-names.length
+            ? root.output-names[root.remap-output] : @tr("Output {}", root.remap-output);
+    private property <[string]> socd-options: [@tr("Off"), @tr("Neutral"), @tr("Last input"), @tr("Up priority")];
+    private property <int> socd-mode: root.tuning-value(46);
 
     index: 1;
     bottom-space: root.unsaved && root.connected ? 136px : 80px;
@@ -140,11 +156,11 @@ export component TuningPage inherits Page {
         // Takes the width left by the profile chip and wraps,
         // instead of pushing the chip off screen.
         M3Button {
-            control-height: 40px;
+            control-height: 36px;
             horizontal-stretch: 1;
             fill: true;
             label: @tr("Reset to defaults");
-            variant: ButtonVariant.text;
+            variant: ButtonVariant.tonal;
             icon: Icon.restore;
             enabled: root.ready && root.has-tuning;
             clicked => { root.arm-reset-defaults(); }
@@ -152,12 +168,13 @@ export component TuningPage inherits Page {
     }
 
     if root.connected: HorizontalLayout {
-        spacing: 8px;
+        spacing: 3px;
 
         M3Button {
             horizontal-stretch: 1;
             label: @tr("Export code");
-            variant: ButtonVariant.outlined;
+            variant: ButtonVariant.tonal;
+            shape: ButtonShape.leading;
             enabled: root.ready && root.has-tuning;
             clicked => { root.export-tuning-code(); }
         }
@@ -165,14 +182,18 @@ export component TuningPage inherits Page {
         M3Button {
             horizontal-stretch: 1;
             label: @tr("Import code");
-            variant: ButtonVariant.outlined;
+            variant: ButtonVariant.tonal;
+            shape: ButtonShape.trailing;
             enabled: root.ready && root.has-tuning;
             clicked => { root.import-tuning-code(); }
         }
     }
 
-    if root.connected: M3Section {
+    if root.connected: M3CollapsibleSection {
         heading: @tr("Sticks");
+        summary: !root.has-tuning ? "" : root.has-extended-tuning
+            ? @tr("Left stick") + ": " + root.tuning-value(1) + "% · " + @tr("Right stick") + ": " + root.tuning-value(25) + "%"
+            : @tr("Deadzone") + ": " + root.tuning-value(1) + "%";
 
         HorizontalLayout {
             spacing: 16px;
@@ -331,35 +352,21 @@ export component TuningPage inherits Page {
 
             GridLayout {
                 spacing: 6px;
-                for label[i] in [@tr("Invert LX"), @tr("Invert LY"), @tr("Invert RX"), @tr("Invert RY"), @tr("Swap sticks")]: M3Control {
+                for label[i] in [@tr("Invert LX"), @tr("Invert LY"), @tr("Invert RX"), @tr("Invert RY"), @tr("Swap sticks")]: M3ToggleChip {
                     row: floor(i / 2);
                     col: mod(i, 2);
-                    height: 38px;
-                    border-top-left-radius: M3Shape.radius-sm;
-                    border-top-right-radius: M3Shape.radius-sm;
-                    border-bottom-left-radius: M3Shape.radius-sm;
-                    border-bottom-right-radius: M3Shape.radius-sm;
-                    background: TuningBits.has-bit(root.tuning-value(29), pow(2, i)) ? M3Theme.secondary-container : transparent;
-                    outlined: !TuningBits.has-bit(root.tuning-value(29), pow(2, i));
-                    ink: TuningBits.has-bit(root.tuning-value(29), pow(2, i)) ? M3Theme.on-secondary-container : M3Theme.on-surface-variant;
+                    label: label;
+                    checked: TuningBits.has-bit(root.tuning-value(29), pow(2, i));
                     enabled: root.ready && root.has-tuning;
                     clicked => { root.edit-tuning(29, TuningBits.toggle-bit(root.tuning-value(29), pow(2, i))); }
-
-                    Text {
-                        text: label;
-                        color: parent.ink;
-                        font-size: M3Type.label-medium;
-                        font-weight: 600;
-                        horizontal-alignment: center;
-                        vertical-alignment: center;
-                    }
                 }
             }
         }
     }
 
-    if root.connected: M3Section {
+    if root.connected: M3CollapsibleSection {
         heading: @tr("Triggers");
+        summary: root.has-tuning ? @tr("Working range") + ": " + root.tuning-value(3) + "–" + root.tuning-value(4) + "%" : "";
 
         M3RangeSlider {
             label: @tr("Working range");
@@ -383,8 +390,9 @@ export component TuningPage inherits Page {
         }
     }
 
-    if root.connected: M3Section {
+    if root.connected: M3CollapsibleSection {
         heading: @tr("Feedback and power");
+        summary: root.has-tuning ? @tr("Rumble strength") + ": " + root.tuning-value(5) + "%" : "";
 
         M3Slider {
             label: @tr("LED brightness");
@@ -442,12 +450,13 @@ export component TuningPage inherits Page {
         }
 
         HorizontalLayout {
-            spacing: 8px;
+            spacing: 3px;
 
             M3Button {
                 horizontal-stretch: 1;
                 label: @tr("Test left motor");
-                variant: ButtonVariant.outlined;
+                variant: ButtonVariant.tonal;
+                shape: ButtonShape.leading;
                 enabled: root.ready;
                 clicked => { root.rumble-clicked(0); }
             }
@@ -455,7 +464,8 @@ export component TuningPage inherits Page {
             M3Button {
                 horizontal-stretch: 1;
                 label: @tr("Test right motor");
-                variant: ButtonVariant.outlined;
+                variant: ButtonVariant.tonal;
+                shape: ButtonShape.trailing;
                 enabled: root.ready;
                 clicked => { root.rumble-clicked(1); }
             }
@@ -464,92 +474,57 @@ export component TuningPage inherits Page {
         if root.options >= 0: VerticalLayout {
             spacing: 8px;
 
-            if TuningBits.has-bit(root.options-supported, 1): HorizontalLayout {
-                spacing: 8px;
-                VerticalLayout {
-                    horizontal-stretch: 1;
-                    alignment: center;
-                    Text { text: @tr("Low battery warning"); color: M3Theme.on-surface; font-size: M3Type.title-small; font-weight: 500; }
-                    M3Body { text: @tr("Short vibrations and amber flashes at 15% and 5%"); wrap: word-wrap; }
-                }
-                M3Switch {
-                    checked: TuningBits.has-bit(root.options, 1);
-                    label: @tr("Low battery warning");
-                    enabled: root.ready;
-                    clicked => { root.set-option-clicked(1, !TuningBits.has-bit(root.options, 1)); }
-                }
+            if TuningBits.has-bit(root.options-supported, 1): M3SwitchRow {
+                label: @tr("Low battery warning");
+                description: @tr("Short vibrations and amber flashes at 15% and 5%");
+                checked: TuningBits.has-bit(root.options, 1);
+                enabled: root.ready;
+                clicked => { root.set-option-clicked(1, !TuningBits.has-bit(root.options, 1)); }
             }
 
-            if TuningBits.has-bit(root.options-supported, 8): HorizontalLayout {
-                spacing: 8px;
-                VerticalLayout {
-                    horizontal-stretch: 1;
-                    alignment: center;
-                    Text { text: @tr("Audio vibration"); color: M3Theme.on-surface; font-size: M3Type.title-small; font-weight: 500; }
-                    M3Body { text: @tr("USB headphone audio drives the motors while the game sends no vibration of its own. Not in DualSense mode"); wrap: word-wrap; }
-                }
-                M3Switch {
-                    checked: TuningBits.has-bit(root.options, 8);
-                    label: @tr("Audio vibration");
-                    enabled: root.ready;
-                    clicked => { root.set-option-clicked(8, !TuningBits.has-bit(root.options, 8)); }
-                }
+            if TuningBits.has-bit(root.options-supported, 8): M3SwitchRow {
+                label: @tr("Audio vibration");
+                description: @tr("USB headphone audio drives the motors while the game sends no vibration of its own. Not in DualSense mode");
+                checked: TuningBits.has-bit(root.options, 8);
+                enabled: root.ready;
+                clicked => { root.set-option-clicked(8, !TuningBits.has-bit(root.options, 8)); }
             }
 
-            if TuningBits.has-bit(root.options-supported, 4): HorizontalLayout {
-                spacing: 8px;
-                VerticalLayout {
-                    horizontal-stretch: 1;
-                    alignment: center;
-                    Text { text: @tr("Tournament lock"); color: M3Theme.on-surface; font-size: M3Type.title-small; font-weight: 500; }
-                    M3Body {
-                        text: TuningBits.has-bit(root.options, 4)
-                            ? @tr("Profile, tuning and auto-repeat are locked. Hold Capture + Options + Menu on the controller for 2 s to unlock")
-                            : @tr("Locks profile switching, tuning and auto-repeat. Unlock with Capture + Options + Menu held 2 s on the controller");
-                        wrap: word-wrap;
-                    }
-                }
-                M3Switch {
-                    checked: TuningBits.has-bit(root.options, 4);
-                    label: @tr("Tournament lock");
-                    enabled: root.ready;
-                    clicked => { root.set-option-clicked(4, !TuningBits.has-bit(root.options, 4)); }
-                }
+            if TuningBits.has-bit(root.options-supported, 4): M3SwitchRow {
+                label: @tr("Tournament lock");
+                description: TuningBits.has-bit(root.options, 4)
+                    ? @tr("Profile, tuning and auto-repeat are locked. Hold Capture + Options + Menu on the controller for 2 s to unlock")
+                    : @tr("Locks profile switching, tuning and auto-repeat. Unlock with Capture + Options + Menu held 2 s on the controller");
+                checked: TuningBits.has-bit(root.options, 4);
+                enabled: root.ready;
+                clicked => { root.set-option-clicked(4, !TuningBits.has-bit(root.options, 4)); }
             }
 
-            if TuningBits.has-bit(root.options-supported, 2): HorizontalLayout {
-                spacing: 8px;
-                VerticalLayout {
-                    horizontal-stretch: 1;
-                    alignment: center;
-                    Text { text: @tr("Debug mode"); color: M3Theme.on-surface; font-size: M3Type.title-small; font-weight: 500; }
-                    M3Body {
-                        text: root.console-active
-                            ? @tr("A USB serial console with logs is active. Turn off for everyday play")
-                            : @tr("Adds a USB serial console with logs for troubleshooting. The controller reconnects when you switch it");
-                        wrap: word-wrap;
-                    }
-                }
-                M3Switch {
-                    checked: TuningBits.has-bit(root.options, 2);
-                    label: @tr("Debug mode");
-                    enabled: root.ready;
-                    clicked => { root.set-option-clicked(2, !TuningBits.has-bit(root.options, 2)); }
-                }
+            if TuningBits.has-bit(root.options-supported, 2): M3SwitchRow {
+                label: @tr("Debug mode");
+                description: root.console-active
+                    ? @tr("A USB serial console with logs is active. Turn off for everyday play")
+                    : @tr("Adds a USB serial console with logs for troubleshooting. The controller reconnects when you switch it");
+                checked: TuningBits.has-bit(root.options, 2);
+                enabled: root.ready;
+                clicked => { root.set-option-clicked(2, !TuningBits.has-bit(root.options, 2)); }
             }
         }
     }
 
-    if root.connected: M3Section {
+    if root.connected: M3CollapsibleSection {
         heading: @tr("Button remapping");
+        summary: root.remap-output >= 0
+            ? PadGuide.physical-names[root.remap-button] + " → " + root.remap-output-name : "";
 
         HorizontalLayout {
-            spacing: 8px;
+            spacing: 3px;
 
             M3Button {
                 horizontal-stretch: 1;
                 label: @tr("Swap A / B");
-                variant: ButtonVariant.outlined;
+                variant: ButtonVariant.tonal;
+                shape: ButtonShape.leading;
                 enabled: root.ready && root.has-tuning;
                 clicked => { root.swap-buttons(0, 1); }
             }
@@ -557,7 +532,8 @@ export component TuningPage inherits Page {
             M3Button {
                 horizontal-stretch: 1;
                 label: @tr("Swap X / Y");
-                variant: ButtonVariant.outlined;
+                variant: ButtonVariant.tonal;
+                shape: ButtonShape.trailing;
                 enabled: root.ready && root.has-tuning;
                 clicked => { root.swap-buttons(2, 3); }
             }
@@ -569,56 +545,14 @@ export component TuningPage inherits Page {
 
         GridLayout {
             spacing: 8px;
-            for name[i] in [
-                "A",
-                "B",
-                "X",
-                "Y",
-                "LB",
-                "RB",
-                "L3",
-                "R3",
-                "Start",
-                "Back",
-                "Guide",
-                "Up",
-                "Down",
-                "Left",
-                "Right",
-                "Capture"
-            ]: M3Control {
+            for name[i] in PadGuide.physical-names: M3ToggleChip {
                 row: floor(i / 4);
                 col: mod(i, 4);
-                colspan: 1;
-                height: 40px;
-                border-top-left-radius: root.remap-button == i ? 20px : M3Shape.radius-sm;
-                border-top-right-radius: root.remap-button == i ? 20px : M3Shape.radius-sm;
-                border-bottom-left-radius: root.remap-button == i ? 20px : M3Shape.radius-sm;
-                border-bottom-right-radius: root.remap-button == i ? 20px : M3Shape.radius-sm;
-                animate border-top-left-radius, border-top-right-radius, border-bottom-left-radius, border-bottom-right-radius {
-                    duration: M3Motion.spatial-fast;
-                    easing: M3Motion.spring;
-                }
-                background: root.remap-button == i ? M3Theme.secondary-container : transparent;
-                outlined: root.remap-button != i;
-                ink: !root.ready ? M3Theme.disabled-label :
-                    root.remap-button == i ? M3Theme.on-secondary-container : M3Theme.on-surface-variant;
+                label: name;
+                checked: root.remap-button == i;
                 enabled: root.ready && root.has-tuning;
                 accessible-role: radio-button;
-                accessible-checkable: true;
-                accessible-checked: root.remap-button == i;
-                accessible-label: name;
                 clicked => { root.remap-button = i; }
-
-                Text {
-                    text: name;
-                    color: parent.ink;
-                    font-size: M3Type.label-medium;
-                    font-weight: 600;
-                    horizontal-alignment: center;
-                    vertical-alignment: center;
-                    overflow: elide;
-                }
             }
         }
 
@@ -654,12 +588,14 @@ export component TuningPage inherits Page {
 
             Text {
                 horizontal-stretch: 1;
-                text: root.has-tuning ? @tr("Output {}", root.tuning-values[root.remap-button + 8]) : "—";
-                color: root.has-tuning ? M3Theme.on-surface : M3Theme.disabled-label;
+                text: root.remap-output-name;
+                color: root.remap-output >= 0 ? M3Theme.on-surface : M3Theme.disabled-label;
                 font-size: M3Type.title-medium;
                 font-weight: 500;
                 horizontal-alignment: center;
                 vertical-alignment: center;
+                wrap: word-wrap;
+                overflow: elide;
             }
 
             Rectangle {
@@ -686,8 +622,10 @@ export component TuningPage inherits Page {
         }
     }
 
-    if root.connected && root.has-socd: M3Section {
+    if root.connected && root.has-socd: M3CollapsibleSection {
         heading: @tr("D-pad SOCD");
+        summary: root.has-tuning && root.socd-mode >= 0 && root.socd-mode < root.socd-options.length
+            ? root.socd-options[root.socd-mode] : "";
 
         M3Body {
             text: @tr("What happens when opposite D-pad directions are held together, as fighting games expect");
@@ -695,8 +633,8 @@ export component TuningPage inherits Page {
         }
 
         M3Segmented {
-            options: [@tr("Off"), @tr("Neutral"), @tr("Last input"), @tr("Up priority")];
-            selected: root.tuning-value(46);
+            options: root.socd-options;
+            selected: root.socd-mode;
             enabled: root.ready && root.has-tuning;
             chosen(i) => { root.edit-tuning(46, i); }
         }
@@ -710,8 +648,9 @@ export component TuningPage inherits Page {
         }
     }
 
-    if root.connected && root.has-extended-tuning: M3Section {
+    if root.connected && root.has-extended-tuning: M3CollapsibleSection {
         heading: @tr("Turbo");
+        summary: root.has-tuning ? @tr("Turbo speed") + ": " + max(2, root.tuning-value(35)) : "";
 
         M3Body {
             text: @tr("Held turbo buttons repeat on their own. Chosen by output, so a remapped button keeps its turbo");
@@ -723,28 +662,13 @@ export component TuningPage inherits Page {
             for name[i] in [
                 "A", "B", "X", "Y", "LB", "RB", "L3", "R3",
                 "Start", "Back", "Guide", "Up", "Down", "Left", "Right", "Capture"
-            ]: M3Control {
+            ]: M3ToggleChip {
                 row: floor(i / 4);
                 col: mod(i, 4);
-                height: 38px;
-                border-top-left-radius: M3Shape.radius-sm;
-                border-top-right-radius: M3Shape.radius-sm;
-                border-bottom-left-radius: M3Shape.radius-sm;
-                border-bottom-right-radius: M3Shape.radius-sm;
-                background: TuningBits.has-bit(root.tuning-value(32 + floor(i / 8)), pow(2, Math.mod(i, 8))) ? M3Theme.secondary-container : transparent;
-                outlined: !TuningBits.has-bit(root.tuning-value(32 + floor(i / 8)), pow(2, Math.mod(i, 8)));
-                ink: TuningBits.has-bit(root.tuning-value(32 + floor(i / 8)), pow(2, Math.mod(i, 8))) ? M3Theme.on-secondary-container : M3Theme.on-surface-variant;
+                label: name;
+                checked: TuningBits.has-bit(root.tuning-value(32 + floor(i / 8)), pow(2, Math.mod(i, 8)));
                 enabled: root.ready && root.has-tuning;
-                clicked => { root.set-turbo-bit(i, !TuningBits.has-bit(root.tuning-value(32 + floor(i / 8)), pow(2, Math.mod(i, 8)))); }
-
-                Text {
-                    text: name;
-                    color: parent.ink;
-                    font-size: M3Type.label-medium;
-                    font-weight: 600;
-                    horizontal-alignment: center;
-                    vertical-alignment: center;
-                }
+                clicked => { root.set-turbo-bit(i, !self.checked); }
             }
         }
 

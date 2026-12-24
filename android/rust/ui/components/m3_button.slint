@@ -3,18 +3,23 @@ import { M3Control } from "m3_control.slint";
 import { Icon, M3Icon } from "../../../../shared/ui/m3_icon.slint";
 
 export enum ButtonVariant { filled, tonal, outlined, text, danger }
+export enum ButtonShape { standalone, leading, middle, trailing }
 
-// Expressive button: fully round at rest, morphs to a squarer shape while pressed.
 export component M3Button inherits M3Control {
     in property <string> label;
     in property <Icon> icon: Icon.none;
     in property <ButtonVariant> variant: ButtonVariant.filled;
+    // Position in a left-to-right connected row; this does not change layout.
+    in property <ButtonShape> shape: ButtonShape.standalone;
     in property <length> control-height: 48px;
     // Share the row equally with sibling buttons.
     in property <bool> fill: false;
     private property <length> round: root.control-height / 2;
     private property <length> pressed-radius: root.control-height < 52px ? M3Shape.radius-md : M3Shape.radius-lg;
-    private property <length> radius: root.is-pressed ? root.pressed-radius : root.round;
+    private property <length> outer-radius: root.is-pressed ? root.pressed-radius : root.round;
+    private property <length> inner-radius: root.is-pressed ? M3Shape.radius-sm : M3Shape.radius-xs;
+    private property <length> left-radius: root.shape == ButtonShape.standalone || root.shape == ButtonShape.leading ? root.outer-radius : root.inner-radius;
+    private property <length> right-radius: root.shape == ButtonShape.standalone || root.shape == ButtonShape.trailing ? root.outer-radius : root.inner-radius;
     private property <length> icon-slot: root.icon != Icon.none ? 28px : 0px;
 
     accessible-label: root.label;
@@ -24,12 +29,12 @@ export component M3Button inherits M3Control {
     min-width: root.fill ? 40px : caption.preferred-width + root.icon-slot + 32px;
     // Buttons sharing a row (horizontal-stretch > 0) get identical widths.
     preferred-width: root.fill ? 0px : self.min-width;
-    border-top-left-radius: root.radius;
-    border-bottom-left-radius: root.radius;
-    border-top-right-radius: root.radius;
-    border-bottom-right-radius: root.radius;
+    border-top-left-radius: root.left-radius;
+    border-bottom-left-radius: root.left-radius;
+    border-top-right-radius: root.right-radius;
+    border-bottom-right-radius: root.right-radius;
     animate border-top-left-radius, border-bottom-left-radius, border-top-right-radius, border-bottom-right-radius {
-        duration: M3Motion.spatial-fast;
+        duration: M3Motion.reduced-motion ? 0ms : M3Motion.spatial-fast;
         easing: M3Motion.spring;
     }
 

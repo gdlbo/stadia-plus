@@ -57,6 +57,12 @@ msgstr "Calibrate sticks and test input"
 msgid "Cancel"
 msgstr "Cancel"
 
+msgid "Capture"
+msgstr "Capture"
+
+msgid "Guide"
+msgstr "Guide"
+
 msgid "Choose the emulation mode"
 msgstr "Choose the emulation mode"
 
@@ -101,6 +107,9 @@ msgstr "Diagnostics unavailable: {}"
 
 msgid "Disconnected idle (minutes)"
 msgstr "Disconnected idle (minutes)"
+
+msgid "Dynamic color"
+msgstr "Dynamic color"
 
 msgid "Emulation mode"
 msgstr "Emulation mode"

@@ -144,6 +144,7 @@ pub fn run() -> Result<(), slint::PlatformError> {
         .renderer_name("skia".into())
         .select()?;
     let ui = AppWindow::new()?;
+    ui.on_filter_log(gui_storage::filter_log);
     let _ = slint::select_bundled_translation(i18n::language());
     ui.set_language_index(i18n::language_index());
     if !cfg!(windows) {

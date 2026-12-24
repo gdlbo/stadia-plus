@@ -71,15 +71,24 @@ export component M3Dialog inherits Rectangle {
             HorizontalLayout {
                 spacing: 12px;
 
-                VerticalLayout {
-                    width: 24px;
+                if root.icon != Icon.none: VerticalLayout {
+                    width: 40px;
                     alignment: center;
 
-                    M3Icon {
-                        width: 24px;
-                        height: 24px;
-                        icon: root.icon;
-                        ink: root.destructive ? M3Theme.error : M3Theme.secondary;
+                    Rectangle {
+                        width: 40px;
+                        height: 40px;
+                        border-radius: 20px;
+                        background: root.destructive ? M3Theme.error-container : M3Theme.secondary-container;
+
+                        M3Icon {
+                            x: (parent.width - self.width) / 2;
+                            y: (parent.height - self.height) / 2;
+                            width: 24px;
+                            height: 24px;
+                            icon: root.icon;
+                            ink: root.destructive ? M3Theme.on-error-container : M3Theme.on-secondary-container;
+                        }
                     }
                 }
 

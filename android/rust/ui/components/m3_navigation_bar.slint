@@ -17,30 +17,43 @@ export component M3NavItem inherits M3Control {
     accessible-item-selectable: true;
     accessible-item-selected: root.selected;
 
-    indicator := Rectangle {
+    Rectangle {
         x: (parent.width - self.width) / 2;
         y: 6px;
-        width: root.selected || root.keyboard-focus ? 56px : 32px;
+        width: root.selected ? 56px : 32px;
         height: 32px;
         border-radius: 16px;
-        border-width: root.keyboard-focus ? 2px : 0px;
-        border-color: M3Theme.focus-indicator;
         background: root.selected ? M3Theme.secondary-container : transparent;
         animate width {
-            duration: M3Motion.spatial-fast;
+            duration: M3Motion.reduced-motion ? 0ms : M3Motion.spatial-fast;
             easing: M3Motion.spring;
         }
         animate background {
-            duration: M3Motion.effects;
+            duration: M3Motion.reduced-motion ? 0ms : M3Motion.effects;
             easing: M3Motion.standard-ease;
         }
-        M3Icon {
-            x: (parent.width - self.width) / 2;
-            y: 4px;
-            width: 24px;
-            height: 24px;
-            icon: root.icon;
-            ink: root.selected ? M3Theme.on-secondary-container : M3Theme.on-surface-variant;
+    }
+
+    if root.keyboard-focus: Rectangle {
+        x: (parent.width - self.width) / 2;
+        y: 6px;
+        width: 56px;
+        height: 32px;
+        border-radius: 16px;
+        border-width: 2px;
+        border-color: M3Theme.focus-indicator;
+    }
+
+    M3Icon {
+        x: (parent.width - self.width) / 2;
+        y: root.selected && !M3Motion.reduced-motion ? 9px : 10px;
+        width: 24px;
+        height: 24px;
+        icon: root.icon;
+        ink: root.selected ? M3Theme.on-secondary-container : M3Theme.on-surface-variant;
+        animate y {
+            duration: M3Motion.reduced-motion ? 0ms : M3Motion.spatial-fast;
+            easing: M3Motion.spring-soft;
         }
     }
 

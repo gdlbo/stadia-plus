@@ -3,6 +3,7 @@ import {
     M3Haptics,
     M3Shape,
     M3Type,
+    M3Motion,
     M3Label,
     M3Code,
 } from "../theme.slint";
@@ -13,6 +14,11 @@ import { M3AxisBar } from "../components/m3_axis_bar.slint";
 import { M3StickView } from "../components/m3_stick_view.slint";
 import { StadiaPad } from "../../../../shared/ui/stadia_pad.slint";
 import { Page, Expander } from "common.slint";
+
+struct LiveButton {
+    label: string,
+    pressed: bool,
+}
 
 export component TestPage inherits Page {
     in property <bool> has-tuning;
@@ -44,6 +50,18 @@ export component TestPage inherits Page {
     in property <bool> pad-left;
     in property <bool> pad-right;
     in property <bool> pad-capture;
+
+    private property <[LiveButton]> buttons: [
+        { label: "A", pressed: root.pad-a }, { label: "B", pressed: root.pad-b },
+        { label: "X", pressed: root.pad-x }, { label: "Y", pressed: root.pad-y },
+        { label: "LB", pressed: root.pad-lb }, { label: "RB", pressed: root.pad-rb },
+        { label: "LS", pressed: root.pad-ls }, { label: "RS", pressed: root.pad-rs },
+        { label: "↑", pressed: root.pad-up }, { label: "↓", pressed: root.pad-down },
+        { label: "←", pressed: root.pad-left }, { label: "→", pressed: root.pad-right },
+        { label: "☰", pressed: root.pad-start }, { label: "⋯", pressed: root.pad-back },
+        { label: @tr("Guide"), pressed: root.pad-guide },
+        { label: @tr("Capture"), pressed: root.pad-capture },
+    ];
 
     index: 2;
     bottom-space: 80px;
@@ -195,8 +213,9 @@ export component TestPage inherits Page {
             spacing: 0px;
 
             M3Button {
+                control-height: 40px;
                 label: root.report-open ? @tr("Hide input values") : @tr("Show input values");
-                variant: ButtonVariant.text;
+                variant: ButtonVariant.tonal;
                 clicked => { M3Haptics.perform(root.report-open ? 4 : 3); root.report-open = !root.report-open; }
             }
 
@@ -235,6 +254,38 @@ export component TestPage inherits Page {
             font-size: root.pad-buttons == "" ? M3Type.body-medium : M3Type.title-medium;
             font-weight: root.pad-buttons == "" ? 400 : 600;
             wrap: word-wrap;
+        }
+
+        if root.pad-connected: VerticalLayout {
+            spacing: 4px;
+            for row in 4: HorizontalLayout {
+                spacing: 4px;
+                for column in 4: Rectangle {
+                    private property <LiveButton> button: root.buttons[row * 4 + column];
+                    horizontal-stretch: 1;
+                    height: 32px;
+                    border-radius: button.pressed ? M3Shape.radius-full : M3Shape.radius-sm;
+                    background: button.pressed ? M3Theme.primary-container : M3Theme.surface-container;
+                    animate border-radius {
+                        duration: M3Motion.reduced-motion ? 0ms : M3Motion.spatial-fast;
+                        easing: M3Motion.spring-soft;
+                    }
+                    animate background {
+                        duration: M3Motion.reduced-motion ? 0ms : M3Motion.effects-fast;
+                        easing: ease-out;
+                    }
+
+                    M3Label {
+                        width: parent.width;
+                        height: parent.height;
+                        text: parent.button.label;
+                        color: parent.button.pressed ? M3Theme.on-primary-container : M3Theme.on-surface-variant;
+                        horizontal-alignment: center;
+                        vertical-alignment: center;
+                        overflow: elide;
+                    }
+                }
+            }
         }
 
         if root.pad-latency != "": Text {

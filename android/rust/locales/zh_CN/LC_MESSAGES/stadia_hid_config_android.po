@@ -58,6 +58,12 @@ msgstr "校准摇杆并测试输入"
 msgid "Cancel"
 msgstr "取消"
 
+msgid "Capture"
+msgstr "截图"
+
+msgid "Guide"
+msgstr "Stadia"
+
 msgid "Choose the emulation mode"
 msgstr "选择模拟模式"
 
@@ -102,6 +108,9 @@ msgstr "诊断不可用：{}"
 
 msgid "Disconnected idle (minutes)"
 msgstr "未连接空闲（分钟）"
+
+msgid "Dynamic color"
+msgstr "动态配色"
 
 msgid "Emulation mode"
 msgstr "模拟模式"

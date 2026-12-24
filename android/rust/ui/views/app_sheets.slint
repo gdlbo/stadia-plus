@@ -1,0 +1,310 @@
+import { M3Theme, M3Type, M3Body, M3Label } from "../theme.slint";
+import { M3Button, ButtonVariant } from "../components/m3_button.slint";
+import { M3Dialog } from "../components/m3_dialog.slint";
+import { M3ListItem } from "../components/m3_list_item.slint";
+import { M3Segmented } from "../components/m3_segmented.slint";
+import { M3Sheet } from "../components/m3_sheet.slint";
+import { M3SwitchRow } from "../components/m3_switch_row.slint";
+import { Icon } from "../../../../shared/ui/m3_icon.slint";
+import { Caption } from "common.slint";
+
+export component AppSheets inherits Rectangle {
+    in property <Edges> system-insets;
+    in property <int> log-total;
+    in property <string> app-version;
+    in property <bool> connected;
+    in property <string> transport;
+    in property <string> info-text;
+    in property <bool> ble-busy;
+    in property <bool> ready;
+    in property <int> battery-percent;
+    in property <bool> flash-image-ready;
+    in property <bool> flash-busy;
+
+    in-out property <bool> settings-open;
+    in-out property <bool> log-open;
+    in-out property <int> language-index;
+    in-out property <bool> connect-open;
+    in-out property <bool> calibrate-open;
+    in-out property <bool> range-active;
+    in-out property <bool> unsaved;
+    in-out property <bool> reset-armed;
+    in-out property <bool> reset-defaults-armed;
+    in-out property <bool> sdp-armed;
+    in-out property <bool> flash-armed;
+
+    callback dynamic-color-changed(bool);
+    callback open-github();
+    callback connect-clicked();
+    callback ble-connect-clicked();
+    callback calibrate-clicked();
+    callback range-calibration-clicked(int);
+    callback reset-calibration-clicked();
+    callback reset-clicked();
+    callback tuning-reset();
+    callback sdp-clicked();
+    callback install-firmware-clicked();
+
+    M3Sheet {
+        width: root.width;
+        height: root.height;
+        insets: root.system-insets;
+        label: @tr("Settings");
+        open: root.settings-open;
+        closed => { root.settings-open = false; }
+
+        Text {
+            text: @tr("Settings");
+            color: M3Theme.on-surface;
+            font-size: M3Type.title-large;
+            font-weight: 600;
+        }
+
+        Caption {
+            text: @tr("Theme");
+        }
+
+        M3Segmented {
+            options: [@tr("Auto"), @tr("Light"), @tr("Dark")];
+            selected: M3Theme.mode;
+            chosen(i) => { M3Theme.mode = i; }
+        }
+
+        if M3Theme.dynamic-available: M3SwitchRow {
+            label: @tr("Dynamic color");
+            checked: M3Theme.use-system-colors;
+            clicked => { root.dynamic-color-changed(!M3Theme.use-system-colors); }
+        }
+
+        Caption {
+            text: @tr("Language");
+        }
+
+        M3Segmented {
+            options: ["English", "Русский", "简体中文"];
+            selected: root.language-index;
+            chosen(i) => { root.language-index = i; }
+        }
+
+        VerticalLayout {
+            spacing: 2px;
+
+            M3ListItem {
+                first: true;
+                last: false;
+                icon: Icon.list;
+                label: @tr("Activity log");
+                supporting: @tr("Entries: {}", root.log-total);
+                clicked => { root.settings-open = false; root.log-open = true; }
+            }
+
+            M3ListItem {
+                first: false;
+                last: true;
+                icon: Icon.link;
+                label: @tr("Open on GitHub");
+                supporting: "github.com/gdlbo/stadia-plus";
+                clicked => { root.open-github(); }
+            }
+        }
+
+        M3Label {
+            text: @tr("Stadia Plus {}", root.app-version);
+            wrap: word-wrap;
+        }
+    }
+
+    M3Sheet {
+        width: root.width;
+        height: root.height;
+        insets: root.system-insets;
+        label: @tr("Connection");
+        open: root.connect-open;
+        closed => { root.connect-open = false; }
+
+        Text {
+            text: @tr("Connection");
+            color: M3Theme.on-surface;
+            font-size: M3Type.title-large;
+            font-weight: 600;
+        }
+
+        M3Body {
+            text: root.connected ? root.transport + (root.info-text != "" ? " · " + root.info-text : "") : @tr("By USB-C cable or Bluetooth LE");
+            wrap: word-wrap;
+        }
+
+        // Stacked full-width: "Connecting…" elides in half a sheet.
+        VerticalLayout {
+            spacing: 8px;
+
+            M3Button {
+                label: @tr("USB");
+                icon: Icon.usb;
+                control-height: 56px;
+                fill: true;
+                enabled: !root.ble-busy;
+                clicked => { root.connect-open = false; root.connect-clicked(); }
+            }
+
+            M3Button {
+                label: root.ble-busy ? @tr("Connecting…") : @tr("Bluetooth");
+                icon: Icon.bluetooth;
+                control-height: 56px;
+                fill: true;
+                variant: ButtonVariant.tonal;
+                enabled: !root.ble-busy;
+                clicked => { root.connect-open = false; root.ble-connect-clicked(); }
+            }
+        }
+    }
+
+    M3Sheet {
+        width: root.width;
+        height: root.height;
+        insets: root.system-insets;
+        label: @tr("Calibrate sticks");
+        open: root.calibrate-open;
+        closed => { root.calibrate-open = false; }
+
+        Text {
+            text: @tr("Calibrate sticks");
+            color: M3Theme.on-surface;
+            font-size: M3Type.title-large;
+            font-weight: 600;
+        }
+
+        Text {
+            text: @tr("1 · Center — fix drift");
+            color: M3Theme.on-surface;
+            font-weight: 600;
+        }
+        M3Body {
+            text: @tr("If a stick pulls on its own: let go of both sticks, tap the button and do not touch them");
+            wrap: word-wrap;
+        }
+        M3Button {
+            label: @tr("Calibrate center");
+            icon: Icon.sticks;
+            enabled: root.ready && !root.range-active;
+            clicked => { root.unsaved = true; root.calibrate-clicked(); }
+        }
+
+        Text {
+            text: @tr("2 · Range — reach the edges");
+            color: M3Theme.on-surface;
+            font-weight: 600;
+        }
+        if !root.range-active: M3Body {
+            text: @tr("If a stick does not reach 100%: tap Start, roll both sticks around their edges, then tap Done");
+            wrap: word-wrap;
+        }
+        if root.range-active: M3Body {
+            text: @tr("Roll both sticks around their edges a few times, then tap Done");
+            wrap: word-wrap;
+        }
+        HorizontalLayout {
+            spacing: 8px;
+            if !root.range-active: M3Button {
+                label: @tr("Start");
+                variant: ButtonVariant.tonal;
+                enabled: root.ready;
+                clicked => { root.range-active = true; root.range-calibration-clicked(1); }
+            }
+            if root.range-active: M3Button {
+                label: @tr("Done");
+                enabled: root.ready;
+                clicked => { root.range-active = false; root.unsaved = true; root.range-calibration-clicked(2); }
+            }
+            if root.range-active: M3Button {
+                label: @tr("Cancel");
+                variant: ButtonVariant.text;
+                clicked => { root.range-active = false; root.range-calibration-clicked(3); }
+            }
+        }
+
+        // Label above the action: side by side it wrapped narrowly.
+        VerticalLayout {
+            spacing: 4px;
+            M3Body {
+                text: @tr("Back to the factory center and range");
+                wrap: word-wrap;
+            }
+            HorizontalLayout {
+                alignment: end;
+                M3Button {
+                    label: @tr("Reset calibration");
+                    variant: ButtonVariant.text;
+                    enabled: root.ready && !root.range-active;
+                    clicked => { root.unsaved = true; root.reset-calibration-clicked(); }
+                }
+            }
+        }
+
+        HorizontalLayout {
+            alignment: end;
+            M3Button {
+                label: @tr("Close");
+                variant: ButtonVariant.text;
+                ink: M3Theme.on-surface-variant;
+                clicked => { root.calibrate-open = false; }
+            }
+        }
+    }
+
+    M3Dialog {
+        open: root.reset-armed;
+        width: root.width;
+        height: root.height;
+        insets: root.system-insets;
+        heading: @tr("Factory reset?");
+        detail: @tr("This clears saved controller settings. This cannot be undone");
+        confirm-label: @tr("Reset");
+        icon: Icon.restore;
+        destructive: true;
+        ready: root.ready;
+        cancelled => { root.reset-armed = false; }
+        confirmed => { root.reset-armed = false; root.reset-clicked(); }
+    }
+    M3Dialog {
+        open: root.reset-defaults-armed;
+        width: root.width;
+        height: root.height;
+        insets: root.system-insets;
+        heading: @tr("Reset to defaults?");
+        detail: @tr("Sticks, triggers, vibration and button remapping of this profile return to firmware defaults. Press Save to keep them");
+        confirm-label: @tr("Reset");
+        icon: Icon.restore;
+        ready: root.ready;
+        cancelled => { root.reset-defaults-armed = false; }
+        confirmed => { root.reset-defaults-armed = false; root.unsaved = true; root.tuning-reset(); }
+    }
+    M3Dialog {
+        open: root.sdp-armed;
+        width: root.width;
+        height: root.height;
+        insets: root.system-insets;
+        heading: @tr("Reboot to update mode?");
+        detail: root.battery-percent >= 0 && root.battery-percent < 10
+            ? @tr("Battery is below 10%: charge the controller before flashing")
+            : @tr("The controller disconnects and enters Serial Download Protocol mode");
+        confirm-label: @tr("Reboot");
+        icon: Icon.chip;
+        ready: root.ready;
+        cancelled => { root.sdp-armed = false; }
+        confirmed => { root.sdp-armed = false; root.sdp-clicked(); }
+    }
+    M3Dialog {
+        open: root.flash-armed;
+        width: root.width;
+        height: root.height;
+        insets: root.system-insets;
+        heading: @tr("Install firmware?");
+        detail: @tr("Keep the USB cable connected while writing. Custom firmware requires a controller unlocked on the desktop app first");
+        confirm-label: @tr("Install");
+        icon: Icon.chip;
+        ready: root.flash-image-ready && !root.flash-busy;
+        cancelled => { root.flash-armed = false; }
+        confirmed => { root.flash-armed = false; root.install-firmware-clicked(); }
+    }
+}

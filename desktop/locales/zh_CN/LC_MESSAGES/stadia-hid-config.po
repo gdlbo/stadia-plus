@@ -1854,3 +1854,6 @@ msgstr "锁定模式切换、调节和连发。在手柄上按住 Capture + Opti
 
 msgid "Tournament lock on · hold Capture + Options + Menu for 2 s on the controller to unlock"
 msgstr "锦标赛锁已开启 · 在手柄上按住 Capture + Options + Menu 2 秒解锁"
+
+msgid "Search log"
+msgstr "搜索日志"

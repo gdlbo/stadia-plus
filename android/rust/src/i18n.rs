@@ -4,7 +4,8 @@
 pub use stadia_core::i18n::{language, t, tf};
 
 const RU_CATALOG_PO: &str = include_str!("../locales/ru/LC_MESSAGES/stadia_hid_config_android.po");
-const ZH_CATALOG_PO: &str = include_str!("../locales/zh_CN/LC_MESSAGES/stadia_hid_config_android.po");
+const ZH_CATALOG_PO: &str =
+    include_str!("../locales/zh_CN/LC_MESSAGES/stadia_hid_config_android.po");
 
 fn register() {
     stadia_core::i18n::register_catalog_for("ru", RU_CATALOG_PO);

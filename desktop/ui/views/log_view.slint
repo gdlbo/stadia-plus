@@ -1,7 +1,7 @@
 import { ListView } from "std-widgets.slint";
 import { M3Theme, M3Shape, M3Motion, M3Label, M3Body, M3Code } from "../theme.slint";
-import { M3Button, ButtonVariant } from "../components/m3_button.slint";
-import { Icon } from "../../../shared/ui/m3_icon.slint";
+import { M3Button, ButtonShape, ButtonVariant } from "../components/m3_button.slint";
+import { Icon, M3Icon } from "../../../shared/ui/m3_icon.slint";
 
 export component LogView inherits Rectangle {
     in property <bool> active;
@@ -11,6 +11,9 @@ export component LogView inherits Rectangle {
 
     callback clear();
     callback copied();
+    pure callback filter([string], string) -> [string];
+    private property <string> query-text;
+    private property <[string]> visible-lines: root.query-text == "" ? root.lines : root.filter(root.lines, root.query-text);
 
     // Holds the text for the clipboard; never painted.
     clipboard := TextInput {
@@ -31,28 +34,89 @@ export component LogView inherits Rectangle {
                 vertical-alignment: center;
             }
 
-            M3Button {
-                width: 96px;
-                label: @tr("Copy");
-                icon: Icon.copy;
-                variant: ButtonVariant.text;
-                enabled: root.active && root.lines.length > 0;
-                clicked => {
-                    clipboard.select-all();
-                    clipboard.copy();
-                    root.copied();
+            HorizontalLayout {
+                spacing: 2px;
+                M3Button {
+                    width: 96px;
+                    label: @tr("Copy");
+                    icon: Icon.copy;
+                    variant: ButtonVariant.tonal;
+                    shape: ButtonShape.leading;
+                    enabled: root.active && root.lines.length > 0;
+                    clicked => {
+                        clipboard.select-all();
+                        clipboard.copy();
+                        root.copied();
+                    }
+                }
+
+                M3Button {
+                    width: 64px;
+                    label: @tr("Clear");
+                    icon: Icon.trash;
+                    variant: ButtonVariant.tonal;
+                    shape: ButtonShape.trailing;
+                    enabled: root.active && root.lines.length > 0;
+                    clicked => {
+                        root.clear();
+                    }
+                }
+            }
+        }
+
+        HorizontalLayout {
+            spacing: 8px;
+            Rectangle {
+                horizontal-stretch: 1;
+                height: 38px;
+                border-radius: 19px;
+                background: M3Theme.surface-container-high;
+                border-width: query.has-focus ? 2px : 0px;
+                border-color: M3Theme.primary;
+
+                Text {
+                    x: 16px;
+                    width: parent.width - 32px;
+                    height: parent.height;
+                    text: @tr("Search log");
+                    color: M3Theme.on-surface-variant;
+                    font-size: 13px;
+                    vertical-alignment: center;
+                    visible: root.query-text == "";
+                }
+
+                query := TextInput {
+                    x: 16px;
+                    width: max(0px, parent.width - self.x - (root.query-text == "" ? 16px : clear-query.width + 12px));
+                    height: parent.height;
+                    text <=> root.query-text;
+                    color: M3Theme.on-surface;
+                    font-size: 13px;
+                    single-line: true;
+                    vertical-alignment: center;
+                    enabled: root.active;
+                    accessible-label: @tr("Search log");
+                }
+
+                clear-query := M3Button {
+                    width: self.preferred-width;
+                    height: 30px;
+                    x: parent.width - self.width - 4px;
+                    y: (parent.height - self.height) / 2;
+                    visible: root.query-text != "";
+                    label: @tr("Clear");
+                    control-height: 30px;
+                    variant: ButtonVariant.text;
+                    clicked => {
+                        root.query-text = "";
+                        query.focus();
+                    }
                 }
             }
 
-            M3Button {
-                width: 64px;
-                label: @tr("Clear");
-                icon: Icon.trash;
-                variant: ButtonVariant.text;
-                enabled: root.active && root.lines.length > 0;
-                clicked => {
-                    root.clear();
-                }
+            if root.query-text != "": M3Label {
+                text: "\{root.visible-lines.length} / \{root.lines.length}";
+                vertical-alignment: center;
             }
         }
 
@@ -66,7 +130,7 @@ export component LogView inherits Rectangle {
                 easing: ease-out;
             }
 
-            if root.lines.length != 0: ListView {
+            if root.visible-lines.length != 0: ListView {
                 x: 12px;
                 y: 12px;
                 width: parent.width - 24px;
@@ -74,23 +138,49 @@ export component LogView inherits Rectangle {
                 horizontal-scrollbar-policy: always-off;
                 enabled: root.active;
 
-                for line[i] in root.lines: Rectangle {
+                for line in root.visible-lines: Rectangle {
                     width: parent.width;
-                    height: max(28px, entry.preferred-height + 12px);
-                    background: mod(i, 2) == 0 ? transparent : M3Theme.surface-container;
-                    entry := M3Code {
-                        x: 8px;
-                        width: parent.width - 28px;
-                        text: line;
-                        wrap: word-wrap;
+                    height: row.height + 2px;
+                    row := Rectangle {
+                        y: 0px;
+                        width: parent.width;
+                        height: max(28px, entry.preferred-height + 12px);
+                        border-radius: M3Shape.radius-sm;
+                        background: M3Theme.surface-container;
+                        entry := M3Code {
+                            x: 8px;
+                            width: parent.width - 28px;
+                            text: line;
+                            wrap: word-wrap;
+                        }
                     }
                 }
             }
 
-            if root.lines.length == 0: M3Body {
-                text: @tr("No log entries yet");
-                horizontal-alignment: center;
-                vertical-alignment: center;
+            if root.lines.length == 0: VerticalLayout {
+                padding: 12px;
+                spacing: 8px;
+                alignment: center;
+                Rectangle {
+                    height: 40px;
+                    Rectangle {
+                        width: 40px;
+                        height: 40px;
+                        border-radius: M3Shape.radius-md;
+                        background: M3Theme.surface-container;
+                        M3Icon {
+                            width: 20px;
+                            height: 20px;
+                            icon: Icon.list;
+                            ink: M3Theme.on-surface-variant;
+                        }
+                    }
+                }
+                M3Body {
+                    text: @tr("No log entries yet");
+                    horizontal-alignment: center;
+                    wrap: word-wrap;
+                }
             }
         }
     }

@@ -58,6 +58,12 @@ msgstr "Откалибруйте стики и проверьте ввод"
 msgid "Cancel"
 msgstr "Отмена"
 
+msgid "Capture"
+msgstr "Снимок"
+
+msgid "Guide"
+msgstr "Stadia"
+
 msgid "Choose the emulation mode"
 msgstr "Выберите режим эмуляции"
 
@@ -102,6 +108,9 @@ msgstr "Диагностика недоступна: {}"
 
 msgid "Disconnected idle (minutes)"
 msgstr "Автовыключение без связи (мин)"
+
+msgid "Dynamic color"
+msgstr "Динамический цвет"
 
 msgid "Emulation mode"
 msgstr "Режим эмуляции"

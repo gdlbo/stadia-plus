@@ -1,0 +1,113 @@
+import { M3Theme, M3Shape, M3Body, M3Title, M3Motion } from "../theme.slint";
+import { M3Card } from "../components/m3_card.slint";
+import { M3Control } from "../components/m3_control.slint";
+import { Icon, M3Icon } from "../../../shared/ui/m3_icon.slint";
+
+export component TuningSection inherits M3Card {
+    in property <string> title;
+    in property <string> summary;
+    in property <bool> initially-expanded;
+    private property <bool> expanded: root.initially-expanded;
+
+    preferred-height: section.preferred-height;
+
+    section := VerticalLayout {
+        padding: 6px;
+        padding-left: 12px;
+        padding-right: 12px;
+
+        M3Control {
+            height: 40px;
+            border-radius: M3Shape.radius-sm;
+            accessible-label: root.title;
+            accessible-description: root.summary;
+            accessible-expanded: root.expanded;
+            clicked => { root.expanded = !root.expanded; }
+
+            HorizontalLayout {
+                padding-left: 6px;
+                padding-right: 6px;
+                spacing: 8px;
+
+                M3Title {
+                    text: root.title;
+                    font-size: 13px;
+                    vertical-alignment: center;
+                }
+
+                Rectangle {
+                    horizontal-stretch: 1;
+                }
+
+                if root.summary != "": VerticalLayout {
+                    alignment: center;
+                    Rectangle {
+                        height: 22px;
+                        width: min(summary-text.preferred-width + 16px, 220px);
+                        border-radius: M3Shape.radius-full;
+                        background: root.expanded ? M3Theme.surface-container : M3Theme.secondary-container;
+                        animate background {
+                            duration: M3Motion.reduced-motion ? 0ms : M3Motion.effects;
+                            easing: M3Motion.standard-ease;
+                        }
+                        summary-text := M3Body {
+                            x: 8px;
+                            width: parent.width - 16px;
+                            text: root.summary;
+                            color: root.expanded ? M3Theme.on-surface-variant : M3Theme.on-secondary-container;
+                            font-size: 11px;
+                            font-weight: 600;
+                            vertical-alignment: center;
+                            horizontal-alignment: center;
+                            overflow: elide;
+                        }
+                    }
+                }
+
+                VerticalLayout {
+                    width: 18px;
+                    alignment: center;
+
+                    M3Icon {
+                        width: 18px;
+                        height: 18px;
+                        icon: Icon.chevron_down;
+                        ink: M3Theme.on-surface-variant;
+                        transform-rotation: root.expanded ? 180deg : 0deg;
+                        animate transform-rotation {
+                            duration: M3Motion.reduced-motion ? 0ms : M3Motion.spatial-fast;
+                            easing: M3Motion.spring;
+                        }
+                    }
+                }
+            }
+        }
+
+        Rectangle {
+            clip: true;
+            visible: self.height > 0.5px;
+            height: root.expanded ? body.preferred-height : 0px;
+            animate height {
+                duration: M3Motion.reduced-motion ? 0ms : M3Motion.spatial-fast;
+                easing: M3Motion.emphasized;
+            }
+
+            body := VerticalLayout {
+                y: 0px;
+                width: parent.width;
+                height: self.preferred-height;
+                padding-left: 4px;
+                padding-right: 4px;
+                padding-top: 4px;
+                padding-bottom: 8px;
+                opacity: root.expanded ? 1 : 0;
+                animate opacity {
+                    duration: M3Motion.reduced-motion ? 0ms : (root.expanded ? M3Motion.effects : M3Motion.effects-fast);
+                    easing: M3Motion.standard-ease;
+                }
+
+                @children
+            }
+        }
+    }
+}

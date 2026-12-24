@@ -15,7 +15,11 @@ export component M3FilterChip inherits M3Control {
     min-width: row.preferred-width + 24px;
     preferred-width: self.min-width;
     horizontal-stretch: 0;
-    border-radius: 8px;
+    border-radius: root.checked ? self.height / 2 : M3Shape.radius-sm;
+    animate border-radius {
+        duration: M3Motion.reduced-motion ? 0ms : M3Motion.spatial-fast;
+        easing: M3Motion.spring;
+    }
     outlined: !root.checked;
     background: !root.enabled ? M3Theme.disabled-container : root.checked ? M3Theme.secondary-container : transparent;
     ink: !root.enabled ? M3Theme.disabled-label : root.checked ? M3Theme.on-secondary-container : M3Theme.on-surface-variant;

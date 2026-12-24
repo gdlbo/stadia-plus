@@ -7,6 +7,7 @@ import {
 import { M3Slider } from "../components/m3_slider.slint";
 import { M3Segmented } from "../components/m3_segmented.slint";
 import { M3FilterChip } from "../components/m3_filter_chip.slint";
+import { StickTuningPreview } from "../components/stick_tuning_preview.slint";
 
 // Record keys (shared/core protocol::key).
 export global Keys {
@@ -28,6 +29,11 @@ export global Keys {
     out property <int> deadzone-shape: 31;
     out property <int> turbo: 32;
     out property <int> turbo-rate: 35;
+    out property <int> right-outer: 36;
+    out property <int> right-anti: 37;
+    out property <int> right-deadzone-shape: 38;
+    out property <int> left-exponent: 39;
+    out property <int> right-exponent: 40;
     out property <int> socd: 46;
     out property <[int]> bits: [1, 2, 4, 8, 16, 32, 64, 128];
 
@@ -96,7 +102,10 @@ component StickCurveSettings inherits VerticalLayout {
     in property <string> title;
     in property <[int]> settings;
     in property <bool> enabled: true;
-    in property <int> curve-key;
+    in property <bool> right;
+    private property <int> curve-key: root.right ? Keys.right-curve : Keys.curve;
+    private property <bool> extended: root.settings.length >= 36;
+    private property <bool> v2: root.settings.length >= 50;
     callback change-setting(int, int);
     spacing: 6px;
 
@@ -111,6 +120,15 @@ component StickCurveSettings inherits VerticalLayout {
         chosen(index) => {
             root.change-setting(root.curve-key, index);
         }
+    }
+
+    StickTuningPreview {
+        deadzone: root.settings[root.right ? Keys.right-deadzone : Keys.deadzone];
+        curve: root.settings[root.curve-key];
+        outer: root.extended ? root.settings[root.right && root.v2 ? Keys.right-outer : Keys.outer] : 0;
+        anti: root.extended ? root.settings[root.right && root.v2 ? Keys.right-anti : Keys.anti] : 0;
+        per-axis: root.extended && root.settings[root.right && root.v2 ? Keys.right-deadzone-shape : Keys.deadzone-shape] == 1;
+        exponent: root.v2 ? root.settings[root.right ? Keys.right-exponent : Keys.left-exponent] : 16;
     }
 }
 
@@ -170,7 +188,6 @@ export component StickSettings inherits VerticalLayout {
         title: root.extended ? @tr("Left stick curve") : @tr("Stick curve");
         settings: root.settings;
         enabled: root.enabled;
-        curve-key: Keys.curve;
         change-setting(key, value) => {
             root.change-setting(key, value);
         }
@@ -179,7 +196,7 @@ export component StickSettings inherits VerticalLayout {
         title: @tr("Right stick curve");
         settings: root.settings;
         enabled: root.enabled;
-        curve-key: Keys.right-curve;
+        right: true;
         change-setting(key, value) => {
             root.change-setting(key, value);
         }

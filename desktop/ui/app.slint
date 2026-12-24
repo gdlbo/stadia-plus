@@ -3,8 +3,9 @@ import { M3Theme, M3Type, M3Motion } from "theme.slint";
 import { Icon } from "../../shared/ui/m3_icon.slint";
 import { M3IconButton } from "components/m3_icon_button.slint";
 import { M3Status } from "components/m3_status.slint";
+import { M3LoadingIndicator, M3WavyProgress } from "../../shared/ui/m3_loading.slint";
 import { M3ScrollView } from "components/m3_scroll_view.slint";
-import { M3PrimaryTabs } from "components/m3_primary_tabs.slint";
+import { M3NavigationRail } from "components/m3_navigation_rail.slint";
 import { M3Dialog } from "components/m3_dialog.slint";
 import { M3Snackbar } from "components/m3_snackbar.slint";
 import { TesterView, PadInput } from "views/tester_view.slint";
@@ -42,6 +43,7 @@ export component AppWindow inherits Window {
     in-out property <int> current-profile: 2;
     in-out property <[string]> log-lines;
     in-out property <string> log-text;
+    pure callback filter-log([string], string) -> [string];
     in-out property <bool> ble-busy: false;
     // 0 = English, 1 = Русский, 2 = 简体中文; Rust owns persistence + select_bundled_translation.
     in property <int> language-index;
@@ -199,15 +201,25 @@ export component AppWindow inherits Window {
     callback preview-reset();
 
     private property <int> selected-view;
-    private property <bool> single-pane: root.width < 840px || root.height < 530px;
+    private property <bool> use-rail: root.width >= 720px;
+    private property <bool> single-pane: root.width < 960px || root.height < 530px;
+    private property <length> rail-width: root.use-rail ? 88px : 0px;
+    private property <length> navigation-bar-height: root.use-rail ? 0px : 56px;
+    private property <string> destination-title: root.selected-view == 0 ? @tr("Controller") :
+        root.selected-view == 1 ? @tr("Tuning") : root.selected-view == 2 ? @tr("Input") :
+        root.selected-view == 3 ? @tr("Firmware") : root.selected-view == 4 ? @tr("Log") : @tr("Tester");
     private property <length> page-inset: root.single-pane ? 12px : 16px;
     private property <length> pane-gap: 16px;
     private property <length> tester-min-height: root.single-pane ? 345px : 410px;
+    function destination-offset(index: int) -> length {
+        return M3Motion.reduced-motion || root.selected-view == index ? 0px :
+            (index > root.selected-view ? 12px : -12px);
+    }
 
     changed single-pane => {
         if (!root.single-pane && root.selected-view == 5) {
             root.selected-view = 2;
-            tabs.focus-input();
+            root.focus-input();
         }
     }
 
@@ -270,9 +282,30 @@ export component AppWindow inherits Window {
         }
     }
 
+    public function focus-input() {
+        tabs.focus-input();
+    }
+
+    tabs := M3NavigationRail {
+        x: 0px;
+        y: root.width >= 720px ? 0px : root.height - 56px;
+        width: root.width >= 720px ? 88px : root.width;
+        height: root.width >= 720px ? root.height : 56px;
+        rail: root.width >= 720px;
+        selected <=> root.selected-view;
+        show-tester: root.single-pane;
+        tester-key(key) => { return tester-scroll.page-scroll(key); }
+        theme-toggled(mode) => { root.theme-toggled(mode); }
+    }
+
     VerticalLayout {
+        x: root.use-rail ? 88px : 0px;
+        y: 0px;
+        width: parent.width - self.x;
+        height: parent.height - (root.use-rail ? 0px : 56px);
+
         Rectangle {
-            height: 52px;
+            height: 60px;
             background: M3Theme.surface;
             animate background {
                 duration: M3Motion.standard;
@@ -287,26 +320,35 @@ export component AppWindow inherits Window {
                 spacing: 16px;
 
                 app-title := Text {
-                    text: @tr("Stadia Controller");
+                    text: root.destination-title;
                     color: M3Theme.on-surface;
                     font-size: M3Type.title-large;
                     font-weight: M3Type.title-large-weight;
                     vertical-alignment: center;
                 }
 
+                if root.ble-busy: M3LoadingIndicator {
+                    contained: true;
+                    container: M3Theme.primary-container;
+                    ink: M3Theme.on-primary-container;
+                    label: @tr("Scanning Bluetooth…");
+                }
+
                 M3Status {
                     y: (parent.height - self.height) / 2;
                     label: root.status-text;
                     connected: root.connected;
-                    width-limit: max(0px, top-bar.width - app-title.preferred-width - theme-button.width -
-                        top-bar.padding-left - top-bar.padding-right - 3 * top-bar.spacing);
+                    width-limit: max(0px, top-bar.width - app-title.preferred-width -
+                        top-bar.padding-left - top-bar.padding-right - 2 * top-bar.spacing -
+                        (root.use-rail ? 0px : 40px + top-bar.spacing) -
+                        (root.ble-busy ? 32px + top-bar.spacing : 0px));
                 }
 
                 Rectangle {
                     horizontal-stretch: 1;
                 }
 
-                theme-button := M3IconButton {
+                if !root.use-rail: M3IconButton {
                     y: (parent.height - self.height) / 2;
                     label: M3Theme.is-dark ? @tr("Switch to light theme") : @tr("Switch to dark theme");
                     icon: M3Theme.is-dark ? Icon.sun : Icon.moon;
@@ -319,6 +361,14 @@ export component AppWindow inherits Window {
             }
         }
 
+        if root.checking-file || root.flash-busy: M3WavyProgress {
+            height: 8px;
+            indeterminate: true;
+            ink: M3Theme.primary;
+            track: M3Theme.surface-container-highest;
+            label: root.flash-status;
+        }
+
         Rectangle {
             height: 1px;
             background: M3Theme.outline-variant;
@@ -326,6 +376,7 @@ export component AppWindow inherits Window {
 
         Rectangle {
             vertical-stretch: 1;
+            clip: true;
 
             Rectangle {
                 width: min(parent.width - 2 * root.page-inset, root.single-pane ? 700px : 1376px);
@@ -335,7 +386,7 @@ export component AppWindow inherits Window {
 
                 tester-scroll := M3ScrollView {
                     x: 0px;
-                    y: root.single-pane ? tabs.height + root.pane-gap : 0px;
+                    y: 0px;
                     width: root.single-pane ? parent.width :
                         min(parent.width - root.pane-gap - 404px, 492px + max(0px, parent.width - 968px) * 0.4);
                     height: parent.height - self.y;
@@ -360,12 +411,6 @@ export component AppWindow inherits Window {
                     height: parent.height;
                     spacing: 16px;
 
-                    tabs := M3PrimaryTabs {
-                        selected <=> root.selected-view;
-                        show-tester: root.single-pane;
-                        tester-key(key) => { return tester-scroll.page-scroll(key); }
-                    }
-
                     Rectangle {
                         vertical-stretch: 1;
                         visible: root.selected-view != 5;
@@ -373,13 +418,12 @@ export component AppWindow inherits Window {
                         settings := SettingsView {
                             width: parent.width;
                             height: parent.height;
+                            x: root.destination-offset(0);
                             active: root.selected-view == 0;
                             visible: self.active;
                             opacity: self.active ? 1 : 0;
-                            animate opacity {
-                                duration: M3Motion.standard;
-                                easing: ease-out;
-                            }
+                            animate opacity { duration: M3Motion.reduced-motion ? 0ms : M3Motion.effects; }
+                            animate x { duration: M3Motion.reduced-motion ? 0ms : M3Motion.spatial-fast; easing: ease-out; }
 
                             connected: root.connected;
                             ble-busy: root.ble-busy;
@@ -416,13 +460,12 @@ export component AppWindow inherits Window {
                         TuningView {
                             width: parent.width;
                             height: parent.height;
+                            x: root.destination-offset(1);
                             visible: root.selected-view == 1;
                             enabled: self.visible;
                             opacity: self.visible ? 1 : 0;
-                            animate opacity {
-                                duration: M3Motion.standard;
-                                easing: ease-out;
-                            }
+                            animate opacity { duration: M3Motion.reduced-motion ? 0ms : M3Motion.effects; }
+                            animate x { duration: M3Motion.reduced-motion ? 0ms : M3Motion.spatial-fast; easing: ease-out; }
 
                             settings: root.tools-settings;
                             profile-index: root.current-profile;
@@ -472,13 +515,12 @@ export component AppWindow inherits Window {
                         InputView {
                             width: parent.width;
                             height: parent.height;
+                            x: root.destination-offset(2);
                             visible: root.selected-view == 2;
                             enabled: self.visible;
                             opacity: self.visible ? 1 : 0;
-                            animate opacity {
-                                duration: M3Motion.standard;
-                                easing: ease-out;
-                            }
+                            animate opacity { duration: M3Motion.reduced-motion ? 0ms : M3Motion.effects; }
+                            animate x { duration: M3Motion.reduced-motion ? 0ms : M3Motion.spatial-fast; easing: ease-out; }
 
                             live: root.pad-connected;
                             xinput: root.pad-kind == "Xbox (XUSB)";
@@ -502,8 +544,12 @@ export component AppWindow inherits Window {
                         ToolsView {
                             width: parent.width;
                             height: parent.height;
+                            x: root.destination-offset(3);
                             visible: root.selected-view == 3;
                             enabled: self.visible;
+                            opacity: self.visible ? 1 : 0;
+                            animate opacity { duration: M3Motion.reduced-motion ? 0ms : M3Motion.effects; }
+                            animate x { duration: M3Motion.reduced-motion ? 0ms : M3Motion.spatial-fast; easing: ease-out; }
                             details: root.tools-details;
                             detail-rows: root.tools-detail-rows;
                             firmware: root.tools-firmware;
@@ -555,17 +601,16 @@ export component AppWindow inherits Window {
                         LogView {
                             width: parent.width;
                             height: parent.height;
-                            x: 0;
+                            x: root.destination-offset(4);
                             active: root.selected-view == 4;
                             visible: self.active;
                             opacity: self.active ? 1 : 0;
-                            animate opacity {
-                                duration: M3Motion.standard;
-                                easing: ease-out;
-                            }
+                            animate opacity { duration: M3Motion.reduced-motion ? 0ms : M3Motion.effects; }
+                            animate x { duration: M3Motion.reduced-motion ? 0ms : M3Motion.spatial-fast; easing: ease-out; }
 
                             lines: root.log-lines;
                             text: root.log-text;
+                            filter(lines, query) => { root.filter-log(lines, query) }
                             copied => { snackbar.show-message(@tr("Log copied")); }
                             clear => {
                                 if (root.log-lines.length > 0) {
@@ -583,7 +628,7 @@ export component AppWindow inherits Window {
     snackbar := M3Snackbar {
         width: min(self.preferred-width, root.width - 2 * root.page-inset);
         x: root.width - self.width - root.page-inset;
-        y: root.height - self.height - (self.showing ? root.page-inset : 8px);
+        y: root.height - root.navigation-bar-height - self.height - (self.showing ? root.page-inset : 8px);
     }
 
     confirmation := PopupWindow {
@@ -606,6 +651,8 @@ export component AppWindow inherits Window {
                 @tr("The controller will disconnect and enter Serial Download Protocol mode for firmware updates"));
             confirm-label: root.pending-action == DeviceAction.reset ? @tr("Factory reset") :
                 (root.pending-action == DeviceAction.defaults ? @tr("Reset tuning") : @tr("Reboot to SDP"));
+            icon: root.pending-action == DeviceAction.reboot ? Icon.chip : Icon.restore;
+            destructive: root.pending-action != DeviceAction.reboot;
             ready: root.device-ready;
 
             cancelled => { root.finish-confirmation(false); }
@@ -627,6 +674,8 @@ export component AppWindow inherits Window {
             heading: @tr("Install firmware?");
             detail: @tr("Write {}?\n\n{}. This erases the selected partition, writes the image and restarts the controller. Keep the USB cable connected until installation finishes", root.flash-target, root.firmware-mode == "custom_usb" ? @tr("The controller will restart into update mode automatically") : @tr("The app cannot reboot a stock controller by itself: follow the SDP steps in the guide now — it will wait for the controller"));
             confirm-label: @tr("Install firmware");
+            icon: Icon.chip;
+            destructive: false;
             ready: root.image-ready && !root.flash-busy;
 
             cancelled => { flash-confirmation.close(); }

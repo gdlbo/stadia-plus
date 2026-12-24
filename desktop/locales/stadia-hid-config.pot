@@ -1798,3 +1798,6 @@ msgstr ""
 
 msgid " ms"
 msgstr ""
+
+msgid "Search log"
+msgstr ""

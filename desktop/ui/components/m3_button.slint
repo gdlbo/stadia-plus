@@ -3,7 +3,7 @@ import { M3Control } from "m3_control.slint";
 import { Icon, M3Icon } from "../../../shared/ui/m3_icon.slint";
 
 export enum ButtonVariant { filled, tonal, outlined, text, danger }
-export enum ButtonShape { standard, leading, trailing }
+export enum ButtonShape { standard, leading, trailing, middle, standalone }
 
 export component M3Button inherits M3Control {
     in property <string> label;
@@ -13,8 +13,10 @@ export component M3Button inherits M3Control {
     in property <length> control-height: 40px;
     private property <bool> show-icon: root.icon != Icon.none && root.width >= root.preferred-width;
     private property <length> round: root.control-height / 2;
-    private property <length> leading-radius: root.is-pressed || root.shape == ButtonShape.trailing ? M3Shape.radius-sm : root.round;
-    private property <length> trailing-radius: root.is-pressed || root.shape == ButtonShape.leading ? M3Shape.radius-sm : root.round;
+    private property <length> leading-radius: root.is-pressed ? M3Shape.radius-sm :
+        root.shape == ButtonShape.trailing || root.shape == ButtonShape.middle ? M3Shape.radius-xs : root.round;
+    private property <length> trailing-radius: root.is-pressed ? M3Shape.radius-sm :
+        root.shape == ButtonShape.leading || root.shape == ButtonShape.middle ? M3Shape.radius-xs : root.round;
 
     accessible-label: root.label;
     min-height: root.control-height;
@@ -25,8 +27,8 @@ export component M3Button inherits M3Control {
     border-top-right-radius: root.trailing-radius;
     border-bottom-right-radius: root.trailing-radius;
     animate border-top-left-radius, border-bottom-left-radius, border-top-right-radius, border-bottom-right-radius {
-        duration: M3Motion.standard;
-        easing: ease-out;
+        duration: M3Motion.reduced-motion ? 0ms : root.is-pressed ? M3Motion.effects-fast : M3Motion.spatial-fast;
+        easing: M3Motion.standard-ease;
     }
 
     background: !root.enabled ? M3Theme.disabled-container : root.variant == ButtonVariant.filled ? M3Theme.primary : root.variant == ButtonVariant.tonal ? M3Theme.secondary-container : root.variant == ButtonVariant.danger ? M3Theme.error-container : transparent;
