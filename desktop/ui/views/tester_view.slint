@@ -1,6 +1,8 @@
 import { M3Theme, M3Shape, M3Title, M3Label } from "../theme.slint";
 import { M3Card } from "../components/m3_card.slint";
 import { M3ButtonChip } from "../components/m3_button_chip.slint";
+import { Icon } from "../../../shared/ui/m3_icon.slint";
+import { M3IconTile } from "../../../shared/ui/m3_icon_tile.slint";
 import { StadiaPad } from "../../../shared/ui/stadia_pad.slint";
 
 export struct PadInput {
@@ -22,19 +24,47 @@ export component TesterView inherits M3Card {
         spacing: 12px;
 
         HorizontalLayout {
-            spacing: 8px;
+            spacing: 10px;
+
+            VerticalLayout {
+                alignment: center;
+
+                M3IconTile {
+                    icon: Icon.gamepad;
+                    size: 32px;
+                    container: M3Theme.secondary-container;
+                    ink: M3Theme.on-secondary-container;
+                }
+            }
+
             M3Title {
                 text: @tr("Input tester");
                 vertical-alignment: center;
+                horizontal-stretch: 1;
             }
 
-            M3Label {
-                text: root.input-source;
-                horizontal-stretch: 1;
-                font-weight: 400;
-                horizontal-alignment: right;
-                vertical-alignment: center;
-                overflow: elide;
+            VerticalLayout {
+                alignment: center;
+
+                Rectangle {
+                    height: 24px;
+                    width: min(source-text.preferred-width + 18px, 180px);
+                    border-radius: M3Shape.radius-full;
+                    background: M3Theme.surface-container;
+
+                    source-text := M3Label {
+                        x: 9px;
+                        width: parent.width - 18px;
+                        height: parent.height;
+                        text: root.input-source;
+                        color: M3Theme.on-surface-variant;
+                        font-size: 11px;
+                        font-weight: 600;
+                        vertical-alignment: center;
+                        horizontal-alignment: center;
+                        overflow: elide;
+                    }
+                }
             }
         }
 

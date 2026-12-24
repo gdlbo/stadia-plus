@@ -2,30 +2,34 @@ import { M3Theme, M3Type, M3Motion } from "../theme.slint";
 import { M3Control } from "m3_control.slint";
 import { M3IconButton } from "m3_icon_button.slint";
 import { Icon, M3Icon } from "../../../shared/ui/m3_icon.slint";
+import { M3IconTile } from "../../../shared/ui/m3_icon_tile.slint";
 
 component Destination inherits M3Control {
     in property <string> label;
     in property <Icon> icon;
     in property <bool> selected;
-    border-radius: 16px;
-    hover-layer: M3Theme.surface-container-high;
+    in property <bool> expanded;
+    border-radius: root.expanded ? 22px : 16px;
+    background: root.expanded && root.selected ? M3Theme.primary-container : transparent;
+    hover-layer: root.expanded ? (root.selected ? M3Theme.on-primary-container.with-alpha(0.08) : M3Theme.surface-container-high) : M3Theme.surface-container-high;
+    ink: root.selected ? M3Theme.on-primary-container : M3Theme.on-surface;
     accessible-role: tab;
     accessible-label: root.label;
     accessible-item-selectable: true;
     accessible-item-selected: root.selected;
 
-    Rectangle {
+    if !root.expanded: Rectangle {
         x: (parent.width - self.width) / 2;
         y: 3px;
         width: min(parent.width - 4px, root.selected ? 56px : 32px);
         height: 32px;
         border-radius: 16px;
         background: root.selected ? M3Theme.primary-container : transparent;
-        animate width { duration: M3Motion.spatial-fast; easing: M3Motion.spring-soft; }
-        animate background { duration: M3Motion.effects; }
+        animate width { duration: M3Motion.reduced-motion ? 0ms : M3Motion.spatial-fast; easing: M3Motion.spring-soft; }
+        animate background { duration: M3Motion.reduced-motion ? 0ms : M3Motion.effects; }
     }
 
-    M3Icon {
+    if !root.expanded: M3Icon {
         x: (parent.width - self.width) / 2;
         y: 9px;
         width: 20px;
@@ -34,7 +38,7 @@ component Destination inherits M3Control {
         ink: root.selected ? M3Theme.on-primary-container : M3Theme.on-surface-variant;
     }
 
-    Text {
+    if !root.expanded: Text {
         x: 2px;
         y: 36px;
         width: parent.width - 4px;
@@ -47,18 +51,53 @@ component Destination inherits M3Control {
         vertical-alignment: center;
         overflow: elide;
     }
+
+    if root.expanded: HorizontalLayout {
+        x: 0px;
+        y: 0px;
+        width: parent.width;
+        height: parent.height;
+        padding-left: 16px;
+        padding-right: 16px;
+        spacing: 12px;
+
+        VerticalLayout {
+            alignment: center;
+            width: 20px;
+
+            M3Icon {
+                width: 20px;
+                height: 20px;
+                icon: root.icon;
+                ink: root.selected ? M3Theme.on-primary-container : M3Theme.on-surface-variant;
+            }
+        }
+
+        Text {
+            horizontal-stretch: 1;
+            text: root.label;
+            color: root.selected ? M3Theme.on-primary-container : M3Theme.on-surface-variant;
+            font-size: 13px;
+            font-weight: root.selected ? 700 : 500;
+            vertical-alignment: center;
+            overflow: elide;
+        }
+    }
 }
 
 export component M3NavigationRail inherits Rectangle {
     in property <bool> rail;
+    in property <bool> expanded;
     in property <bool> show-tester;
     in-out property <int> selected;
     callback tester-key(string) -> EventResult;
     callback theme-toggled(int);
     private property <int> count: root.show-tester ? 6 : 5;
-    private property <length> item-width: root.rail ? root.width - 8px : root.width / root.count;
-    private property <length> item-height: root.rail ? min(64px, (root.height - 52px) / root.count) : root.height;
-    private property <length> rail-header: root.height >= 600px ? 60px : 0px;
+    private property <length> side-pad: root.expanded ? 12px : 4px;
+    private property <length> item-width: root.rail ? root.width - 2 * root.side-pad : root.width / root.count;
+    private property <length> item-height: root.expanded ? 44px : (root.rail ? min(64px, (root.height - 52px) / root.count) : root.height);
+    private property <length> item-gap: root.expanded ? 4px : 0px;
+    private property <length> rail-header: root.expanded ? 68px : (root.height >= 600px ? 60px : 0px);
 
     background: M3Theme.surface-container;
     accessible-role: tab-list;
@@ -81,11 +120,47 @@ export component M3NavigationRail inherits Rectangle {
         return from == 5 ? root.tester-key(key) : reject;
     }
 
+    if root.expanded: HorizontalLayout {
+        x: 16px;
+        y: 16px;
+        width: parent.width - 32px;
+        height: 36px;
+        spacing: 10px;
+
+        M3IconTile {
+            icon: Icon.gamepad;
+            size: 32px;
+            container: M3Theme.primary-container;
+            ink: M3Theme.on-primary-container;
+            y: (parent.height - self.height) / 2;
+        }
+
+        Text {
+            horizontal-stretch: 1;
+            text: "Stadia+";
+            color: M3Theme.on-surface;
+            font-size: 16px;
+            font-weight: 700;
+            vertical-alignment: center;
+            overflow: elide;
+        }
+    }
+
+    if root.rail && !root.expanded && root.height >= 600px: M3IconTile {
+        x: (parent.width - self.width) / 2;
+        y: 14px;
+        icon: Icon.gamepad;
+        size: 32px;
+        container: M3Theme.surface-container-high;
+        ink: M3Theme.primary;
+    }
+
     controller := Destination {
-        x: root.rail ? 4px : 0px;
+        x: root.rail ? root.side-pad : 0px;
         y: root.rail ? root.rail-header + 4px : 0px;
         width: root.item-width;
         height: root.item-height;
+        expanded: root.expanded;
         label: @tr("Controller");
         icon: Icon.gamepad;
         selected: root.selected == 0;
@@ -93,10 +168,11 @@ export component M3NavigationRail inherits Rectangle {
         navigation-key(key) => { return root.step(key, 0); }
     }
     tuning := Destination {
-        x: root.rail ? 4px : root.item-width;
-        y: root.rail ? root.rail-header + 4px + root.item-height : 0px;
+        x: root.rail ? root.side-pad : root.item-width;
+        y: root.rail ? root.rail-header + 4px + (root.item-height + root.item-gap) : 0px;
         width: root.item-width;
         height: root.item-height;
+        expanded: root.expanded;
         label: @tr("Tuning");
         icon: Icon.tune;
         selected: root.selected == 1;
@@ -104,10 +180,11 @@ export component M3NavigationRail inherits Rectangle {
         navigation-key(key) => { return root.step(key, 1); }
     }
     input := Destination {
-        x: root.rail ? 4px : 2 * root.item-width;
-        y: root.rail ? root.rail-header + 4px + 2 * root.item-height : 0px;
+        x: root.rail ? root.side-pad : 2 * root.item-width;
+        y: root.rail ? root.rail-header + 4px + 2 * (root.item-height + root.item-gap) : 0px;
         width: root.item-width;
         height: root.item-height;
+        expanded: root.expanded;
         label: @tr("Input");
         icon: Icon.sticks;
         selected: root.selected == 2;
@@ -115,10 +192,11 @@ export component M3NavigationRail inherits Rectangle {
         navigation-key(key) => { return root.step(key, 2); }
     }
     firmware := Destination {
-        x: root.rail ? 4px : 3 * root.item-width;
-        y: root.rail ? root.rail-header + 4px + 3 * root.item-height : 0px;
+        x: root.rail ? root.side-pad : 3 * root.item-width;
+        y: root.rail ? root.rail-header + 4px + 3 * (root.item-height + root.item-gap) : 0px;
         width: root.item-width;
         height: root.item-height;
+        expanded: root.expanded;
         label: @tr("Firmware");
         icon: Icon.chip;
         selected: root.selected == 3;
@@ -126,10 +204,11 @@ export component M3NavigationRail inherits Rectangle {
         navigation-key(key) => { return root.step(key, 3); }
     }
     log := Destination {
-        x: root.rail ? 4px : 4 * root.item-width;
-        y: root.rail ? root.rail-header + 4px + 4 * root.item-height : 0px;
+        x: root.rail ? root.side-pad : 4 * root.item-width;
+        y: root.rail ? root.rail-header + 4px + 4 * (root.item-height + root.item-gap) : 0px;
         width: root.item-width;
         height: root.item-height;
+        expanded: root.expanded;
         label: @tr("Log");
         icon: Icon.list;
         selected: root.selected == 4;
@@ -137,10 +216,11 @@ export component M3NavigationRail inherits Rectangle {
         navigation-key(key) => { return root.step(key, 4); }
     }
     tester := Destination {
-        x: root.rail ? 4px : 5 * root.item-width;
-        y: root.rail ? root.rail-header + 4px + 5 * root.item-height : 0px;
+        x: root.rail ? root.side-pad : 5 * root.item-width;
+        y: root.rail ? root.rail-header + 4px + 5 * (root.item-height + root.item-gap) : 0px;
         width: root.item-width;
         height: root.item-height;
+        expanded: root.expanded;
         visible: root.show-tester;
         enabled: self.visible;
         label: @tr("Tester");
@@ -150,7 +230,7 @@ export component M3NavigationRail inherits Rectangle {
         navigation-key(key) => { return root.step(key, 5); }
     }
 
-    if root.rail: M3IconButton {
+    if root.rail && !root.expanded: M3IconButton {
         x: (parent.width - self.width) / 2;
         y: parent.height - self.height - 8px;
         label: M3Theme.is-dark ? @tr("Switch to light theme") : @tr("Switch to dark theme");
@@ -158,6 +238,49 @@ export component M3NavigationRail inherits Rectangle {
         clicked => {
             M3Theme.apply-mode(M3Theme.is-dark ? 1 : 2);
             root.theme-toggled(M3Theme.mode);
+        }
+    }
+
+    if root.expanded: M3Control {
+        x: 12px;
+        y: parent.height - self.height - 12px;
+        width: parent.width - 24px;
+        height: 40px;
+        border-radius: 20px;
+        background: M3Theme.surface-container-high;
+        ink: M3Theme.on-surface;
+        accessible-label: M3Theme.is-dark ? @tr("Switch to light theme") : @tr("Switch to dark theme");
+        clicked => {
+            M3Theme.apply-mode(M3Theme.is-dark ? 1 : 2);
+            root.theme-toggled(M3Theme.mode);
+        }
+
+        HorizontalLayout {
+            padding-left: 14px;
+            padding-right: 14px;
+            spacing: 10px;
+
+            VerticalLayout {
+                alignment: center;
+                width: 18px;
+
+                M3Icon {
+                    width: 18px;
+                    height: 18px;
+                    icon: M3Theme.is-dark ? Icon.sun : Icon.moon;
+                    ink: M3Theme.on-surface-variant;
+                }
+            }
+
+            Text {
+                horizontal-stretch: 1;
+                text: M3Theme.is-dark ? @tr("Switch to light theme") : @tr("Switch to dark theme");
+                color: M3Theme.on-surface;
+                font-size: 12px;
+                font-weight: 600;
+                vertical-alignment: center;
+                overflow: elide;
+            }
         }
     }
 }

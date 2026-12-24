@@ -4,6 +4,7 @@ import { M3Select } from "../components/m3_select.slint";
 import { M3Card } from "../components/m3_card.slint";
 import { M3Button, ButtonShape, ButtonVariant } from "../components/m3_button.slint";
 import { Icon } from "../../../shared/ui/m3_icon.slint";
+import { M3IconTile } from "../../../shared/ui/m3_icon_tile.slint";
 import { M3FilterChip } from "../components/m3_filter_chip.slint";
 import { M3WavyProgress } from "../../../shared/ui/m3_loading.slint";
 export struct ControllerDetail {
@@ -104,6 +105,19 @@ export component ToolsView inherits M3ScrollView {
                 spacing: 8px;
 
                 HorizontalLayout {
+                    spacing: 10px;
+
+                    VerticalLayout {
+                        alignment: center;
+
+                        M3IconTile {
+                            icon: Icon.info;
+                            size: 28px;
+                            container: M3Theme.secondary-container;
+                            ink: M3Theme.on-secondary-container;
+                        }
+                    }
+
                     M3Title {
                         text: @tr("Controller details");
                         font-size: 13px;
@@ -120,23 +134,39 @@ export component ToolsView inherits M3ScrollView {
                     }
                 }
 
-                if root.detail-rows.length > 0: VerticalLayout {
-                    spacing: 6px;
-                    for detail in root.detail-rows: HorizontalLayout {
+                if root.detail-rows.length > 0: Rectangle {
+                    border-radius: M3Shape.radius-md;
+                    background: M3Theme.surface-container;
+                    preferred-height: rows-layout.preferred-height;
+
+                    rows-layout := VerticalLayout {
+                        padding: 10px;
+                        padding-left: 12px;
+                        padding-right: 12px;
                         spacing: 6px;
+                        for detail[i] in root.detail-rows: VerticalLayout {
+                            spacing: 6px;
+                            if i > 0: Rectangle {
+                                height: 1px;
+                                background: M3Theme.outline-variant.with-alpha(0.5);
+                            }
+                            HorizontalLayout {
+                                spacing: 8px;
 
-                        M3Body {
-                            width: 92px;
-                            text: detail.label;
-                            font-size: 12px;
-                        }
+                                M3Body {
+                                    width: 104px;
+                                    text: detail.label;
+                                    font-size: 12px;
+                                }
 
-                        M3Body {
-                            text: detail.value;
-                            font-size: 12px;
-                            color: M3Theme.on-surface;
-                            wrap: word-wrap;
-                            horizontal-stretch: 1;
+                                M3Body {
+                                    text: detail.value;
+                                    font-size: 12px;
+                                    color: M3Theme.on-surface;
+                                    wrap: word-wrap;
+                                    horizontal-stretch: 1;
+                                }
+                            }
                         }
                     }
                 }
@@ -171,9 +201,21 @@ export component ToolsView inherits M3ScrollView {
                 padding-right: 16px;
                 spacing: 8px;
 
-                M3Title {
-                    text: @tr("Diagnostics");
-                    font-size: 13px;
+                HorizontalLayout {
+                    spacing: 10px;
+
+                    M3IconTile {
+                        icon: Icon.list;
+                        size: 28px;
+                        container: M3Theme.secondary-container;
+                        ink: M3Theme.on-secondary-container;
+                    }
+
+                    M3Title {
+                        text: @tr("Diagnostics");
+                        font-size: 13px;
+                        vertical-alignment: center;
+                    }
                 }
 
                 DetailNote {
@@ -220,6 +262,19 @@ export component ToolsView inherits M3ScrollView {
                 spacing: 8px;
 
                 HorizontalLayout {
+                    spacing: 10px;
+
+                    VerticalLayout {
+                        alignment: center;
+
+                        M3IconTile {
+                            icon: Icon.chip;
+                            size: 28px;
+                            container: M3Theme.secondary-container;
+                            ink: M3Theme.on-secondary-container;
+                        }
+                    }
+
                     M3Title {
                         text: @tr("Firmware");
                         font-size: 13px;
@@ -290,6 +345,15 @@ export component ToolsView inherits M3ScrollView {
                 spacing: 8px;
 
                 HorizontalLayout {
+                    spacing: 10px;
+
+                    M3IconTile {
+                        icon: Icon.warning;
+                        size: 28px;
+                        container: root.mode-locked ? M3Theme.error-container : M3Theme.tertiary-container;
+                        ink: root.mode-locked ? M3Theme.on-error-container : M3Theme.on-tertiary-container;
+                    }
+
                     M3Title {
                         text: @tr("Stock firmware / SDP update mode");
                         font-size: 13px;

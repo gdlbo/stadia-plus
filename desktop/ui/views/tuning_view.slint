@@ -364,6 +364,7 @@ export component TuningView inherits M3ScrollView {
 
         if root.ready: TuningSection {
             title: @tr("Sticks");
+            icon: Icon.sticks;
             summary: (root.extended ? @tr("Left stick deadzone") : @tr("Stick deadzone")) + ": " + root.settings[Keys.deadzone] + "%";
             initially-expanded: true;
 
@@ -461,6 +462,7 @@ export component TuningView inherits M3ScrollView {
 
         if root.ready: TuningSection {
             title: @tr("Triggers");
+            icon: Icon.tune;
             summary: root.settings[Keys.trigger-low] + "% – " + root.settings[Keys.trigger-high] + "%";
             initially-expanded: true;
 
@@ -474,6 +476,7 @@ export component TuningView inherits M3ScrollView {
 
         if root.ready: TuningSection {
             title: @tr("Buttons");
+            icon: Icon.gamepad;
             summary: @tr("Names follow the {} mode", root.profile-name);
 
             VerticalLayout {
@@ -528,6 +531,7 @@ export component TuningView inherits M3ScrollView {
 
         if root.socd-supported && root.settings.length >= 50: TuningSection {
             title: @tr("D-pad SOCD");
+            icon: Icon.swap;
             summary: root.socd-modes[root.settings[Keys.socd]];
 
             VerticalLayout {
@@ -557,6 +561,7 @@ export component TuningView inherits M3ScrollView {
 
         if root.extended: TuningSection {
             title: @tr("Turbo");
+            icon: Icon.bolt;
             summary: root.settings[Keys.turbo] == 0 && root.settings[Keys.turbo + 1] == 0 && root.settings[Keys.turbo + 2] == 0
                 ? @tr("Off") : root.settings[Keys.turbo-rate] + @tr(" per s");
 
@@ -621,6 +626,7 @@ export component TuningView inherits M3ScrollView {
 
         if root.ready: TuningSection {
             title: @tr("Light, vibration and sleep");
+            icon: Icon.vibration;
             summary: @tr("Vibration strength") + ": " + root.settings[Keys.rumble] + "%";
 
             VerticalLayout {

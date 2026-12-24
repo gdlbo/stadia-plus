@@ -53,6 +53,7 @@ export component MacroCard inherits TuningSection {
     }
 
     title: @tr("Macros");
+    icon: Icon.bolt;
     summary: (root.macro-slot + 1) + " · " + @tr("Steps ({})", root.macro-steps.length) +
         (root.macro-enabled ? " · " + @tr("Macro enabled") : " · " + @tr("Off"));
 

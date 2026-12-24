@@ -196,7 +196,10 @@ fn color_rgb(color: Color) -> [u8; 3] {
 }
 
 fn navigation_center(width: usize, height: usize, first_y: usize, index: usize) -> (usize, usize) {
-    if width >= 720 {
+    if width >= 1180 {
+        // Expanded 200px desktop sidebar: 44px rows with 4px gap.
+        (100, first_y + 48 * index)
+    } else if width >= 720 {
         (44, first_y + 64 * index)
     } else {
         // Compact includes the sixth (Tester) item, even though we capture the main five.
@@ -257,8 +260,19 @@ fn visual_snapshots() -> io::Result<()> {
                     .unwrap_or_else(|err| panic!("write {}: {err}", path.display()));
             };
             let capture = || render(&platform, &ui, width, height);
-            // Read the current rail's selected pill so a header doesn't shift every click.
-            let first_y = if width >= 720 {
+            // Read the current rail/sidebar's selected pill so a header doesn't shift every click.
+            let first_y = if width >= 1180 {
+                let frame = capture();
+                let pill_color = color_rgb(theme.get_primary_container());
+                let is_pill = |y: usize| rgb(frame[y * width + 180]) == pill_color;
+                let top = (0..height)
+                    .find(|&y| is_pill(y))
+                    .expect("selected sidebar pill");
+                let bottom = (top..height)
+                    .find(|&y| !is_pill(y))
+                    .expect("end of sidebar pill");
+                (top + bottom) / 2 - 48 * selected
+            } else if width >= 720 {
                 let frame = capture();
                 let pill_color = color_rgb(theme.get_primary_container());
                 let is_pill = |y: usize| rgb(frame[y * width + 61]) == pill_color;
@@ -285,10 +299,16 @@ fn visual_snapshots() -> io::Result<()> {
                     scroll_firmware(&ui, -285.0);
                 }
                 let frame = capture();
-                // Sample the selected pill to the right of its icon, and the unoccluded app bar.
-                let pill_y = y - if width >= 720 { 13 } else { 9 };
+                // Sample the selected pill to the right of its icon/label, and the unoccluded app bar.
+                let (pill_x, pill_y) = if width >= 1180 {
+                    (180, y)
+                } else if width >= 720 {
+                    (x + 17, y - 13)
+                } else {
+                    (x + 17, y - 9)
+                };
                 assert_eq!(
-                    rgb(frame[pill_y * width + x + 17]),
+                    rgb(frame[pill_y * width + pill_x]),
                     color_rgb(theme.get_primary_container()),
                     "{width}x{height} {scheme}: {name} is not selected"
                 );

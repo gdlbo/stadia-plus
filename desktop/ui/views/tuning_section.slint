@@ -2,10 +2,12 @@ import { M3Theme, M3Shape, M3Body, M3Title, M3Motion } from "../theme.slint";
 import { M3Card } from "../components/m3_card.slint";
 import { M3Control } from "../components/m3_control.slint";
 import { Icon, M3Icon } from "../../../shared/ui/m3_icon.slint";
+import { M3IconTile } from "../../../shared/ui/m3_icon_tile.slint";
 
 export component TuningSection inherits M3Card {
     in property <string> title;
     in property <string> summary;
+    in property <Icon> icon: Icon.none;
     in property <bool> initially-expanded;
     private property <bool> expanded: root.initially-expanded;
 
@@ -27,7 +29,18 @@ export component TuningSection inherits M3Card {
             HorizontalLayout {
                 padding-left: 6px;
                 padding-right: 6px;
-                spacing: 8px;
+                spacing: 10px;
+
+                if root.icon != Icon.none: VerticalLayout {
+                    alignment: center;
+
+                    M3IconTile {
+                        icon: root.icon;
+                        size: 26px;
+                        container: M3Theme.secondary-container;
+                        ink: M3Theme.on-secondary-container;
+                    }
+                }
 
                 M3Title {
                     text: root.title;

@@ -2,6 +2,7 @@ import { ListView } from "std-widgets.slint";
 import { M3Theme, M3Shape, M3Motion, M3Label, M3Body, M3Code } from "../theme.slint";
 import { M3Button, ButtonShape, ButtonVariant } from "../components/m3_button.slint";
 import { Icon, M3Icon } from "../../../shared/ui/m3_icon.slint";
+import { M3IconTile } from "../../../shared/ui/m3_icon_tile.slint";
 
 export component LogView inherits Rectangle {
     in property <bool> active;
@@ -27,7 +28,19 @@ export component LogView inherits Rectangle {
     VerticalLayout {
         spacing: 12px;
         HorizontalLayout {
-            spacing: 8px;
+            spacing: 10px;
+
+            VerticalLayout {
+                alignment: center;
+
+                M3IconTile {
+                    icon: Icon.list;
+                    size: 28px;
+                    container: M3Theme.secondary-container;
+                    ink: M3Theme.on-secondary-container;
+                }
+            }
+
             M3Label {
                 text: @tr("Activity log");
                 horizontal-stretch: 1;

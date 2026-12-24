@@ -122,13 +122,13 @@ component StickCurveSettings inherits VerticalLayout {
         }
     }
 
-    StickTuningPreview {
-        deadzone: root.settings[root.right ? Keys.right-deadzone : Keys.deadzone];
+    if root.right: StickTuningPreview {
+        deadzone: root.settings[Keys.right-deadzone];
         curve: root.settings[root.curve-key];
-        outer: root.extended ? root.settings[root.right && root.v2 ? Keys.right-outer : Keys.outer] : 0;
-        anti: root.extended ? root.settings[root.right && root.v2 ? Keys.right-anti : Keys.anti] : 0;
-        per-axis: root.extended && root.settings[root.right && root.v2 ? Keys.right-deadzone-shape : Keys.deadzone-shape] == 1;
-        exponent: root.v2 ? root.settings[root.right ? Keys.right-exponent : Keys.left-exponent] : 16;
+        outer: root.extended ? root.settings[root.v2 ? Keys.right-outer : Keys.outer] : 0;
+        anti: root.extended ? root.settings[root.v2 ? Keys.right-anti : Keys.anti] : 0;
+        per-axis: root.extended && root.settings[root.v2 ? Keys.right-deadzone-shape : Keys.deadzone-shape] == 1;
+        exponent: root.v2 ? root.settings[Keys.right-exponent] : 16;
     }
 }
 
@@ -139,7 +139,17 @@ export component StickSettings inherits VerticalLayout {
     callback change-setting(int, int);
     private property <bool> ready: root.settings.length >= 25;
     private property <bool> extended: root.settings.length >= 36;
+    private property <bool> v2: root.settings.length >= 50;
     spacing: 8px;
+
+    if root.ready: StickTuningPreview {
+        deadzone: root.settings[Keys.deadzone];
+        curve: root.settings[Keys.curve];
+        outer: root.extended ? root.settings[Keys.outer] : 0;
+        anti: root.extended ? root.settings[Keys.anti] : 0;
+        per-axis: root.extended && root.settings[Keys.deadzone-shape] == 1;
+        exponent: root.v2 ? root.settings[Keys.left-exponent] : 16;
+    }
 
     if root.extended: VerticalLayout {
         spacing: 6px;

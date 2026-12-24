@@ -5,6 +5,8 @@ import { M3Card } from "../components/m3_card.slint";
 import { StickSettings, TriggerSettings } from "tuning_view.slint";
 import { M3Button, ButtonVariant } from "../components/m3_button.slint";
 import { M3AxisBar } from "../components/m3_axis_bar.slint";
+import { Icon } from "../../../shared/ui/m3_icon.slint";
+import { M3IconTile } from "../../../shared/ui/m3_icon_tile.slint";
 
 // Values are normalized to -1..1, with positive Y pointing up.
 component StickPlot inherits Rectangle {
@@ -141,7 +143,14 @@ export component InputView inherits M3ScrollView {
                 spacing: 6px;
 
                 HorizontalLayout {
-                    spacing: 8px;
+                    spacing: 10px;
+
+                    M3IconTile {
+                        icon: Icon.sticks;
+                        size: 28px;
+                        container: M3Theme.secondary-container;
+                        ink: M3Theme.on-secondary-container;
+                    }
 
                     M3Title {
                         text: @tr("Controller input");
@@ -235,6 +244,19 @@ export component InputView inherits M3ScrollView {
                 spacing: 6px;
 
                 HorizontalLayout {
+                    spacing: 10px;
+
+                    VerticalLayout {
+                        alignment: center;
+
+                        M3IconTile {
+                            icon: Icon.tune;
+                            size: 28px;
+                            container: M3Theme.secondary-container;
+                            ink: M3Theme.on-secondary-container;
+                        }
+                    }
+
                     M3Title {
                         text: @tr("Stick response");
                         font-size: 13px;

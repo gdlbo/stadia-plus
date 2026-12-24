@@ -1,0 +1,22 @@
+import { Icon, M3Icon } from "m3_icon.slint";
+
+export component M3IconTile inherits Rectangle {
+    in property <Icon> icon;
+    in property <length> size: 36px;
+    in property <color> container;
+    in property <color> ink;
+
+    width: root.size;
+    height: root.size;
+    border-radius: root.size * 0.32;
+    background: root.container;
+
+    M3Icon {
+        x: (parent.width - self.width) / 2;
+        y: (parent.height - self.height) / 2;
+        width: root.size * 0.55;
+        height: self.width;
+        icon: root.icon;
+        ink: root.ink;
+    }
+}

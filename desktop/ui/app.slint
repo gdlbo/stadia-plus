@@ -202,9 +202,11 @@ export component AppWindow inherits Window {
 
     private property <int> selected-view;
     private property <bool> use-rail: root.width >= 720px;
+    private property <bool> expanded-rail: root.width >= 1180px;
     private property <bool> single-pane: root.width < 960px || root.height < 530px;
-    private property <length> rail-width: root.use-rail ? 88px : 0px;
+    private property <length> rail-width: root.expanded-rail ? 200px : (root.use-rail ? 88px : 0px);
     private property <length> navigation-bar-height: root.use-rail ? 0px : 56px;
+    private property <string> active-profile-name: root.connected && root.current-profile >= 0 && root.current-profile < root.profiles.length ? root.profiles[root.current-profile] : "";
     private property <string> destination-title: root.selected-view == 0 ? @tr("Controller") :
         root.selected-view == 1 ? @tr("Tuning") : root.selected-view == 2 ? @tr("Input") :
         root.selected-view == 3 ? @tr("Firmware") : root.selected-view == 4 ? @tr("Log") : @tr("Tester");
@@ -288,10 +290,11 @@ export component AppWindow inherits Window {
 
     tabs := M3NavigationRail {
         x: 0px;
-        y: root.width >= 720px ? 0px : root.height - 56px;
-        width: root.width >= 720px ? 88px : root.width;
-        height: root.width >= 720px ? root.height : 56px;
-        rail: root.width >= 720px;
+        y: root.use-rail ? 0px : root.height - 56px;
+        width: root.use-rail ? root.rail-width : root.width;
+        height: root.use-rail ? root.height : 56px;
+        rail: root.use-rail;
+        expanded: root.expanded-rail;
         selected <=> root.selected-view;
         show-tester: root.single-pane;
         tester-key(key) => { return tester-scroll.page-scroll(key); }
@@ -299,7 +302,7 @@ export component AppWindow inherits Window {
     }
 
     VerticalLayout {
-        x: root.use-rail ? 88px : 0px;
+        x: root.rail-width;
         y: 0px;
         width: parent.width - self.x;
         height: parent.height - (root.use-rail ? 0px : 56px);
@@ -317,14 +320,18 @@ export component AppWindow inherits Window {
                 width: parent.width;
                 padding-left: 20px;
                 padding-right: 16px;
-                spacing: 16px;
+                spacing: 12px;
 
                 app-title := Text {
                     text: root.destination-title;
                     color: M3Theme.on-surface;
-                    font-size: M3Type.title-large;
-                    font-weight: M3Type.title-large-weight;
+                    font-size: 18px;
+                    font-weight: 700;
                     vertical-alignment: center;
+                }
+
+                Rectangle {
+                    horizontal-stretch: 1;
                 }
 
                 if root.ble-busy: M3LoadingIndicator {
@@ -332,6 +339,27 @@ export component AppWindow inherits Window {
                     container: M3Theme.primary-container;
                     ink: M3Theme.on-primary-container;
                     label: @tr("Scanning Bluetooth…");
+                }
+
+                if root.active-profile-name != "" && root.use-rail: VerticalLayout {
+                    alignment: center;
+
+                    Rectangle {
+                        height: 30px;
+                        width: profile-pill-text.preferred-width + 22px;
+                        border-radius: 15px;
+                        background: M3Theme.secondary-container;
+
+                        profile-pill-text := Text {
+                            x: 11px;
+                            y: (parent.height - self.height) / 2;
+                            text: root.active-profile-name;
+                            color: M3Theme.on-secondary-container;
+                            font-size: 11px;
+                            font-weight: 700;
+                            vertical-alignment: center;
+                        }
+                    }
                 }
 
                 M3Status {
@@ -342,10 +370,6 @@ export component AppWindow inherits Window {
                         top-bar.padding-left - top-bar.padding-right - 2 * top-bar.spacing -
                         (root.use-rail ? 0px : 40px + top-bar.spacing) -
                         (root.ble-busy ? 32px + top-bar.spacing : 0px));
-                }
-
-                Rectangle {
-                    horizontal-stretch: 1;
                 }
 
                 if !root.use-rail: M3IconButton {

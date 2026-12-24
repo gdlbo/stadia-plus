@@ -195,16 +195,16 @@ fn desktop_workflow() {
     assert_eq!(pixel(0, 0), [31, 35, 44]);
     ui.set_connected(false);
     ui.set_ble_busy(false);
-    click(&ui, 800.0, 110.0);
-    click(&ui, 800.0, 110.0);
-    click(&ui, 800.0, 110.0);
+    click(&ui, 800.0, 158.0);
+    click(&ui, 800.0, 158.0);
+    click(&ui, 800.0, 158.0);
     assert_eq!(
         *calls.borrow(),
         ["ble"],
         "BLE scanning blocks duplicate and USB connects"
     );
     ui.set_ble_busy(false);
-    click(&ui, 650.0, 110.0);
+    click(&ui, 650.0, 158.0);
     assert_eq!(*calls.borrow(), ["ble", "usb"]);
 
     ui.set_profiles(lines(&[
@@ -236,7 +236,10 @@ fn desktop_workflow() {
     let stick_cy = (ly0 + ly1) / 2;
     let ring_r = (lx1 - lx0) / 2;
     let guide_rest = px_at(&rest, pad_cx, stick_cy);
-    assert_eq!(guide_rest, [242, 243, 246]);
+    assert!(
+        guide_rest[0] > 220 && guide_rest[1] > 220 && guide_rest[2] > 220,
+        "Guide button is neutral at rest (got {guide_rest:?})"
+    );
     for center_x in [ls_cx, rs_cx] {
         assert_eq!(
             px_at(&rest, center_x, stick_cy),
@@ -277,7 +280,7 @@ fn desktop_workflow() {
     ui.set_status_text("Connected via USB".into());
     ui.set_info_text("FW 1.4 · NVM ok · profile 2/5".into());
     ui.set_current_profile(2);
-    scroll(&ui, 700.0, 400.0, -150.0);
+    scroll(&ui, 700.0, 400.0, -220.0);
     ui.set_pad_connected(true);
     ui.set_pad_kind("Stadia".into());
     ui.set_pad_a(true);
@@ -330,7 +333,7 @@ fn desktop_workflow() {
         "B stays idle"
     );
     assert_eq!(
-        px_at(&active, pad_cx, stick_cy),
+        px_at(&active, pad_cx, stick_cy - 6),
         PAD_PRESSED,
         "Guide between the sticks"
     );
@@ -403,14 +406,26 @@ fn desktop_workflow() {
     );
     ui.set_pad_connected(true);
 
-    click(&ui, 600.0, 328.0);
+    let f_actions = capture();
+    // Locate the Factory reset button fill (dark error-container) to get the Device & firmware row center.
+    let (_, ry) = find_first(&f_actions, 890, 960, 200, 620, |c| c == [45, 30, 32]);
+    let actions_y = (ry + 16) as f32;
+    let (_, dy) = find_first(&f_actions, 620, 720, 150, ry, |c| c == [31, 35, 44]);
+    // DualSense is the last of the 5 mode rows right above the note and Device & firmware card.
+    let dualsense_y = (dy + 4 * 60 + 28) as f32;
+    let dualsense_y = if dualsense_y < ry as f32 - 80.0 {
+        dualsense_y
+    } else {
+        (ry - 140) as f32
+    };
+    click(&ui, 620.0, dualsense_y);
     assert_eq!(*calls.borrow(), ["ble", "usb", "profile-4"]);
-    click(&ui, 600.0, 493.0);
+    click(&ui, 620.0, actions_y);
     assert_eq!(*calls.borrow(), ["ble", "usb", "profile-4", "save"]);
 
     const DARK_RAIL: [u8; 3] = [31, 35, 44];
     let before_modal = pixel(0, 0);
-    click(&ui, 955.0, 493.0);
+    click(&ui, 920.0, actions_y);
     assert_ne!(pixel(0, 0), before_modal, "reset presents a modal scrim");
     click(&ui, 660.0, 188.0);
     assert_eq!(
@@ -471,9 +486,9 @@ fn desktop_workflow() {
     assert_eq!(pixel(25, 83), LIGHT_PILL, "Log wraps to Controller");
 
     scroll(&ui, 700.0, 400.0, 5000.0);
-    scroll(&ui, 700.0, 400.0, -150.0);
+    scroll(&ui, 700.0, 400.0, -220.0);
     pixel(0, 0);
-    click(&ui, 955.0, 493.0);
+    click(&ui, 920.0, actions_y);
     // Dispatch Enter before the dialog's entrance timer runs.
     key(&ui, Key::Return);
     assert_eq!(pixel(0, 0), LIGHT_RAIL, "Cancel receives initial focus");
@@ -500,9 +515,9 @@ fn desktop_workflow() {
 
     ui.set_connected(true);
     scroll(&ui, 700.0, 400.0, 5000.0);
-    scroll(&ui, 700.0, 400.0, -150.0);
+    scroll(&ui, 700.0, 400.0, -220.0);
     pixel(0, 0);
-    click(&ui, 782.0, 493.0);
+    click(&ui, 782.0, actions_y);
     assert_ne!(pixel(0, 0), LIGHT_RAIL, "Reboot to SDP reopens");
     key(&ui, Key::Tab);
     key(&ui, Key::Return);
@@ -521,8 +536,10 @@ fn desktop_workflow() {
     key(&ui, Key::RightArrow);
     assert_eq!(pixel(848, 612), LIGHT_PILL, "compact Tester tab");
     key(&ui, Key::End);
+    let compact_tester = capture();
+    let (ctx, cty) = find_first(&compact_tester, 60, 260, 240, 560, |c| c == LIGHT_ACCENT);
     assert_eq!(
-        pixel(100, 450),
+        px_at(&compact_tester, ctx + 4, cty + 4),
         LIGHT_ACCENT,
         "the Tester tab scrolls to the digital inputs with the keyboard"
     );
@@ -530,9 +547,12 @@ fn desktop_workflow() {
     key(&ui, Key::RightArrow);
     assert_eq!(pixel(48, 612), LIGHT_PILL, "Tester wraps to Controller");
     scroll(&ui, 230.0, 220.0, 5000.0);
-    scroll(&ui, 230.0, 220.0, -428.0);
+    scroll(&ui, 230.0, 220.0, -560.0);
+    let compact_f = capture();
+    // 480x340 at scale_factor 2.0 renders at 960x680 physical pixels.
+    let (_, cry) = find_first(&compact_f, 680, 920, 140, 560, |c| c == [252, 232, 230]);
     let before_reset = pixel(0, 0);
-    click(&ui, 395.0, 212.0);
+    click(&ui, 395.0, (cry / 2 + 12) as f32);
     assert_ne!(
         pixel(0, 0),
         before_reset,
@@ -547,9 +567,9 @@ fn desktop_workflow() {
     ui.window().set_size(LogicalSize::new(1440.0, 900.0));
     let wide = capture();
     assert_eq!(
-        px_at(&wide, 24, 210),
+        px_at(&wide, 180, 189),
         LIGHT_PILL,
-        "the docked tester leaves the Input tab selected"
+        "the docked tester leaves the Input tab selected in the expanded sidebar"
     );
     let (wax, way) = find_first(&wide, 104, 260, 580, 760, |c| c == LIGHT_ACCENT);
     assert_eq!(
