@@ -160,9 +160,9 @@ fn android_main(app: i_slint_backend_android_activity::AndroidApp) {
             save_pref("accent", accent);
         }
     });
-    ui.on_open_github(|| open_url("https://github.com/gdlbo/stadia-plus"));
+    ui.on_open_github(|| open_url("https://github.com/kr3st1k/stadia-plus"));
     ui.on_unlock_guide_clicked(|| {
-        open_url("https://github.com/gdlbo/stadia-plus/blob/main/docs/install-firmware.md")
+        open_url("https://github.com/kr3st1k/stadia-plus/blob/main/docs/install-firmware.md")
     });
     ui.on_unlock_acknowledged_changed(|acknowledged| {
         flasher::FUSE_ACKNOWLEDGED.store(acknowledged, Ordering::SeqCst);

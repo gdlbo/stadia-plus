@@ -9,16 +9,20 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/gdlbo/stadia-plus/actions/workflows/desktop.yml"><img src="https://github.com/gdlbo/stadia-plus/actions/workflows/desktop.yml/badge.svg" alt="Desktop"></a>
-  <a href="https://github.com/gdlbo/stadia-plus/actions/workflows/android.yml"><img src="https://github.com/gdlbo/stadia-plus/actions/workflows/android.yml/badge.svg" alt="Android"></a>
-  <a href="https://github.com/gdlbo/stadia-plus/actions/workflows/firmware.yml"><img src="https://github.com/gdlbo/stadia-plus/actions/workflows/firmware.yml/badge.svg" alt="Firmware"></a>
+  Created by <a href="https://github.com/kr3st1k">Kr3st1k</a> and <a href="https://github.com/gdlbo">@gdlbo</a>
+</p>
+
+<p align="center">
+  <a href="https://github.com/kr3st1k/stadia-plus/actions/workflows/desktop.yml"><img src="https://github.com/kr3st1k/stadia-plus/actions/workflows/desktop.yml/badge.svg" alt="Desktop"></a>
+  <a href="https://github.com/kr3st1k/stadia-plus/actions/workflows/android.yml"><img src="https://github.com/kr3st1k/stadia-plus/actions/workflows/android.yml/badge.svg" alt="Android"></a>
+  <a href="https://github.com/kr3st1k/stadia-plus/actions/workflows/firmware.yml"><img src="https://github.com/kr3st1k/stadia-plus/actions/workflows/firmware.yml/badge.svg" alt="Firmware"></a>
 </p>
 
 <p align="center">
   <a href="docs/features.md">Features</a> ·
   <a href="docs/install-firmware.md">Install</a> ·
   <a href="docs/hotkeys.md">Hotkeys</a> ·
-  <a href="https://gdlbo.github.io/stadia-plus/">Web App</a> ·
+  <a href="https://kr3st1k.github.io/stadia-plus/">Web App</a> ·
   <a href="docs/building.md">Build</a>
 </p>
 
@@ -48,7 +52,7 @@ Only the **Desktop** app can unlock the controller.
 
 ## Quick start
 
-1. **Download**: grab prebuilt desktop app, Android APK, and firmware images from the [Actions tab](https://github.com/gdlbo/stadia-plus/actions) — or open [Stadia+ Web](https://gdlbo.github.io/stadia-plus/) in desktop Chrome or Edge
+1. **Download**: grab prebuilt desktop app, Android APK, and firmware images from the [Actions tab](https://github.com/kr3st1k/stadia-plus/actions) — or open [Stadia+ Web](https://kr3st1k.github.io/stadia-plus/) in desktop Chrome or Edge
 2. **Unlock once & flash over USB**: unlock on Windows or Linux in the desktop app, then flash the `.bin` from the desktop, Android, or web app (stock Google firmware can always be flashed back)
 3. **Re-pair Bluetooth**: delete old pairings on your devices and pair again
 

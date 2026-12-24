@@ -30,7 +30,7 @@ The button stays disabled until every check passes. No Python, WSL, or extra dri
 
 #### Standalone CLI
 
-Download `stadia-unlock-windows-x64` or `stadia-unlock-linux-x64` from the [Actions tab](https://github.com/gdlbo/stadia-plus/actions), or build from `stadia-unlock/`:
+Download `stadia-unlock-windows-x64` or `stadia-unlock-linux-x64` from the [Actions tab](https://github.com/kr3st1k/stadia-plus/actions), or build from `stadia-unlock/`:
 
 ```sh
 cd stadia-unlock

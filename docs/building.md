@@ -1,6 +1,6 @@
 # Building from source
 
-Prebuilt downloads are generated on every push to `main` and tags in the [Actions tab](https://github.com/gdlbo/stadia-plus/actions). The commands below match CI.
+Prebuilt downloads are generated on every push to `main` and tags in the [Actions tab](https://github.com/kr3st1k/stadia-plus/actions). The commands below match CI.
 
 ## Desktop app
 

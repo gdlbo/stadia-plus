@@ -43,9 +43,9 @@ import { createMacrosUi } from "./macros_ui.js?v=20261224b";
 
 const $ = (id) => document.getElementById(id);
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
-const APP_URL = "https://github.com/gdlbo/stadia-plus/releases";
+const APP_URL = "https://github.com/kr3st1k/stadia-plus/releases";
 const UNLOCK_GUIDE_URL =
-  "https://github.com/gdlbo/stadia-plus/blob/main/docs/install-firmware.md";
+  "https://github.com/kr3st1k/stadia-plus/blob/main/docs/install-firmware.md";
 const escapeHtml = (s) =>
   String(s).replace(
     /[&<>"']/g,
