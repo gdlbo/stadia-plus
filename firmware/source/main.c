@@ -5313,7 +5313,6 @@ static void lp5562_render(uint32_t base, uint8_t addr, uint32_t now, int force) 
     }
     uint8_t desired[4], orange = 0u, white = 0u;
     int overlay = 0;
-    int overlay_final = 0; /* levels are final: manual brightness is off */
     int overlay_min_visible = 1;
     /* Host-assigned player slot: blink white that many times whenever
      * it changes (DualSense pad lights, Switch player LEDs and the
@@ -5362,18 +5361,6 @@ static void lp5562_render(uint32_t base, uint8_t addr, uint32_t now, int force) 
         overlay = 1;
     } else if (player_blink) {
         overlay = 1;
-    } else if (g_ux_timer_ready &&
-               led_charge_indication(g_chg_reg08, g_bat_soc, now,
-                                     (g_options & STADIA_OPT_BATTERY_ALERT) != 0u, &orange,
-                                     &white)) {
-        /* Charging (or a low battery) owns the light at its own levels:
-         * the manual brightness setting does not dim it. */
-        overlay = 1;
-        overlay_final = 1;
-    } else if ((g_options & STADIA_OPT_BATTERY_ALERT) && g_ux_timer_ready &&
-               battery_alert_led(&g_battery_alert, now, &orange)) {
-        white = 0u;
-        overlay = 1;
     } else if (assistant_ui_led(&g_assistant_ui, now, &orange, &white)) {
         overlay = 1;
 #if STADIA_A20
@@ -5384,10 +5371,21 @@ static void lp5562_render(uint32_t base, uint8_t addr, uint32_t now, int force) 
         overlay = 1;
         overlay_min_visible = 0;
 #endif
+    } else if (g_ux_timer_ready &&
+               led_charge_indication(g_chg_reg08, g_bat_soc, now,
+                                     (g_options & STADIA_OPT_BATTERY_ALERT) != 0u, &orange,
+                                     &white)) {
+        /* USB is always VBUS, so charging must not hide the brightness
+         * setting or a chosen pattern behind final levels. */
+        overlay = 1;
+        overlay_min_visible = 0;
+    } else if ((g_options & STADIA_OPT_BATTERY_ALERT) && g_ux_timer_ready &&
+               battery_alert_led(&g_battery_alert, now, &orange)) {
+        white = 0u;
+        overlay = 1;
     }
     if (overlay) {
-        uint32_t scale =
-            overlay_final ? 255u : (g_led_level < LED_LEVEL_COUNT ? k_led_pwm[g_led_level] : 0u);
+        uint32_t scale = g_led_level < LED_LEVEL_COUNT ? k_led_pwm[g_led_level] : 0u;
         if (overlay_min_visible && scale < 64u)
             scale = 64u; /* Explicit UX stays visible at ordinary brightness 0. */
         desired[0] = desired[2] = 0u;
