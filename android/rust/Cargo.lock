@@ -168,6 +168,7 @@ dependencies = [
  "ndk-context",
  "ndk-sys 0.6.0+11769913",
  "num_enum",
+ "simd_cesu8",
  "thiserror 2.0.23",
 ]
 
@@ -1607,7 +1608,6 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "413d6a72d11da38259d1b53c6a32b60dbf820aef6b95d73fc236bdf76bdae316"
 dependencies = [
  "cfg_aliases",
- "i-slint-backend-android-activity",
  "i-slint-backend-winit",
  "i-slint-common",
  "i-slint-core",
@@ -3844,7 +3844,6 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "1c513481458768be8e3521948c1d00d3b90b6a56df93790a77773c69cbda1a60"
 dependencies = [
  "const-field-offset",
- "i-slint-backend-android-activity",
  "i-slint-backend-linuxkms",
  "i-slint-backend-selector",
  "i-slint-common",
@@ -4003,6 +4002,7 @@ version = "0.1.0"
 dependencies = [
  "btleplug",
  "futures",
+ "i-slint-backend-android-activity",
  "jni 0.22.5",
  "ndk-context",
  "slint",

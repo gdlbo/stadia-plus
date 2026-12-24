@@ -35,9 +35,8 @@ import android.view.inputmethod.EditorInfo
 import android.view.inputmethod.InputConnection
 import android.view.inputmethod.InputMethodManager
 import android.widget.FrameLayout
-import android.widget.ImageView
 import android.widget.PopupWindow
-import android.window.OnBackInvokedDispatcher
+import androidx.appcompat.widget.AppCompatImageView
 import java.util.concurrent.ExecutionException
 import java.util.concurrent.FutureTask
 
@@ -45,7 +44,7 @@ import java.util.concurrent.FutureTask
 private class InputHandle(
     private val rootView: SlintInputView,
     private val id: Int,
-) : ImageView(rootView.context) {
+) : AppCompatImageView(rootView.context) {
     private val popupWindow = PopupWindow(context, null, android.R.attr.textSelectHandleWindowStyle)
     private val offsetX: Int
     private var cursorX = 0
@@ -521,12 +520,6 @@ class SlintAndroidJavaHelper(
             )
         } else {
             root.viewTreeObserver.addOnGlobalLayoutListener(::dispatchLayoutInsets)
-        }
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
-            activity.onBackInvokedDispatcher.registerOnBackInvokedCallback(
-                OnBackInvokedDispatcher.PRIORITY_DEFAULT,
-                ::onBackInvoked,
-            )
         }
     }
 

@@ -1,8 +1,8 @@
 import { SmoothAxis } from "../../../../shared/ui/motion.slint";
 import { M3Theme, M3Motion, M3Label, M3Code } from "../theme.slint";
 
-// Round stick radar. The dot follows the stick; the faint ring marks the raw
-// position, and the inner circle the configured deadzone, when tuned.
+// Round stick radar. The dot follows the stick; the inner circle marks the
+// configured deadzone, when tuned.
 export component M3StickView inherits Rectangle {
     in property <string> label;
     in property <float> x-value;
@@ -20,18 +20,12 @@ export component M3StickView inherits Rectangle {
         target: root.y-value;
     }
 
-    raw-x-motion := SmoothAxis {
-        target: root.raw-x;
-    }
-
-    raw-y-motion := SmoothAxis {
-        target: root.raw-y;
-    }
-
     private property <length> travel: max(0px, (root.width - 28px) / 2);
     private property <float> axis-scale: max(1, sqrt(x-motion.value * x-motion.value + y-motion.value * y-motion.value));
-    private property <float> raw-axis-scale: max(1, sqrt(raw-x-motion.value * raw-x-motion.value + raw-y-motion.value * raw-y-motion.value));
 
+    // Equal share of the row regardless of label and readout text width.
+    min-width: 0px;
+    preferred-width: 0px;
     height: self.width + 48px;
 
     VerticalLayout {
@@ -71,15 +65,6 @@ export component M3StickView inherits Rectangle {
                 }
             }
 
-            if root.show-tuned: Rectangle {
-                width: 20px;
-                height: 20px;
-                border-radius: 10px;
-                border-width: 2px;
-                border-color: M3Theme.on-surface-variant.with-alpha(0.6);
-                x: (parent.width - self.width) / 2 + raw-x-motion.value / root.raw-axis-scale * root.travel;
-                y: (parent.height - self.height) / 2 + raw-y-motion.value / root.raw-axis-scale * root.travel;
-            }
             Rectangle {
                 width: 20px;
                 height: 20px;

@@ -55,10 +55,11 @@ export component M3SwitchRow inherits M3Control {
                 }
 
                 Rectangle {
-                    private property <length> center-x: root.checked ? 38px : 14px;
+                    private property <length> center-x: root.checked ? 36px : 16px;
                     width: root.is-pressed ? 28px : 24px;
                     height: self.width;
                     x: self.center-x - self.width / 2;
+                    y: (parent.height - self.height) / 2;
                     border-radius: self.width / 2;
                     background: !root.enabled ? M3Theme.disabled-content : root.checked ? M3Theme.on-primary : M3Theme.outline;
                     animate center-x, width {

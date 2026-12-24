@@ -3,6 +3,7 @@ import {
     M3Shape,
     M3Type,
     M3Motion,
+    M3BackGesture,
     M3Body,
 } from "../theme.slint";
 import { M3Button, ButtonShape, ButtonVariant } from "../components/m3_button.slint";
@@ -23,6 +24,8 @@ import { Page, Caption, IconTile, TuningBits } from "common.slint";
 export component TuningPage inherits Rectangle {
     in property <int> current;
     in property <bool> expanded-width: false;
+    in property <bool> back-preview: false;
+    in property <bool> tab-back-preview: false;
     in property <length> bottom-inset: 0px;
     in-out property <int> section: -1;
 
@@ -52,8 +55,9 @@ export component TuningPage inherits Rectangle {
     private property <bool> active: root.current == 1;
     private property <int> stick-side: 0; // 0 left, 1 right
     private property <bool> link-sticks: false;
-    private property <bool> show-list: root.expanded-width || root.section < 0;
     private property <int> active-detail: root.section >= 0 ? root.section : (root.expanded-width ? 0 : -1);
+    private property <bool> detail-back: !root.expanded-width && root.active-detail >= 0 && root.connected && root.back-preview && M3BackGesture.active;
+    private property <bool> show-list: root.expanded-width || root.section < 0 || root.detail-back;
     private property <[string]> socd-options: [@tr("Off"), @tr("Neutral"), @tr("Last input"), @tr("Up priority")];
     private property <int> socd-mode: root.tuning-value(46);
 
@@ -79,15 +83,27 @@ export component TuningPage inherits Rectangle {
         return c == 1 ? @tr("Precision") : c == 2 ? @tr("Fast") : @tr("Linear");
     }
 
+    private property <bool> tab-back: root.active && root.tab-back-preview && M3BackGesture.active;
     visible: root.opacity > 0.01;
-    opacity: root.active ? 1 : 0;
-    x: root.active ? 0px : (1 < root.current ? -28px : 28px);
+    opacity: root.active ? (root.tab-back ? 1 - M3BackGesture.exit-progress : 1) : 0;
+    x: root.active
+        ? (root.tab-back ? M3BackGesture.dir * (min(120px, root.width * 0.28) * M3BackGesture.eased + min(180px, root.width * 0.35) * M3BackGesture.exit-progress) : 0px)
+        : (1 < root.current ? -28px : 28px);
+    border-radius: root.tab-back ? 32px * M3BackGesture.eased : 0px;
+    drop-shadow-blur: root.tab-back ? 28px * M3BackGesture.eased : 0px;
+    drop-shadow-color: M3Theme.is-dark ? #00000090 : #00000030;
+    clip: root.tab-back;
+    background: root.tab-back ? M3Theme.surface : transparent;
     animate opacity {
-        duration: M3Motion.reduced-motion ? 0ms : (root.active ? 210ms : 90ms);
+        duration: root.tab-back || M3Motion.reduced-motion ? 0ms : (root.active ? 210ms : 90ms);
         easing: M3Motion.standard-ease;
     }
     animate x {
-        duration: M3Motion.reduced-motion ? 0ms : 260ms;
+        duration: root.tab-back || M3Motion.reduced-motion ? 0ms : 260ms;
+        easing: M3Motion.emphasized;
+    }
+    animate border-radius {
+        duration: root.tab-back || M3Motion.reduced-motion ? 0ms : 220ms;
         easing: M3Motion.emphasized;
     }
 
@@ -204,12 +220,37 @@ export component TuningPage inherits Rectangle {
         }
     }
 
+    if root.detail-back: Rectangle {
+        width: root.width;
+        height: root.height;
+        background: #000000;
+        opacity: 0.16 * (1 - 0.55 * M3BackGesture.eased) * (1 - M3BackGesture.exit-progress);
+    }
+
     // Detail pane
     if root.active-detail >= 0 && root.connected: Rectangle {
-        x: root.expanded-width ? root.width * 0.46 : 0px;
+        private property <bool> detail-back: root.detail-back;
+        x: root.expanded-width ? root.width * 0.46 : (self.detail-back ? M3BackGesture.dir * (min(120px, root.width * 0.28) * M3BackGesture.eased + min(180px, root.width * 0.35) * M3BackGesture.exit-progress) : 0px);
         width: root.expanded-width ? root.width * 0.54 : root.width;
         height: root.height;
         background: M3Theme.surface;
+        border-radius: self.detail-back ? 32px * M3BackGesture.eased : 0px;
+        drop-shadow-blur: self.detail-back ? 28px * M3BackGesture.eased : 0px;
+        drop-shadow-color: M3Theme.is-dark ? #00000090 : #00000030;
+        clip: self.detail-back;
+        opacity: self.detail-back ? 1 - M3BackGesture.exit-progress : 1;
+        animate x {
+            duration: self.detail-back || M3Motion.reduced-motion ? 0ms : 260ms;
+            easing: M3Motion.emphasized;
+        }
+        animate opacity {
+            duration: self.detail-back || M3Motion.reduced-motion ? 0ms : 200ms;
+            easing: M3Motion.standard-ease;
+        }
+        animate border-radius {
+            duration: self.detail-back || M3Motion.reduced-motion ? 0ms : 220ms;
+            easing: M3Motion.emphasized;
+        }
 
         // Detail 0: Sticks
         if root.active-detail == 0: M3SubScreen {

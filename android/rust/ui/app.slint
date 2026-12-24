@@ -5,8 +5,9 @@ import {
     M3Shape,
     M3Type,
     M3Motion,
+    M3BackGesture,
 } from "theme.slint";
-export { M3Theme, M3Haptics, M3Type, LogEntry, LogFilter, UnlockCheckItem }
+export { M3Theme, M3Haptics, M3Type, M3BackGesture, LogEntry, LogFilter, UnlockCheckItem }
 import {
     ActivityLog,
     LogEntry,
@@ -26,7 +27,7 @@ import {
 } from "components/m3_navigation_bar.slint";
 import { M3StatusPill } from "components/m3_status.slint";
 import { FirmwareModeText } from "../../../shared/ui/firmware_mode.slint";
-import { M3LoadingIndicator, M3WavyProgress } from "../../../shared/ui/m3_loading.slint";
+import { M3WavyProgress } from "../../../shared/ui/m3_loading.slint";
 import { M3Snackbar } from "components/m3_snackbar.slint";
 import { M3Tooltip } from "components/m3_tooltip.slint";
 import { AppSheets } from "views/app_sheets.slint";
@@ -43,6 +44,7 @@ component LogHost inherits Window {
     in-out property <string> query;
     in-out property <LogFilter> filter;
     in property <bool> host-can-go-back: false;
+    in property <bool> log-back-preview: false;
     callback back-requested() -> bool;
 
     callback clear();
@@ -77,14 +79,22 @@ component LogHost inherits Window {
         Rectangle {
             width: parent.width;
             height: parent.height;
-            visible: !root.log-open || log-screen.opacity < 1;
+            visible: !root.log-open || log-screen.opacity < 1 || (root.log-open && M3BackGesture.active);
             @children
+        }
+
+        if root.log-open && root.log-back-preview && M3BackGesture.active: Rectangle {
+            width: parent.width;
+            height: parent.height;
+            background: #000000;
+            opacity: 0.16 * (1 - 0.55 * M3BackGesture.eased);
         }
 
         log-screen := ActivityLog {
             width: parent.width;
             height: parent.height;
             open: root.log-open;
+            back-preview: root.log-back-preview;
             insets: root.log-insets;
             keyboard-top: root.virtual-keyboard-size.height > 0px ? root.virtual-keyboard-position.y : 0px;
             total: root.entry-count;
@@ -146,10 +156,84 @@ export component AppWindow inherits LogHost {
         (!root.expanded-width || root.controller-sub == 2);
     private property <bool> detail-open: root.controller-detail-open ||
         (root.page == 1 && !root.expanded-width && root.tuning-section >= 0);
+    private property <int> back-target:
+        root.dialog-open ? 1 :
+        root.sheet-open ? 2 :
+        root.log-open ? 3 :
+        root.controller-detail-open ? 4 :
+        (root.page == 1 && !root.expanded-width && root.tuning-section >= 0) ? 5 :
+        root.page != 0 ? 6 : 0;
+    log-back-preview: root.back-target == 3;
 
     back-requested => { return root.handle-back(); }
 
     private property <duration> last-back: -1s;
+    private property <duration> back-commit-start: 0ms;
+
+    back-commit-timer := Timer {
+        interval: 8ms;
+        running: false;
+        triggered => {
+            let raw = clamp((animation-tick() - root.back-commit-start) / 180ms, 0, 1);
+            let inv = 1 - raw;
+            M3BackGesture.exit-progress = 1 - inv * inv * inv;
+            if (raw >= 1) {
+                self.running = false;
+                M3BackGesture.active = false;
+                M3BackGesture.committing = false;
+                M3BackGesture.progress = 0;
+                M3BackGesture.exit-progress = 0;
+                root.handle-back();
+            }
+        }
+    }
+
+    public function start-back-gesture(edge: int) {
+        if (M3BackGesture.committing) {
+            back-commit-timer.running = false;
+            M3BackGesture.active = false;
+            M3BackGesture.committing = false;
+            M3BackGesture.progress = 0;
+            M3BackGesture.exit-progress = 0;
+            root.handle-back();
+        }
+        M3BackGesture.active = true;
+        M3BackGesture.committing = false;
+        M3BackGesture.progress = 0;
+        M3BackGesture.exit-progress = 0;
+        M3BackGesture.edge = edge;
+    }
+
+    public function update-back-gesture(progress: float, edge: int) {
+        if (M3BackGesture.committing) { return; }
+        M3BackGesture.active = true;
+        M3BackGesture.progress = progress;
+        M3BackGesture.edge = edge;
+    }
+
+    public function cancel-back-gesture() {
+        if (M3BackGesture.committing) { return; }
+        M3BackGesture.active = false;
+        M3BackGesture.progress = 0;
+        M3BackGesture.exit-progress = 0;
+    }
+
+    public function commit-back() {
+        if (M3BackGesture.committing) { return; }
+        if (!M3BackGesture.active || M3Motion.reduced-motion) {
+            M3BackGesture.active = false;
+            M3BackGesture.committing = false;
+            M3BackGesture.progress = 0;
+            M3BackGesture.exit-progress = 0;
+            root.handle-back();
+            return;
+        }
+        M3BackGesture.committing = true;
+        M3BackGesture.exit-progress = 0;
+        root.back-commit-start = animation-tick();
+        back-commit-timer.running = true;
+    }
+
     public function handle-back() -> bool {
         if (animation-tick() - root.last-back < 300ms) { return true; }
         root.last-back = animation-tick();
@@ -346,95 +430,122 @@ export component AppWindow inherits LogHost {
         focus-on-click: false;
         focus-on-tab-navigation: false;
 
-        header := VerticalLayout {
+        header := Rectangle {
             x: root.content-x;
             y: 0px;
             width: root.content-width;
-            visible: !root.detail-open;
-            padding-top: root.inset-top;
-            padding-left: 16px;
-            padding-right: 4px;
+            height: root.inset-top + (root.safe-height < 480px ? 48px : 56px);
+            opacity: root.detail-open ? 0 : 1;
+            animate opacity {
+                duration: M3Motion.reduced-motion ? 0ms : (root.detail-open ? M3Motion.effects-fast : M3Motion.effects-slow);
+                delay: root.detail-open || M3Motion.reduced-motion ? 0ms : 60ms;
+                easing: M3Motion.standard-ease;
+            }
 
-            HorizontalLayout {
-                height: root.safe-height < 480px ? 48px : 56px;
-                spacing: 6px;
+            VerticalLayout {
+                width: parent.width;
+                height: parent.height;
+                padding-top: root.inset-top;
+                padding-left: 16px;
+                padding-right: 4px;
 
-                Text {
-                    horizontal-stretch: 1;
-                    text: root.page == 0 ? @tr("Controller") :
-                        root.page == 1 ? @tr("Tuning") :
-                        root.page == 2 ? @tr("Buttons") : @tr("Test");
-                    color: M3Theme.on-surface;
-                    font-size: 20px;
-                    font-weight: 600;
-                    vertical-alignment: center;
-                    overflow: elide;
-                }
+                HorizontalLayout {
+                    height: root.safe-height < 480px ? 48px : 56px;
+                    spacing: 6px;
 
-                if root.ble-busy: VerticalLayout {
-                    alignment: center;
-                    M3LoadingIndicator {
-                        contained: true;
-                        container: M3Theme.primary-container;
-                        ink: M3Theme.on-primary-container;
-                        label: @tr("Working…");
+                    Text {
+                        horizontal-stretch: 1;
+                        text: root.page == 0 ? @tr("Controller") :
+                            root.page == 1 ? @tr("Tuning") :
+                            root.page == 2 ? @tr("Buttons") : @tr("Test");
+                        color: M3Theme.on-surface;
+                        font-size: 20px;
+                        font-weight: 600;
+                        vertical-alignment: center;
+                        overflow: elide;
                     }
-                }
 
-                VerticalLayout {
-                    alignment: center;
-                    M3StatusPill {
-                        label: root.status-label;
-                        connected: root.connected;
-                        maintenance: root.maintenance;
-                        clicked => {
-                            if (root.maintenance) {
-                                root.page = 0;
-                                root.controller-sub = 2;
-                            } else {
-                                root.connect-open = true;
-                            }
-                        }
-                    }
-                }
-
-                // Overflow ⋮ menu on Tuning & Buttons (Export, Import, Reset to defaults)
-                if root.connected && (root.page == 1 || root.page == 2): VerticalLayout {
-                    alignment: center;
-                    M3Control {
-                        width: 40px;
-                        height: 48px;
-                        border-radius: 20px;
-                        accessible-label: @tr("More actions");
-                        clicked => { root.tuning-menu-open = true; }
+                    HorizontalLayout {
+                        spacing: 0px;
 
                         VerticalLayout {
-                            x: (parent.width - 4px) / 2;
-                            y: (parent.height - 16px) / 2;
-                            width: 4px;
-                            height: 16px;
-                            spacing: 2.5px;
-                            for _ in 3: Rectangle {
-                                width: 3.5px;
-                                height: 3.5px;
-                                border-radius: 1.75px;
-                                background: M3Theme.on-surface;
+                            alignment: center;
+                            M3StatusPill {
+                                label: root.status-label;
+                                connected: root.connected;
+                                maintenance: root.maintenance;
+                                clicked => {
+                                    if (root.maintenance) {
+                                        root.page = 0;
+                                        root.controller-sub = 2;
+                                    } else {
+                                        root.connect-open = true;
+                                    }
+                                }
+                            }
+                        }
+
+                        // Overflow ⋮ menu on Tuning & Buttons (Export, Import, Reset to defaults)
+                        overflow-slot := Rectangle {
+                            private property <bool> shown: root.connected && (root.page == 1 || root.page == 2);
+                            width: self.shown ? 46px : 0px;
+                            height: parent.height;
+                            clip: true;
+                            animate width {
+                                duration: M3Motion.reduced-motion ? 0ms : M3Motion.spatial-fast;
+                                easing: M3Motion.emphasized;
+                            }
+
+                            M3Control {
+                                x: overflow-slot.shown || M3Motion.reduced-motion ? 6px : 14px;
+                                y: (parent.height - self.height) / 2;
+                                width: 40px;
+                                height: 48px;
+                                border-radius: 20px;
+                                enabled: overflow-slot.shown && !root.detail-open;
+                                visible: overflow-slot.width > 0.5px;
+                                opacity: overflow-slot.shown ? 1 : 0;
+                                accessible-label: @tr("More actions");
+                                clicked => { root.tuning-menu-open = true; }
+                                animate x {
+                                    duration: M3Motion.reduced-motion ? 0ms : M3Motion.spatial-fast;
+                                    easing: M3Motion.emphasized;
+                                }
+                                animate opacity {
+                                    duration: M3Motion.reduced-motion ? 0ms : M3Motion.effects;
+                                    easing: M3Motion.standard-ease;
+                                }
+
+                                VerticalLayout {
+                                    x: (parent.width - 4px) / 2;
+                                    y: (parent.height - 16px) / 2;
+                                    width: 4px;
+                                    height: 16px;
+                                    spacing: 2.5px;
+                                    for _ in 3: Rectangle {
+                                        width: 3.5px;
+                                        height: 3.5px;
+                                        border-radius: 1.75px;
+                                        background: M3Theme.on-surface;
+                                    }
+                                }
                             }
                         }
                     }
-                }
 
-                VerticalLayout {
-                    alignment: center;
-                    Rectangle {
-                        width: 48px;
-                        height: 48px;
-                        settings-button := M3IconButton {
-                            suppress-click-after-long-press: true;
-                            size: 48px;
-                            icon: Icon.settings;
-                            label: @tr("Settings");
-                            clicked => { root.settings-open = true; }
+                    VerticalLayout {
+                        alignment: center;
+                        Rectangle {
+                            width: 48px;
+                            height: 48px;
+                            settings-button := M3IconButton {
+                                enabled: !root.detail-open;
+                                suppress-click-after-long-press: true;
+                                size: 48px;
+                                icon: Icon.settings;
+                                label: @tr("Settings");
+                                clicked => { root.settings-open = true; }
+                            }
                         }
                     }
                 }
@@ -443,7 +554,7 @@ export component AppWindow inherits LogHost {
 
         if root.ble-busy: M3WavyProgress {
             x: root.system-insets.left + root.rail;
-            y: header.preferred-height;
+            y: header.height;
             width: root.safe-width - root.rail;
             height: 8px;
             indeterminate: true;
@@ -454,7 +565,11 @@ export component AppWindow inherits LogHost {
 
         pages := Rectangle {
             x: root.content-x;
-            y: root.detail-open ? root.inset-top : header.preferred-height + 4px;
+            y: root.detail-open ? root.inset-top : header.height + 4px;
+            animate y {
+                duration: M3Motion.reduced-motion ? 0ms : 260ms;
+                easing: M3Motion.emphasized;
+            }
             width: root.content-width;
             height: root.wide ? root.height - self.y : dock.y - self.y;
             clip: true;
@@ -465,6 +580,8 @@ export component AppWindow inherits LogHost {
                 current: root.page;
                 expanded-width: root.expanded-width;
                 compact-height: root.safe-height < 480px;
+                back-preview: root.back-target == 4;
+                back-underlay: root.back-target == 6 && M3BackGesture.active;
                 bottom-inset: root.wide ? root.inset-bottom : 0px;
                 sub <=> root.controller-sub;
                 connected: root.connected;
@@ -534,6 +651,8 @@ export component AppWindow inherits LogHost {
                 height: parent.height;
                 current: root.page;
                 expanded-width: root.expanded-width;
+                back-preview: root.back-target == 5;
+                tab-back-preview: root.back-target == 6;
                 bottom-inset: root.wide ? root.inset-bottom : 0px;
                 section <=> root.tuning-section;
                 connected: root.connected;
@@ -563,6 +682,7 @@ export component AppWindow inherits LogHost {
                 width: parent.width;
                 height: parent.height;
                 current: root.page;
+                back-preview: root.back-target == 6;
                 bottom-inset: root.wide ? root.inset-bottom : 0px;
                 connected: root.connected;
                 ready: root.ready;
@@ -598,6 +718,7 @@ export component AppWindow inherits LogHost {
                 width: parent.width;
                 height: parent.height;
                 current: root.page;
+                back-preview: root.back-target == 6;
                 bottom-inset: root.wide ? root.inset-bottom : 0px;
                 has-tuning: root.has-tuning;
                 tuning-values: root.tuning-values;
@@ -733,6 +854,7 @@ export component AppWindow inherits LogHost {
         width: root.width;
         height: root.height;
         system-insets: root.system-insets;
+        back-target: root.back-target;
         log-total: root.log-total;
         app-version: root.app-version;
         connected: root.connected;

@@ -1,15 +1,22 @@
 package dev.stadia.hidconfig
 
-import android.app.NativeActivity
+import com.google.androidgamesdk.GameActivity
+import android.content.BroadcastReceiver
 import android.content.ClipData
+import android.content.Context
 import android.content.Intent
+import android.content.IntentFilter
 import android.content.res.Configuration
+import android.hardware.usb.UsbDevice
+import android.hardware.usb.UsbManager
 import android.os.Bundle
 import android.net.Uri
 import android.provider.OpenableColumns
 import android.view.KeyEvent
 import android.view.DragEvent
 import android.view.MotionEvent
+import androidx.core.content.ContextCompat
+import androidx.core.content.IntentCompat
 import dev.stadia.hidconfig.appearance.WindowAppearance
 import dev.stadia.hidconfig.bluetooth.BluetoothController
 import dev.stadia.hidconfig.input.GamepadInput
@@ -19,12 +26,33 @@ import dev.stadia.hidconfig.platform.PlatformActions
 import dev.stadia.hidconfig.settings.AppLanguage
 import dev.stadia.hidconfig.settings.UiPreferences
 
-class MainActivity : NativeActivity() {
+class MainActivity : GameActivity() {
     private lateinit var appearance: WindowAppearance
     private lateinit var bluetooth: BluetoothController
     private lateinit var gamepad: GamepadInput
     private lateinit var actions: PlatformActions
     private lateinit var backHandler: BackHandler
+    private var usbReceiverRegistered = false
+    private val usbReceiver =
+        object : BroadcastReceiver() {
+            override fun onReceive(
+                context: Context,
+                intent: Intent,
+            ) {
+                when (intent.action) {
+                    UsbManager.ACTION_USB_DEVICE_ATTACHED -> tryAutoConnectUsb()
+                    UsbManager.ACTION_USB_DEVICE_DETACHED -> {
+                        val device =
+                            IntentCompat.getParcelableExtra(
+                                intent,
+                                UsbManager.EXTRA_DEVICE,
+                                UsbDevice::class.java,
+                            )
+                        UsbHid.noteDetached(device?.deviceId ?: -1)
+                    }
+                }
+            }
+        }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         // Push preferences/language before super.onCreate starts the
@@ -82,6 +110,19 @@ class MainActivity : NativeActivity() {
         shortcutDestination(intent)?.let(NativeBridge::openDestination)
     }
 
+    override fun onStart() {
+        super.onStart()
+        if (!usbReceiverRegistered) {
+            val filter =
+                IntentFilter().apply {
+                    addAction(UsbManager.ACTION_USB_DEVICE_ATTACHED)
+                    addAction(UsbManager.ACTION_USB_DEVICE_DETACHED)
+                }
+            ContextCompat.registerReceiver(this, usbReceiver, filter, ContextCompat.RECEIVER_NOT_EXPORTED)
+            usbReceiverRegistered = true
+        }
+    }
+
     override fun onResume() {
         super.onResume()
         if (::appearance.isInitialized) appearance.refresh()
@@ -93,6 +134,21 @@ class MainActivity : NativeActivity() {
         gamepad.resume()
         // Reclaim the top back-callback slot after backgrounding.
         backHandler.refresh()
+        tryAutoConnectUsb()
+    }
+
+    override fun onStop() {
+        if (usbReceiverRegistered) {
+            unregisterReceiver(usbReceiver)
+            usbReceiverRegistered = false
+        }
+        super.onStop()
+    }
+
+    private fun tryAutoConnectUsb() {
+        if (UsbHid.consumeAutoConnectCandidate()) {
+            NativeBridge.usbDeviceAttached()
+        }
     }
 
     override fun onWindowFocusChanged(hasFocus: Boolean) {
@@ -254,5 +310,9 @@ class MainActivity : NativeActivity() {
 
     private companion object {
         const val EXTRA_DESTINATION = "dev.stadia.hidconfig.extra.DESTINATION"
+
+        init {
+            System.loadLibrary("stadia_hid_config_android")
+        }
     }
 }

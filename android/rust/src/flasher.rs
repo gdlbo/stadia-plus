@@ -83,6 +83,9 @@ fn publish_usb_mode(weak: &slint::Weak<AppWindow>) {
     let mode = detected_mode();
     let observed_open = usb_is_open();
     let unplugged = observed_open && !usb_controller_attached();
+    if unplugged {
+        let _ = usb_forget();
+    }
     let weak = weak.clone();
     let _ = slint::invoke_from_event_loop(move || {
         let Some(ui) = weak.upgrade() else { return };

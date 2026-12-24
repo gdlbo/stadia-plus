@@ -20,13 +20,13 @@ val rustJniDir = layout.buildDirectory.dir("generated/rustJniLibs/$rustProfile/$
 
 android {
     namespace = "dev.stadia.hidconfig"
-    compileSdk = 36
+    compileSdk = 37
     ndkVersion = configuredNdkVersion
 
     defaultConfig {
         applicationId = "dev.stadia.hidconfig"
         minSdk = 26
-        targetSdk = 36
+        targetSdk = 37
         versionCode = 1
         versionName = "0.1"
 
@@ -142,5 +142,8 @@ tasks.configureEach {
 }
 
 dependencies {
+    implementation("androidx.appcompat:appcompat:1.8.0")
+    implementation("androidx.core:core:1.20.0")
+    implementation("androidx.games:games-activity:4.4.2")
     testImplementation("junit:junit:4.13.2")
 }

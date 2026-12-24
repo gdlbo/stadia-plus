@@ -56,6 +56,7 @@ pub unsafe extern "C" fn _ZNSt6__ndk113__hash_memoryEPKvm(p: *const u8, n: usize
 }
 
 pub(crate) static PAD_CONNECTED: AtomicBool = AtomicBool::new(false);
+pub(crate) static PAD_DIRTY: AtomicBool = AtomicBool::new(true);
 pub(crate) static PAD_AXES: [AtomicU32; 6] = [
     AtomicU32::new(0),
     AtomicU32::new(0),
@@ -81,6 +82,7 @@ pub(crate) static BACK_PUSH_ERROR_LOGGED: AtomicBool = AtomicBool::new(false);
 /// log, 1 = settings, 2 = test page), applied by the UI timer so both
 /// cold start and onNewIntent work.
 pub(crate) static PENDING_DESTINATION: AtomicI32 = AtomicI32::new(-1);
+pub(crate) static PENDING_USB_AUTOCONNECT: AtomicBool = AtomicBool::new(false);
 pub(crate) static BONDED_ADDR: Mutex<Option<String>> = Mutex::new(None);
 static SESSION_LOG: OnceLock<Log> = OnceLock::new();
 
@@ -124,8 +126,11 @@ pub(crate) fn current_cmd(
 }
 
 #[no_mangle]
-fn android_main(app: slint::android::AndroidApp) {
-    slint::android::init(app).expect("slint android init");
+fn android_main(app: i_slint_backend_android_activity::AndroidApp) {
+    slint::platform::set_platform(Box::new(
+        i_slint_backend_android_activity::AndroidPlatform::new(app),
+    ))
+    .expect("slint android init");
 
     let ui = AppWindow::new().expect("ui");
     *UI_WEAK.lock().unwrap() = Some(ui.as_weak());
@@ -238,6 +243,16 @@ fn android_main(app: slint::android::AndroidApp) {
             );
             push_back_enabled(&ui);
             apply_pending_destination(&ui);
+            if PENDING_USB_AUTOCONNECT.swap(false, Ordering::Relaxed)
+                && !flasher::FLASH_BUSY.load(Ordering::SeqCst)
+                && !ui.get_ble_busy()
+                && !(ui.get_connected()
+                    && ui.get_transport() == "USB HID"
+                    && transport::usb_controller_attached())
+            {
+                ui.set_connect_open(false);
+                ui.invoke_connect_clicked();
+            }
             if let Some(entries) = take_expired_tuning(ui.get_ble_busy()) {
                 spawn_ble(&ui, &timer_log, move || {
                     match flush_pending_tuning(entries) {
@@ -289,66 +304,69 @@ fn android_main(app: slint::android::AndroidApp) {
             if (ui.global::<M3Type>().get_font_scale() - font_scale).abs() > f32::EPSILON {
                 ui.global::<M3Type>().set_font_scale(font_scale);
             }
-            let axes = std::array::from_fn::<_, 6, _>(|index| {
-                f32::from_bits(PAD_AXES[index].load(Ordering::Relaxed))
-            });
-            let buttons = PAD_BUTTONS.load(Ordering::Relaxed);
-            ui.set_pad_connected(PAD_CONNECTED.load(Ordering::Relaxed));
-            ui.set_pad_lx(axes[0]);
-            ui.set_pad_ly(axes[1]);
-            ui.set_pad_rx(axes[2]);
-            ui.set_pad_ry(axes[3]);
-            ui.set_pad_lt(axes[4]);
-            ui.set_pad_rt(axes[5]);
-            ui.set_pad_a(buttons & (1 << 0) != 0);
-            ui.set_pad_b(buttons & (1 << 1) != 0);
-            ui.set_pad_x(buttons & (1 << 2) != 0);
-            ui.set_pad_y(buttons & (1 << 3) != 0);
-            ui.set_pad_lb(buttons & (1 << 4) != 0);
-            ui.set_pad_rb(buttons & (1 << 5) != 0);
-            ui.set_pad_ls(buttons & (1 << 6) != 0);
-            ui.set_pad_rs(buttons & (1 << 7) != 0);
-            ui.set_pad_start(buttons & (1 << 8) != 0);
-            ui.set_pad_back(buttons & (1 << 9) != 0);
-            ui.set_pad_guide(buttons & (1 << 10) != 0);
-            ui.set_pad_up(buttons & (1 << 11) != 0);
-            ui.set_pad_down(buttons & (1 << 12) != 0);
-            ui.set_pad_left(buttons & (1 << 13) != 0);
-            ui.set_pad_right(buttons & (1 << 14) != 0);
-            ui.set_pad_capture(buttons & (1 << 15) != 0);
-            let names = [
-                "A", "B", "X", "Y", "LB", "RB", "L3", "R3", "Start", "Back", "Guide", "Up", "Down",
-                "Left", "Right", "Capture",
-            ];
-            let latency: [f32; 3] = std::array::from_fn(|index| {
-                f32::from_bits(PAD_LATENCY[index].load(Ordering::Relaxed))
-            });
-            ui.set_pad_latency(
-                if !PAD_CONNECTED.load(Ordering::Relaxed) {
-                    String::new()
-                } else if latency[2] >= 0.0 {
-                    tf(
-                        "Latency estimate ~{} ms · interval {} ms · data age {} ms",
-                        &[
-                            &format!("{:.1}", latency[2]),
-                            &format!("{:.0}", latency[0]),
-                            &format!("{:.0}", latency[1]),
-                        ],
-                    )
-                } else {
-                    t("Latency estimate: measuring… move a stick")
-                }
-                .into(),
-            );
-            ui.set_pad_buttons(
-                names
-                    .iter()
-                    .enumerate()
-                    .filter_map(|(index, name)| (buttons & (1 << index) != 0).then_some(*name))
-                    .collect::<Vec<_>>()
-                    .join(" · ")
+            if PAD_DIRTY.swap(false, Ordering::Relaxed) {
+                let axes = std::array::from_fn::<_, 6, _>(|index| {
+                    f32::from_bits(PAD_AXES[index].load(Ordering::Relaxed))
+                });
+                let buttons = PAD_BUTTONS.load(Ordering::Relaxed);
+                let pad_connected = PAD_CONNECTED.load(Ordering::Relaxed);
+                ui.set_pad_connected(pad_connected);
+                ui.set_pad_lx(axes[0]);
+                ui.set_pad_ly(axes[1]);
+                ui.set_pad_rx(axes[2]);
+                ui.set_pad_ry(axes[3]);
+                ui.set_pad_lt(axes[4]);
+                ui.set_pad_rt(axes[5]);
+                ui.set_pad_a(buttons & (1 << 0) != 0);
+                ui.set_pad_b(buttons & (1 << 1) != 0);
+                ui.set_pad_x(buttons & (1 << 2) != 0);
+                ui.set_pad_y(buttons & (1 << 3) != 0);
+                ui.set_pad_lb(buttons & (1 << 4) != 0);
+                ui.set_pad_rb(buttons & (1 << 5) != 0);
+                ui.set_pad_ls(buttons & (1 << 6) != 0);
+                ui.set_pad_rs(buttons & (1 << 7) != 0);
+                ui.set_pad_start(buttons & (1 << 8) != 0);
+                ui.set_pad_back(buttons & (1 << 9) != 0);
+                ui.set_pad_guide(buttons & (1 << 10) != 0);
+                ui.set_pad_up(buttons & (1 << 11) != 0);
+                ui.set_pad_down(buttons & (1 << 12) != 0);
+                ui.set_pad_left(buttons & (1 << 13) != 0);
+                ui.set_pad_right(buttons & (1 << 14) != 0);
+                ui.set_pad_capture(buttons & (1 << 15) != 0);
+                let names = [
+                    "A", "B", "X", "Y", "LB", "RB", "L3", "R3", "Start", "Back", "Guide", "Up",
+                    "Down", "Left", "Right", "Capture",
+                ];
+                let latency: [f32; 3] = std::array::from_fn(|index| {
+                    f32::from_bits(PAD_LATENCY[index].load(Ordering::Relaxed))
+                });
+                ui.set_pad_latency(
+                    if !pad_connected {
+                        String::new()
+                    } else if latency[2] >= 0.0 {
+                        tf(
+                            "Latency estimate ~{} ms · interval {} ms · data age {} ms",
+                            &[
+                                &format!("{:.1}", latency[2]),
+                                &format!("{:.0}", latency[0]),
+                                &format!("{:.0}", latency[1]),
+                            ],
+                        )
+                    } else {
+                        t("Latency estimate: measuring… move a stick")
+                    }
                     .into(),
-            );
+                );
+                ui.set_pad_buttons(
+                    names
+                        .iter()
+                        .enumerate()
+                        .filter_map(|(index, name)| (buttons & (1 << index) != 0).then_some(*name))
+                        .collect::<Vec<_>>()
+                        .join(" · ")
+                        .into(),
+                );
+            }
         },
     );
 

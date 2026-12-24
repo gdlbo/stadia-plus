@@ -1,29 +1,30 @@
-import { M3Theme, M3Shape, M3Motion, M3Haptics } from "../theme.slint";
+import { M3Theme, M3Shape, M3Motion, M3Haptics, M3BackGesture } from "../theme.slint";
 import { M3ScrollView } from "m3_scroll_view.slint";
 
-// Modal bottom sheet: drag down by the header strip, or by the body
-// via the inner M3ScrollView's pull-down; release settles or closes
-// by distance and velocity. The panel never moves above its rest
-// position.
+// Modal bottom sheet: drag down by the header strip; release settles
+// or closes by distance and velocity. The panel never moves above its
+// rest position.
 export component M3Sheet inherits Rectangle {
     in property <bool> open;
+    in property <bool> back-preview: false;
     in property <Edges> insets;
     in property <string> label;
     callback closed();
 
+    private property <length> bottom-reserve: max(root.insets.bottom, 24px);
     private property <length> drag-offset: 0px;
     private property <bool> dragging: false;
+    private property <bool> back-active: root.open && root.back-preview && M3BackGesture.active && !root.dragging;
+    private property <length> back-offset: root.back-active
+        ? root.panel-height * (0.36 * M3BackGesture.eased + (1 - 0.36 * M3BackGesture.eased) * M3BackGesture.exit-progress)
+        : 0px;
     private property <length> drag-start-y: 0px;
     private property <length> drag-last-y: 0px;
     private property <duration> drag-last-tick: 0ms;
     // Header-strip finger velocity, px/s, smoothed over move events.
     private property <float> drag-velocity: 0;
-    // pull-base: panel offset when the pull-down excess started (non-zero
-    // mid spring-back), so the panel does not jump.
-    private property <bool> body-dragging: false;
-    private property <length> pull-base: 0px;
     private property <length> panel-height: panel.height;
-    private property <length> dismiss-offset: max(root.drag-offset, 0px);
+    private property <length> dismiss-offset: max(root.drag-offset, 0px) + root.back-offset;
     private property <float> dismiss-fraction: root.panel-height > 0px ? clamp(root.dismiss-offset / root.panel-height, 0, 1) : 0;
     // Crossing the dismiss distance ticks once.
     private property <bool> past-threshold: root.dragging && root.drag-offset > root.panel-height * 0.35;
@@ -45,20 +46,18 @@ export component M3Sheet inherits Rectangle {
             sheet-focus.focus();
         } else {
             root.dragging = false;
-            root.body-dragging = false;
             root.drag-offset = 0px;
             root.drag-velocity = 0;
         }
     }
 
-    // Release decision (header and body): fling past 500px/s with minimum
-    // travel, or drag past 35% of the panel, closes; else spring back.
+    // Release decision: fling past 500px/s with minimum travel, or drag
+    // past 35% of the panel, closes; else spring back.
     function finish-drag(velocity: float) {
         let
         fling = velocity > 500 && root.drag-offset > 24px;
         let far-enough = root.drag-offset > root.panel-height * 0.35;
         root.dragging = false;
-        root.body-dragging = false;
         // Reset first either way: the slide-down continues from the
         // dragged position, and without closing this is the spring-back.
         root.drag-offset = 0px;
@@ -75,27 +74,35 @@ export component M3Sheet inherits Rectangle {
 
     scrim := Rectangle {
         background: M3Theme.scrim;
-        opacity: root.open ? 1 - 0.85 * root.dismiss-fraction : 0;
+        opacity: root.open ? (1 - 0.85 * root.dismiss-fraction) * (root.back-active ? 1 - M3BackGesture.exit-progress : 1) : 0;
         animate opacity {
-            duration: root.dragging || M3Motion.reduced-motion ? 0ms : M3Motion.effects;
+            duration: root.dragging || root.back-active || M3Motion.reduced-motion ? 0ms : M3Motion.effects;
             easing: M3Motion.standard-ease;
         }
         TouchArea {
-            enabled: root.open;
-            clicked => { root.closed(); }
+            enabled: root.open && !M3BackGesture.active;
+            clicked => {
+                // Ignore edge-bezel presses so a predictive back swipe over the scrim
+                // on wide screens does not dismiss the sheet before the gesture progresses.
+                if (!M3BackGesture.active
+                    && self.pressed-x > 32px
+                    && self.pressed-x < self.width - 32px) {
+                    root.closed();
+                }
+            }
         }
     }
 
     panel := Rectangle {
         width: min(root.width - root.insets.left - root.insets.right, 640px);
         x: (root.width + root.insets.left - root.insets.right - self.width) / 2;
-        height: min(panel-content.preferred-height + root.insets.bottom, root.height - root.insets.top - 12px);
+        height: min(panel-content.preferred-height + root.bottom-reserve, root.height - root.insets.top - 12px);
         y: root.open ? root.height - self.height + root.dismiss-offset : root.height;
         background: M3Theme.surface-container;
         border-top-left-radius: M3Shape.radius-xl;
         border-top-right-radius: M3Shape.radius-xl;
         animate y {
-            duration: root.dragging || M3Motion.reduced-motion ? 0ms : root.open ? 380ms : 220ms;
+            duration: root.dragging || root.back-active || M3Motion.reduced-motion ? 0ms : root.open ? 380ms : 220ms;
             easing: root.open ? M3Motion.emphasized : M3Motion.standard-ease;
         }
 
@@ -119,37 +126,8 @@ export component M3Sheet inherits Rectangle {
             TouchArea { }
 
             panel-scroll := M3ScrollView {
-                height: panel.height - root.insets.bottom;
+                height: panel.height - root.bottom-reserve;
                 content-height: panel-content.preferred-height;
-                pull-down-enabled: root.open;
-                pull-down-moved(offset) => {
-                    if (offset <= 0px) {
-                        // Back at the top: spring back; the rest of the
-                        // gesture scrolls content, re-pulling re-engages.
-                        if (root.body-dragging) {
-                            root.body-dragging = false;
-                            root.dragging = false;
-                            root.drag-offset = 0px;
-                        }
-                    } else {
-                        if (!root.body-dragging) {
-                            root.body-dragging = true;
-                            root.dragging = true;
-                            root.pull-base = root.drag-offset;
-                        }
-                        root.drag-offset = max(root.pull-base + offset, 0px);
-                    }
-                }
-                pull-down-released(velocity) => {
-                    if (root.body-dragging) { root.finish-drag(velocity); }
-                }
-                pull-down-cancelled => {
-                    if (root.body-dragging) {
-                        root.body-dragging = false;
-                        root.dragging = false;
-                        root.drag-offset = 0px;
-                    }
-                }
 
                 panel-content := VerticalLayout {
                     width: panel-scroll.visible-width;

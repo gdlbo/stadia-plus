@@ -7,8 +7,8 @@ use jni::{jni_sig, jni_str, Env, EnvUnowned};
 use crate::{
     flasher, i18n, AppWindow, ACCENTS_DIRTY, BACK_ENABLED_PUSHED, BACK_PUSH_ERROR_LOGGED,
     BACK_PUSH_TICKS, BONDED_ADDR, FONT_SCALE, LAST_LANGUAGE_UI, PAD_AXES, PAD_BUTTONS,
-    PAD_CONNECTED, PAD_LATENCY, PENDING_DESTINATION, SAVED_ACCENT, SAVED_LANG, SAVED_THEME,
-    SYSTEM_ACCENTS, SYSTEM_DARK, UI_WEAK,
+    PAD_CONNECTED, PAD_DIRTY, PAD_LATENCY, PENDING_DESTINATION, PENDING_USB_AUTOCONNECT,
+    SAVED_ACCENT, SAVED_LANG, SAVED_THEME, SYSTEM_ACCENTS, SYSTEM_DARK, UI_WEAK,
 };
 
 pub(crate) static NATIVE_BRIDGE_CLASS: OnceLock<Global<JClass<'static>>> = OnceLock::new();
@@ -202,6 +202,14 @@ pub(crate) fn set_language_choice(choice: i32) {
 }
 
 #[no_mangle]
+pub extern "system" fn Java_dev_stadia_hidconfig_platform_NativeBridge_usbDeviceAttached(
+    _env: EnvUnowned,
+    _class: JClass,
+) {
+    PENDING_USB_AUTOCONNECT.store(true, Ordering::Relaxed);
+}
+
+#[no_mangle]
 pub extern "system" fn Java_dev_stadia_hidconfig_platform_NativeBridge_setSystemDark(
     _env: EnvUnowned,
     _class: JClass,
@@ -291,6 +299,7 @@ pub extern "system" fn Java_dev_stadia_hidconfig_platform_NativeBridge_updateGam
     for (slot, value) in PAD_LATENCY.iter().zip([interval_ms, age_ms, estimate_ms]) {
         slot.store(value.to_bits(), Ordering::Relaxed);
     }
+    PAD_DIRTY.store(true, Ordering::Relaxed);
 }
 
 /// Back pressed with an in-app destination (Android 13+ callback);
@@ -303,7 +312,50 @@ pub extern "system" fn Java_dev_stadia_hidconfig_platform_NativeBridge_backPress
     let weak = UI_WEAK.lock().unwrap().clone();
     if let Some(weak) = weak {
         let _ = weak.upgrade_in_event_loop(|ui| {
-            ui.invoke_handle_back();
+            ui.invoke_commit_back();
+        });
+    }
+}
+
+#[no_mangle]
+pub extern "system" fn Java_dev_stadia_hidconfig_platform_NativeBridge_backGestureStart(
+    _env: EnvUnowned,
+    _class: JClass,
+    edge: jni::sys::jint,
+) {
+    let weak = UI_WEAK.lock().unwrap().clone();
+    if let Some(weak) = weak {
+        let _ = weak.upgrade_in_event_loop(move |ui| {
+            ui.invoke_start_back_gesture(edge);
+        });
+    }
+}
+
+#[no_mangle]
+pub extern "system" fn Java_dev_stadia_hidconfig_platform_NativeBridge_backGestureProgress(
+    _env: EnvUnowned,
+    _class: JClass,
+    progress: f32,
+    edge: jni::sys::jint,
+) {
+    let clamped = progress.clamp(0.0, 1.0);
+    let weak = UI_WEAK.lock().unwrap().clone();
+    if let Some(weak) = weak {
+        let _ = weak.upgrade_in_event_loop(move |ui| {
+            ui.invoke_update_back_gesture(clamped, edge);
+        });
+    }
+}
+
+#[no_mangle]
+pub extern "system" fn Java_dev_stadia_hidconfig_platform_NativeBridge_backGestureCancel(
+    _env: EnvUnowned,
+    _class: JClass,
+) {
+    let weak = UI_WEAK.lock().unwrap().clone();
+    if let Some(weak) = weak {
+        let _ = weak.upgrade_in_event_loop(|ui| {
+            ui.invoke_cancel_back_gesture();
         });
     }
 }

@@ -133,6 +133,18 @@ export global M3Type {
 
 export { M3Motion } from "../../../shared/ui/motion.slint";
 
+// Predictive back gesture state pushed from Android 14+ OnBackAnimationCallback.
+export global M3BackGesture {
+    in-out property <bool> active: false;
+    in-out property <bool> committing: false;
+    in-out property <float> progress: 0;
+    in-out property <float> exit-progress: 0;
+    // 0 = left edge (swipe right), 1 = right edge (swipe left).
+    in-out property <int> edge: 0;
+    out property <float> dir: self.edge == 0 ? 1 : -1;
+    out property <float> eased: 1 - (1 - self.progress) * (1 - self.progress);
+}
+
 export component M3Headline inherits Text {
     color: M3Theme.on-surface;
     font-size: M3Type.headline-small;

@@ -5,6 +5,8 @@ import android.app.Activity
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
+import android.window.BackEvent
+import android.window.OnBackAnimationCallback
 import android.window.OnBackInvokedCallback
 import android.window.OnBackInvokedDispatcher
 import java.lang.ref.WeakReference
@@ -15,11 +17,9 @@ import java.lang.ref.WeakReference
  * Back exits the app. Below Android 13 the UI receives Key.Back
  * instead and this class stays inert.
  *
- * PRIORITY_OVERLAY, not PRIORITY_DEFAULT: Slint's helper registers
- * its own plain callback at PRIORITY_DEFAULT and never unregisters
- * it, and within a priority the newest registration wins, which
- * would shadow this callback whenever the helper (re)registers
- * after us. OVERLAY wins regardless of registration order.
+ * Uses PRIORITY_DEFAULT (SlintAndroidJavaHelper's unconditional
+ * callback was removed so this class owns back dispatch and enables
+ * predictive back animations on Android 14+).
  */
 internal class BackHandler(
     activity: Activity,
@@ -83,7 +83,7 @@ internal class BackHandler(
             if (activity.isFinishing || activity.isDestroyed) return
             val cb = callback ?: createCallback().also { callback = it }
             activity.onBackInvokedDispatcher.registerOnBackInvokedCallback(
-                OnBackInvokedDispatcher.PRIORITY_OVERLAY,
+                OnBackInvokedDispatcher.PRIORITY_DEFAULT,
                 cb,
             )
             registered = true
@@ -95,5 +95,30 @@ internal class BackHandler(
     // Only called behind apply()'s SDK_INT >= 33 guard; the
     // annotation satisfies lint's NewApi check.
     @TargetApi(Build.VERSION_CODES.TIRAMISU)
-    private fun createCallback(): OnBackInvokedCallback = OnBackInvokedCallback { NativeBridge.backPressed() }
+    private fun createCallback(): OnBackInvokedCallback =
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+            createAnimationCallback()
+        } else {
+            OnBackInvokedCallback { NativeBridge.backPressed() }
+        }
+
+    @TargetApi(Build.VERSION_CODES.UPSIDE_DOWN_CAKE)
+    private fun createAnimationCallback(): OnBackInvokedCallback =
+        object : OnBackAnimationCallback {
+            override fun onBackStarted(backEvent: BackEvent) {
+                NativeBridge.backGestureStart(backEvent.swipeEdge)
+            }
+
+            override fun onBackProgressed(backEvent: BackEvent) {
+                NativeBridge.backGestureProgress(backEvent.progress, backEvent.swipeEdge)
+            }
+
+            override fun onBackCancelled() {
+                NativeBridge.backGestureCancel()
+            }
+
+            override fun onBackInvoked() {
+                NativeBridge.backPressed()
+            }
+        }
 }

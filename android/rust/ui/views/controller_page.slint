@@ -4,6 +4,7 @@ import {
     M3Shape,
     M3Type,
     M3Motion,
+    M3BackGesture,
     M3Body,
     M3Code,
 } from "../theme.slint";
@@ -64,6 +65,8 @@ export component ControllerPage inherits Rectangle {
     in property <int> current;
     in property <bool> expanded-width: false;
     in property <bool> compact-height: false;
+    in property <bool> back-preview: false;
+    in property <bool> back-underlay: false;
     in property <length> bottom-inset: 0px;
     in-out property <int> sub: 0;
 
@@ -125,10 +128,12 @@ export component ControllerPage inherits Rectangle {
     callback restart-normally();
 
     private property <bool> active: root.current == 0;
+    private property <bool> underlay: !root.active && root.back-underlay;
     private property <bool> wide-home: root.expanded-width && root.sub == 0;
     private property <bool> split-layout: root.expanded-width && root.sub != 0 && root.sub != 2;
-    private property <bool> show-list: root.split-layout || root.sub == 0;
     private property <bool> show-detail: root.sub != 0;
+    private property <bool> detail-back: !root.split-layout && root.show-detail && root.back-preview && M3BackGesture.active;
+    private property <bool> show-list: root.split-layout || root.sub == 0 || root.detail-back;
     private property <int> active-sub: root.sub;
     private property <string> unlock-badge:
         root.unlock-verdict == "already_unlocked" ? @tr("Unlocked") :
@@ -162,14 +167,14 @@ export component ControllerPage inherits Rectangle {
     }
 
     visible: root.opacity > 0.01;
-    opacity: root.active ? 1 : 0;
-    x: root.active ? 0px : -28px;
+    opacity: root.active ? 1 : (root.underlay ? 0.75 + 0.25 * (M3BackGesture.eased + (1 - M3BackGesture.eased) * M3BackGesture.exit-progress) : 0);
+    x: root.active ? 0px : (root.underlay ? -M3BackGesture.dir * 20px * (1 - M3BackGesture.eased) * (1 - M3BackGesture.exit-progress) : -28px);
     animate opacity {
-        duration: M3Motion.reduced-motion ? 0ms : (root.active ? 210ms : 90ms);
+        duration: root.underlay || M3Motion.reduced-motion ? 0ms : (root.active ? 210ms : 90ms);
         easing: M3Motion.standard-ease;
     }
     animate x {
-        duration: M3Motion.reduced-motion ? 0ms : 260ms;
+        duration: root.underlay || M3Motion.reduced-motion ? 0ms : 260ms;
         easing: M3Motion.emphasized;
     }
 
@@ -178,7 +183,7 @@ export component ControllerPage inherits Rectangle {
         x: 0px;
         width: root.split-layout ? root.width * 0.46 : root.width;
         height: root.height;
-        visible: root.sub != 2 && self.opacity > 0.01;
+        visible: (root.sub != 2 || root.detail-back) && self.opacity > 0.01;
         index: 0;
         current: root.show-list ? 0 : -1;
         bottom-space: 20px;
@@ -539,11 +544,36 @@ export component ControllerPage inherits Rectangle {
         }
     }
 
+    if root.detail-back: Rectangle {
+        width: root.width;
+        height: root.height;
+        background: #000000;
+        opacity: 0.16 * (1 - 0.55 * M3BackGesture.eased) * (1 - M3BackGesture.exit-progress);
+    }
+
     if root.show-detail: Rectangle {
-        x: root.split-layout ? root.width * 0.48 : 0px;
+        private property <bool> detail-back: root.detail-back;
+        x: root.split-layout ? root.width * 0.48 : (self.detail-back ? M3BackGesture.dir * (min(120px, root.width * 0.28) * M3BackGesture.eased + min(180px, root.width * 0.35) * M3BackGesture.exit-progress) : 0px);
         width: root.split-layout ? root.width * 0.52 : root.width;
         height: root.height;
         background: M3Theme.surface;
+        border-radius: self.detail-back ? 32px * M3BackGesture.eased : 0px;
+        drop-shadow-blur: self.detail-back ? 28px * M3BackGesture.eased : 0px;
+        drop-shadow-color: M3Theme.is-dark ? #00000090 : #00000030;
+        clip: self.detail-back;
+        opacity: self.detail-back ? 1 - M3BackGesture.exit-progress : 1;
+        animate x {
+            duration: self.detail-back || M3Motion.reduced-motion ? 0ms : 260ms;
+            easing: M3Motion.emphasized;
+        }
+        animate opacity {
+            duration: self.detail-back || M3Motion.reduced-motion ? 0ms : 200ms;
+            easing: M3Motion.standard-ease;
+        }
+        animate border-radius {
+            duration: self.detail-back || M3Motion.reduced-motion ? 0ms : 220ms;
+            easing: M3Motion.emphasized;
+        }
 
         // Sub 1: Calibrate sticks (2-step stepper with live stick plots)
         if root.active-sub == 1: M3SubScreen {

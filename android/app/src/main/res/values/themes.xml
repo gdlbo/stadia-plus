@@ -2,7 +2,7 @@
 <resources>
     <!-- Window background = Slint surface colour, so cold start
          does not flash. Dark in values-night, splash in v31. -->
-    <style name="Theme.StadiaPlus" parent="@android:style/Theme.Material.Light.NoActionBar">
+    <style name="Theme.StadiaPlus" parent="Theme.AppCompat.Light.NoActionBar">
         <item name="android:windowBackground">#F5F6FA</item>
         <item name="android:statusBarColor">@android:color/transparent</item>
         <item name="android:navigationBarColor">@android:color/transparent</item>

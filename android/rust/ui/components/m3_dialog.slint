@@ -7,6 +7,7 @@ import { Icon, M3Icon } from "../../../../shared/ui/m3_icon.slint";
 // without confirming (scrim, drag, Escape, Back) reports `cancelled`.
 export component M3Dialog inherits Rectangle {
     in property <bool> open;
+    in property <bool> back-preview: false;
     in property <Edges> insets;
     in property <string> heading;
     in property <string> detail;
@@ -18,27 +19,9 @@ export component M3Dialog inherits Rectangle {
     callback cancelled();
     callback confirmed();
 
-    // Defer a frame past the sheet's own focus grab so Cancel — the safe
-    // action — ends up focused.
-    focus-cancel := Timer {
-        interval: 1ms;
-        running: false;
-        triggered => {
-            self.running = false;
-            if (root.open) {
-                cancel.focus();
-            }
-        }
-    }
-
-    changed open => {
-        if (root.open) {
-            focus-cancel.running = true;
-        }
-    }
-
-    // Focus trap: Tab/Shift+Tab cycle between the two actions; Escape is
-    // handled by the sheet and reported through `closed`.
+    // Tab/Shift+Tab cycle between the two actions; Escape is handled by
+    // the sheet and reported through `closed`. Nothing is focused on open so
+    // touch users do not get a keyboard focus ring.
     FocusScope {
         width: parent.width;
         height: parent.height;
@@ -62,30 +45,31 @@ export component M3Dialog inherits Rectangle {
             width: parent.width;
             height: parent.height;
             open: root.open;
+            back-preview: root.back-preview;
             insets: root.insets;
             label: root.heading;
             closed => {
                 root.cancelled();
             }
 
-            HorizontalLayout {
+            VerticalLayout {
                 spacing: 12px;
+                alignment: center;
 
-                if root.icon != Icon.none: VerticalLayout {
-                    width: 40px;
+                if root.icon != Icon.none: HorizontalLayout {
                     alignment: center;
 
                     Rectangle {
-                        width: 40px;
-                        height: 40px;
-                        border-radius: 20px;
+                        width: 56px;
+                        height: 56px;
+                        border-radius: 28px;
                         background: root.destructive ? M3Theme.error-container : M3Theme.secondary-container;
 
                         M3Icon {
                             x: (parent.width - self.width) / 2;
                             y: (parent.height - self.height) / 2;
-                            width: 24px;
-                            height: 24px;
+                            width: 28px;
+                            height: 28px;
                             icon: root.icon;
                             ink: root.destructive ? M3Theme.on-error-container : M3Theme.on-secondary-container;
                         }
@@ -93,32 +77,34 @@ export component M3Dialog inherits Rectangle {
                 }
 
                 Text {
-                    horizontal-stretch: 1;
                     text: root.heading;
                     color: M3Theme.on-surface;
-                    font-size: M3Type.title-large;
+                    font-size: M3Type.headline-small;
                     font-weight: 600;
                     wrap: word-wrap;
-                    vertical-alignment: center;
+                    horizontal-alignment: center;
+                }
+
+                Text {
+                    text: root.detail;
+                    color: M3Theme.on-surface-variant;
+                    font-size: M3Type.body-medium;
+                    wrap: word-wrap;
+                    horizontal-alignment: center;
                 }
             }
 
-            Text {
-                text: root.detail;
-                color: M3Theme.on-surface-variant;
-                font-size: M3Type.body-medium;
-                wrap: word-wrap;
-            }
-
             HorizontalLayout {
-                alignment: end;
-                spacing: 8px;
-                padding-top: 8px;
+                spacing: 12px;
+                padding-top: 12px;
+                padding-bottom: 8px;
 
                 cancel := M3Button {
+                    horizontal-stretch: 1;
+                    fill: true;
+                    control-height: 52px;
                     label: @tr("Cancel");
-                    variant: ButtonVariant.text;
-                    ink: M3Theme.on-surface-variant;
+                    variant: ButtonVariant.tonal;
                     enabled: root.open;
                     clicked => {
                         root.cancelled();
@@ -126,10 +112,13 @@ export component M3Dialog inherits Rectangle {
                 }
 
                 confirm := M3Button {
+                    horizontal-stretch: 1;
+                    fill: true;
+                    control-height: 52px;
                     label: root.confirm-label;
-                    variant: root.destructive ? ButtonVariant.filled : ButtonVariant.text;
-                    background: !root.ready ? M3Theme.disabled-container : root.destructive ? M3Theme.error : transparent;
-                    ink: !root.ready ? M3Theme.disabled-label : root.destructive ? M3Theme.on-error : M3Theme.primary;
+                    variant: ButtonVariant.filled;
+                    background: !root.ready ? M3Theme.disabled-container : root.destructive ? M3Theme.error : M3Theme.primary;
+                    ink: !root.ready ? M3Theme.disabled-label : root.destructive ? M3Theme.on-error : M3Theme.on-primary;
                     enabled: root.ready && root.open;
                     clicked => {
                         root.confirmed();

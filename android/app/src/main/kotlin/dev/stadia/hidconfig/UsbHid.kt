@@ -31,6 +31,7 @@ object UsbHid {
 
     private var app: Context? = null
     private var access: AccessRequest? = null
+    private var autoPromptedDeviceId: Int? = null
     private var authorizedDevice: UsbDevice? = null
     private var authorizedRawDevice: UsbDevice? = null
     private var hasUsbHost = false
@@ -92,6 +93,7 @@ object UsbHid {
         checkNotNull(context)
         checkNotNull(manager)
         checkNotNull(target)
+        autoPromptedDeviceId = target.deviceId
         if (manager.hasPermission(target)) {
             authorizedDevice = target
             result.complete("OK")
@@ -168,6 +170,27 @@ object UsbHid {
                     d.getInterface(it).interfaceClass == UsbConstants.USB_CLASS_HID
                 }
         }
+
+    @Synchronized
+    internal fun consumeAutoConnectCandidate(): Boolean {
+        val manager = usb
+        if (!hasUsbHost || manager == null || attached() || access != null) return false
+        val target = candidate(manager)
+        if (target == null) {
+            autoPromptedDeviceId = null
+            return false
+        }
+        if (target.deviceId == autoPromptedDeviceId) return false
+        autoPromptedDeviceId = target.deviceId
+        return true
+    }
+
+    @Synchronized
+    internal fun noteDetached(deviceId: Int) {
+        if (autoPromptedDeviceId == deviceId || usb?.let(::candidate) == null) {
+            autoPromptedDeviceId = null
+        }
+    }
 
     @JvmStatic
     @Synchronized

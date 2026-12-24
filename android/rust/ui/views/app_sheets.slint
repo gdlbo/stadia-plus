@@ -38,6 +38,7 @@ export component AppSheets inherits Rectangle {
     in-out property <bool> reset-defaults-armed;
     in-out property <bool> sdp-armed;
     in-out property <bool> flash-armed;
+    in property <int> back-target: 0;
 
     callback dynamic-color-changed(bool);
     callback open-github();
@@ -62,6 +63,7 @@ export component AppSheets inherits Rectangle {
         insets: root.system-insets;
         label: @tr("Settings");
         open: root.settings-open;
+        back-preview: root.back-target == 2;
         closed => { root.settings-open = false; }
 
         Text {
@@ -127,6 +129,7 @@ export component AppSheets inherits Rectangle {
         insets: root.system-insets;
         label: @tr("Connection");
         open: root.connect-open;
+        back-preview: root.back-target == 2;
         closed => { root.connect-open = false; }
 
         Text {
@@ -172,6 +175,7 @@ export component AppSheets inherits Rectangle {
         insets: root.system-insets;
         label: @tr("More actions");
         open: root.tuning-menu-open;
+        back-preview: root.back-target == 2;
         closed => { root.tuning-menu-open = false; }
 
         Text {
@@ -225,6 +229,7 @@ export component AppSheets inherits Rectangle {
         height: root.height;
         insets: root.system-insets;
         open: root.remap-sheet-open;
+        back-preview: root.back-target == 2;
         heading: root.remap-button >= 0 && root.remap-button < PadGuide.physical-names.length
             ? @tr("{} sends", PadGuide.physical-names[root.remap-button])
             : @tr("Button remapping");
@@ -241,6 +246,7 @@ export component AppSheets inherits Rectangle {
 
     M3Dialog {
         open: root.reset-armed;
+        back-preview: root.back-target == 1;
         width: root.width;
         height: root.height;
         insets: root.system-insets;
@@ -255,6 +261,7 @@ export component AppSheets inherits Rectangle {
     }
     M3Dialog {
         open: root.reset-defaults-armed;
+        back-preview: root.back-target == 1;
         width: root.width;
         height: root.height;
         insets: root.system-insets;
@@ -268,6 +275,7 @@ export component AppSheets inherits Rectangle {
     }
     M3Dialog {
         open: root.sdp-armed;
+        back-preview: root.back-target == 1;
         width: root.width;
         height: root.height;
         insets: root.system-insets;
@@ -283,6 +291,7 @@ export component AppSheets inherits Rectangle {
     }
     M3Dialog {
         open: root.flash-armed;
+        back-preview: root.back-target == 1;
         width: root.width;
         height: root.height;
         insets: root.system-insets;

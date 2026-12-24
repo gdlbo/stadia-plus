@@ -38,9 +38,9 @@ export component M3Switch inherits M3Control {
 
         thumb := Rectangle {
             private property <length> size: root.is-pressed ? 28px : 24px;
-            // Thumb centres sit 14px from each track edge; growing while
+            // Thumb centres sit 16px from each track edge (concentric with the 16px track radius); growing while
             // pressed keeps the centre, like the Compose switch.
-            x: (root.checked ? 38px : 14px) - self.size / 2;
+            x: (root.checked ? 36px : 16px) - self.size / 2;
             y: (parent.height - self.size) / 2;
             width: self.size;
             height: self.size;

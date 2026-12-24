@@ -147,6 +147,18 @@ internal object NativeBridge {
     @JvmStatic
     external fun backPressed()
 
+    @JvmStatic
+    external fun backGestureStart(edge: Int)
+
+    @JvmStatic
+    external fun backGestureProgress(
+        progress: Float,
+        edge: Int,
+    )
+
+    @JvmStatic
+    external fun backGestureCancel()
+
     // Shortcut destination: 0 = log, 1 = settings, 2 = test. Rust
     // queues it, so it works before android_main starts too.
     @JvmStatic
@@ -154,6 +166,9 @@ internal object NativeBridge {
 
     @JvmStatic
     external fun setBleAddress(address: String)
+
+    @JvmStatic
+    external fun usbDeviceAttached()
 
     @JvmStatic
     external fun firmwareFilesPicked(

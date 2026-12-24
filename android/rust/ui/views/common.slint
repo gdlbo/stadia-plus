@@ -2,6 +2,7 @@ import {
     M3Theme,
     M3Type,
     M3Motion,
+    M3BackGesture,
 } from "../theme.slint";
 import { Icon } from "../../../../shared/ui/m3_icon.slint";
 import { M3IconTile } from "../../../../shared/ui/m3_icon_tile.slint";
@@ -22,19 +23,32 @@ export global TuningBits {
 export component Page inherits Rectangle {
     in property <int> index;
     in property <int> current;
+    in property <bool> back-preview: false;
     in property <length> bottom-space: 0px;
     in property <length> bottom-inset: 0px;
     private property <bool> active: root.index == root.current;
+    private property <bool> back-active: root.active && root.back-preview && M3BackGesture.active;
     visible: root.opacity > 0.01;
-    opacity: root.active ? 1 : 0;
-    x: root.active ? 0px : (root.index < root.current ? -28px : 28px);
+    opacity: root.active ? (root.back-active ? 1 - M3BackGesture.exit-progress : 1) : 0;
+    x: root.active
+        ? (root.back-active ? M3BackGesture.dir * (min(120px, root.width * 0.28) * M3BackGesture.eased + min(180px, root.width * 0.35) * M3BackGesture.exit-progress) : 0px)
+        : (root.index < root.current ? -28px : 28px);
+    border-radius: root.back-active ? 32px * M3BackGesture.eased : 0px;
+    drop-shadow-blur: root.back-active ? 28px * M3BackGesture.eased : 0px;
+    drop-shadow-color: M3Theme.is-dark ? #00000090 : #00000030;
+    clip: root.back-active;
+    background: root.back-active ? M3Theme.surface : transparent;
     animate opacity {
-        duration: root.active ? 210ms : 90ms;
-        delay: root.active ? 90ms : 0ms;
+        duration: root.back-active || M3Motion.reduced-motion ? 0ms : (root.active ? 210ms : 90ms);
+        delay: root.back-active ? 0ms : (root.active ? 90ms : 0ms);
         easing: M3Motion.standard-ease;
     }
     animate x {
-        duration: 300ms;
+        duration: root.back-active || M3Motion.reduced-motion ? 0ms : 300ms;
+        easing: M3Motion.emphasized;
+    }
+    animate border-radius {
+        duration: root.back-active || M3Motion.reduced-motion ? 0ms : 220ms;
         easing: M3Motion.emphasized;
     }
 

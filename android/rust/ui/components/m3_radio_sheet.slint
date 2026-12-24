@@ -7,6 +7,7 @@ import { Icon, M3Icon } from "../../../../shared/ui/m3_icon.slint";
 export component M3RadioSheet inherits Rectangle {
     in property <Edges> insets;
     in property <bool> open;
+    in property <bool> back-preview: false;
     in property <string> heading;
     in property <string> subtitle;
     in property <[string]> options;
@@ -21,6 +22,7 @@ export component M3RadioSheet inherits Rectangle {
         insets: root.insets;
         label: root.heading;
         open: root.open;
+        back-preview: root.back-preview;
         closed => { root.closed(); }
 
         Text {

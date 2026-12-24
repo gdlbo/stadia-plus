@@ -194,9 +194,10 @@ export component TestPage inherits Page {
 
                 Expander {
                     open: root.report-open;
-                    content-height: report-text-w.preferred-height + 24px;
+                    content-height: report-text-w.preferred-height + 32px;
 
                     Rectangle {
+                        y: 8px;
                         width: parent.width;
                         height: report-text-w.preferred-height + 24px;
                         border-radius: M3Shape.radius-md;
@@ -323,9 +324,10 @@ export component TestPage inherits Page {
 
                 Expander {
                     open: root.report-open;
-                    content-height: report-text.preferred-height + 24px;
+                    content-height: report-text.preferred-height + 32px;
 
                     Rectangle {
+                        y: 8px;
                         width: parent.width;
                         height: report-text.preferred-height + 24px;
                         border-radius: M3Shape.radius-md;
