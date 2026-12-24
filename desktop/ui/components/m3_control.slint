@@ -36,6 +36,10 @@ export component M3Control inherits Rectangle {
             root.clicked();
         }
     }
+    border-top-left-radius: root.border-radius;
+    border-top-right-radius: root.border-radius;
+    border-bottom-left-radius: root.border-radius;
+    border-bottom-right-radius: root.border-radius;
     border-width: root.keyboard-focus ? 2px : root.outlined && root.enabled ? 1px : 0px;
     border-color: root.keyboard-focus ? M3Theme.focus-indicator : M3Theme.outline-variant;
     animate background {
@@ -91,6 +95,12 @@ export component M3Control inherits Rectangle {
     pointer := TouchArea {
         enabled: root.enabled;
         mouse-cursor: MouseCursor.pointer;
+        pointer-event(event) => {
+            if (event.kind == PointerEventKind.down) {
+                root.pointer-focus = true;
+                focus-target.focus();
+            }
+        }
         clicked => {
             root.pointer-focus = true;
             focus-target.focus();

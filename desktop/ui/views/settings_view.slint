@@ -1,42 +1,132 @@
 import { M3ScrollView } from "../components/m3_scroll_view.slint";
-import { M3Theme, M3Label, M3Title, M3Body } from "../theme.slint";
+import { M3Theme, M3Shape, M3Label, M3Title, M3Body } from "../theme.slint";
 import { M3Card } from "../components/m3_card.slint";
 import {
     M3Button,
     ButtonVariant,
     ButtonShape,
 } from "../components/m3_button.slint";
-import { M3Segmented } from "../components/m3_segmented.slint";
 import { M3ModeItem } from "../components/m3_mode_item.slint";
 import { M3Switch } from "../components/m3_switch.slint";
 import { Icon } from "../../../shared/ui/m3_icon.slint";
 import { M3IconTile } from "../../../shared/ui/m3_icon_tile.slint";
 import { PadGuide } from "../../../shared/ui/pad_guide.slint";
+import { StadiaPad } from "../../../shared/ui/stadia_pad.slint";
+import { FirmwareModeText } from "../../../shared/ui/firmware_mode.slint";
+import { ControllerDetail } from "tools_view.slint";
 import { TuningSection } from "tuning_section.slint";
 
 export enum DeviceAction { none, reset, reboot, defaults }
 
+component GesturesCard inherits TuningSection {
+    title: @tr("Controller gestures");
+    icon: Icon.info;
+    initially-expanded: false;
+
+    VerticalLayout {
+        spacing: 8px;
+
+        for hotkey in PadGuide.hotkeys: HorizontalLayout {
+            spacing: 12px;
+            Text {
+                width: min(190px, parent.width * 0.44);
+                text: hotkey.chord;
+                color: M3Theme.on-surface;
+                font-size: 12px;
+                font-weight: 600;
+                wrap: word-wrap;
+            }
+            Text {
+                text: hotkey.action;
+                color: M3Theme.on-surface-variant;
+                font-size: 12px;
+                wrap: word-wrap;
+                horizontal-stretch: 1;
+            }
+        }
+
+        Rectangle {
+            border-radius: 10px;
+            background: M3Theme.surface-container;
+            preferred-height: keys-content.preferred-height;
+
+            keys-content := VerticalLayout {
+                padding: 10px;
+                spacing: 3px;
+
+                Text {
+                    text: @tr("In mode selection press:");
+                    color: M3Theme.on-surface;
+                    font-size: 12px;
+                    font-weight: 600;
+                }
+
+                for entry in PadGuide.mode-keys: HorizontalLayout {
+                    spacing: 8px;
+                    Text {
+                        width: 112px;
+                        text: entry.key;
+                        color: M3Theme.on-surface;
+                        font-size: 12px;
+                        font-weight: 600;
+                    }
+                    Text {
+                        text: entry.mode;
+                        color: M3Theme.on-surface-variant;
+                        font-size: 12px;
+                    }
+                }
+            }
+        }
+
+        HorizontalLayout {
+            spacing: 12px;
+            Text {
+                width: min(190px, parent.width * 0.44);
+                text: @tr("Update mode");
+                color: M3Theme.on-surface;
+                font-size: 12px;
+                font-weight: 600;
+            }
+            Text {
+                text: PadGuide.update-mode;
+                color: M3Theme.on-surface-variant;
+                font-size: 12px;
+                wrap: word-wrap;
+                horizontal-stretch: 1;
+            }
+        }
+    }
+}
+
+// Controller overview page: status/connection hero, 2-column modes/details & options/danger-zone.
 export component SettingsView inherits M3ScrollView {
     in property <bool> active;
     in property <bool> connected;
     in property <bool> ble-busy;
+    in property <bool> flash-busy;
+    in property <string> firmware-mode;
     in property <string> info;
+    in property <string> battery-text;
     in property <[string]> profiles;
     in property <[string]> profile-details;
     in property <int> current-profile;
-    // 0 = English, 1 = Русский, 2 = 简体中文 (endonyms below are intentionally not @tr).
-    in property <int> language-index;
-    // Global option bits (1 low-battery alert, 2 debug console); -1 unknown.
+    in property <[ControllerDetail]> detail-rows;
+    in property <string> details;
+    in property <string> status;
+    // Global option bits (1 low-battery alert, 2 debug console, 4 tournament lock); -1 unknown.
     in property <int> options: -1;
     in property <int> options-supported;
     in property <bool> console-active;
     out property <bool> device-ready: root.connected && !root.ble-busy;
+    private property <bool> can-restart: FirmwareModeText.can-restart(root.firmware-mode);
 
     callback connect();
-    callback language-chosen(int);
     callback scan();
+    callback refresh();
     callback choose-profile(int);
     callback save();
+    callback restart-normally();
     callback request-confirmation(DeviceAction);
     callback set-option(int, bool);
 
@@ -52,13 +142,8 @@ export component SettingsView inherits M3ScrollView {
         }
     }
 
-    function reveal(top: length, bottom: length) {
-        if (top < -root.content-y) {
-            root.content-y = -top;
-        } else if (bottom > root.visible-height - root.content-y) {
-            root.content-y = max(root.visible-height - root.content-height, root.visible-height - bottom);
-        }
-    }
+    private property <bool> two-col: root.visible-width >= 820px;
+    private property <bool> hero-stacked: root.visible-width < 900px;
 
     enabled: root.active;
     content-height: sections.preferred-height;
@@ -66,421 +151,497 @@ export component SettingsView inherits M3ScrollView {
     sections := VerticalLayout {
         x: 0;
         width: root.visible-width;
-        padding-bottom: 4px;
-        spacing: 12px;
+        padding-right: 12px;
+        padding-bottom: 16px;
+        spacing: 14px;
 
+        // Hero status & connection card
         connection := M3Card {
             preferred-height: conn-content.preferred-height;
 
-            conn-content := VerticalLayout {
-                padding: 14px;
-                padding-left: 16px;
-                padding-right: 16px;
-                spacing: 12px;
+            conn-content := Rectangle {
+                private property <length> inner-w: max(0px, self.width - 32px);
+                private property <length> top-h: max(hero-info.preferred-height, root.hero-stacked ? 0px : 34px);
+                preferred-height: 32px + self.top-h + (root.hero-stacked ? 12px + 34px : 0px);
 
-                HorizontalLayout {
-                    spacing: 12px;
+                hero-info := HorizontalLayout {
+                    x: 16px;
+                    y: 16px;
+                    width: root.hero-stacked ? conn-content.inner-w : max(200px, conn-content.inner-w - hero-actions.preferred-width - 16px);
+                    height: conn-content.top-h;
+                    spacing: 14px;
 
-                    VerticalLayout {
+                    if root.visible-width >= 540px: VerticalLayout {
                         alignment: center;
+                        width: 112px;
 
-                        M3IconTile {
-                            icon: root.connected ? Icon.usb : Icon.gamepad;
-                            size: 36px;
-                            container: root.connected ? M3Theme.primary-container : M3Theme.secondary-container;
-                            ink: root.connected ? M3Theme.on-primary-container : M3Theme.on-secondary-container;
+                        StadiaPad {
+                            width: 112px;
+                            height: 78px;
+                            opacity: root.connected ? 1 : 0.65;
+                            label-ink: transparent;
                         }
                     }
 
                     VerticalLayout {
-                        alignment: center;
                         horizontal-stretch: 1;
-                        spacing: 2px;
+                        alignment: center;
+                        spacing: 4px;
 
                         M3Title {
-                            text: @tr("Connection");
-                            font-size: 14px;
+                            text: root.connected ? "Stadia Controller" : @tr("Connect your controller");
+                            font-size: 16px;
                         }
 
-                        if root.connected && root.info != "": M3Label {
-                            text: root.info;
-                            font-size: 11px;
-                            font-weight: 400;
-                            overflow: elide;
+                        M3Body {
+                            text: root.connected
+                                ? (root.info != "" ? root.info : @tr("Connected"))
+                                    + (root.battery-text != "" ? " · " + @tr("Battery {}", root.battery-text) : "")
+                                : @tr("Connect over USB-C cable or scan for Bluetooth LE");
+                            font-size: 12px;
+                            wrap: word-wrap;
                         }
                     }
                 }
 
-                connection-buttons := HorizontalLayout {
-                    spacing: 2px;
+                hero-actions := HorizontalLayout {
+                    x: root.hero-stacked ? 16px : parent.width - 16px - self.preferred-width;
+                    y: root.hero-stacked
+                        ? 16px + conn-content.top-h + 12px
+                        : 16px + (conn-content.top-h - 34px) / 2;
+                    width: min(self.preferred-width, conn-content.inner-w);
+                    height: 34px;
+                    alignment: start;
+                    spacing: 8px;
 
                     usb := M3Button {
-                        width: (connection-buttons.width - 2px) / 2;
+                        horizontal-stretch: 0;
                         accessible-label: @tr("Connect (USB HID)");
                         label: @tr("Connect (USB HID)");
                         icon: Icon.usb;
-                        shape: ButtonShape.leading;
+                        variant: ButtonVariant.filled;
+                        shape: ButtonShape.standard;
                         enabled: root.active && !root.ble-busy;
-                        changed has-focus => {
-                            if (self.has-focus) {
-                                root.reveal(connection.y, connection.y + connection.height);
-                            }
-                        }
-                        clicked => {
-                            root.connect();
-                        }
+                        clicked => { root.connect(); }
                     }
 
                     M3Button {
-                        width: (connection-buttons.width - 2px) / 2;
+                        horizontal-stretch: 0;
                         accessible-label: @tr("Connect Bluetooth");
                         label: root.ble-busy ? @tr("Scanning Bluetooth…") : @tr("Connect Bluetooth");
                         icon: Icon.bluetooth;
                         variant: ButtonVariant.tonal;
-                        shape: ButtonShape.trailing;
+                        shape: ButtonShape.standard;
                         enabled: root.active && !root.ble-busy;
-                        changed has-focus => {
-                            if (self.has-focus) {
-                                root.reveal(connection.y, connection.y + connection.height);
-                            }
-                        }
-                        clicked => {
-                            root.scan();
-                        }
+                        clicked => { root.scan(); }
+                    }
+
+                    if root.connected: M3Button {
+                        horizontal-stretch: 0;
+                        label: @tr("Refresh");
+                        icon: Icon.refresh;
+                        variant: ButtonVariant.outlined;
+                        shape: ButtonShape.standard;
+                        enabled: root.active && !root.ble-busy;
+                        clicked => { root.refresh(); }
                     }
                 }
             }
         }
 
-        modes-section := M3Card {
-            preferred-height: modes-content.preferred-height;
+        // Responsive 2-column grid (stacks below 820px)
+        if root.two-col: HorizontalLayout {
+            spacing: 14px;
 
-            modes-content := VerticalLayout {
-                padding: 14px;
-                padding-left: 16px;
-                padding-right: 16px;
-                spacing: 10px;
+            // Left column: Modes + Controller details
+            VerticalLayout {
+                horizontal-stretch: 1;
+                spacing: 14px;
 
-                HorizontalLayout {
-                    spacing: 10px;
+                modes-card-wide := M3Card {
+                    preferred-height: modes-wide-content.preferred-height;
 
-                    M3IconTile {
-                        icon: Icon.gamepad;
-                        size: 28px;
-                        container: M3Theme.secondary-container;
-                        ink: M3Theme.on-secondary-container;
-                    }
+                    modes-wide-content := VerticalLayout {
+                        padding: 16px;
+                        spacing: 10px;
 
-                    M3Title {
-                        text: @tr("Controller modes");
-                        font-size: 13px;
-                        vertical-alignment: center;
-                        horizontal-stretch: 1;
+                        HorizontalLayout {
+                            spacing: 10px;
+                            M3IconTile {
+                                icon: Icon.gamepad;
+                                size: 28px;
+                                container: M3Theme.secondary-container;
+                                ink: M3Theme.on-secondary-container;
+                            }
+                            M3Title {
+                                text: @tr("Controller modes");
+                                font-size: 14px;
+                                vertical-alignment: center;
+                                horizontal-stretch: 1;
+                            }
+                        }
+
+                        VerticalLayout {
+                            spacing: 3px;
+                            if root.profiles.length == 0: M3Label {
+                                height: 36px;
+                                text: @tr("Connect controller to load modes");
+                                font-weight: 400;
+                                vertical-alignment: center;
+                            }
+                            for profile[i] in root.profiles: M3ModeItem {
+                                label: profile;
+                                description: i < root.profile-details.length ? root.profile-details[i] : "";
+                                selected: root.connected && i == root.current-profile;
+                                first: i == 0;
+                                last: i == root.profiles.length - 1;
+                                in-card: true;
+                                enabled: root.active && root.device-ready;
+                                clicked => { root.choose-profile(i); }
+                            }
+                        }
+
+                        M3Body {
+                            text: @tr("No settings connection (for example Xbox over USB on Windows)? Change the mode on the controller itself: tap Assistant, then hold it 3 s. See Controller gestures below");
+                            font-size: 11px;
+                            wrap: word-wrap;
+                        }
                     }
                 }
 
-                modes := VerticalLayout {
-                    spacing: 2px;
-                    if root.profiles.length == 0: M3Label {
-                        height: 40px;
-                        text: @tr("Connect controller to load modes");
-                        font-weight: 400;
-                        vertical-alignment: center;
+                M3Card {
+                    preferred-height: details-wide-content.preferred-height;
+
+                    details-wide-content := VerticalLayout {
+                        padding: 16px;
+                        spacing: 8px;
+
+                        HorizontalLayout {
+                            spacing: 10px;
+                            M3IconTile {
+                                icon: Icon.info;
+                                size: 28px;
+                                container: M3Theme.secondary-container;
+                                ink: M3Theme.on-secondary-container;
+                            }
+                            M3Title {
+                                text: @tr("Controller details");
+                                font-size: 14px;
+                                vertical-alignment: center;
+                                horizontal-stretch: 1;
+                            }
+                        }
+
+                        if root.detail-rows.length > 0: VerticalLayout {
+                            spacing: 5px;
+                            for detail[i] in root.detail-rows: VerticalLayout {
+                                spacing: 5px;
+                                if i > 0: Rectangle {
+                                    height: 1px;
+                                    background: M3Theme.outline-variant.with-alpha(0.45);
+                                }
+                                HorizontalLayout {
+                                    spacing: 8px;
+                                    M3Body {
+                                        width: 118px;
+                                        text: detail.label;
+                                        font-size: 12px;
+                                    }
+                                    M3Body {
+                                        text: detail.value;
+                                        font-size: 12px;
+                                        color: M3Theme.on-surface;
+                                        wrap: word-wrap;
+                                        horizontal-stretch: 1;
+                                    }
+                                }
+                            }
+                        }
+
+                        if root.detail-rows.length == 0: M3Body {
+                            text: root.details != "" ? root.details : @tr("No controller details available");
+                            font-size: 12px;
+                            wrap: word-wrap;
+                        }
+
+                        if root.status != "": M3Body {
+                            text: root.status;
+                            font-size: 11px;
+                            wrap: word-wrap;
+                        }
                     }
-                    for profile[i] in root.profiles: M3ModeItem {
-                        label: profile;
-                        description: i < root.profile-details.length ? root.profile-details[i] : "";
-                        selected: root.connected && i == root.current-profile;
-                        first: i == 0;
-                        last: i == root.profiles.length - 1;
-                        in-card: true;
+                }
+            }
+
+            // Right column: Options + Gestures
+            VerticalLayout {
+                horizontal-stretch: 1;
+                alignment: start;
+                spacing: 14px;
+
+                if root.options >= 0: M3Card {
+                    preferred-height: options-wide-content.preferred-height;
+
+                    options-wide-content := VerticalLayout {
+                        padding: 16px;
+                        spacing: 4px;
+
+                        HorizontalLayout {
+                            spacing: 10px;
+                            M3IconTile {
+                                icon: Icon.settings;
+                                size: 28px;
+                                container: M3Theme.secondary-container;
+                                ink: M3Theme.on-secondary-container;
+                            }
+                            M3Title {
+                                text: @tr("Controller options");
+                                font-size: 14px;
+                                vertical-alignment: center;
+                                horizontal-stretch: 1;
+                            }
+                        }
+
+                        M3Switch {
+                            label: @tr("Low battery warning");
+                            description: @tr("Short vibrations and amber flashes at 15% and 5%");
+                            checked: Math.mod(root.options, 2) == 1;
+                            enabled: root.active && root.device-ready;
+                            toggled(on) => { root.set-option(1, on); }
+                        }
+
+                        if Math.mod(floor(root.options-supported / 2), 2) == 1: M3Switch {
+                            label: @tr("Debug mode");
+                            description: root.console-active
+                                ? @tr("A USB serial console (COM port) with logs is active. Turn off for everyday play")
+                                : @tr("Adds a USB serial console with logs for troubleshooting. The controller reconnects when you switch it");
+                            checked: Math.mod(floor(root.options / 2), 2) == 1;
+                            enabled: root.active && root.device-ready;
+                            toggled(on) => { root.set-option(2, on); }
+                        }
+
+                        if Math.mod(floor(root.options-supported / 4), 2) == 1: M3Switch {
+                            label: @tr("Tournament lock");
+                            description: Math.mod(floor(root.options / 4), 2) == 1
+                                ? @tr("Profile, tuning and auto-repeat are locked. Hold Capture + Options + Menu on the controller for 2 s to unlock")
+                                : @tr("Locks profile switching, tuning and auto-repeat. Unlock with Capture + Options + Menu held 2 s on the controller");
+                            checked: Math.mod(floor(root.options / 4), 2) == 1;
+                            enabled: root.active && root.device-ready;
+                            toggled(on) => { root.set-option(4, on); }
+                        }
+                    }
+                }
+
+                GesturesCard {}
+            }
+        }
+
+        // Single-column fallback below 820px
+        if !root.two-col: VerticalLayout {
+            spacing: 12px;
+
+            modes-section := M3Card {
+                preferred-height: modes-content.preferred-height;
+
+                modes-content := VerticalLayout {
+                    padding: 14px;
+                    padding-left: 16px;
+                    padding-right: 16px;
+                    spacing: 8px;
+
+                    HorizontalLayout {
+                        spacing: 10px;
+                        M3IconTile {
+                            icon: Icon.gamepad;
+                            size: 28px;
+                            container: M3Theme.secondary-container;
+                            ink: M3Theme.on-secondary-container;
+                        }
+                        M3Title {
+                            text: @tr("Controller modes");
+                            font-size: 13px;
+                            vertical-alignment: center;
+                            horizontal-stretch: 1;
+                        }
+                    }
+
+                    modes := VerticalLayout {
+                        spacing: 2px;
+                        if root.profiles.length == 0: M3Label {
+                            height: 36px;
+                            text: @tr("Connect controller to load modes");
+                            font-weight: 400;
+                            vertical-alignment: center;
+                        }
+                        for profile[i] in root.profiles: M3ModeItem {
+                            label: profile;
+                            description: i < root.profile-details.length ? root.profile-details[i] : "";
+                            selected: root.connected && i == root.current-profile;
+                            first: i == 0;
+                            last: i == root.profiles.length - 1;
+                            in-card: true;
+                            enabled: root.active && root.device-ready;
+                            clicked => { root.choose-profile(i); }
+                        }
+                    }
+
+                    M3Body {
+                        text: @tr("No settings connection (for example Xbox over USB on Windows)? Change the mode on the controller itself: tap Assistant, then hold it 3 s. See Controller gestures below");
+                        font-size: 11px;
+                        wrap: word-wrap;
+                    }
+                }
+            }
+
+            if root.options >= 0: M3Card {
+                preferred-height: options-content.preferred-height;
+
+                options-content := VerticalLayout {
+                    padding: 14px;
+                    padding-left: 16px;
+                    padding-right: 16px;
+                    spacing: 4px;
+
+                    HorizontalLayout {
+                        spacing: 10px;
+                        M3IconTile {
+                            icon: Icon.settings;
+                            size: 28px;
+                            container: M3Theme.secondary-container;
+                            ink: M3Theme.on-secondary-container;
+                        }
+                        M3Title {
+                            text: @tr("Controller options");
+                            font-size: 13px;
+                            vertical-alignment: center;
+                            horizontal-stretch: 1;
+                        }
+                    }
+
+                    M3Switch {
+                        label: @tr("Low battery warning");
+                        description: @tr("Short vibrations and amber flashes at 15% and 5%");
+                        checked: Math.mod(root.options, 2) == 1;
                         enabled: root.active && root.device-ready;
-                        changed has-focus => {
-                            if (self.has-focus) {
-                                let top = modes-section.y + modes-content.y + modes.y + self.y;
-                                root.reveal(top, top + self.height);
+                        toggled(on) => { root.set-option(1, on); }
+                    }
+
+                    if Math.mod(floor(root.options-supported / 2), 2) == 1: M3Switch {
+                        label: @tr("Debug mode");
+                        description: root.console-active
+                            ? @tr("A USB serial console (COM port) with logs is active. Turn off for everyday play")
+                            : @tr("Adds a USB serial console with logs for troubleshooting. The controller reconnects when you switch it");
+                        checked: Math.mod(floor(root.options / 2), 2) == 1;
+                        enabled: root.active && root.device-ready;
+                        toggled(on) => { root.set-option(2, on); }
+                    }
+
+                    if Math.mod(floor(root.options-supported / 4), 2) == 1: M3Switch {
+                        label: @tr("Tournament lock");
+                        description: Math.mod(floor(root.options / 4), 2) == 1
+                            ? @tr("Profile, tuning and auto-repeat are locked. Hold Capture + Options + Menu on the controller for 2 s to unlock")
+                            : @tr("Locks profile switching, tuning and auto-repeat. Unlock with Capture + Options + Menu held 2 s on the controller");
+                        checked: Math.mod(floor(root.options / 4), 2) == 1;
+                        enabled: root.active && root.device-ready;
+                        toggled(on) => { root.set-option(4, on); }
+                    }
+                }
+            }
+
+            M3Card {
+                preferred-height: details-narrow-content.preferred-height;
+
+                details-narrow-content := VerticalLayout {
+                    padding: 14px;
+                    padding-left: 16px;
+                    padding-right: 16px;
+                    spacing: 8px;
+
+                    M3Title {
+                        text: @tr("Controller details");
+                        font-size: 13px;
+                    }
+
+                    if root.detail-rows.length > 0: VerticalLayout {
+                        spacing: 4px;
+                        for detail[i] in root.detail-rows: HorizontalLayout {
+                            spacing: 8px;
+                            M3Body {
+                                width: 108px;
+                                text: detail.label;
+                                font-size: 12px;
+                            }
+                            M3Body {
+                                text: detail.value;
+                                font-size: 12px;
+                                color: M3Theme.on-surface;
+                                wrap: word-wrap;
+                                horizontal-stretch: 1;
                             }
                         }
-                        clicked => {
-                            root.choose-profile(i);
-                        }
-                    }
-                }
-
-                M3Body {
-                    text: @tr("No settings connection (for example Xbox over USB on Windows)? Change the mode on the controller itself: tap Assistant, then hold it 3 s. See Controller gestures below");
-                    font-size: 11px;
-                    wrap: word-wrap;
-                }
-            }
-        }
-
-        if root.options >= 0: M3Card {
-            preferred-height: options-content.preferred-height;
-
-            options-content := VerticalLayout {
-                padding: 14px;
-                padding-left: 16px;
-                padding-right: 16px;
-                spacing: 6px;
-
-                HorizontalLayout {
-                    spacing: 10px;
-
-                    M3IconTile {
-                        icon: Icon.settings;
-                        size: 28px;
-                        container: M3Theme.secondary-container;
-                        ink: M3Theme.on-secondary-container;
                     }
 
-                    M3Title {
-                        text: @tr("Controller options");
-                        font-size: 13px;
-                        vertical-alignment: center;
-                        horizontal-stretch: 1;
-                    }
-                }
-
-                M3Switch {
-                    label: @tr("Low battery warning");
-                    description: @tr("Short vibrations and amber flashes at 15% and 5%");
-                    checked: Math.mod(root.options, 2) == 1;
-                    enabled: root.active && root.device-ready;
-                    toggled(on) => {
-                        root.set-option(1, on);
-                    }
-                }
-
-                if Math.mod(floor(root.options-supported / 2), 2) == 1: M3Switch {
-                    label: @tr("Debug mode");
-                    description: root.console-active ? @tr("A USB serial console (COM port) with logs is active. Turn off for everyday play") : @tr("Adds a USB serial console with logs for troubleshooting. The controller reconnects when you switch it");
-                    checked: Math.mod(floor(root.options / 2), 2) == 1;
-                    enabled: root.active && root.device-ready;
-                    toggled(on) => {
-                        root.set-option(2, on);
-                    }
-                }
-
-                if Math.mod(floor(root.options-supported / 4), 2) == 1: M3Switch {
-                    label: @tr("Tournament lock");
-                    description: Math.mod(floor(root.options / 4), 2) == 1 ? @tr("Profile, tuning and auto-repeat are locked. Hold Capture + Options + Menu on the controller for 2 s to unlock") : @tr("Locks profile switching, tuning and auto-repeat. Unlock with Capture + Options + Menu held 2 s on the controller");
-                    checked: Math.mod(floor(root.options / 4), 2) == 1;
-                    enabled: root.active && root.device-ready;
-                    toggled(on) => {
-                        root.set-option(4, on);
+                    if root.detail-rows.length == 0: M3Body {
+                        text: root.details != "" ? root.details : @tr("No controller details available");
+                        font-size: 12px;
+                        wrap: word-wrap;
                     }
                 }
             }
+
+            GesturesCard {}
         }
 
-        actions := M3Card {
-            preferred-height: actions-content.preferred-height;
+        // Single shared action card so focus-action always has live targets.
+        HorizontalLayout {
+            alignment: start;
 
-            actions-content := VerticalLayout {
-                padding: 14px;
-                padding-left: 16px;
-                padding-right: 16px;
-                spacing: 10px;
+            actions := M3Card {
+                width: root.two-col
+                    ? min(sections.width - 12px, max((sections.width - 12px - 14px) / 2, actions-content.preferred-width))
+                    : sections.width - 12px;
+                preferred-height: actions-content.preferred-height;
 
-                HorizontalLayout {
-                    spacing: 10px;
-
-                    M3IconTile {
-                        icon: Icon.chip;
-                        size: 28px;
-                        container: M3Theme.secondary-container;
-                        ink: M3Theme.on-secondary-container;
-                    }
-
-                    M3Title {
-                        text: @tr("Device & firmware");
-                        font-size: 13px;
-                        vertical-alignment: center;
-                        horizontal-stretch: 1;
-                    }
-                }
-
-                HorizontalLayout {
-                    spacing: 2px;
+                actions-content := HorizontalLayout {
+                    padding-top: 12px;
+                    padding-bottom: 12px;
+                    padding-left: 16px;
+                    padding-right: 16px;
+                    spacing: 8px;
+                    alignment: start;
 
                     M3Button {
-                        horizontal-stretch: 1;
+                        horizontal-stretch: 0;
                         label: @tr("Save to flash");
                         icon: Icon.save;
-                        shape: ButtonShape.leading;
-                        control-height: 38px;
+                        shape: ButtonShape.standard;
                         variant: ButtonVariant.tonal;
                         enabled: root.active && root.device-ready;
-                        changed has-focus => {
-                            if (self.has-focus) {
-                                root.reveal(actions.y, actions.y + actions.height);
-                            }
-                        }
-                        clicked => {
-                            root.save();
-                        }
+                        clicked => { root.save(); }
                     }
-
                     reboot := M3Button {
-                        horizontal-stretch: 1;
-                        label: @tr("Reboot to SDP");
+                        horizontal-stretch: 0;
+                        label: root.can-restart ? @tr("Reboot normally") : @tr("Reboot to SDP");
                         icon: Icon.chip;
-                        shape: ButtonShape.middle;
-                        control-height: 38px;
+                        shape: ButtonShape.standard;
                         variant: ButtonVariant.tonal;
-                        enabled: root.active && root.device-ready;
-                        changed has-focus => {
-                            if (self.has-focus) {
-                                root.reveal(actions.y, actions.y + actions.height);
+                        enabled: root.active && !root.ble-busy && !root.flash-busy && (root.can-restart || root.device-ready);
+                        clicked => {
+                            if (root.can-restart) {
+                                root.restart-normally();
+                            } else {
+                                root.request-confirmation(DeviceAction.reboot);
                             }
                         }
-                        clicked => {
-                            root.request-confirmation(DeviceAction.reboot);
-                        }
                     }
-
                     reset := M3Button {
-                        horizontal-stretch: 1;
+                        horizontal-stretch: 0;
                         label: @tr("Factory reset");
                         icon: Icon.restore;
-                        shape: ButtonShape.trailing;
-                        control-height: 38px;
+                        shape: ButtonShape.standard;
                         variant: ButtonVariant.danger;
                         enabled: root.active && root.device-ready;
-                        changed has-focus => {
-                            if (self.has-focus) {
-                                root.reveal(actions.y, actions.y + actions.height);
-                            }
-                        }
-                        clicked => {
-                            root.request-confirmation(DeviceAction.reset);
-                        }
-                    }
-                }
-            }
-        }
-
-        TuningSection {
-            title: @tr("Controller gestures");
-            icon: Icon.info;
-            initially-expanded: false;
-
-            VerticalLayout {
-                spacing: 8px;
-
-                for hotkey in PadGuide.hotkeys: HorizontalLayout {
-                    spacing: 12px;
-
-                    Text {
-                        width: min(220px, parent.width * 0.42);
-                        text: hotkey.chord;
-                        color: M3Theme.on-surface;
-                        font-size: 12px;
-                        font-weight: 600;
-                        wrap: word-wrap;
-                    }
-
-                    Text {
-                        text: hotkey.action;
-                        color: M3Theme.on-surface-variant;
-                        font-size: 12px;
-                        wrap: word-wrap;
-                        horizontal-stretch: 1;
-                    }
-                }
-
-                Rectangle {
-                    border-radius: 10px;
-                    background: M3Theme.surface-container;
-                    preferred-height: keys.preferred-height;
-
-                    keys := VerticalLayout {
-                        padding: 10px;
-                        spacing: 3px;
-
-                        Text {
-                            text: @tr("In mode selection press:");
-                            color: M3Theme.on-surface;
-                            font-size: 12px;
-                            font-weight: 600;
-                        }
-
-                        for entry in PadGuide.mode-keys: HorizontalLayout {
-                            spacing: 8px;
-
-                            Text {
-                                width: 120px;
-                                text: entry.key;
-                                color: M3Theme.on-surface;
-                                font-size: 12px;
-                                font-weight: 600;
-                            }
-
-                            Text {
-                                text: entry.mode;
-                                color: M3Theme.on-surface-variant;
-                                font-size: 12px;
-                            }
-                        }
-                    }
-                }
-
-                HorizontalLayout {
-                    spacing: 12px;
-
-                    Text {
-                        width: min(220px, parent.width * 0.42);
-                        text: @tr("Update mode");
-                        color: M3Theme.on-surface;
-                        font-size: 12px;
-                        font-weight: 600;
-                    }
-
-                    Text {
-                        text: PadGuide.update-mode;
-                        color: M3Theme.on-surface-variant;
-                        font-size: 12px;
-                        wrap: word-wrap;
-                        horizontal-stretch: 1;
-                    }
-                }
-            }
-        }
-
-        language-section := M3Card {
-            preferred-height: lang-content.preferred-height;
-
-            lang-content := VerticalLayout {
-                padding: 14px;
-                padding-left: 16px;
-                padding-right: 16px;
-                spacing: 10px;
-
-                HorizontalLayout {
-                    spacing: 10px;
-
-                    M3IconTile {
-                        icon: Icon.info;
-                        size: 28px;
-                        container: M3Theme.secondary-container;
-                        ink: M3Theme.on-secondary-container;
-                    }
-
-                    M3Title {
-                        text: @tr("Language");
-                        font-size: 13px;
-                        vertical-alignment: center;
-                        horizontal-stretch: 1;
-                    }
-                }
-
-                M3Segmented {
-                    options: ["English", "Русский", "简体中文"];
-                    selected: root.language-index;
-                    enabled: root.active;
-                    chosen(index) => {
-                        root.language-chosen(index);
+                        clicked => { root.request-confirmation(DeviceAction.reset); }
                     }
                 }
             }

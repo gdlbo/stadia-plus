@@ -7,12 +7,111 @@ use std::time::Duration;
 use crate::i18n::{t, tf};
 use crate::protocol::BuildStamp;
 
-pub const FLASHLOADER_IMAGE: &[u8] =
-    include_bytes!("../../../firmware/tools/stadiatool/data/restricted_ivt_flashloader.bin");
-pub const FCB_VENDOR_ID: &[u8] =
-    include_bytes!("../../../firmware/tools/stadiatool/data/flashloader_fcb_get_vendor_id.bin");
-pub const FCB_W25Q128JW: &[u8] =
-    include_bytes!("../../../firmware/tools/stadiatool/data/flashloader_fcb_w25q128jw.bin");
+pub const FLASHLOADER_IMAGE_NAME: &str = "restricted_ivt_flashloader.bin";
+pub const FLASHLOADER_IMAGE_SIZE: usize = 100_672;
+pub const FCB_VENDOR_ID_NAME: &str = "flashloader_fcb_get_vendor_id.bin";
+pub const FCB_VENDOR_ID_SIZE: usize = 512;
+pub const FCB_W25Q128JW_NAME: &str = "flashloader_fcb_w25q128jw.bin";
+pub const FCB_W25Q128JW_SIZE: usize = 512;
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum FlashloaderSlot {
+    Flashloader,
+    FcbVendorId,
+    FcbW25q128jw,
+}
+
+impl FlashloaderSlot {
+    pub const ALL: [Self; 3] = [Self::Flashloader, Self::FcbVendorId, Self::FcbW25q128jw];
+
+    pub fn from_index(index: usize) -> Option<Self> {
+        Self::ALL.get(index).copied()
+    }
+
+    pub fn from_filename(filename: &str) -> Option<Self> {
+        Self::ALL
+            .iter()
+            .copied()
+            .find(|slot| slot.expected_name() == filename)
+    }
+
+    pub fn expected_name(self) -> &'static str {
+        match self {
+            Self::Flashloader => FLASHLOADER_IMAGE_NAME,
+            Self::FcbVendorId => FCB_VENDOR_ID_NAME,
+            Self::FcbW25q128jw => FCB_W25Q128JW_NAME,
+        }
+    }
+
+    pub fn expected_size(self) -> usize {
+        match self {
+            Self::Flashloader => FLASHLOADER_IMAGE_SIZE,
+            Self::FcbVendorId => FCB_VENDOR_ID_SIZE,
+            Self::FcbW25q128jw => FCB_W25Q128JW_SIZE,
+        }
+    }
+}
+
+#[derive(Debug, Clone, Copy)]
+pub struct FlashloaderBundle<'a> {
+    pub flashloader: &'a [u8],
+    pub fcb_vendor_id: &'a [u8],
+    pub fcb_w25q128jw: &'a [u8],
+}
+
+#[derive(Debug, Clone, Default)]
+pub struct FlashloaderFiles {
+    pub flashloader: Option<Vec<u8>>,
+    pub fcb_vendor_id: Option<Vec<u8>>,
+    pub fcb_w25q128jw: Option<Vec<u8>>,
+}
+
+impl FlashloaderFiles {
+    pub fn accept(
+        &mut self,
+        filename: &str,
+        bytes: Vec<u8>,
+        force_slot: Option<FlashloaderSlot>,
+    ) -> Result<FlashloaderSlot, String> {
+        let slot = FlashloaderSlot::from_filename(filename)
+            .or(force_slot)
+            .ok_or_else(|| tf("Ignored unknown file: {}", &[&filename]))?;
+        let expected_name = slot.expected_name();
+        let expected_size = slot.expected_size();
+        if bytes.len() != expected_size {
+            return Err(tf(
+                "Rejected {}: expected {} ({} bytes), got {}",
+                &[&filename, &expected_name, &expected_size, &bytes.len()],
+            ));
+        }
+        match slot {
+            FlashloaderSlot::Flashloader => self.flashloader = Some(bytes),
+            FlashloaderSlot::FcbVendorId => self.fcb_vendor_id = Some(bytes),
+            FlashloaderSlot::FcbW25q128jw => self.fcb_w25q128jw = Some(bytes),
+        }
+        Ok(slot)
+    }
+
+    pub fn is_complete(&self) -> bool {
+        self.flashloader.is_some() && self.fcb_vendor_id.is_some() && self.fcb_w25q128jw.is_some()
+    }
+
+    pub fn loaded_flags(&self) -> [bool; 3] {
+        [
+            self.flashloader.is_some(),
+            self.fcb_vendor_id.is_some(),
+            self.fcb_w25q128jw.is_some(),
+        ]
+    }
+
+    pub fn as_refs(&self) -> Option<FlashloaderBundle<'_>> {
+        Some(FlashloaderBundle {
+            flashloader: self.flashloader.as_deref()?,
+            fcb_vendor_id: self.fcb_vendor_id.as_deref()?,
+            fcb_w25q128jw: self.fcb_w25q128jw.as_deref()?,
+        })
+    }
+}
 
 pub const IMAGE_SIZE: usize = 1_050_984;
 
@@ -52,9 +151,9 @@ pub fn sha256(data: &[u8]) -> [u8; 32] {
     padded.extend_from_slice(&bit_len.to_be_bytes());
 
     let mut w = [0u32; 64];
-    for chunk in padded.chunks_exact(64) {
-        for (i, word) in chunk.chunks_exact(4).enumerate() {
-            w[i] = u32::from_be_bytes([word[0], word[1], word[2], word[3]]);
+    for chunk in padded.as_chunks::<64>().0 {
+        for (i, word) in chunk.as_chunks::<4>().0.iter().enumerate() {
+            w[i] = u32::from_be_bytes(*word);
         }
         for i in 16..64 {
             let s0 = w[i - 15].rotate_right(7) ^ w[i - 15].rotate_right(18) ^ (w[i - 15] >> 3);
@@ -418,10 +517,8 @@ impl<'a> Flashloader<'a> {
         for chunk in data.chunks(512) {
             self.send_frame(2, chunk)?;
             sent += chunk.len();
-            if sent % (64 * 1024) < 512 || sent >= data.len() {
-                if data.len() > 4096 {
-                    progress(Progress::Writing(sent as u32, data.len() as u32));
-                }
+            if (sent % (64 * 1024) < 512 || sent >= data.len()) && data.len() > 4096 {
+                progress(Progress::Writing(sent as u32, data.len() as u32));
             }
         }
         self.receive_response()?;
@@ -434,7 +531,7 @@ impl<'a> Flashloader<'a> {
         Ok(())
     }
 
-    fn reset(&mut self) -> Result<(), String> {
+    pub fn reset(&mut self) -> Result<(), String> {
         self.send_command(0x0B, 0, &[])?;
         self.receive_response()?;
         Ok(())
@@ -462,8 +559,22 @@ impl<'a> Flashloader<'a> {
     pub fn flash(
         &mut self,
         image: &[u8],
+        fcb_vendor_id: &[u8],
+        fcb_w25q128jw: &[u8],
         progress: &mut dyn FnMut(Progress),
     ) -> Result<(), String> {
+        if fcb_vendor_id.len() != FCB_VENDOR_ID_SIZE {
+            return Err(format!(
+                "invalid {FCB_VENDOR_ID_NAME} size: expected {FCB_VENDOR_ID_SIZE}, got {}",
+                fcb_vendor_id.len()
+            ));
+        }
+        if fcb_w25q128jw.len() != FCB_W25Q128JW_SIZE {
+            return Err(format!(
+                "invalid {FCB_W25Q128JW_NAME} size: expected {FCB_W25Q128JW_SIZE}, got {}",
+                fcb_w25q128jw.len()
+            ));
+        }
         if image.len() < 0x500 {
             return Err("firmware image is too short".into());
         }
@@ -497,7 +608,7 @@ impl<'a> Flashloader<'a> {
         }
 
         progress(Progress::DetectingFlash);
-        self.write_memory(0x2000, FCB_VENDOR_ID, &mut |_| {})?;
+        self.write_memory(0x2000, fcb_vendor_id, &mut |_| {})?;
         self.configure_memory(9, 0x2000)?;
         let value = self.read32(0x402A_8080)?;
         self.set32(0x402A_8080, 0x8000_0000 | value)?;
@@ -511,7 +622,7 @@ impl<'a> Flashloader<'a> {
         let flash_type = self.read32(0x402A_8100)?;
         match flash_type {
             0x17C8 => self.set32(0x2000, 0xC000_0206)?,
-            0x17EF => self.write_memory(0x2000, FCB_W25Q128JW, &mut |_| {})?,
+            0x17EF => self.write_memory(0x2000, fcb_w25q128jw, &mut |_| {})?,
             other => return Err(format!("unknown flash type {other:#x}")),
         }
         self.configure_memory(9, 0x2000)?;
@@ -535,155 +646,5 @@ impl<'a> Flashloader<'a> {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-    use std::collections::VecDeque;
-
-    fn make_valid_image(reset_handler: u32) -> Vec<u8> {
-        let mut image = vec![0u8; IMAGE_SIZE];
-        image[4..8].copy_from_slice(&reset_handler.to_le_bytes());
-        image[0x400..0x404].copy_from_slice(&0x7473_15A2u32.to_le_bytes());
-        image[0x408..0x40C].copy_from_slice(&0x100u32.to_le_bytes());
-        image[0x4FC..0x500].copy_from_slice(&0x4786_CD88u32.to_le_bytes());
-        image
-    }
-
-    #[test]
-    fn sha256_matches_nist_vectors() {
-        assert_eq!(
-            sha256_hex(b""),
-            "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
-        );
-        assert_eq!(
-            sha256_hex(b"abc"),
-            "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad"
-        );
-    }
-
-    #[test]
-    fn validate_image_accepts_a_and_b_and_rejects_bad_inputs() {
-        let mut img_a = make_valid_image(0x6004_1234);
-        let stamp = b"@STADIA-BUILD@0.1.0+1a2b3c4.20261223T1200Z\0";
-        img_a[0x600..0x600 + stamp.len()].copy_from_slice(stamp);
-        let parsed = validate_image(&img_a, "fw.bin".into()).expect("valid A image");
-        assert_eq!(parsed.partition, "Application A");
-        assert_eq!(parsed.offset, 0x6004_0000);
-        assert_eq!(parsed.slot, 1);
-        assert!(!parsed.official);
-        assert_eq!(parsed.build.as_ref().unwrap().version, "0.1.0");
-
-        let img_b = make_valid_image(0x6084_5678);
-        let parsed_b = validate_image(&img_b, "b.bin".into()).expect("valid B image");
-        assert_eq!(parsed_b.partition, "Application B");
-        assert_eq!(parsed_b.slot, 2);
-
-        assert!(validate_image(&vec![0u8; 100], "short.bin".into()).is_err());
-
-        let mut bootable = make_valid_image(0x6004_1234);
-        bootable[0..4].copy_from_slice(&0xD100_2041u32.to_be_bytes());
-        assert!(validate_image(&bootable, "boot.bin".into()).is_err());
-
-        let mut bad_info = make_valid_image(0x6004_1234);
-        bad_info[0x400] = 0;
-        assert!(validate_image(&bad_info, "bad.bin".into()).is_err());
-
-        let bad_reset = make_valid_image(0x2000_0000);
-        assert!(validate_image(&bad_reset, "badreset.bin".into()).is_err());
-    }
-
-    struct FakeTransport {
-        sent: Vec<Vec<u8>>,
-        replies: VecDeque<Vec<u8>>,
-    }
-
-    impl FakeTransport {
-        fn reply_generic(&mut self, status: u32, tag: u8) {
-            let mut r = vec![3, 0, 12, 0, 0xA0, 0, 0, 2];
-            r.extend_from_slice(&status.to_le_bytes());
-            r.extend_from_slice(&(tag as u32).to_le_bytes());
-            self.replies.push_back(r);
-        }
-
-        fn reply_read(&mut self, word: u32) {
-            let mut r = vec![3, 0, 12, 0, 0xA3, 1, 0, 2];
-            r.extend_from_slice(&0u32.to_le_bytes());
-            r.extend_from_slice(&4u32.to_le_bytes());
-            self.replies.push_back(r);
-            let mut d = vec![4, 0, 4, 0];
-            d.extend_from_slice(&word.to_le_bytes());
-            self.replies.push_back(d);
-            self.reply_generic(0, 0x03);
-        }
-    }
-
-    impl Transport for FakeTransport {
-        fn write(&mut self, report: &[u8]) -> Result<(), String> {
-            self.sent.push(report.to_vec());
-            Ok(())
-        }
-
-        fn read(&mut self, _timeout: Duration) -> Result<Option<Vec<u8>>, String> {
-            Ok(self.replies.pop_front())
-        }
-    }
-
-    #[test]
-    fn load_flashloader_sends_sdp_write_and_jump() {
-        let mut t = FakeTransport {
-            sent: Vec::new(),
-            replies: VecDeque::from([
-                vec![3, 0x12, 0x34, 0x56, 0x78],
-                vec![4, 0x88, 0x88, 0x88, 0x88],
-            ]),
-        };
-        load_flashloader(&mut t, &vec![0xAB; 1200]).expect("load succeeds");
-        assert_eq!(t.sent.len(), 4);
-        assert_eq!(&t.sent[0][0..3], &[1, 0x04, 0x04]);
-        assert_eq!(t.sent[1].len(), 1025);
-        assert_eq!(t.sent[2].len(), 1025);
-        assert_eq!(&t.sent[3][0..3], &[1, 0x0B, 0x0B]);
-    }
-
-    #[test]
-    fn flashloader_handles_w25q128jw_flash_sequence() {
-        let mut t = FakeTransport {
-            sent: Vec::new(),
-            replies: VecDeque::new(),
-        };
-        t.reply_read(0x6C_0001); // MCU
-        t.reply_generic(0, 0x04); // write FCB_VENDOR_ID init
-        t.reply_generic(0, 0x04); // write FCB_VENDOR_ID done
-        t.reply_generic(0, 0x11); // configure_memory
-        t.reply_read(0); // read 0x402A_8080
-        t.reply_generic(0, 0x05); // set32
-        t.reply_read(0); // read 0x402A_8014
-        t.reply_generic(0, 0x05); // set32
-        for _ in 0..5 {
-            t.reply_generic(0, 0x05); // flexspi ip setup
-        }
-        t.reply_read(0x17EF); // W25Q128JW
-        t.reply_generic(0, 0x04); // write FCB_W25Q128JW init
-        t.reply_generic(0, 0x04); // write FCB_W25Q128JW done
-        t.reply_generic(0, 0x11); // configure_memory
-        for _ in 0..3 {
-            t.reply_generic(0, 0x05); // clear boot regs
-        }
-        let image = vec![0u8; 0x600];
-        let mut valid = image;
-        valid[4..8].copy_from_slice(&0x6004_1234u32.to_le_bytes());
-        valid[0x400..0x404].copy_from_slice(&0x7473_15A2u32.to_le_bytes());
-        valid[0x408..0x40C].copy_from_slice(&0x100u32.to_le_bytes());
-        valid[0x4FC..0x500].copy_from_slice(&0x4786_CD88u32.to_le_bytes());
-        t.reply_generic(0, 0x02); // erase
-        t.reply_generic(0, 0x04); // write init
-        t.reply_generic(0, 0x04); // write done
-        t.reply_generic(0, 0x05); // set slot
-        t.reply_generic(0, 0x0B); // reset
-
-        let mut events = Vec::new();
-        Flashloader::new(&mut t)
-            .flash(&valid, &mut |p| events.push(p))
-            .expect("flash succeeds");
-        assert_eq!(events.last(), Some(&Progress::Restarting));
-    }
-}
+#[path = "../tests/unit/flasher.rs"]
+mod tests;

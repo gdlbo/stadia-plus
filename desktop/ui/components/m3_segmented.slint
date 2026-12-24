@@ -10,7 +10,7 @@ component M3Segment inherits M3Control {
     horizontal-stretch: 1;
     preferred-width: 0px;
     min-width: 40px;
-    private property <length> outer: 24px;
+    private property <length> outer: 17px;
     private property <length> inner: root.is-pressed ? M3Shape.radius-xs : M3Shape.radius-sm;
 
     border-top-left-radius: root.selected || root.first ? root.outer : root.inner;
@@ -32,7 +32,7 @@ component M3Segment inherits M3Control {
         alignment: center;
         spacing: 6px;
         Rectangle {
-            width: root.selected ? 18px : 0px;
+            width: root.selected ? 15px : 0px;
             animate width {
                 duration: M3Motion.spatial-fast;
                 easing: M3Motion.spring;
@@ -41,8 +41,8 @@ component M3Segment inherits M3Control {
             M3Icon {
                 x: 0px;
                 y: (parent.height - self.height) / 2;
-                width: 18px;
-                height: 18px;
+                width: 15px;
+                height: 15px;
                 icon: Icon.check;
                 ink: root.ink;
             }
@@ -52,7 +52,7 @@ component M3Segment inherits M3Control {
             text: root.label;
             color: root.ink;
             font-size: M3Type.label-large;
-            font-weight: 700;
+            font-weight: root.selected ? 600 : 500;
             vertical-alignment: center;
             overflow: elide;
         }
@@ -65,7 +65,7 @@ export component M3Segmented inherits Rectangle {
     in property <bool> enabled: true;
     callback chosen(int);
 
-    height: 48px;
+    height: 34px;
     accessible-role: tab-list;
 
     HorizontalLayout {

@@ -1,7 +1,247 @@
-import { M3Theme, M3Type, M3Motion, M3Label } from "../theme.slint";
+import { M3Theme, M3Type, M3Motion, M3Label, M3Density } from "../theme.slint";
 
-// Emits `released` once when the finger lifts, so each gesture sends a
-// single controller write.
+component SliderTrack inherits Rectangle {
+    in property <float> ratio;
+    in property <int> shown;
+    in property <string> unit;
+    in property <int> minimum;
+    in property <int> maximum;
+    in property <float> span;
+    in property <int> stops;
+    in property <bool> enabled: true;
+    in property <color> active-color;
+    in property <color> inactive-color;
+    in-out property <bool> dragging;
+    in property <length> track-height: 12px;
+    in property <length> thumb-height: 22px;
+    callback drag-ratio(float);
+    callback committed(float);
+    callback nudged(int);
+
+    private property <length> inset: min(3px, root.width / 2);
+    private property <length> usable: max(1px, root.width - 2 * root.inset);
+    private property <length> thumb-center: root.inset + root.ratio * root.usable;
+    private property <length> gap: 6px;
+    private property <length> active-width: max(0px, root.thumb-center - root.gap);
+    private property <length> inactive-start: min(root.width, root.thumb-center + root.gap);
+    animate thumb-center {
+        duration: root.dragging || M3Motion.reduced-motion ? 0ms : M3Motion.spatial-fast;
+        easing: M3Motion.standard-ease;
+    }
+
+    function ratio-at(x: length) -> float {
+        return clamp((x - root.inset) / root.usable, 0, 1);
+    }
+
+    Rectangle {
+        x: 0px;
+        y: (parent.height - self.height) / 2;
+        width: root.active-width;
+        height: root.track-height;
+        border-top-left-radius: min(self.height / 2, self.width / 2);
+        border-bottom-left-radius: self.border-top-left-radius;
+        border-top-right-radius: min(2px, self.width / 2);
+        border-bottom-right-radius: self.border-top-right-radius;
+        background: root.active-color;
+    }
+    Rectangle {
+        x: root.inactive-start;
+        y: (parent.height - self.height) / 2;
+        width: max(0px, parent.width - self.x);
+        height: root.track-height;
+        border-top-left-radius: min(2px, self.width / 2);
+        border-bottom-left-radius: self.border-top-left-radius;
+        border-top-right-radius: min(self.height / 2, self.width / 2);
+        border-bottom-right-radius: self.border-top-right-radius;
+        background: root.inactive-color;
+    }
+    for stop[i] in root.stops: Rectangle {
+        private property <length> center-x: clamp(root.inset + i / max(1, root.stops - 1) * root.usable,
+            5px, max(5px, root.width - 5px));
+        private property <bool> active: self.center-x + 3px <= root.active-width;
+        visible: root.width >= 10px && (self.active || self.center-x - 3px >= root.inactive-start);
+        width: 3px;
+        height: 3px;
+        border-radius: 1.5px;
+        x: self.center-x - self.width / 2;
+        y: (parent.height - self.height) / 2;
+        background: self.active ? (root.enabled ? M3Theme.on-primary : M3Theme.disabled-container) :
+            (root.enabled ? M3Theme.on-surface-variant : M3Theme.disabled-content);
+    }
+    thumb := Rectangle {
+        x: root.thumb-center - self.width / 2;
+        y: (parent.height - self.height) / 2;
+        width: root.dragging ? 2px : 4px;
+        height: root.thumb-height;
+        border-radius: self.width / 2;
+        background: root.active-color;
+        animate width {
+            duration: M3Motion.reduced-motion ? 0ms : M3Motion.effects-fast;
+            easing: M3Motion.standard-ease;
+        }
+    }
+    if root.enabled && key-focus.has-focus && !key-focus.pointer-focus: Rectangle {
+        x: thumb.x - 4px;
+        y: thumb.y - 4px;
+        width: thumb.width + 8px;
+        height: thumb.height + 8px;
+        border-radius: self.width / 2;
+        border-width: 2px;
+        border-color: M3Theme.focus-indicator;
+    }
+    Rectangle {
+        width: min(parent.width, max(40px, bubble.preferred-width + 16px));
+        height: 26px;
+        x: clamp(root.thumb-center - self.width / 2, 0px, max(0px, parent.width - self.width));
+        y: -26px;
+        border-radius: 13px;
+        background: M3Theme.inverse-surface;
+        opacity: root.dragging && root.enabled ? 1 : 0;
+        animate opacity {
+            duration: M3Motion.reduced-motion ? 0ms : M3Motion.effects;
+            easing: M3Motion.standard-ease;
+        }
+        bubble := Text {
+            text: root.shown + root.unit;
+            color: M3Theme.inverse-on-surface;
+            font-size: M3Type.label-medium;
+            font-weight: 600;
+            horizontal-alignment: center;
+            vertical-alignment: center;
+            overflow: elide;
+        }
+    }
+    key-focus := FocusScope {
+        property <bool> pointer-focus;
+        enabled: root.enabled;
+        focus-on-click: false;
+        changed has-focus => {
+            if (!self.has-focus) { self.pointer-focus = false; }
+        }
+        key-pressed(event) => {
+            self.pointer-focus = false;
+            let page = max(1, round(root.span / 10));
+            if (event.text == Key.LeftArrow || event.text == Key.DownArrow) { root.nudged(-1); return accept; }
+            if (event.text == Key.RightArrow || event.text == Key.UpArrow) { root.nudged(1); return accept; }
+            if (event.text == Key.PageDown) { root.nudged(-page); return accept; }
+            if (event.text == Key.PageUp) { root.nudged(page); return accept; }
+            if (event.text == Key.Home) { root.nudged(root.minimum - root.shown); return accept; }
+            if (event.text == Key.End) { root.nudged(root.maximum - root.shown); return accept; }
+            return reject;
+        }
+    }
+    TouchArea {
+        mouse-cursor: MouseCursor.pointer;
+        enabled: root.enabled;
+        pointer-event(event) => {
+            if (event.kind == PointerEventKind.down) {
+                key-focus.pointer-focus = true;
+                key-focus.focus();
+                root.dragging = true;
+                root.drag-ratio(root.ratio-at(self.mouse-x));
+            } else if (event.kind == PointerEventKind.up || event.kind == PointerEventKind.cancel) {
+                if (root.dragging) {
+                    let r = root.ratio-at(self.mouse-x);
+                    root.dragging = false;
+                    if (event.kind == PointerEventKind.up) {
+                        root.committed(r);
+                    }
+                }
+            }
+        }
+        moved => {
+            if (root.dragging) { root.drag-ratio(root.ratio-at(self.mouse-x)); }
+        }
+        scroll-event(event) => {
+            if (root.enabled && event.delta-y != 0px) {
+                root.nudged(event.delta-y > 0px ? 1 : -1);
+                return accept;
+            }
+            return reject;
+        }
+    }
+}
+
+component ValueField inherits Rectangle {
+    in property <int> shown;
+    in property <string> unit;
+    in property <string> label;
+    in property <bool> enabled: true;
+    callback submitted(string);
+    callback nudged(int);
+    private property <bool> editing: false;
+
+    border-radius: 6px;
+    background: !root.enabled ? M3Theme.disabled-container : M3Theme.surface-container;
+    border-width: input.has-focus ? 1.5px : 1px;
+    border-color: input.has-focus ? M3Theme.primary : M3Theme.outline-variant.with-alpha(0.7);
+
+    Text {
+        visible: !root.editing;
+        x: 6px;
+        width: parent.width - 12px;
+        height: parent.height;
+        text: root.shown + root.unit;
+        color: root.enabled ? M3Theme.on-surface : M3Theme.disabled-label;
+        font-size: M3Type.label-medium;
+        font-weight: 500;
+        horizontal-alignment: right;
+        vertical-alignment: center;
+        overflow: elide;
+    }
+
+    TouchArea {
+        visible: !root.editing && root.enabled;
+        mouse-cursor: MouseCursor.text;
+        clicked => {
+            input.text = root.shown;
+            root.editing = true;
+            input.focus();
+            input.select-all();
+        }
+        scroll-event(event) => {
+            if (root.enabled && event.delta-y != 0px) {
+                root.nudged(event.delta-y > 0px ? 1 : -1);
+                return accept;
+            }
+            return reject;
+        }
+    }
+
+    input := TextInput {
+        visible: root.editing;
+        x: 6px;
+        width: parent.width - 12px;
+        height: parent.height;
+        color: M3Theme.on-surface;
+        font-size: M3Type.label-medium;
+        font-family: M3Type.code-family;
+        horizontal-alignment: right;
+        vertical-alignment: center;
+        single-line: true;
+        accessible-label: root.label;
+        accepted => {
+            root.submitted(self.text);
+            root.editing = false;
+        }
+        changed has-focus => {
+            if (!self.has-focus && root.editing) {
+                root.submitted(self.text);
+                root.editing = false;
+            }
+        }
+        key-pressed(event) => {
+            if (event.text == Key.Escape) {
+                root.editing = false;
+                return accept;
+            }
+            return reject;
+        }
+    }
+}
+
+// Emits `released` once when the finger lifts, on scroll/arrow step, or when
+// a value is submitted in the numeric field, so each edit sends one write.
 export component M3Slider inherits Rectangle {
     in property <string> label;
     in property <string> unit: "";
@@ -9,8 +249,10 @@ export component M3Slider inherits Rectangle {
     in property <int> maximum: 100;
     in property <int> value;
     in property <bool> enabled: true;
-    callback released(int);
     in property <string> hint;
+    in property <bool> inline: true;
+    in property <length> label-width: 210px;
+    callback released(int);
 
     private property <bool> dragging;
     private property <bool> holding;
@@ -18,27 +260,12 @@ export component M3Slider inherits Rectangle {
     private property <float> span: max(1, root.maximum - root.minimum);
     private property <float> ratio: root.dragging || root.holding ? root.drag-ratio : clamp((root.value - root.minimum) / root.span, 0, 1);
     private property <int> shown: clamp(root.minimum + round(root.ratio * root.span), root.minimum, root.maximum);
-    private property <length> track-height: 16px;
-    private property <length> inset: min(3px, track.width / 2);
-    private property <length> usable: track.width - 2 * root.inset;
-    private property <length> thumb-center: root.inset + root.ratio * root.usable;
-    private property <length> gap: thumb.width / 2 + 6px;
-    private property <length> active-width: max(0px, root.thumb-center - root.gap);
-    private property <length> inactive-start: min(track.width, root.thumb-center + root.gap);
     private property <int> stops: root.maximum - root.minimum <= 10 ? max(1, root.maximum - root.minimum + 1) : 0;
     private property <color> active-color: root.enabled ? M3Theme.primary : M3Theme.disabled-content;
     private property <color> inactive-color: root.enabled ? M3Theme.surface-container-highest : M3Theme.disabled-container;
-    animate thumb-center {
-        duration: root.dragging || M3Motion.reduced-motion ? 0ms : M3Motion.spatial-fast;
-        easing: M3Motion.standard-ease;
-    }
 
-    changed value => {
-        root.holding = false;
-    }
-    changed enabled => {
-        root.holding = false;
-    }
+    changed value => { root.holding = false; }
+    changed enabled => { root.holding = false; }
 
     function nudge(delta: int) {
         let next = clamp(root.shown + delta, root.minimum, root.maximum);
@@ -49,11 +276,24 @@ export component M3Slider inherits Rectangle {
         }
     }
 
-    function ratio-at(x: length) -> float {
-        return clamp((x - root.inset) / max(1px, root.usable), 0, 1);
+    function commit-ratio(r: float) {
+        let next = clamp(root.minimum + round(r * root.span), root.minimum, root.maximum);
+        root.drag-ratio = r;
+        root.holding = true;
+        root.released(next);
     }
 
-    height: 54px;
+    function submit-text(raw: string) {
+        if (raw.is-float()) {
+            let parsed = round(raw.to-float());
+            let next = clamp(parsed, root.minimum, root.maximum);
+            root.drag-ratio = (next - root.minimum) / root.span;
+            root.holding = true;
+            root.released(next);
+        }
+    }
+
+    height: root.inline ? (root.hint != "" ? 46px : 34px) : (root.hint != "" ? 60px : 46px);
     accessible-role: slider;
     accessible-label: root.label;
     accessible-value: root.shown;
@@ -67,160 +307,120 @@ export component M3Slider inherits Rectangle {
         triggered => { root.holding = false; }
     }
 
-    VerticalLayout {
-        spacing: 10px;
-        HorizontalLayout {
-            height: 20px;
+    if root.inline: HorizontalLayout {
+        spacing: 12px;
+
+        VerticalLayout {
+            width: root.label-width;
+            alignment: center;
+            spacing: 1px;
+
             M3Label {
                 text: root.label;
                 color: root.enabled ? M3Theme.on-surface : M3Theme.disabled-label;
                 font-size: M3Type.label-large;
+                font-weight: 500;
+                wrap: word-wrap;
+            }
+
+            if root.hint != "": Text {
+                text: root.hint;
+                color: M3Theme.on-surface-variant;
+                font-size: M3Type.label-small;
+                wrap: word-wrap;
+                overflow: elide;
+            }
+        }
+
+        SliderTrack {
+            horizontal-stretch: 1;
+            min-width: 80px;
+            height: parent.height;
+            ratio: root.ratio;
+            shown: root.shown;
+            unit: root.unit;
+            minimum: root.minimum;
+            maximum: root.maximum;
+            span: root.span;
+            stops: root.stops;
+            enabled: root.enabled;
+            active-color: root.active-color;
+            inactive-color: root.inactive-color;
+            dragging <=> root.dragging;
+            drag-ratio(r) => { root.drag-ratio = r; }
+            committed(r) => { root.commit-ratio(r); }
+            nudged(d) => { root.nudge(d); }
+        }
+
+        VerticalLayout {
+            alignment: center;
+            width: 72px;
+
+            ValueField {
+                height: M3Density.field-height - 2px;
+                shown: root.shown;
+                unit: root.unit;
+                label: root.label;
+                enabled: root.enabled;
+                submitted(raw) => { root.submit-text(raw); }
+                nudged(d) => { root.nudge(d); }
+            }
+        }
+    }
+
+    if !root.inline: VerticalLayout {
+        spacing: 2px;
+
+        HorizontalLayout {
+            height: 22px;
+            spacing: 8px;
+
+            M3Label {
+                text: root.label;
+                color: root.enabled ? M3Theme.on-surface : M3Theme.disabled-label;
+                font-size: M3Type.label-large;
+                font-weight: 500;
                 vertical-alignment: center;
                 horizontal-stretch: 1;
                 overflow: elide;
             }
-            Text {
-                text: root.shown + root.unit;
-                color: root.enabled ? M3Theme.primary : M3Theme.disabled-label;
-                font-size: M3Type.label-large;
-                font-weight: 700;
-                font-family: M3Type.code-family;
-                vertical-alignment: center;
+
+            ValueField {
+                width: 64px;
+                height: 22px;
+                shown: root.shown;
+                unit: root.unit;
+                label: root.label;
+                enabled: root.enabled;
+                submitted(raw) => { root.submit-text(raw); }
+                nudged(d) => { root.nudge(d); }
             }
         }
-        track := Rectangle {
-            height: 28px;
-            Rectangle {
-                x: 0px;
-                y: (track.height - self.height) / 2;
-                width: root.active-width;
-                height: root.track-height;
-                border-top-left-radius: min(self.height / 2, self.width / 2);
-                border-bottom-left-radius: self.border-top-left-radius;
-                border-top-right-radius: min(2px, self.width / 2);
-                border-bottom-right-radius: self.border-top-right-radius;
-                background: root.active-color;
-            }
-            Rectangle {
-                x: root.inactive-start;
-                y: (track.height - self.height) / 2;
-                width: track.width - self.x;
-                height: root.track-height;
-                border-top-left-radius: min(2px, self.width / 2);
-                border-bottom-left-radius: self.border-top-left-radius;
-                border-top-right-radius: min(self.height / 2, self.width / 2);
-                border-bottom-right-radius: self.border-top-right-radius;
-                background: root.inactive-color;
-            }
-            for stop[i] in root.stops: Rectangle {
-                private property <length> center-x: clamp(root.inset + i / max(1, root.stops - 1) * root.usable,
-                    5px, max(5px, track.width - 5px));
-                private property <bool> active: self.center-x + 4px <= root.active-width;
-                visible: track.width >= 10px && (self.active || self.center-x - 4px >= root.inactive-start);
-                width: 4px;
-                height: 4px;
-                border-radius: 2px;
-                x: self.center-x - self.width / 2;
-                y: (track.height - self.height) / 2;
-                background: self.active ? (root.enabled ? M3Theme.on-primary : M3Theme.disabled-container) :
-                    (root.enabled ? M3Theme.on-surface-variant : M3Theme.disabled-content);
-            }
-            if root.stops == 0 && track.width - 6px >= root.inactive-start + 4px: Rectangle {
-                width: 4px;
-                height: 4px;
-                border-radius: 2px;
-                x: track.width - 8px;
-                y: (track.height - self.height) / 2;
-                background: root.enabled ? M3Theme.primary : M3Theme.disabled-content;
-            }
-            thumb := Rectangle {
-                x: root.thumb-center - self.width / 2;
-                y: (track.height - self.height) / 2;
-                width: root.dragging ? 2px : 4px;
-                height: 28px;
-                border-radius: self.width / 2;
-                background: root.active-color;
-                animate width {
-                    duration: M3Motion.reduced-motion ? 0ms : M3Motion.effects-fast;
-                    easing: M3Motion.standard-ease;
-                }
-            }
-            if root.enabled && key-focus.has-focus && !key-focus.pointer-focus: Rectangle {
-                x: thumb.x - 4px;
-                y: thumb.y - 4px;
-                width: thumb.width + 8px;
-                height: thumb.height + 8px;
-                border-radius: self.width / 2;
-                border-width: 2px;
-                border-color: M3Theme.focus-indicator;
-            }
-            Rectangle {
-                width: min(track.width, max(44px, bubble-text.preferred-width + 20px));
-                height: 32px;
-                x: clamp(root.thumb-center - self.width / 2, 0px, track.width - self.width);
-                y: -40px;
-                border-radius: 16px;
-                background: M3Theme.inverse-surface;
-                opacity: root.dragging && root.enabled ? 1 : 0;
-                animate opacity {
-                    duration: M3Motion.reduced-motion ? 0ms : M3Motion.effects;
-                    easing: M3Motion.standard-ease;
-                }
-                bubble-text := Text {
-                    text: root.shown + root.unit;
-                    color: M3Theme.inverse-on-surface;
-                    font-size: M3Type.label-large;
-                    font-weight: 700;
-                    font-family: M3Type.code-family;
-                    horizontal-alignment: center;
-                    vertical-alignment: center;
-                    overflow: elide;
-                }
-            }
-            key-focus := FocusScope {
-                property <bool> pointer-focus;
-                enabled: root.enabled;
-                focus-on-click: false;
-                changed has-focus => {
-                    if (!self.has-focus) { self.pointer-focus = false; }
-                }
-                key-pressed(event) => {
-                    self.pointer-focus = false;
-                    let page = max(1, round(root.span / 10));
-                    if (event.text == Key.LeftArrow || event.text == Key.DownArrow) { root.nudge(-1); return accept; }
-                    if (event.text == Key.RightArrow || event.text == Key.UpArrow) { root.nudge(1); return accept; }
-                    if (event.text == Key.PageDown) { root.nudge(-page); return accept; }
-                    if (event.text == Key.PageUp) { root.nudge(page); return accept; }
-                    if (event.text == Key.Home) { root.nudge(root.minimum - root.shown); return accept; }
-                    if (event.text == Key.End) { root.nudge(root.maximum - root.shown); return accept; }
-                    return reject;
-                }
-            }
-            touch := TouchArea {
-                mouse-cursor: MouseCursor.pointer;
-                enabled: root.enabled;
-                pointer-event(event) => {
-                    if (event.kind == PointerEventKind.down) {
-                        key-focus.pointer-focus = true;
-                        key-focus.focus();
-                        root.dragging = true;
-                        root.drag-ratio = root.ratio-at(self.mouse-x);
-                    } else if (event.kind == PointerEventKind.up || event.kind == PointerEventKind.cancel) {
-                        if (root.dragging) {
-                            if (event.kind == PointerEventKind.up) {
-                                root.holding = true;
-                                root.dragging = false;
-                                root.released(root.shown);
-                            } else {
-                                root.dragging = false;
-                            }
-                        }
-                    }
-                }
-                moved => {
-                    if (root.dragging) { root.drag-ratio = root.ratio-at(self.mouse-x); }
-                }
-            }
+
+        if root.hint != "": Text {
+            text: root.hint;
+            color: M3Theme.on-surface-variant;
+            font-size: M3Type.label-small;
+            wrap: word-wrap;
+        }
+
+        SliderTrack {
+            height: 22px;
+            thumb-height: 20px;
+            ratio: root.ratio;
+            shown: root.shown;
+            unit: root.unit;
+            minimum: root.minimum;
+            maximum: root.maximum;
+            span: root.span;
+            stops: root.stops;
+            enabled: root.enabled;
+            active-color: root.active-color;
+            inactive-color: root.inactive-color;
+            dragging <=> root.dragging;
+            drag-ratio(r) => { root.drag-ratio = r; }
+            committed(r) => { root.commit-ratio(r); }
+            nudged(d) => { root.nudge(d); }
         }
     }
 }

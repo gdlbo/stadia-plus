@@ -1,0 +1,121 @@
+import { M3Theme, M3Type, M3Shape } from "../theme.slint";
+import { M3Control } from "m3_control.slint";
+import { Icon, M3Icon } from "../../../shared/ui/m3_icon.slint";
+
+export struct MenuItem {
+    label: string,
+    icon: Icon,
+    enabled: bool,
+    destructive: bool,
+}
+
+export component M3OverflowMenu inherits M3Control {
+    in property <string> label: @tr("More actions");
+    in property <[MenuItem]> items;
+    in property <length> menu-width: 210px;
+    callback item-clicked(int);
+
+    width: 32px;
+    height: 32px;
+    border-radius: 16px;
+    hover-layer: M3Theme.surface-container-high;
+    ink: M3Theme.on-surface;
+    accessible-label: root.label;
+    accessible-expandable: true;
+    clicked => {
+        if (root.enabled && root.items.length > 0) {
+            popup.show();
+        }
+    }
+
+    // Three horizontal dots (⋯), zero external SVG asset dependency.
+    HorizontalLayout {
+        x: (parent.width - 15px) / 2;
+        y: (parent.height - 3.5px) / 2;
+        width: 15px;
+        height: 3.5px;
+        spacing: 2.25px;
+        for _ in 3: Rectangle {
+            width: 3.5px;
+            height: 3.5px;
+            border-radius: 1.75px;
+            background: root.enabled ? M3Theme.on-surface : M3Theme.disabled-label;
+        }
+    }
+
+    popup := PopupWindow {
+        x: root.width - root.menu-width;
+        y: root.height + 4px;
+        width: root.menu-width;
+        height: root.items.length * 34px + 8px;
+        close-policy: close-on-click-outside;
+        forward-focus: menu-focus;
+
+        menu-focus := FocusScope {
+            key-pressed(event) => {
+                if (event.text == Key.Escape) {
+                    popup.close();
+                    return accept;
+                }
+                return reject;
+            }
+
+            Rectangle {
+                background: M3Theme.surface-container-high;
+                border-color: M3Theme.outline-variant;
+                border-width: 1px;
+                border-radius: M3Shape.radius-sm;
+                clip: true;
+
+                VerticalLayout {
+                    x: 4px;
+                    y: 4px;
+                    width: parent.width - 8px;
+                    height: parent.height - 8px;
+
+                    for item[i] in root.items: M3Control {
+                        height: 34px;
+                        border-radius: 6px;
+                        enabled: item.enabled;
+                        hover-layer: M3Theme.secondary-container;
+                        ink: item.destructive ? M3Theme.error : M3Theme.on-surface;
+                        accessible-label: item.label;
+                        clicked => {
+                            popup.close();
+                            if (item.enabled) {
+                                root.item-clicked(i);
+                            }
+                        }
+
+                        HorizontalLayout {
+                            padding-left: 10px;
+                            padding-right: 10px;
+                            spacing: 10px;
+
+                            if item.icon != Icon.none: VerticalLayout {
+                                alignment: center;
+                                width: 16px;
+                                M3Icon {
+                                    width: 16px;
+                                    height: 16px;
+                                    icon: item.icon;
+                                    ink: !item.enabled ? M3Theme.disabled-label : item.destructive ? M3Theme.error : M3Theme.on-surface-variant;
+                                }
+                            }
+
+                            Text {
+                                horizontal-stretch: 1;
+                                text: item.label;
+                                color: !item.enabled ? M3Theme.disabled-label : item.destructive ? M3Theme.error : M3Theme.on-surface;
+                                font-size: M3Type.label-large;
+                                font-weight: 500;
+                                vertical-alignment: center;
+                                overflow: elide;
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}

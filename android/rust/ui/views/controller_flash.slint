@@ -1,0 +1,896 @@
+import { M3Theme, M3Shape, M3Type, M3Motion, M3Body, M3Code } from "../theme.slint";
+import { M3Button, ButtonVariant } from "../components/m3_button.slint";
+import { M3Control } from "../components/m3_control.slint";
+import { M3CollapsibleSection } from "../components/m3_collapsible_section.slint";
+import { Icon, M3Icon } from "../../../../shared/ui/m3_icon.slint";
+import { M3WavyProgress } from "../../../../shared/ui/m3_loading.slint";
+import { FirmwareModeText } from "../../../../shared/ui/firmware_mode.slint";
+import { M3Card } from "../components/m3_card.slint";
+import { M3SubScreen } from "../components/m3_sub_screen.slint";
+
+component StepBadge inherits Rectangle {
+    in property <string> number;
+    in property <bool> active: false;
+    in property <bool> done: false;
+
+    width: 24px;
+    height: 24px;
+    border-radius: 12px;
+    background: root.done
+        ? (M3Theme.is-dark ? #172B20 : #E3F5EA)
+        : root.active ? M3Theme.primary : M3Theme.surface-container-high;
+    animate background {
+        duration: M3Motion.effects;
+        easing: M3Motion.standard-ease;
+    }
+
+    if root.done: M3Icon {
+        x: (parent.width - self.width) / 2;
+        y: (parent.height - self.height) / 2;
+        width: 13px;
+        height: 13px;
+        icon: Icon.check;
+        ink: M3Theme.success;
+    }
+
+    if !root.done: Text {
+        text: root.number;
+        color: root.active ? M3Theme.on-primary : M3Theme.on-surface-variant;
+        font-size: M3Type.label-medium;
+        font-weight: 700;
+        horizontal-alignment: center;
+        vertical-alignment: center;
+    }
+}
+
+component StatusCheckDot inherits Rectangle {
+    in property <bool> checked: false;
+
+    width: 14px;
+    height: 14px;
+    border-radius: 7px;
+    background: root.checked ? M3Theme.success : transparent;
+    border-width: root.checked ? 0px : 1.5px;
+    border-color: M3Theme.is-dark ? M3Theme.outline.with-alpha(0.75) : M3Theme.outline;
+    animate background {
+        duration: M3Motion.effects;
+        easing: M3Motion.standard-ease;
+    }
+
+    if root.checked: M3Icon {
+        x: (parent.width - self.width) / 2;
+        y: (parent.height - self.height) / 2;
+        width: 10px;
+        height: 10px;
+        icon: Icon.check;
+        ink: #FFFFFF;
+    }
+}
+
+component ReadinessRow inherits HorizontalLayout {
+    in property <string> label;
+    in property <bool> checked;
+
+    spacing: 8px;
+
+    VerticalLayout {
+        width: 14px;
+        alignment: center;
+        StatusCheckDot { checked: root.checked; }
+    }
+
+    Text {
+        text: root.label;
+        color: root.checked ? M3Theme.on-surface : M3Theme.on-surface-variant;
+        font-size: M3Type.body-small;
+        horizontal-stretch: 1;
+        vertical-alignment: center;
+        wrap: word-wrap;
+    }
+}
+
+component AndroidFirmwareImageCard inherits M3Card {
+    in property <string> file-name;
+    in property <string> file-report;
+    in property <bool> image-ready;
+    in property <bool> flash-busy;
+    in property <color> success-soft-bg;
+    in property <bool> compact-header: false;
+    callback pick-firmware();
+
+    private property <bool> has-file: root.file-name != "" || root.file-report != "";
+
+    preferred-height: card-body.preferred-height;
+
+    card-body := VerticalLayout {
+        padding: 16px;
+        spacing: 12px;
+
+        HorizontalLayout {
+            spacing: 10px;
+
+            VerticalLayout {
+                alignment: center;
+                width: 24px;
+                StepBadge {
+                    number: "1";
+                    done: root.image-ready;
+                    active: !root.image-ready;
+                }
+            }
+
+            Text {
+                text: @tr("Firmware image (.bin)");
+                color: M3Theme.on-surface;
+                font-size: M3Type.title-small;
+                font-weight: 600;
+                horizontal-stretch: 1;
+                vertical-alignment: center;
+                overflow: elide;
+            }
+
+            if !root.compact-header: M3Button {
+                horizontal-stretch: 0;
+                width: self.min-width;
+                label: @tr("Choose .bin file");
+                variant: ButtonVariant.tonal;
+                control-height: 48px;
+                enabled: !root.flash-busy;
+                clicked => { root.pick-firmware(); }
+            }
+        }
+
+        Rectangle {
+            border-radius: M3Shape.radius-lg;
+            min-height: 80px;
+            border-width: 1px;
+            border-color: root.image-ready
+                ? M3Theme.success.with-alpha(0.45)
+                : (root.file-report != "" && !root.image-ready)
+                ? M3Theme.error.with-alpha(0.6)
+                : M3Theme.outline-variant;
+            background: M3Theme.surface-container;
+            clip: true;
+            preferred-height: max(80px, dz-content.preferred-height);
+
+            drop-ctl := M3Control {
+                width: parent.width;
+                height: parent.height;
+                border-radius: 0px;
+                background: transparent;
+                enabled: !root.flash-busy;
+                accessible-label: @tr("Choose .bin file");
+                clicked => { root.pick-firmware(); }
+            }
+
+            dz-content := VerticalLayout {
+                alignment: center;
+
+                if !root.has-file: VerticalLayout {
+                    padding: 16px;
+                    spacing: 4px;
+                    alignment: center;
+
+                    Text {
+                        text: @tr("Drop the firmware image and flashloader files here");
+                        color: M3Theme.on-surface;
+                        font-size: M3Type.body-small;
+                        font-weight: 500;
+                        horizontal-alignment: center;
+                        wrap: word-wrap;
+                    }
+
+                    Text {
+                        text: @tr("Validated before anything is written");
+                        color: M3Theme.on-surface-variant;
+                        font-size: M3Type.label-small;
+                        horizontal-alignment: center;
+                        wrap: word-wrap;
+                    }
+                }
+
+                if root.has-file: VerticalLayout {
+                    padding: 12px;
+                    spacing: 6px;
+
+                    HorizontalLayout {
+                        spacing: 8px;
+
+                        M3Code {
+                            text: root.file-name != "" ? root.file-name : @tr("Firmware image (.bin)");
+                            color: M3Theme.on-surface;
+                            font-size: M3Type.body-small;
+                            font-weight: 600;
+                            horizontal-stretch: 1;
+                            vertical-alignment: center;
+                            overflow: elide;
+                        }
+
+                        VerticalLayout {
+                            alignment: center;
+                            Rectangle {
+                                height: 22px;
+                                border-radius: 11px;
+                                background: root.image-ready ? root.success-soft-bg : M3Theme.error-container;
+                                preferred-width: status-pill.preferred-width + 16px;
+
+                                status-pill := Text {
+                                    text: root.image-ready ? @tr("Valid") : @tr("Invalid");
+                                    color: root.image-ready ? M3Theme.success : M3Theme.on-error-container;
+                                    font-size: M3Type.label-small;
+                                    font-weight: 600;
+                                    horizontal-alignment: center;
+                                    vertical-alignment: center;
+                                }
+                            }
+                        }
+                    }
+
+                    if root.file-report != "": Text {
+                        text: root.file-report;
+                        color: root.image-ready ? M3Theme.on-surface-variant : M3Theme.error;
+                        font-size: M3Type.label-small;
+                        wrap: word-wrap;
+                    }
+                }
+            }
+        }
+        if root.compact-header: M3Button {
+            fill: true;
+            label: @tr("Choose .bin file");
+            variant: ButtonVariant.tonal;
+            control-height: 48px;
+            enabled: !root.flash-busy;
+            clicked => { root.pick-firmware(); }
+        }
+    }
+}
+
+component AndroidFlashloaderCard inherits M3Card {
+    in property <bool> image-ready;
+    in property <bool> flashloader-ready;
+    in property <[bool]> flashloader-loaded;
+    in property <int> flashloader-count;
+    in property <bool> flash-busy;
+    in property <color> success-soft-bg;
+    callback pick-flashloader(int);
+
+    in property <bool> compact-header: false;
+
+    preferred-height: card-body.preferred-height;
+
+    card-body := VerticalLayout {
+        padding: 16px;
+        spacing: 12px;
+
+        HorizontalLayout {
+            spacing: 8px;
+
+            VerticalLayout {
+                alignment: center;
+                width: 24px;
+                StepBadge {
+                    number: "2";
+                    done: root.flashloader-ready;
+                    active: root.image-ready && !root.flashloader-ready;
+                }
+            }
+
+            HorizontalLayout {
+                horizontal-stretch: 1;
+                spacing: 8px;
+
+                Text {
+                    text: @tr("Flashloader files");
+                    color: M3Theme.on-surface;
+                    font-size: M3Type.title-small;
+                    font-weight: 600;
+                    vertical-alignment: center;
+                    overflow: elide;
+                }
+
+                VerticalLayout {
+                    alignment: center;
+                    horizontal-stretch: 0;
+                    Rectangle {
+                        height: 22px;
+                        border-radius: M3Shape.radius-full;
+                        background: root.flashloader-ready ? root.success-soft-bg : M3Theme.surface-container-high;
+                        animate background {
+                            duration: M3Motion.effects;
+                            easing: M3Motion.standard-ease;
+                        }
+                        width: count-text.preferred-width + 14px;
+
+                        count-text := Text {
+                            text: root.flashloader-count + " / 3";
+                            color: root.flashloader-ready ? M3Theme.success : M3Theme.on-surface-variant;
+                            font-size: M3Type.label-small;
+                            font-weight: 700;
+                            horizontal-alignment: center;
+                            vertical-alignment: center;
+                        }
+                    }
+                }
+
+                Rectangle { horizontal-stretch: 1; }
+            }
+
+            if !root.compact-header: M3Button {
+                horizontal-stretch: 0;
+                width: self.min-width;
+                label: @tr("Choose 3 files");
+                variant: ButtonVariant.tonal;
+                control-height: 48px;
+                enabled: !root.flash-busy;
+                clicked => { root.pick-flashloader(-1); }
+            }
+        }
+
+        // M3E segmented list: 2px gaps, 14px outer corners, 4px inner joints.
+        VerticalLayout {
+            spacing: 2px;
+
+            for item[i] in [
+                { name: "restricted_ivt_flashloader.bin", size: "100672 B" },
+                { name: "flashloader_fcb_get_vendor_id.bin", size: "512 B" },
+                { name: "flashloader_fcb_w25q128jw.bin", size: "512 B" },
+            ]: Rectangle {
+                property <bool> loaded: i < root.flashloader-loaded.length && root.flashloader-loaded[i];
+
+                height: max(48px, fl-row.preferred-height);
+                border-top-left-radius: i == 0 ? M3Shape.radius-group-outer : M3Shape.radius-group-inner;
+                border-top-right-radius: i == 0 ? M3Shape.radius-group-outer : M3Shape.radius-group-inner;
+                border-bottom-left-radius: i == 2 ? M3Shape.radius-group-outer : M3Shape.radius-group-inner;
+                border-bottom-right-radius: i == 2 ? M3Shape.radius-group-outer : M3Shape.radius-group-inner;
+                background: M3Theme.surface-container;
+                clip: true;
+
+                M3Control {
+                    width: parent.width;
+                    height: parent.height;
+                    border-radius: 0px;
+                    background: transparent;
+                    enabled: !root.flash-busy;
+                    accessible-label: item.name;
+                    clicked => { root.pick-flashloader(i); }
+                }
+
+                fl-row := HorizontalLayout {
+                    padding-left: 12px;
+                    padding-right: 12px;
+                    padding-top: 8px;
+                    padding-bottom: 8px;
+                    spacing: 10px;
+
+                    VerticalLayout {
+                        alignment: center;
+                        width: 14px;
+                        StatusCheckDot { checked: loaded; }
+                    }
+
+                    M3Code {
+                        text: item.name;
+                        color: M3Theme.on-surface;
+                        font-size: M3Type.code-small;
+                        horizontal-stretch: 1;
+                        vertical-alignment: center;
+                        overflow: elide;
+                    }
+
+                    Text {
+                        text: loaded ? item.size : @tr("Missing");
+                        color: loaded ? M3Theme.success : M3Theme.on-surface-variant;
+                        font-size: M3Type.label-small;
+                        font-weight: 600;
+                        vertical-alignment: center;
+                    }
+                }
+            }
+        }
+
+        if root.compact-header: M3Button {
+            fill: true;
+            label: @tr("Choose 3 files");
+            variant: ButtonVariant.tonal;
+            control-height: 48px;
+            enabled: !root.flash-busy;
+            clicked => { root.pick-flashloader(-1); }
+        }
+
+        M3Body {
+            text: root.flashloader-ready
+                ? @tr("Flashloader files ready (3/3)")
+                : @tr("Files live in firmware/tools/stadiatool/data/ in the stadia-plus repository");
+            color: root.flashloader-ready ? M3Theme.success : M3Theme.on-surface-variant;
+            font-size: M3Type.label-small;
+            wrap: word-wrap;
+        }
+    }
+}
+
+component AndroidControllerStateCard inherits M3Card {
+    in property <string> firmware-mode;
+    in property <bool> connected;
+    in property <string> info-text;
+    in property <bool> image-ready;
+    in property <bool> flashloader-ready;
+    in property <bool> in-update-mode;
+    in property <bool> flash-busy;
+    in property <bool> flash-state-locked;
+    in property <bool> mode-action-ready;
+    in property <string> mode-action-label;
+    in property <color> success-soft-bg;
+    in property <bool> compact-header: false;
+    callback refresh-firmware-mode();
+    callback run-mode-action();
+
+    private property <color> state-dot-color:
+        root.firmware-mode == "sdp_unlocked" || root.firmware-mode == "flashloader" ? M3Theme.success :
+        root.firmware-mode == "none" || root.firmware-mode == "sdp_locked" || root.firmware-mode == "bootloader" ? M3Theme.error :
+        M3Theme.primary;
+
+    preferred-height: card-body.preferred-height;
+
+    card-body := VerticalLayout {
+        padding: 16px;
+        spacing: 12px;
+
+        HorizontalLayout {
+            spacing: 10px;
+
+            VerticalLayout {
+                alignment: center;
+                width: 24px;
+                StepBadge {
+                    number: "3";
+                    done: root.in-update-mode;
+                    active: root.image-ready && root.flashloader-ready && !root.in-update-mode && !root.flash-busy;
+                }
+            }
+
+            Text {
+                text: @tr("Controller state");
+                color: M3Theme.on-surface;
+                font-size: M3Type.title-small;
+                font-weight: 600;
+                horizontal-stretch: 1;
+                vertical-alignment: center;
+                overflow: elide;
+            }
+
+            if !root.compact-header: M3Button {
+                horizontal-stretch: 0;
+                width: self.min-width;
+                label: @tr("Refresh");
+                variant: ButtonVariant.text;
+                control-height: 48px;
+                enabled: root.mode-action-ready;
+                clicked => { root.refresh-firmware-mode(); }
+            }
+
+            if root.compact-header: M3Control {
+                horizontal-stretch: 0;
+                width: 48px;
+                height: 48px;
+                border-radius: 24px;
+                background: transparent;
+                ink: self.enabled ? M3Theme.primary : M3Theme.disabled-label;
+                enabled: root.mode-action-ready;
+                accessible-label: @tr("Refresh");
+                clicked => { root.refresh-firmware-mode(); }
+
+                M3Icon {
+                    x: (parent.width - self.width) / 2;
+                    y: (parent.height - self.height) / 2;
+                    width: 22px;
+                    height: 22px;
+                    icon: Icon.refresh;
+                    ink: parent.ink;
+                }
+            }
+        }
+
+        Rectangle {
+            border-radius: M3Shape.radius-lg;
+            background: root.flash-state-locked
+                ? M3Theme.error-container
+                : root.in-update-mode ? root.success-soft-bg : M3Theme.surface-container;
+            animate background {
+                duration: M3Motion.effects;
+                easing: M3Motion.standard-ease;
+            }
+            preferred-height: state-inset.preferred-height;
+
+            state-inset := VerticalLayout {
+                padding-left: 14px;
+                padding-right: 14px;
+                padding-top: 12px;
+                padding-bottom: 12px;
+                spacing: 4px;
+
+                HorizontalLayout {
+                    spacing: 8px;
+
+                    VerticalLayout {
+                        alignment: center;
+                        width: 8px;
+                        Rectangle {
+                            width: 8px;
+                            height: 8px;
+                            border-radius: 4px;
+                            background: root.state-dot-color;
+                        }
+                    }
+
+                    Text {
+                        text: FirmwareModeText.detail(root.firmware-mode);
+                        color: root.flash-state-locked ? M3Theme.on-error-container : M3Theme.on-surface;
+                        font-size: M3Type.body-small;
+                        font-weight: 600;
+                        horizontal-stretch: 1;
+                        wrap: word-wrap;
+                        vertical-alignment: center;
+                    }
+                }
+
+                if root.connected && root.info-text != "": Text {
+                    text: root.info-text;
+                    color: root.flash-state-locked ? M3Theme.on-error-container : M3Theme.on-surface-variant;
+                    font-size: M3Type.label-small;
+                    wrap: word-wrap;
+                }
+
+                if root.firmware-mode == "bootloader": Text {
+                    text: @tr("Unplug the controller, turn it off, then reconnect without holding any buttons");
+                    color: M3Theme.on-surface-variant;
+                    font-size: M3Type.label-small;
+                    wrap: word-wrap;
+                }
+            }
+        }
+
+        if root.mode-action-label != "": M3Button {
+            fill: true;
+            label: root.mode-action-label;
+            variant: ButtonVariant.tonal;
+            control-height: 48px;
+            enabled: root.mode-action-ready;
+            clicked => { root.run-mode-action(); }
+        }
+    }
+}
+
+component AndroidInstallFirmwareCard inherits M3Card {
+    in property <bool> image-ready;
+    in property <bool> image-official;
+    in property <bool> flashloader-ready;
+    in property <int> flashloader-count;
+    in property <bool> in-update-mode;
+    in property <bool> flash-busy;
+    in property <bool> ble-busy;
+    in property <bool> mode-action-busy;
+    in property <bool> flash-state-locked;
+    in property <float> flash-progress;
+    in property <string> flash-status;
+    in property <string> firmware-mode;
+    callback arm-flash();
+
+    private property <bool> has-warning:
+        root.firmware-mode == "custom_ble"
+        || (root.flash-state-locked && root.image-ready && !root.image-official);
+    private property <bool> show-context-banner:
+        !root.mode-action-busy && ((root.flash-status != "" && !root.flash-busy) || root.has-warning);
+
+    preferred-height: card-body.preferred-height;
+
+    card-body := VerticalLayout {
+        padding: 16px;
+        spacing: 12px;
+
+        HorizontalLayout {
+            spacing: 10px;
+
+            VerticalLayout {
+                alignment: center;
+                width: 24px;
+                StepBadge {
+                    number: "4";
+                    done: false;
+                    active: root.flash-busy || (root.image-ready && root.flashloader-ready && root.in-update-mode);
+                }
+            }
+
+            Text {
+                text: @tr("Install firmware");
+                color: M3Theme.on-surface;
+                font-size: M3Type.title-small;
+                font-weight: 600;
+                horizontal-stretch: 1;
+                vertical-alignment: center;
+                overflow: elide;
+            }
+        }
+
+        VerticalLayout {
+            spacing: 6px;
+
+            ReadinessRow {
+                label: @tr("Firmware .bin image");
+                checked: root.image-ready;
+            }
+            ReadinessRow {
+                label: @tr("Flashloader files") + " (" + root.flashloader-count + "/3)";
+                checked: root.flashloader-ready;
+            }
+            ReadinessRow {
+                label: @tr("Controller in update mode");
+                checked: root.in-update-mode;
+            }
+        }
+
+        if root.show-context-banner: Rectangle {
+            border-radius: M3Shape.radius-md;
+            background: root.has-warning && root.flash-status == ""
+                ? M3Theme.error-container
+                : M3Theme.surface-container;
+            preferred-height: ctx-banner.preferred-height;
+
+            ctx-banner := HorizontalLayout {
+                padding-left: 12px;
+                padding-right: 12px;
+                padding-top: 8px;
+                padding-bottom: 8px;
+                spacing: 8px;
+
+                VerticalLayout {
+                    alignment: center;
+                    width: 6px;
+                    Rectangle {
+                        width: 6px;
+                        height: 6px;
+                        border-radius: 3px;
+                        background: root.flash-status != "" ? M3Theme.primary : M3Theme.error;
+                    }
+                }
+
+                Text {
+                    text: root.flash-status != ""
+                        ? root.flash-status
+                        : root.firmware-mode == "custom_ble"
+                        ? @tr("Bluetooth cannot be used for flashing. Connect the controller over USB")
+                        : @tr("This controller is locked (SP/SE Blank) and the image is unsigned/custom. Unlock it on the desktop app first");
+                    color: root.has-warning && root.flash-status == ""
+                        ? M3Theme.on-error-container
+                        : M3Theme.on-surface;
+                    font-size: M3Type.body-small;
+                    horizontal-stretch: 1;
+                    wrap: word-wrap;
+                    vertical-alignment: center;
+                }
+            }
+        }
+
+        if root.flash-busy || root.flash-progress > 0: VerticalLayout {
+            spacing: 6px;
+
+            M3WavyProgress {
+                progress: root.flash-progress;
+                ink: M3Theme.primary;
+                track: M3Theme.secondary-container;
+                label: root.flash-status == "" ? @tr("Working…") : root.flash-status;
+            }
+
+            Text {
+                text: root.flash-status != ""
+                    ? root.flash-status
+                    : @tr("Keep the USB cable connected until installation finishes");
+                color: M3Theme.on-surface-variant;
+                font-size: M3Type.label-small;
+                wrap: word-wrap;
+            }
+        }
+
+        Rectangle { vertical-stretch: 1; }
+
+        M3Button {
+            fill: true;
+            label: root.flash-busy && !root.mode-action-busy ? @tr("Flashing…") : @tr("Install firmware");
+            control-height: 52px;
+            variant: ButtonVariant.filled;
+            enabled: root.image-ready && root.flashloader-ready && !root.flash-busy && !root.ble-busy && root.firmware-mode != "custom_ble" && (!root.flash-state-locked || root.image-official);
+            clicked => { root.arm-flash(); }
+        }
+    }
+}
+
+export component ControllerFlashScreen inherits M3SubScreen {
+    in property <bool> expanded-width: false;
+    in property <bool> flash-image-ready: false;
+    in property <string> flash-image-name: "";
+    in property <string> flash-image-report: "";
+    in property <bool> flash-busy: false;
+    in property <bool> ble-busy: false;
+    in property <bool> mode-action-busy: false;
+    in property <bool> mode-action-ready: false;
+    in property <string> mode-action-label: "";
+    in property <float> flash-progress: 0;
+    in property <string> flash-status: "";
+    in property <string> firmware-mode: "none";
+    in property <bool> flash-state-locked: false;
+    in property <bool> flash-image-official: false;
+    in property <bool> flashloader-ready: false;
+    in property <int> flashloader-count: 0;
+    in property <[bool]> flashloader-loaded: [false, false, false];
+    in property <bool> in-update-mode: false;
+    in property <bool> connected: false;
+    in property <string> info-text: "";
+    callback pick-firmware-clicked();
+    callback pick-flashloader-clicked(int);
+    callback refresh-firmware-mode();
+    callback run-mode-action();
+    callback arm-flash();
+
+    private property <color> success-soft-bg: M3Theme.is-dark ? #172B20 : #E3F5EA;
+
+    heading: @tr("Firmware update (USB)");
+
+    if root.expanded-width: HorizontalLayout {
+        spacing: 14px;
+
+        VerticalLayout {
+            horizontal-stretch: 1;
+            spacing: 14px;
+
+            AndroidFirmwareImageCard {
+                file-name: root.flash-image-name;
+                file-report: root.flash-image-report;
+                image-ready: root.flash-image-ready;
+                flash-busy: root.flash-busy;
+                success-soft-bg: root.success-soft-bg;
+                compact-header: root.width < 900px;
+                pick-firmware => { root.pick-firmware-clicked(); }
+            }
+
+            AndroidFlashloaderCard {
+                image-ready: root.flash-image-ready;
+                flashloader-ready: root.flashloader-ready;
+                flashloader-loaded: root.flashloader-loaded;
+                flashloader-count: root.flashloader-count;
+                flash-busy: root.flash-busy;
+                success-soft-bg: root.success-soft-bg;
+                compact-header: root.width < 900px;
+                pick-flashloader(slot) => { root.pick-flashloader-clicked(slot); }
+            }
+        }
+
+        VerticalLayout {
+            horizontal-stretch: 1;
+            spacing: 14px;
+
+            AndroidControllerStateCard {
+                firmware-mode: root.firmware-mode;
+                connected: root.connected;
+                info-text: root.info-text;
+                image-ready: root.flash-image-ready;
+                flashloader-ready: root.flashloader-ready;
+                in-update-mode: root.in-update-mode;
+                flash-busy: root.flash-busy;
+                flash-state-locked: root.flash-state-locked;
+                mode-action-ready: root.mode-action-ready;
+                mode-action-label: root.mode-action-label;
+                success-soft-bg: root.success-soft-bg;
+                compact-header: root.width < 900px;
+                refresh-firmware-mode => { root.refresh-firmware-mode(); }
+                run-mode-action => { root.run-mode-action(); }
+            }
+
+            AndroidInstallFirmwareCard {
+                vertical-stretch: 1;
+                image-ready: root.flash-image-ready;
+                image-official: root.flash-image-official;
+                flashloader-ready: root.flashloader-ready;
+                flashloader-count: root.flashloader-count;
+                in-update-mode: root.in-update-mode;
+                flash-busy: root.flash-busy;
+                ble-busy: root.ble-busy;
+                mode-action-busy: root.mode-action-busy;
+                flash-state-locked: root.flash-state-locked;
+                flash-progress: root.flash-progress;
+                flash-status: root.flash-status;
+                firmware-mode: root.firmware-mode;
+                arm-flash => { root.arm-flash(); }
+            }
+        }
+    }
+
+    if !root.expanded-width: VerticalLayout {
+        spacing: 12px;
+
+        AndroidFirmwareImageCard {
+            file-name: root.flash-image-name;
+            file-report: root.flash-image-report;
+            image-ready: root.flash-image-ready;
+            flash-busy: root.flash-busy;
+            success-soft-bg: root.success-soft-bg;
+            pick-firmware => { root.pick-firmware-clicked(); }
+        }
+
+        AndroidFlashloaderCard {
+            image-ready: root.flash-image-ready;
+            flashloader-ready: root.flashloader-ready;
+            flashloader-loaded: root.flashloader-loaded;
+            flashloader-count: root.flashloader-count;
+            flash-busy: root.flash-busy;
+            success-soft-bg: root.success-soft-bg;
+            pick-flashloader(slot) => { root.pick-flashloader-clicked(slot); }
+        }
+
+        AndroidControllerStateCard {
+            firmware-mode: root.firmware-mode;
+            connected: root.connected;
+            info-text: root.info-text;
+            image-ready: root.flash-image-ready;
+            flashloader-ready: root.flashloader-ready;
+            in-update-mode: root.in-update-mode;
+            flash-busy: root.flash-busy;
+            flash-state-locked: root.flash-state-locked;
+            mode-action-ready: root.mode-action-ready;
+            mode-action-label: root.mode-action-label;
+            success-soft-bg: root.success-soft-bg;
+            refresh-firmware-mode => { root.refresh-firmware-mode(); }
+            run-mode-action => { root.run-mode-action(); }
+        }
+
+        AndroidInstallFirmwareCard {
+            image-ready: root.flash-image-ready;
+            image-official: root.flash-image-official;
+            flashloader-ready: root.flashloader-ready;
+            flashloader-count: root.flashloader-count;
+            in-update-mode: root.in-update-mode;
+            flash-busy: root.flash-busy;
+            ble-busy: root.ble-busy;
+            mode-action-busy: root.mode-action-busy;
+            flash-state-locked: root.flash-state-locked;
+            flash-progress: root.flash-progress;
+            flash-status: root.flash-status;
+            firmware-mode: root.firmware-mode;
+            arm-flash => { root.arm-flash(); }
+        }
+    }
+
+    M3CollapsibleSection {
+        heading: @tr("Stock firmware / SDP update mode");
+        summary: "";
+
+        VerticalLayout {
+            spacing: 6px;
+
+            M3Body {
+                text: @tr("If the controller is not running our custom firmware, put it into NXP SDP mode manually:");
+                font-size: M3Type.body-small;
+                wrap: word-wrap;
+            }
+            M3Body {
+                text: @tr("1. Unplug the USB cable. If the controller is on, hold the Stadia button (center) for about 4 seconds to power it off first");
+                font-size: M3Type.body-small;
+                wrap: word-wrap;
+            }
+            M3Body {
+                text: @tr("2. Hold Options (three dots, left of the pad) while plugging USB-C back in, then release Options. The status light should stay off");
+                font-size: M3Type.body-small;
+                wrap: word-wrap;
+            }
+            M3Body {
+                text: @tr("3. Press and hold Options + Assistant + A + Y together for about 1 second");
+                font-size: M3Type.body-small;
+                wrap: word-wrap;
+            }
+            M3Body {
+                text: @tr("Stuck or the controller is not detected? Unplug it, hold the Stadia button for about 4 seconds to power it off, then repeat from step 1");
+                font-size: M3Type.body-small;
+                wrap: word-wrap;
+            }
+        }
+    }
+}

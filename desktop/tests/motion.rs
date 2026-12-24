@@ -8,6 +8,7 @@ use slint::platform::software_renderer::{MinimalSoftwareWindow, RepaintBufferTyp
 use slint::platform::{self, Platform, WindowAdapter};
 
 slint::slint! {
+    #[edition = "1.19"]
     import { SmoothAxis, SmoothLevel } from "../shared/ui/motion.slint";
 
     export component Probe inherits Window {

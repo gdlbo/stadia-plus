@@ -21,6 +21,9 @@ component PadKey inherits Rectangle {
     in property <length> icon-size: 14 * root.unit;
     in property <color> idle: PadColors.cap;
     in property <color> idle-ink: PadColors.glyph;
+    in property <bool> interactive: false;
+    in property <bool> selected: false;
+    callback clicked();
     private property <color> ink: root.down ? PadColors.on-accent : root.idle-ink;
 
     border-radius: self.width / 2;
@@ -45,6 +48,21 @@ component PadKey inherits Rectangle {
         horizontal-alignment: center;
         vertical-alignment: center;
     }
+
+    if root.selected: Rectangle {
+        x: -2 * root.unit;
+        y: -2 * root.unit;
+        width: parent.width + 4 * root.unit;
+        height: parent.height + 4 * root.unit;
+        border-radius: root.border-radius + 2 * root.unit;
+        border-width: 2 * root.unit;
+        border-color: PadColors.accent;
+    }
+
+    if root.interactive: TouchArea {
+        mouse-cursor: MouseCursor.pointer;
+        clicked => { root.clicked(); }
+    }
 }
 
 component PadShoulder inherits Rectangle {
@@ -54,6 +72,9 @@ component PadShoulder inherits Rectangle {
     in property <string> trigger-label;
     in property <image> artwork;
     in property <color> label-ink;
+    in property <bool> interactive: false;
+    in property <bool> selected: false;
+    callback clicked();
 
     trigger-motion := SmoothLevel {
         target: root.trigger;
@@ -104,11 +125,20 @@ component PadShoulder inherits Rectangle {
         source: root.artwork;
         image-fit: fill;
         colorize: PadColors.accent;
-        opacity: root.bumper ? 1 : 0;
+        opacity: root.bumper || root.selected ? 1 : 0;
         animate opacity {
             duration: root.bumper ? M3Motion.press : M3Motion.release;
             easing: ease-out;
         }
+    }
+
+    if root.interactive: TouchArea {
+        x: 0px;
+        y: 40 * root.unit;
+        width: parent.width;
+        height: 40 * root.unit;
+        mouse-cursor: MouseCursor.pointer;
+        clicked => { root.clicked(); }
     }
 }
 
@@ -122,6 +152,9 @@ component PadStick inherits Rectangle {
     in property <length> travel-units: 5px;
     /// Platforms report the vertical axis with opposite signs.
     in property <bool> down-is-positive: false;
+    in property <bool> interactive: false;
+    in property <bool> selected: false;
+    callback clicked();
 
     x-motion := SmoothAxis {
         target: root.horizontal;
@@ -176,6 +209,21 @@ component PadStick inherits Rectangle {
             }
         }
     }
+
+    if root.selected: Rectangle {
+        x: 2 * root.unit;
+        y: 2 * root.unit;
+        width: parent.width - 4 * root.unit;
+        height: parent.height - 4 * root.unit;
+        border-radius: self.width / 2;
+        border-width: 2.5 * root.unit;
+        border-color: #FFFFFF;
+    }
+
+    if root.interactive: TouchArea {
+        mouse-cursor: MouseCursor.pointer;
+        clicked => { root.clicked(); }
+    }
 }
 
 export component StadiaPad inherits Rectangle {
@@ -208,6 +256,11 @@ export component StadiaPad inherits Rectangle {
     in property <length> stick-travel: 5px;
     /// True when positive vertical values mean "down" (Android MotionEvent).
     in property <bool> down-is-positive: false;
+    /// Optional remap selection (indices 0..15 matching PadGuide.physical-names).
+    /// Assistant is reserved for gestures and is never clickable or selectable.
+    in property <bool> interactive: false;
+    in property <int> selected-button: -1;
+    callback button-clicked(int);
 
     preferred-width: 480px;
     preferred-height: self.width * 336 / 480;
@@ -227,6 +280,9 @@ export component StadiaPad inherits Rectangle {
             trigger-label: "LT";
             label-ink: root.label-ink;
             artwork: @image-url("assets/stadia-bumper-left.png");
+            interactive: root.interactive;
+            selected: root.selected-button == 4;
+            clicked => { root.button-clicked(4); }
         }
 
         PadShoulder {
@@ -238,6 +294,9 @@ export component StadiaPad inherits Rectangle {
             trigger-label: "RT";
             label-ink: root.label-ink;
             artwork: @image-url("assets/stadia-bumper-right.png");
+            interactive: root.interactive;
+            selected: root.selected-button == 5;
+            clicked => { root.button-clicked(5); }
         }
 
         // Scale a single texture while dragging the window edge.
@@ -268,10 +327,10 @@ export component StadiaPad inherits Rectangle {
         }
 
         for direction in [
-            { x: 115, y: 96, w: 20, h: 24, down: root.press-up },
-            { x: 115, y: 136, w: 20, h: 24, down: root.press-down },
-            { x: 93, y: 118, w: 24, h: 20, down: root.press-left },
-            { x: 133, y: 118, w: 24, h: 20, down: root.press-right }
+            { x: 115, y: 96, w: 20, h: 24, down: root.press-up, id: 11 },
+            { x: 115, y: 136, w: 20, h: 24, down: root.press-down, id: 12 },
+            { x: 93, y: 118, w: 24, h: 20, down: root.press-left, id: 13 },
+            { x: 133, y: 118, w: 24, h: 20, down: root.press-right, id: 14 }
         ]: PadKey {
             x: direction.x * root.unit;
             y: direction.y * root.unit;
@@ -280,6 +339,9 @@ export component StadiaPad inherits Rectangle {
             unit: root.unit;
             border-radius: 7 * root.unit;
             down: direction.down;
+            interactive: root.interactive;
+            selected: root.selected-button == direction.id;
+            clicked => { root.button-clicked(direction.id); }
         }
         Rectangle {
             x: 120.5 * root.unit;
@@ -291,10 +353,10 @@ export component StadiaPad inherits Rectangle {
         }
 
         for button in [
-            { x: 314, y: 113.5, down: root.press-x, label: "X" },
-            { x: 340.5, y: 87, down: root.press-y, label: "Y" },
-            { x: 367, y: 113.5, down: root.press-b, label: "B" },
-            { x: 340.5, y: 140, down: root.press-a, label: "A" }
+            { x: 314, y: 113.5, down: root.press-x, label: "X", id: 2 },
+            { x: 340.5, y: 87, down: root.press-y, label: "Y", id: 3 },
+            { x: 367, y: 113.5, down: root.press-b, label: "B", id: 1 },
+            { x: 340.5, y: 140, down: root.press-a, label: "A", id: 0 }
         ]: PadKey {
             x: button.x * root.unit;
             y: button.y * root.unit;
@@ -305,11 +367,14 @@ export component StadiaPad inherits Rectangle {
             unit: root.unit;
             down: button.down;
             label: button.label;
+            interactive: root.interactive;
+            selected: root.selected-button == button.id;
+            clicked => { root.button-clicked(button.id); }
         }
 
         for button in [
-            { x: 181, down: root.press-back, glyph: PadGlyphKind.options },
-            { x: 275, down: root.press-start, glyph: PadGlyphKind.menu }
+            { x: 181, down: root.press-back, glyph: PadGlyphKind.options, id: 9 },
+            { x: 275, down: root.press-start, glyph: PadGlyphKind.menu, id: 8 }
         ]: PadKey {
             x: button.x * root.unit;
             y: 92 * root.unit;
@@ -321,6 +386,9 @@ export component StadiaPad inherits Rectangle {
             border-color: PadColors.bezel;
             down: button.down;
             glyph: button.glyph;
+            interactive: root.interactive;
+            selected: root.selected-button == button.id;
+            clicked => { root.button-clicked(button.id); }
         }
 
         PadKey {
@@ -336,13 +404,14 @@ export component StadiaPad inherits Rectangle {
             glyph: PadGlyphKind.stadia;
             border-width: 1.3 * root.unit;
             border-color: #52565E;
+            interactive: root.interactive;
+            selected: root.selected-button == 10;
+            clicked => { root.button-clicked(10); }
         }
 
-        for button in [
-            { x: 202, down: root.press-assistant, glyph: PadGlyphKind.assistant },
-            { x: 261, down: root.press-capture, glyph: PadGlyphKind.capture }
-        ]: PadKey {
-            x: button.x * root.unit;
+        // Assistant is reserved for controller gestures: never interactive.
+        PadKey {
+            x: 202 * root.unit;
             y: 119.5 * root.unit;
             width: 17 * root.unit;
             height: self.width;
@@ -350,8 +419,24 @@ export component StadiaPad inherits Rectangle {
             icon-size: 12 * root.unit;
             border-width: 1.3 * root.unit;
             border-color: PadColors.bezel;
-            down: button.down;
-            glyph: button.glyph;
+            down: root.press-assistant;
+            glyph: PadGlyphKind.assistant;
+        }
+
+        PadKey {
+            x: 261 * root.unit;
+            y: 119.5 * root.unit;
+            width: 17 * root.unit;
+            height: self.width;
+            unit: root.unit;
+            icon-size: 12 * root.unit;
+            border-width: 1.3 * root.unit;
+            border-color: PadColors.bezel;
+            down: root.press-capture;
+            glyph: PadGlyphKind.capture;
+            interactive: root.interactive;
+            selected: root.selected-button == 15;
+            clicked => { root.button-clicked(15); }
         }
 
         PadStick {
@@ -363,6 +448,9 @@ export component StadiaPad inherits Rectangle {
             down: root.press-ls;
             travel-units: root.stick-travel;
             down-is-positive: root.down-is-positive;
+            interactive: root.interactive;
+            selected: root.selected-button == 6;
+            clicked => { root.button-clicked(6); }
         }
 
         PadStick {
@@ -374,6 +462,9 @@ export component StadiaPad inherits Rectangle {
             down: root.press-rs;
             travel-units: root.stick-travel;
             down-is-positive: root.down-is-positive;
+            interactive: root.interactive;
+            selected: root.selected-button == 7;
+            clicked => { root.button-clicked(7); }
         }
     }
 }

@@ -8,16 +8,65 @@ import {
     M3Code,
 } from "../theme.slint";
 import { M3Button, ButtonShape, ButtonVariant } from "../components/m3_button.slint";
+import { M3Control } from "../components/m3_control.slint";
+import { M3CollapsibleSection } from "../components/m3_collapsible_section.slint";
 import { Icon, M3Icon } from "../../../../shared/ui/m3_icon.slint";
 import { M3WavyProgress } from "../../../../shared/ui/m3_loading.slint";
+import { FirmwareModeText } from "../../../../shared/ui/firmware_mode.slint";
 import { M3Card, M3Section } from "../components/m3_card.slint";
 import { M3ModeItem } from "../components/m3_mode_item.slint";
 import { M3ListItem } from "../components/m3_list_item.slint";
 import { M3Switch } from "../components/m3_switch.slint";
+import { M3SubScreen } from "../components/m3_sub_screen.slint";
+import { M3StickView } from "../components/m3_stick_view.slint";
 import { StadiaPad } from "../../../../shared/ui/stadia_pad.slint";
-import { Page, Expander, IconTile } from "common.slint";
+import { Page, IconTile } from "common.slint";
+import { ControllerFlashScreen } from "controller_flash.slint";
 
-export component ControllerPage inherits Page {
+export struct UnlockCheckItem {
+    // 0 pass, 1 warn, 2 fail
+    status: int,
+    text: string,
+}
+
+component ControllerTips inherits VerticalLayout {
+    spacing: 12px;
+
+    for item in [
+        { icon: Icon.gamepad, text: @tr("Choose the emulation mode") },
+        { icon: Icon.tune, text: @tr("Tune sticks, triggers and vibration") },
+        { icon: Icon.swap, text: @tr("Remap buttons, turbo and macros") },
+        { icon: Icon.sticks, text: @tr("Calibrate sticks and test input") },
+    ]: HorizontalLayout {
+        spacing: 12px;
+        min-height: 28px;
+
+        M3Icon {
+            y: 4px;
+            width: 20px;
+            height: 20px;
+            icon: item.icon;
+            ink: M3Theme.on-surface-variant;
+        }
+
+        M3Body {
+            text: item.text;
+            vertical-alignment: center;
+            horizontal-stretch: 1;
+            wrap: word-wrap;
+        }
+    }
+}
+
+// Controller home + list-detail sub-screens (1 calibrate, 2 firmware, 3 bootloader, 4 info, 5 diagnostics).
+// Bootloader status is CHECK-ONLY on Android — fuse burning stays desktop-only.
+export component ControllerPage inherits Rectangle {
+    in property <int> current;
+    in property <bool> expanded-width: false;
+    in property <bool> compact-height: false;
+    in property <length> bottom-inset: 0px;
+    in-out property <int> sub: 0;
+
     in property <bool> connected;
     in property <bool> ble-busy;
     in property <bool> ready;
@@ -26,27 +75,41 @@ export component ControllerPage inherits Page {
     in property <int> battery-percent;
     in property <bool> battery-charging;
     in property <[string]> profiles;
+    in property <[string]> profile-details;
     in property <int> current-profile;
     in property <string> diagnostics-text;
     in property <string> host-log-text;
-    in-out property <bool> host-log-open;
-    in-out property <bool> info-open;
+    in property <bool> range-active;
+    in property <float> pad-lx;
+    in property <float> pad-ly;
+    in property <float> pad-rx;
+    in property <float> pad-ry;
+    in property <bool> pad-ls;
+    in property <bool> pad-rs;
     in property <string> unlock-text;
+    in property <[UnlockCheckItem]> unlock-check-items;
     in property <string> unlock-verdict;
     in property <bool> unlock-acknowledged;
     in property <string> flash-image-name;
     in property <string> flash-image-report;
     in property <bool> flash-image-ready;
+    in property <bool> flash-image-official: false;
+    in property <bool> flashloader-ready: false;
+    in property <[bool]> flashloader-loaded: [false, false, false];
     in property <bool> flash-busy;
+    in property <bool> mode-action-busy;
     in property <string> flash-status;
     in property <float> flash-progress;
+    in property <string> usb-firmware-mode: "none";
 
     callback connect-clicked();
     callback ble-connect-clicked();
     callback open-connect();
     callback diagnostics-clicked();
     callback profile-chosen(int);
-    callback open-calibrate();
+    callback calibrate-clicked();
+    callback range-calibration-clicked(int);
+    callback reset-calibration-clicked();
     callback host-log-clicked();
     callback copy-host-log();
     callback clear-host-log-clicked();
@@ -56,196 +119,676 @@ export component ControllerPage inherits Page {
     callback unlock-guide-clicked();
     callback toggle-unlock-acknowledged();
     callback pick-firmware-clicked();
+    callback pick-flashloader-clicked(int);
     callback arm-flash();
+    callback refresh-firmware-mode();
+    callback restart-normally();
 
-    index: 0;
-    bottom-space: 80px;
+    private property <bool> active: root.current == 0;
+    private property <bool> wide-home: root.expanded-width && root.sub == 0;
+    private property <bool> split-layout: root.expanded-width && root.sub != 0 && root.sub != 2;
+    private property <bool> show-list: root.split-layout || root.sub == 0;
+    private property <bool> show-detail: root.sub != 0;
+    private property <int> active-sub: root.sub;
+    private property <string> unlock-badge:
+        root.unlock-verdict == "already_unlocked" ? @tr("Unlocked") :
+        root.unlock-verdict == "ready" || root.unlock-verdict == "blocked" ? @tr("Locked") :
+        @tr("Unknown");
+    private property <string> firmware-mode: root.connected
+        ? (root.transport == "BLE" ? "custom_ble" : "custom_usb")
+        : root.usb-firmware-mode;
+    private property <bool> maintenance: !root.connected && FirmwareModeText.detected(root.firmware-mode);
+    private property <bool> flash-state-locked: root.firmware-mode == "sdp_locked";
+    private property <int> flashloader-count:
+        (root.flashloader-loaded.length > 0 && root.flashloader-loaded[0] ? 1 : 0) +
+        (root.flashloader-loaded.length > 1 && root.flashloader-loaded[1] ? 1 : 0) +
+        (root.flashloader-loaded.length > 2 && root.flashloader-loaded[2] ? 1 : 0);
+    private property <bool> in-update-mode: FirmwareModeText.can-restart(root.firmware-mode);
+    private property <string> mode-action-label: root.firmware-mode == "custom_usb" ? @tr("Reboot to update mode") :
+        root.firmware-mode == "usb_detected" ? @tr("Connect USB") :
+        FirmwareModeText.can-restart(root.firmware-mode) ? @tr("Reboot normally") : "";
+    private property <bool> mode-action-ready: !root.flash-busy && !root.ble-busy;
 
-    if !root.connected: M3Card {
-        height: connect-card.preferred-height;
+    function run-mode-action() {
+        if (!root.mode-action-ready) { return; }
+        M3Haptics.perform(1);
+        if (root.firmware-mode == "custom_usb") {
+            root.arm-sdp();
+        } else if (root.firmware-mode == "usb_detected") {
+            root.connect-clicked();
+        } else if (FirmwareModeText.can-restart(root.firmware-mode)) {
+            root.restart-normally();
+        }
+    }
 
-        connect-card := VerticalLayout {
-            padding: 16px;
-            spacing: 12px;
+    visible: root.opacity > 0.01;
+    opacity: root.active ? 1 : 0;
+    x: root.active ? 0px : -28px;
+    animate opacity {
+        duration: M3Motion.reduced-motion ? 0ms : (root.active ? 210ms : 90ms);
+        easing: M3Motion.standard-ease;
+    }
+    animate x {
+        duration: M3Motion.reduced-motion ? 0ms : 260ms;
+        easing: M3Motion.emphasized;
+    }
 
-            Rectangle {
-                height: hero-backing.preferred-height;
-                border-radius: 16px;
-                background: M3Theme.is-dark ? M3Theme.surface-container : M3Theme.surface-container-high;
+    // Home list pane
+    Page {
+        x: 0px;
+        width: root.split-layout ? root.width * 0.46 : root.width;
+        height: root.height;
+        visible: root.sub != 2 && self.opacity > 0.01;
+        index: 0;
+        current: root.show-list ? 0 : -1;
+        bottom-space: 20px;
+        bottom-inset: root.bottom-inset;
 
-                hero-backing := HorizontalLayout {
-                    padding: 8px;
+        Rectangle {
+            private property <length> column-gap: 16px;
+            height: root.wide-home
+                ? max(controller-overview.preferred-height, controller-service.preferred-height)
+                : controller-overview.preferred-height + self.column-gap + controller-service.preferred-height;
+
+            controller-overview := VerticalLayout {
+                x: 0px;
+                y: 0px;
+                width: root.wide-home ? (parent.width - parent.column-gap) / 2 : parent.width;
+                height: self.preferred-height;
+                spacing: 12px;
+
+                if root.maintenance: VerticalLayout {
+                    spacing: 2px;
+
+                    M3ListItem {
+                        first: true;
+                        icon: Icon.usb;
+                        label: FirmwareModeText.status(root.firmware-mode);
+                        supporting: @tr("Firmware update (USB)");
+                        clicked => { root.sub = 2; }
+                    }
+
+                    if root.mode-action-label != "": M3ListItem {
+                        icon: Icon.chip;
+                        label: root.mode-action-label;
+                        enabled: root.mode-action-ready;
+                        clicked => { root.run-mode-action(); }
+                    }
+
+                    M3ListItem {
+                        last: true;
+                        icon: Icon.refresh;
+                        label: @tr("Refresh");
+                        enabled: root.mode-action-ready;
+                        clicked => { root.refresh-firmware-mode(); }
+                    }
+                }
+
+                if root.maintenance && root.firmware-mode == "bootloader": M3Body {
+                    text: @tr("Unplug the controller, turn it off, then reconnect without holding any buttons");
+                    wrap: word-wrap;
+                }
+
+                if !root.connected && !root.maintenance: M3Card {
+                    height: connect-card.preferred-height;
+
+                    connect-card := VerticalLayout {
+                        padding: 16px;
+                        spacing: 12px;
+
+                        if !root.compact-height: Rectangle {
+                            height: hero-backing.preferred-height;
+                            border-radius: 16px;
+                            background: M3Theme.is-dark ? M3Theme.surface-container : M3Theme.surface-container-high;
+
+                            hero-backing := HorizontalLayout {
+                                padding: 8px;
+                                alignment: center;
+
+                                StadiaPad {
+                                    max-width: 220px;
+                                    height: self.preferred-height;
+                                    opacity: M3Theme.is-dark ? 0.88 : 0.96;
+                                    label-ink: M3Theme.on-surface-variant;
+                                    stick-travel: 8px;
+                                    down-is-positive: true;
+                                }
+                            }
+                        }
+
+                        Text {
+                            text: @tr("Connect your controller");
+                            color: M3Theme.on-surface;
+                            font-size: M3Type.title-large;
+                            font-weight: M3Type.title-large-weight;
+                            horizontal-alignment: center;
+                            wrap: word-wrap;
+                        }
+
+                        Text {
+                            text: @tr("By USB-C cable or Bluetooth LE");
+                            color: M3Theme.on-surface-variant;
+                            font-size: M3Type.body-medium;
+                            horizontal-alignment: center;
+                            wrap: word-wrap;
+                        }
+
+                        if !root.compact-height: VerticalLayout {
+                            spacing: 8px;
+
+                            M3Button {
+                                label: @tr("USB");
+                                icon: Icon.usb;
+                                control-height: 52px;
+                                fill: true;
+                                variant: ButtonVariant.filled;
+                                enabled: !root.ble-busy;
+                                clicked => { root.connect-clicked(); }
+                            }
+
+                            M3Button {
+                                label: root.ble-busy ? @tr("Connecting…") : @tr("Bluetooth");
+                                icon: Icon.bluetooth;
+                                control-height: 52px;
+                                fill: true;
+                                variant: ButtonVariant.tonal;
+                                enabled: !root.ble-busy;
+                                clicked => { root.ble-connect-clicked(); }
+                            }
+                        }
+
+                        if root.compact-height: HorizontalLayout {
+                            spacing: 8px;
+
+                            M3Button {
+                                horizontal-stretch: 1;
+                                label: @tr("USB");
+                                icon: Icon.usb;
+                                control-height: 44px;
+                                variant: ButtonVariant.filled;
+                                enabled: !root.ble-busy;
+                                clicked => { root.connect-clicked(); }
+                            }
+
+                            M3Button {
+                                horizontal-stretch: 1;
+                                label: root.ble-busy ? @tr("Connecting…") : @tr("Bluetooth");
+                                icon: Icon.bluetooth;
+                                control-height: 44px;
+                                variant: ButtonVariant.tonal;
+                                enabled: !root.ble-busy;
+                                clicked => { root.ble-connect-clicked(); }
+                            }
+                        }
+                    }
+                }
+
+                // Connected state: Device hero card FIRST
+                if root.connected: M3Card {
+                    height: device-card.preferred-height;
+
+                    device-card := VerticalLayout {
+                        padding: 16px;
+                        spacing: 12px;
+
+                        HorizontalLayout {
+                            spacing: 12px;
+
+                            IconTile {
+                                icon: Icon.gamepad;
+                                y: 0px;
+                            }
+
+                            VerticalLayout {
+                                alignment: center;
+                                horizontal-stretch: 1;
+                                spacing: 2px;
+
+                                Text {
+                                    text: "Stadia Controller";
+                                    color: M3Theme.on-surface;
+                                    font-size: M3Type.title-medium;
+                                    font-weight: 600;
+                                    overflow: elide;
+                                }
+
+                                Text {
+                                    text: root.transport + (root.info-text != "" ? " · " + root.info-text : "");
+                                    color: M3Theme.on-surface-variant;
+                                    font-size: M3Type.label-medium;
+                                    wrap: word-wrap;
+                                }
+                            }
+
+                            if root.battery-percent >= 0: Rectangle {
+                                y: 6px;
+                                height: 28px;
+                                width: battery-row.preferred-width + 18px;
+                                border-radius: 14px;
+                                background: M3Theme.secondary-container;
+
+                                battery-row := HorizontalLayout {
+                                    padding-left: 9px;
+                                    padding-right: 9px;
+                                    spacing: 4px;
+
+                                    Rectangle {
+                                        width: 16px;
+                                        M3Icon {
+                                            y: (parent.height - self.height) / 2;
+                                            width: 16px;
+                                            height: 16px;
+                                            icon: root.battery-charging ? Icon.bolt : Icon.battery;
+                                            ink: M3Theme.on-secondary-container;
+                                        }
+                                    }
+
+                                    Text {
+                                        text: root.battery-percent + "%";
+                                        color: M3Theme.on-secondary-container;
+                                        font-size: M3Type.label-medium;
+                                        font-weight: 600;
+                                        vertical-alignment: center;
+                                    }
+                                }
+                            }
+                        }
+
+                        HorizontalLayout {
+                            spacing: 4px;
+
+                            M3Button {
+                                horizontal-stretch: 1;
+                                control-height: 40px;
+                                label: @tr("Reconnect");
+                                icon: Icon.swap;
+                                variant: ButtonVariant.tonal;
+                                shape: ButtonShape.leading;
+                                enabled: !root.ble-busy;
+                                clicked => { root.open-connect(); }
+                            }
+
+                            M3Button {
+                                horizontal-stretch: 1;
+                                control-height: 40px;
+                                label: @tr("Refresh");
+                                icon: Icon.refresh;
+                                variant: ButtonVariant.tonal;
+                                shape: ButtonShape.trailing;
+                                enabled: root.ready;
+                                clicked => { root.diagnostics-clicked(); }
+                            }
+                        }
+                    }
+                }
+
+                // Emulation mode list (grouped with subtitles)
+                if root.connected: M3Section {
+                    boxed: false;
+                    heading: @tr("Emulation mode");
+
+                    VerticalLayout {
+                        spacing: 2px;
+                        for profile[i] in root.profiles: M3ModeItem {
+                            label: profile;
+                            description: i < root.profile-details.length ? root.profile-details[i] : "";
+                            first: i == 0;
+                            last: i == root.profiles.length - 1;
+                            selected: i == root.current-profile;
+                            enabled: root.ready;
+                            clicked => { M3Haptics.perform(1); root.profile-chosen(i); }
+                        }
+                    }
+
+                    M3Body {
+                        text: @tr("No app connection? Tap Assistant, then hold 3 s to switch modes on the controller");
+                        font-size: M3Type.label-medium;
+                        wrap: word-wrap;
+                    }
+                }
+
+                if !root.wide-home && !root.connected && !root.maintenance: M3Section {
+                    heading: @tr("After connecting");
+                    ControllerTips {}
+                }
+            }
+
+            controller-service := VerticalLayout {
+                x: root.wide-home ? controller-overview.width + parent.column-gap : 0px;
+                y: root.wide-home ? 0px : controller-overview.height + parent.column-gap;
+                width: root.wide-home ? controller-overview.width : parent.width;
+                height: self.preferred-height;
+                spacing: 12px;
+
+                VerticalLayout {
+                    spacing: 2px;
+
+                    if root.connected: M3ListItem {
+                        first: true;
+                        icon: Icon.sticks;
+                        label: @tr("Calibrate sticks");
+                        supporting: @tr("Step-by-step guide");
+                        enabled: root.ready;
+                        clicked => { root.sub = 1; }
+                    }
+
+                    M3ListItem {
+                        first: !root.connected;
+                        icon: Icon.chip;
+                        label: @tr("Firmware update (USB)");
+                        supporting: root.flash-image-name != "" ? root.flash-image-name : @tr("Install a .bin image over USB");
+                        value: root.mode-action-busy ? root.flash-status : root.flash-busy ? @tr("Flashing…") : "";
+                        clicked => { root.sub = 2; }
+                    }
+
+                    M3ListItem {
+                        last: !root.connected;
+                        icon: Icon.info;
+                        label: @tr("Bootloader status");
+                        supporting: @tr("Check lock state (unlock is desktop-only)");
+                        value: root.unlock-badge;
+                        clicked => { root.sub = 3; }
+                    }
+
+                    if root.connected: M3ListItem {
+                        icon: Icon.gamepad;
+                        label: @tr("Device information");
+                        supporting: root.info-text;
+                        clicked => { root.sub = 4; }
+                    }
+
+                    if root.connected: M3ListItem {
+                        icon: Icon.list;
+                        label: @tr("Diagnostics");
+                        supporting: @tr("Host packet log");
+                        enabled: root.ready;
+                        clicked => {
+                            root.host-log-clicked();
+                            root.sub = 5;
+                        }
+                    }
+
+                    if root.connected: M3ListItem {
+                        icon: Icon.chip;
+                        label: @tr("Reboot to update mode");
+                        enabled: root.ready;
+                        clicked => {
+                            if (root.firmware-mode == "custom_usb") {
+                                root.run-mode-action();
+                            } else {
+                                root.arm-sdp();
+                            }
+                        }
+                    }
+
+                    if root.connected: M3ListItem {
+                        last: true;
+                        icon: Icon.restore;
+                        label: @tr("Factory reset");
+                        destructive: true;
+                        enabled: root.ready;
+                        clicked => { root.arm-reset(); }
+                    }
+                }
+
+                if root.wide-home && !root.connected && !root.maintenance: M3Section {
+                    heading: @tr("After connecting");
+                    ControllerTips {}
+                }
+            }
+        }
+    }
+
+    if root.show-detail: Rectangle {
+        x: root.split-layout ? root.width * 0.48 : 0px;
+        width: root.split-layout ? root.width * 0.52 : root.width;
+        height: root.height;
+        background: M3Theme.surface;
+
+        // Sub 1: Calibrate sticks (2-step stepper with live stick plots)
+        if root.active-sub == 1: M3SubScreen {
+            heading: @tr("Calibrate sticks");
+            show-back: !root.expanded-width;
+            bottom-inset: root.bottom-inset;
+            back => { root.sub = 0; }
+
+            M3Card {
+                height: cal-plots.preferred-height;
+                cal-plots := HorizontalLayout {
+                    padding: 16px;
+                    spacing: 20px;
                     alignment: center;
 
-                    StadiaPad {
-                        max-width: 240px;
-                        height: self.preferred-height;
-                        opacity: M3Theme.is-dark ? 0.85 : 0.96;
-                        label-ink: M3Theme.on-surface-variant;
-                        stick-travel: 8px;
-                        down-is-positive: true;
+                    M3StickView {
+                        horizontal-stretch: 1;
+                        label: @tr("Left stick");
+                        x-value: root.pad-lx;
+                        y-value: root.pad-ly;
+                        raw-x: root.pad-lx;
+                        raw-y: root.pad-ly;
+                        pressed: root.pad-ls;
+                    }
+
+                    M3StickView {
+                        horizontal-stretch: 1;
+                        label: @tr("Right stick");
+                        x-value: root.pad-rx;
+                        y-value: root.pad-ry;
+                        raw-x: root.pad-rx;
+                        raw-y: root.pad-ry;
+                        pressed: root.pad-rs;
                     }
                 }
             }
 
-            Text {
-                text: @tr("Connect your controller");
-                color: M3Theme.on-surface;
-                font-size: M3Type.title-large;
-                font-weight: 600;
-                horizontal-alignment: center;
+            M3Section {
+                heading: @tr("1 · Center — fix drift");
+                M3Body {
+                    text: @tr("If a stick pulls on its own: let go of both sticks, tap the button and do not touch them");
+                    wrap: word-wrap;
+                }
+                M3Button {
+                    label: @tr("Calibrate center");
+                    icon: Icon.sticks;
+                    fill: true;
+                    enabled: root.ready && !root.range-active;
+                    clicked => { root.calibrate-clicked(); }
+                }
             }
 
-            Text {
-                text: @tr("By USB-C cable or Bluetooth LE");
-                color: M3Theme.on-surface-variant;
-                font-size: M3Type.body-medium;
-                horizontal-alignment: center;
+            M3Section {
+                heading: @tr("2 · Range — reach the edges");
+                M3Body {
+                    text: root.range-active
+                        ? @tr("Roll both sticks around their edges a few times, then tap Done")
+                        : @tr("If a stick does not reach 100%: tap Start, roll both sticks around their edges, then tap Done");
+                    wrap: word-wrap;
+                }
+                HorizontalLayout {
+                    spacing: 8px;
+                    if !root.range-active: M3Button {
+                        horizontal-stretch: 1;
+                        label: @tr("Start");
+                        variant: ButtonVariant.tonal;
+                        enabled: root.ready;
+                        clicked => { root.range-calibration-clicked(1); }
+                    }
+                    if root.range-active: M3Button {
+                        horizontal-stretch: 1;
+                        label: @tr("Done");
+                        variant: ButtonVariant.filled;
+                        enabled: root.ready;
+                        clicked => { root.range-calibration-clicked(2); }
+                    }
+                    if root.range-active: M3Button {
+                        horizontal-stretch: 1;
+                        label: @tr("Cancel");
+                        variant: ButtonVariant.text;
+                        clicked => { root.range-calibration-clicked(3); }
+                    }
+                }
             }
 
-            // Stacked full-width: side by side, "Connecting…"
-            // (and "Bluetooth" at large font scale) elides.
-            VerticalLayout {
-                spacing: 8px;
-
-                M3Button {
-                    label: @tr("USB");
-                    icon: Icon.usb;
-                    fill: true;
-                    variant: ButtonVariant.filled;
-                    enabled: !root.ble-busy;
-                    clicked => { root.connect-clicked(); }
-                }
-
-                M3Button {
-                    label: root.ble-busy ? @tr("Connecting…") : @tr("Bluetooth");
-                    icon: Icon.bluetooth;
-                    fill: true;
-                    variant: ButtonVariant.tonal;
-                    enabled: !root.ble-busy;
-                    clicked => { root.ble-connect-clicked(); }
-                }
+            M3Button {
+                label: @tr("Reset calibration");
+                variant: ButtonVariant.text;
+                enabled: root.ready && !root.range-active;
+                clicked => { root.reset-calibration-clicked(); }
             }
         }
-    }
 
-    if !root.connected: M3Section {
-        heading: @tr("After connecting");
-        for item[i] in [
-            { icon: Icon.gamepad, text: @tr("Choose the emulation mode") },
-            { icon: Icon.tune, text: @tr("Tune sticks, triggers and vibration") },
-            { icon: Icon.sticks, text: @tr("Calibrate sticks and test input") },
-            { icon: Icon.chip, text: @tr("Reboot into firmware update mode") },
-        ]: HorizontalLayout {
-            spacing: 12px;
-            min-height: 32px;
-
-            M3Icon {
-                y: 4px;
-                width: 24px;
-                height: 24px;
-                icon: item.icon;
-                ink: M3Theme.on-surface-variant;
-            }
-
-            M3Body {
-                text: item.text;
-                vertical-alignment: center;
-                horizontal-stretch: 1;
-                wrap: word-wrap;
-            }
+        // Firmware update
+        if root.active-sub == 2: ControllerFlashScreen {
+            bottom-inset: root.bottom-inset;
+            expanded-width: root.expanded-width;
+            flash-image-ready: root.flash-image-ready;
+            flash-image-name: root.flash-image-name;
+            flash-image-report: root.flash-image-report;
+            flash-busy: root.flash-busy;
+            ble-busy: root.ble-busy;
+            mode-action-busy: root.mode-action-busy;
+            mode-action-ready: root.mode-action-ready;
+            mode-action-label: root.mode-action-label;
+            flash-progress: root.flash-progress;
+            flash-status: root.flash-status;
+            firmware-mode: root.firmware-mode;
+            flash-state-locked: root.flash-state-locked;
+            flash-image-official: root.flash-image-official;
+            flashloader-ready: root.flashloader-ready;
+            flashloader-count: root.flashloader-count;
+            flashloader-loaded: root.flashloader-loaded;
+            in-update-mode: root.in-update-mode;
+            connected: root.connected;
+            info-text: root.info-text;
+            back => { root.sub = 0; }
+            pick-firmware-clicked => { root.pick-firmware-clicked(); }
+            pick-flashloader-clicked(slot) => { root.pick-flashloader-clicked(slot); }
+            refresh-firmware-mode => { root.refresh-firmware-mode(); }
+            run-mode-action => { root.run-mode-action(); }
+            arm-flash => { root.arm-flash(); }
         }
-    }
+        // Sub 3: Bootloader status (CHECK-ONLY on Android)
+        if root.active-sub == 3: M3SubScreen {
+            heading: @tr("Bootloader status");
+            show-back: !root.expanded-width;
+            bottom-inset: root.bottom-inset;
+            back => { root.sub = 0; }
 
-    // Bootloader (FIELD_RETURN) status: visible even when not
-    // connected, because an SDP controller cannot connect normally.
-    M3Section {
-        heading: @tr("Bootloader status");
+            M3Card {
+                height: bl-badge.preferred-height;
+                bl-badge := VerticalLayout {
+                    padding: 16px;
+                    spacing: 10px;
 
-        VerticalLayout {
-            spacing: 8px;
+                    HorizontalLayout {
+                        spacing: 10px;
+                        Rectangle {
+                            height: 28px;
+                            width: badge-text.preferred-width + 20px;
+                            border-radius: 14px;
+                            background: root.unlock-verdict == "already_unlocked" ? M3Theme.primary-container :
+                                root.unlock-verdict == "blocked" ? M3Theme.error-container : M3Theme.secondary-container;
 
-            M3Body {
-                text: root.unlock-text != "" ? root.unlock-text : @tr("Lock state unknown: connect the controller by USB in update mode (SDP) and check. FR Blank means unlocked, SP/SE Blank means locked");
-                wrap: word-wrap;
-                color: root.unlock-verdict == "blocked" ? M3Theme.error : M3Theme.on-surface-variant;
-            }
+                            badge-text := Text {
+                                x: 10px;
+                                width: parent.width - 20px;
+                                height: parent.height;
+                                text: root.unlock-badge;
+                                color: root.unlock-verdict == "already_unlocked" ? M3Theme.on-primary-container :
+                                    root.unlock-verdict == "blocked" ? M3Theme.on-error-container : M3Theme.on-secondary-container;
+                                font-size: M3Type.label-medium;
+                                font-weight: 600;
+                                horizontal-alignment: center;
+                                vertical-alignment: center;
+                            }
+                        }
+                        Rectangle { horizontal-stretch: 1; }
+                    }
 
-            M3Body {
-                text: @tr("This app only checks the state. Burning the fuse is one-time, irreversible, and done only from the Stadia+ desktop app — connect the controller to a computer and unlock there, then come back and check the result here. The web version also only checks");
-                wrap: word-wrap;
-            }
+                    M3Body {
+                        text: @tr("Android only checks the lock state. Unlocking (burning FIELD_RETURN) is one-time, irreversible, and desktop-only");
+                        wrap: word-wrap;
+                    }
 
-            // Stacked full-width: long translations (e.g.
-            // «Гайд по разблокировке») elide in half a card.
-            VerticalLayout {
-                spacing: 8px;
+                    M3Button {
+                        control-height: 44px;
+                        fill: true;
+                        label: @tr("Check status");
+                        icon: Icon.refresh;
+                        variant: ButtonVariant.filled;
+                        enabled: root.mode-action-ready;
+                        clicked => { root.unlock-check-clicked(); }
+                    }
 
-                M3Button {
-                    control-height: 40px;
-                    fill: true;
-                    label: @tr("Check status");
-                    icon: Icon.refresh;
-                    variant: ButtonVariant.tonal;
-                    enabled: !root.ble-busy;
-                    clicked => { root.unlock-check-clicked(); }
+                    if FirmwareModeText.can-restart(root.firmware-mode): M3Button {
+                        control-height: 44px;
+                        fill: true;
+                        label: root.mode-action-label;
+                        variant: ButtonVariant.tonal;
+                        enabled: root.mode-action-ready;
+                        clicked => { root.run-mode-action(); }
+                    }
+
+                    M3Button {
+                        control-height: 40px;
+                        fill: true;
+                        label: @tr("Unlock guide");
+                        icon: Icon.info;
+                        variant: ButtonVariant.tonal;
+                        clicked => { root.unlock-guide-clicked(); }
+                    }
                 }
+            }
 
-                M3Button {
-                    control-height: 40px;
-                    fill: true;
-                    label: @tr("Unlock guide");
-                    icon: Icon.info;
-                    variant: ButtonVariant.tonal;
-                    clicked => { root.unlock-guide-clicked(); }
+            if root.unlock-check-items.length > 0: M3Section {
+                heading: @tr("Checks");
+                for item in root.unlock-check-items: HorizontalLayout {
+                    spacing: 10px;
+                    Rectangle {
+                        width: 20px;
+                        M3Icon {
+                            y: 2px;
+                            width: 18px;
+                            height: 18px;
+                            icon: item.status == 0 ? Icon.check : Icon.warning;
+                            ink: item.status == 0 ? M3Theme.success : M3Theme.error;
+                        }
+                    }
+                    Text {
+                        horizontal-stretch: 1;
+                        text: item.text;
+                        color: item.status == 2 ? M3Theme.error : M3Theme.on-surface;
+                        font-size: M3Type.body-medium;
+                        wrap: word-wrap;
+                    }
+                }
+            }
+
+            if root.unlock-check-items.length == 0: M3Section {
+                heading: @tr("Checks");
+                M3Body {
+                    text: root.unlock-text != "" ? root.unlock-text : @tr("Connect the controller by USB in update mode (SDP) and tap Check status. FR Blank means unlocked, SP/SE Blank means locked");
+                    wrap: word-wrap;
                 }
             }
 
             if root.unlock-verdict == "blocked" || root.unlock-verdict == "ready": Rectangle {
-                // Height follows the wrapped label, no elision.
                 height: max(68px, unlock-row.preferred-height);
                 border-radius: M3Shape.radius-lg;
                 background: M3Theme.surface-container-low;
 
-                // Whole row toggles; the switch sits above this
-                // area and takes its own taps and focus.
                 unlock-row-touch := TouchArea {
                     clicked => { root.toggle-unlock-acknowledged(); }
                 }
 
-                Rectangle {
-                    border-radius: M3Shape.radius-lg;
-                    background: M3Theme.on-surface.with-alpha(unlock-row-touch.pressed ? 0.10 : 0);
-                    animate background {
-                        duration: M3Motion.effects;
-                        easing: M3Motion.standard-ease;
-                    }
-                }
-
                 unlock-row := HorizontalLayout {
-                    padding-left: 16px;
-                    padding-right: 12px;
-                    padding-top: 12px;
-                    padding-bottom: 12px;
-                    spacing: 16px;
-
-                    Rectangle {
-                        width: 24px;
-
-                        M3Icon {
-                            y: (parent.height - self.height) / 2;
-                            width: 24px;
-                            height: 24px;
-                            icon: Icon.warning;
-                            ink: M3Theme.on-surface-variant;
-                        }
-                    }
+                    padding: 14px;
+                    spacing: 14px;
 
                     VerticalLayout {
                         alignment: center;
                         horizontal-stretch: 1;
                         spacing: 2px;
-
                         Text {
                             text: @tr("I understand: the unlock is one-time and irreversible");
                             color: M3Theme.on-surface;
@@ -253,7 +796,6 @@ export component ControllerPage inherits Page {
                             font-weight: 500;
                             wrap: word-wrap;
                         }
-
                         Text {
                             text: root.unlock-acknowledged ? @tr("Confirmed") : @tr("Tap to confirm before unlocking from the desktop app");
                             color: M3Theme.on-surface-variant;
@@ -264,7 +806,6 @@ export component ControllerPage inherits Page {
 
                     VerticalLayout {
                         alignment: center;
-
                         M3Switch {
                             checked: root.unlock-acknowledged;
                             label: @tr("I understand: the unlock is one-time and irreversible");
@@ -274,300 +815,70 @@ export component ControllerPage inherits Page {
                 }
             }
         }
-    }
 
-    M3Section {
-        heading: @tr("Firmware update (USB)");
+        // Sub 4: Device information
+        if root.active-sub == 4: M3SubScreen {
+            heading: @tr("Device information");
+            show-back: !root.expanded-width;
+            bottom-inset: root.bottom-inset;
+            back => { root.sub = 0; }
 
-        M3Body {
-            text: @tr("Flash a .bin firmware image over USB. Custom firmware requires a controller unlocked on the desktop app first; Google-signed stock images work on locked controllers too");
-            wrap: word-wrap;
-        }
-
-        HorizontalLayout {
-            spacing: 3px;
-
-            M3Button {
-                horizontal-stretch: 1;
-                label: @tr("Choose .bin file");
-                variant: ButtonVariant.tonal;
-                shape: ButtonShape.leading;
-                enabled: !root.flash-busy;
-                clicked => { root.pick-firmware-clicked(); }
-            }
-
-            M3Button {
-                horizontal-stretch: 1;
-                label: root.flash-busy ? @tr("Flashing…") : @tr("Install firmware");
-                variant: ButtonVariant.filled;
-                shape: ButtonShape.trailing;
-                enabled: root.flash-image-ready && !root.flash-busy;
-                clicked => { root.arm-flash(); }
+            M3Section {
+                heading: "Stadia Controller";
+                M3Code {
+                    text: root.diagnostics-text;
+                    wrap: word-wrap;
+                }
             }
         }
 
-        if root.flash-image-name != "": Text {
-            text: root.flash-image-name;
-            color: M3Theme.on-surface;
-            font-size: M3Type.label-large;
-            font-weight: 600;
-            overflow: elide;
-        }
-
-        if root.flash-image-report != "": M3Body {
-            text: root.flash-image-report;
-            wrap: word-wrap;
-        }
-
-        if root.flash-busy || root.flash-progress > 0: M3WavyProgress {
-            progress: root.flash-progress;
-            ink: M3Theme.primary;
-            track: M3Theme.secondary-container;
-            label: root.flash-status == "" ? @tr("Working…") : root.flash-status;
-        }
-
-        if root.flash-status != "": M3Body {
-            text: root.flash-status;
-            wrap: word-wrap;
-        }
-    }
-
-    if root.connected: M3Card {
-        height: device-card.preferred-height;
-
-        device-card := VerticalLayout {
-            padding: 16px;
-            spacing: 12px;
+        // Sub 5: Diagnostics (host packet log with Refresh / Copy / Clear)
+        if root.active-sub == 5: M3SubScreen {
+            heading: @tr("Diagnostics");
+            show-back: !root.expanded-width;
+            bottom-inset: root.bottom-inset;
+            back => { root.sub = 0; }
 
             HorizontalLayout {
-                spacing: 12px;
-
-                IconTile {
-                    icon: Icon.gamepad;
-                    y: 0px;
-                }
-
-                VerticalLayout {
-                    alignment: center;
+                spacing: 4px;
+                M3Button {
                     horizontal-stretch: 1;
-                    spacing: 2px;
-
-                    Text {
-                        text: "Stadia Controller";
-                        color: M3Theme.on-surface;
-                        font-size: M3Type.title-medium;
-                        font-weight: 600;
-                        overflow: elide;
-                    }
-
-                    Text {
-                        text: root.transport + (root.info-text != "" ? " · " + root.info-text : "");
-                        color: M3Theme.on-surface-variant;
-                        font-size: M3Type.label-medium;
-                        wrap: word-wrap;
-                    }
-                }
-
-                if root.battery-percent >= 0: Rectangle {
-                    y: 6px;
-                    height: 28px;
-                    width: battery-row.preferred-width + 20px;
-                    border-radius: 14px;
-                    background: M3Theme.secondary-container;
-
-                    battery-row := HorizontalLayout {
-                        padding-left: 10px;
-                        padding-right: 10px;
-                        spacing: 4px;
-
-                        Rectangle {
-                            width: 18px;
-
-                            M3Icon {
-                                y: (parent.height - self.height) / 2;
-                                width: 18px;
-                                height: 18px;
-                                icon: root.battery-charging ? Icon.bolt : Icon.battery;
-                                ink: M3Theme.on-secondary-container;
-                            }
-                        }
-
-                        Text {
-                            text: root.battery-percent + "%";
-                            color: M3Theme.on-secondary-container;
-                            font-size: M3Type.label-medium;
-                            font-weight: 700;
-                            vertical-alignment: center;
-                        }
-                    }
-                }
-            }
-
-            // Stacked full-width: «Подключение» / "Reconnect"
-            // elides in half a card at larger font scales.
-            VerticalLayout {
-                spacing: 8px;
-
-                M3Button {
                     control-height: 40px;
-                    fill: true;
-                    label: @tr("Reconnect");
-                    icon: Icon.swap;
-                    variant: ButtonVariant.tonal;
-                    enabled: !root.ble-busy;
-                    clicked => { root.open-connect(); }
-                }
-
-                M3Button {
-                    control-height: 40px;
-                    fill: true;
                     label: @tr("Refresh");
                     icon: Icon.refresh;
                     variant: ButtonVariant.tonal;
-                    enabled: root.ready;
-                    clicked => { root.diagnostics-clicked(); }
-                }
-            }
-        }
-    }
-
-    if root.connected: M3Section {
-        boxed: false;
-        heading: @tr("Emulation mode");
-
-        VerticalLayout {
-            spacing: 2px;
-            for profile[i] in root.profiles: M3ModeItem {
-                label: profile;
-                first: i == 0;
-                last: i == root.profiles.length - 1;
-                selected: i == root.current-profile;
-                enabled: root.ready;
-                clicked => { M3Haptics.perform(1); root.profile-chosen(i); }
-            }
-        }
-    }
-
-    if root.connected: M3Section {
-        boxed: false;
-        heading: @tr("Device and service");
-
-        VerticalLayout {
-            spacing: 2px;
-
-            M3ListItem {
-                first: true;
-                icon: Icon.sticks;
-                label: @tr("Calibrate sticks");
-                supporting: @tr("Step-by-step guide");
-                enabled: root.ready;
-                clicked => { root.open-calibrate(); }
-            }
-
-            VerticalLayout {
-                spacing: 0px;
-
-                M3ListItem {
-                    icon: Icon.info;
-                    label: @tr("Device information");
-                    supporting: root.info-text;
-                    expandable: true;
-                    expanded: root.info-open;
-                    chevron: false;
-                    clicked => { M3Haptics.perform(root.info-open ? 4 : 3); root.info-open = !root.info-open; }
-                }
-
-                Expander {
-                    open: root.info-open;
-                    content-height: info-detail.preferred-height + 24px;
-
-                    Rectangle {
-                        width: parent.width;
-                        height: info-detail.preferred-height + 24px;
-                        background: M3Theme.surface-container-low;
-
-                        info-detail := M3Code {
-                            x: 16px;
-                            y: 4px;
-                            width: parent.width - 32px;
-                            text: root.diagnostics-text;
-                            wrap: word-wrap;
-                        }
-                    }
-                }
-            }
-            VerticalLayout {
-                spacing: 0px;
-
-                M3ListItem {
-                    icon: Icon.list;
-                    label: @tr("Host packet log");
-                    supporting: @tr("Packets sent to the host, recorded by the firmware");
-                    expandable: true;
-                    expanded: root.host-log-open;
-                    chevron: false;
+                    shape: ButtonShape.leading;
                     enabled: root.ready;
                     clicked => { root.host-log-clicked(); }
                 }
-
-                Expander {
-                    open: root.host-log-open && root.host-log-text != "";
-                    content-height: host-log-detail.preferred-height + 24px;
-
-                    Rectangle {
-                        width: parent.width;
-                        height: host-log-detail.preferred-height + 24px;
-                        background: M3Theme.surface-container-low;
-
-                        host-log-detail := VerticalLayout {
-                            x: 16px;
-                            y: 4px;
-                            width: parent.width - 32px;
-                            spacing: 8px;
-
-                            M3Code {
-                                text: root.host-log-text;
-                                wrap: word-wrap;
-                            }
-
-                            HorizontalLayout {
-                                alignment: start;
-
-                                M3Button {
-                                    control-height: 40px;
-                                    label: @tr("Copy");
-                                    icon: Icon.copy;
-                                    variant: ButtonVariant.tonal;
-                                    clicked => { root.copy-host-log(); }
-                                }
-                            }
-                        }
-                    }
+                M3Button {
+                    horizontal-stretch: 1;
+                    control-height: 40px;
+                    label: @tr("Copy");
+                    icon: Icon.copy;
+                    variant: ButtonVariant.tonal;
+                    shape: ButtonShape.middle;
+                    enabled: root.host-log-text != "";
+                    clicked => { root.copy-host-log(); }
+                }
+                M3Button {
+                    horizontal-stretch: 1;
+                    control-height: 40px;
+                    label: @tr("Clear");
+                    icon: Icon.trash;
+                    variant: ButtonVariant.tonal;
+                    shape: ButtonShape.trailing;
+                    enabled: root.ready;
+                    clicked => { root.clear-host-log-clicked(); }
                 }
             }
 
-            M3ListItem {
-                icon: Icon.trash;
-                label: @tr("Clear host packet log");
-                supporting: @tr("Remove all recorded host packets");
-                enabled: root.ready;
-                clicked => { root.clear-host-log-clicked(); }
-            }
-
-            M3ListItem {
-                icon: Icon.chip;
-                label: @tr("Reboot to update mode");
-                enabled: root.ready;
-                clicked => { root.arm-sdp(); }
-            }
-
-            M3ListItem {
-                last: true;
-                icon: Icon.restore;
-                label: @tr("Factory reset");
-                destructive: true;
-                enabled: root.ready;
-                clicked => { root.arm-reset(); }
+            M3Section {
+                heading: @tr("Host packet log");
+                M3Code {
+                    text: root.host-log-text != "" ? root.host-log-text : @tr("No host packets recorded");
+                    wrap: word-wrap;
+                }
             }
         }
     }

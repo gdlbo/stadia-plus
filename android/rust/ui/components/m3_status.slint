@@ -4,9 +4,10 @@ import { M3Control } from "m3_control.slint";
 export component M3StatusPill inherits M3Control {
     in property <string> label;
     in property <bool> connected;
+    in property <bool> maintenance;
 
     height: 32px;
-    width: caption.preferred-width + 14px + 10px + 10px + 8px;
+    width: min(caption.preferred-width + 38px, 196px);
     border-top-left-radius: 16px;
     border-top-right-radius: 16px;
     border-bottom-left-radius: 16px;
@@ -25,17 +26,19 @@ export component M3StatusPill inherits M3Control {
         width: 8px;
         height: 8px;
         border-radius: 4px;
-        background: root.connected ? M3Theme.success : transparent;
-        border-width: root.connected ? 0px : 2px;
+        background: root.connected ? M3Theme.success : root.maintenance ? M3Theme.primary : transparent;
+        border-width: root.connected || root.maintenance ? 0px : 2px;
         border-color: M3Theme.outline;
     }
 
     caption := Text {
         x: 26px;
         y: (parent.height - self.height) / 2;
+        width: max(0px, parent.width - 36px);
         text: root.label;
-        color: root.connected ? M3Theme.on-surface : M3Theme.on-surface-variant;
+        color: root.connected || root.maintenance ? M3Theme.on-surface : M3Theme.on-surface-variant;
         font-size: M3Type.label-medium;
-        font-weight: 700;
+        font-weight: 600;
+        overflow: elide;
     }
 }

@@ -84,6 +84,17 @@ fn switch_centered_sticks_and_face_layout() {
     assert!(decode(&b).unwrap().up);
 }
 
+#[test]
+fn switch_stick_y_is_up_positive() {
+    // Left stick (4095, 4095) = right/up; right stick (0, 0) = left/down.
+    let buf = [0x30u8, 0, 0x81, 0, 0, 0, 0xFF, 0xFF, 0xFF, 0x00, 0x00, 0x00];
+    let s = decode(&buf).expect("switch decode");
+    assert!(s.lx > 0.99, "lx={}", s.lx);
+    assert!(s.ly > 0.99, "ly={}", s.ly);
+    assert!(s.rx < -0.99, "rx={}", s.rx);
+    assert!(s.ry < -0.99, "ry={}", s.ry);
+}
+
 #[cfg(windows)]
 #[test]
 fn xinput_start_and_back_bits() {

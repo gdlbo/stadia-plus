@@ -121,7 +121,7 @@ impl WinRtController {
             .map_err(win_error)?;
         let session = service.Session().map_err(win_error)?;
         session.SetMaintainConnection(true).map_err(win_error)?;
-        let deadline = Instant::now() + Duration::from_secs(10);
+        let deadline = Instant::now() + Duration::from_secs(5);
         while session.SessionStatus().map_err(win_error)? != GattSessionStatus::Active {
             if Instant::now() >= deadline {
                 let _ = session.SetMaintainConnection(false);

@@ -9,7 +9,7 @@ import {
   parseHostLogPage,
   formatHostLog,
   formatHostLogBytes,
-} from "./protocol.js?v=20261223f";
+} from "./protocol.js?v=20261224a";
 
 const GRID_BUTTONS = [
   ["A", 0],

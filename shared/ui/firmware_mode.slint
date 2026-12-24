@@ -1,0 +1,30 @@
+export global FirmwareModeText {
+    public pure function detected(mode: string) -> bool {
+        return mode != "none" && mode != "custom_usb" && mode != "custom_ble";
+    }
+
+    public pure function can-restart(mode: string) -> bool {
+        return mode == "flashloader" || mode == "sdp_unlocked" || mode == "sdp_locked" || mode == "sdp_unknown";
+    }
+
+    public pure function status(mode: string) -> string {
+        return mode == "flashloader" ? @tr("Flashloader ready") :
+            mode == "bootloader" ? @tr("Google bootloader") :
+            mode == "stock" ? @tr("Stock or other firmware · USB") :
+            mode == "usb_detected" ? @tr("USB controller detected") :
+            mode == "waiting_for_update_mode" ? @tr("Waiting for the controller in update mode…") :
+            mode == "restarting" ? @tr("Restarting the controller…") :
+            can-restart(mode) ? @tr("Update mode (SDP)") : "";
+    }
+
+    public pure function detail(mode: string) -> string {
+        return mode == "custom_usb" ? @tr("Custom firmware · USB connected") :
+            mode == "custom_ble" ? @tr("Custom firmware · Bluetooth (use USB to flash)") :
+            mode == "sdp_unlocked" ? @tr("SDP mode · FR Blank — permanently unlocked") :
+            mode == "sdp_locked" ? @tr("SDP mode · SP/SE Blank — locked (secure boot)") :
+            mode == "sdp_unknown" ? @tr("SDP mode · lock state unknown") :
+            mode == "flashloader" ? @tr("Flashloader ready (15A2:0073)") :
+            mode == "bootloader" ? @tr("Bootloader mode (18D1:946B)") :
+            mode == "none" ? @tr("No controller detected") : status(mode);
+    }
+}

@@ -1,11 +1,14 @@
 package dev.stadia.hidconfig
 
 import android.app.NativeActivity
+import android.content.ClipData
 import android.content.Intent
 import android.content.res.Configuration
 import android.os.Bundle
+import android.net.Uri
 import android.provider.OpenableColumns
 import android.view.KeyEvent
+import android.view.DragEvent
 import android.view.MotionEvent
 import dev.stadia.hidconfig.appearance.WindowAppearance
 import dev.stadia.hidconfig.bluetooth.BluetoothController
@@ -54,6 +57,22 @@ class MainActivity : NativeActivity() {
         actions = PlatformActions(this, preferences, appearance, bluetooth)
         UsbHid.init(applicationContext)
         NativeBridge.attach(actions, UsbHid::class.java)
+        window.decorView.setOnDragListener { _, event ->
+            when (event.action) {
+                DragEvent.ACTION_DRAG_STARTED -> NativeBridge.canDropFirmwareFiles()
+                DragEvent.ACTION_DROP -> {
+                    val uris = collectUris(event.clipData)
+                    if (!NativeBridge.canDropFirmwareFiles() || uris.isEmpty()) {
+                        false
+                    } else {
+                        val grant = requestDragAndDropPermissions(event)
+                        selectUpdateFiles(uris) { grant?.release() }
+                        true
+                    }
+                }
+                else -> true
+            }
+        }
         appearance.attach(saved.theme)
     }
 
@@ -146,9 +165,32 @@ class MainActivity : NativeActivity() {
         super.onActivityResult(requestCode, resultCode, data)
         if (requestCode == PlatformActions.REQUEST_PICK_FIRMWARE) {
             if (resultCode == RESULT_OK) {
-                val uri = data?.data
-                if (uri != null) {
-                    handlePickedFirmware(uri)
+                selectUpdateFiles(collectUris(data?.clipData).ifEmpty { listOfNotNull(data?.data) })
+            }
+            return
+        }
+        if (requestCode == PlatformActions.REQUEST_PICK_FLASHLOADER_MULTI) {
+            if (resultCode == RESULT_OK && data != null) {
+                val uris = collectUris(data.clipData).ifEmpty { listOfNotNull(data.data) }
+                if (uris.isNotEmpty()) {
+                    Thread {
+                        for (uri in uris) {
+                            val (name, bytes) = readPickedUri(uri)
+                            NativeBridge.flashloaderFilePicked(-1, name, bytes)
+                        }
+                    }.start()
+                }
+            }
+            return
+        }
+        if (requestCode in PlatformActions.REQUEST_PICK_FLASHLOADER_SLOT_BASE..(PlatformActions.REQUEST_PICK_FLASHLOADER_SLOT_BASE + 2)) {
+            if (resultCode == RESULT_OK) {
+                val slot = requestCode - PlatformActions.REQUEST_PICK_FLASHLOADER_SLOT_BASE
+                data?.data?.let { uri ->
+                    Thread {
+                        val (name, bytes) = readPickedUri(uri)
+                        NativeBridge.flashloaderFilePicked(slot, name, bytes)
+                    }.start()
                 }
             }
             return
@@ -156,7 +198,24 @@ class MainActivity : NativeActivity() {
         bluetooth.activityResult(requestCode)
     }
 
-    private fun handlePickedFirmware(uri: android.net.Uri) {
+    private fun collectUris(clip: ClipData?): List<Uri> =
+        (0 until (clip?.itemCount ?: 0)).mapNotNull { clip?.getItemAt(it)?.uri }
+
+    private fun selectUpdateFiles(uris: List<Uri>, onDone: () -> Unit = {}) {
+        Thread {
+            try {
+                val files = uris.distinct().take(16).map(::readPickedUri)
+                NativeBridge.firmwareFilesPicked(
+                    files.map { it.first }.toTypedArray(),
+                    files.map { it.second }.toTypedArray(),
+                )
+            } finally {
+                onDone()
+            }
+        }.start()
+    }
+
+    private fun readPickedUri(uri: Uri): Pair<String, ByteArray> {
         val name =
             try {
                 contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { cursor ->
@@ -184,7 +243,7 @@ class MainActivity : NativeActivity() {
             } catch (_: Exception) {
                 null
             } ?: ByteArray(0)
-        NativeBridge.firmwareFilePicked(name, bytes)
+        return name to bytes
     }
 
     private fun shortcutDestination(intent: Intent?): Int? =

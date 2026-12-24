@@ -69,22 +69,11 @@ fn diagnostics_is_bounded_and_resettable() {
     d.reset();
     assert!(d.summary().is_none());
 }
-#[test]
-fn catalog_reports_missing_and_corrupt() {
-    let dir = std::env::temp_dir().join(format!("stadia-catalog-{}", std::process::id()));
-    std::fs::create_dir_all(&dir).unwrap();
-    std::fs::write(dir.join(FILES[0].0), b"bad").unwrap();
-    let entries = catalog_in(&[dir.clone()]);
-    assert_eq!(entries[0].verification, Verification::Corrupt);
-    assert_eq!(entries[1].verification, Verification::Missing);
-    std::fs::remove_dir_all(dir).unwrap();
-}
-
 fn identify_image(bytes: &[u8]) -> io::Result<String> {
     let image = image_from_bytes(bytes, String::new())?;
     let label = image
         .known
-        .map_or_else(|| t("Unknown image: no catalog match"), known_text);
+        .map_or_else(|| t("Unknown image: no stock match"), known_text);
     Ok(format!("{label}\nSHA-256: {}", image.sha256))
 }
 

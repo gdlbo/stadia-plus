@@ -6,6 +6,7 @@ use stadia_core::fuse_checks::{
 
 use crate::i18n::{t, tf};
 
+use super::super::UnlockCheckItem;
 use super::post;
 use super::worker::Worker;
 
@@ -56,12 +57,13 @@ impl Worker {
             self.fuse_acknowledged = false;
         }
         self.fuse_state = report.state;
-        if matches!(report.state, UnlockState::Locked | UnlockState::Unknown) {
-            if self.fuse_serial.is_some() {
-                self.fuse_serial_before = self.fuse_serial.clone();
-            }
+        if matches!(report.state, UnlockState::Locked | UnlockState::Unknown)
+            && self.fuse_serial.is_some()
+        {
+            self.fuse_serial_before = self.fuse_serial.clone();
         }
         let text = fuse_checks_text(&report, self.fuse_serial.as_deref());
+        let items = fuse_check_items(&report, self.fuse_serial.as_deref());
         let verdict = report.verdict.key();
         let acknowledged = self.fuse_acknowledged;
         let post_text = self
@@ -83,6 +85,7 @@ impl Worker {
         self.fuse_published = published;
         post(&self.weak, move |ui| {
             ui.set_unlock_checks(text.into());
+            ui.set_unlock_check_items(slint::ModelRc::new(slint::VecModel::from(items)));
             ui.set_unlock_verdict(verdict.into());
             ui.set_unlock_acknowledged(acknowledged);
             ui.set_unlock_post_check(post_text.into());
@@ -229,10 +232,10 @@ pub(super) fn fuse_checks_text(report: &PreflightReport, serial: Option<&str>) -
             continue;
         }
         let mark = match check.status {
-            CheckStatus::Pass => "✓",
+            CheckStatus::Pass => "OK",
             CheckStatus::Warn => "!",
-            CheckStatus::Fail => "✕",
-            CheckStatus::NotApplicable => "–",
+            CheckStatus::Fail => "X",
+            CheckStatus::NotApplicable => "-",
         };
         let detail = check.detail.as_deref().unwrap_or_default();
         let text = match (check.id, check.status) {
@@ -286,6 +289,78 @@ pub(super) fn fuse_checks_text(report: &PreflightReport, serial: Option<&str>) -
         lines.push(format!("{mark} {text}"));
     }
     lines.join("\n")
+}
+
+/// Structured checklist items for icon rendering in the UI (avoids missing
+/// box-drawing glyphs in system fonts).
+pub(super) fn fuse_check_items(
+    report: &PreflightReport,
+    serial: Option<&str>,
+) -> Vec<UnlockCheckItem> {
+    let mut items = Vec::new();
+    for check in &report.checks {
+        if check.status == CheckStatus::NotApplicable {
+            continue;
+        }
+        let status = match check.status {
+            CheckStatus::Pass => 0,
+            CheckStatus::Warn => 1,
+            CheckStatus::Fail => 2,
+            CheckStatus::NotApplicable => continue,
+        };
+        let detail = check.detail.as_deref().unwrap_or_default();
+        let text = match (check.id, check.status) {
+            (CheckId::InSdpMode, CheckStatus::Pass) => {
+                t("Update mode (SDP 1FC9:0135) detected")
+            }
+            (CheckId::InSdpMode, _) => {
+                t("Not in update mode (SDP 1FC9:0135): the lock state cannot be read yet")
+            }
+            (CheckId::LockState, CheckStatus::Pass) => {
+                t("Locked (SP/SE Blank): secure boot is on")
+            }
+            (CheckId::LockState, _) if report.state == UnlockState::Unknown => {
+                t("Lock state unknown: the SDP name matches neither SP/SE Blank nor FR Blank")
+            }
+            (CheckId::LockState, _) => {
+                t("Unlocked (FR Blank): FIELD_RETURN is already burned")
+            }
+            (CheckId::Serial, CheckStatus::Pass) => tf(
+                "Serial prefix {} is not an engineering sample (91–94)",
+                &[&detail],
+            ),
+            (CheckId::Serial, _) if classify_serial(serial) == SerialVerdict::Forbidden => tf(
+                "Serial prefix {} is an engineering sample (91–94): never unlock this controller",
+                &[&detail],
+            ),
+            (CheckId::Serial, _) => {
+                t("Serial could not be read: check the label — 91–94 engineering samples must never be unlocked")
+            }
+            (CheckId::Battery, CheckStatus::Pass) => tf("Battery {}%", &[&detail]),
+            (CheckId::Battery, CheckStatus::Warn) if !detail.is_empty() => tf(
+                "Battery {}% but charging: keep the USB cable connected",
+                &[&detail],
+            ),
+            (CheckId::Battery, CheckStatus::Warn) => {
+                t("Battery level unknown in update mode: charge the controller before unlocking")
+            }
+            (CheckId::Battery, _) => tf(
+                "Battery {}% is below {}%: charge the controller before unlocking",
+                &[&detail, &MIN_BATTERY_PERCENT],
+            ),
+            (CheckId::IrreversibilityAcknowledged, CheckStatus::Pass) => {
+                t("Irreversibility confirmed")
+            }
+            (CheckId::IrreversibilityAcknowledged, _) => {
+                t("Confirm below that the unlock is one-time and irreversible")
+            }
+        };
+        items.push(UnlockCheckItem {
+            status,
+            text: text.into(),
+        });
+    }
+    items
 }
 
 /// Only `FR Blank` in SDP confirms the unlock.

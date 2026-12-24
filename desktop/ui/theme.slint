@@ -29,7 +29,7 @@ export global M3Theme {
     out property <color> outline-variant: is-dark ? #323846 : #CDD3DF;
     out property <color> focus-indicator: is-dark ? #A7B2C4 : #5A6270;
     out property <color> on-surface: is-dark ? #E6E8EE : #161920;
-    out property <color> on-surface-variant: is-dark ? #929AA8 : #5B6372;
+    out property <color> on-surface-variant: is-dark ? #A4ACBA : #4D5564;
     out property <color> primary: is-dark ? #F05A38 : #D94426;
     out property <color> on-primary: #FFFFFF;
     out property <color> primary-container: is-dark ? #3A2420 : #FFDBD1;
@@ -50,30 +50,50 @@ export global M3Theme {
     out property <color> scrim: #0000008C;
 }
 
+export global M3Density {
+    out property <length> control-height: 34px;
+    out property <length> compact-height: 30px;
+    out property <length> row-height: 40px;
+    out property <length> field-height: 30px;
+    out property <length> gap-xs: 4px;
+    out property <length> gap-sm: 8px;
+    out property <length> gap-md: 12px;
+    out property <length> gap-lg: 16px;
+    out property <length> gap-xl: 24px;
+}
+
 export global M3Shape {
     out property <length> radius-none: 0px;
     out property <length> radius-xs: 4px;
     out property <length> radius-sm: 8px;
     out property <length> radius-md: 12px;
     out property <length> radius-lg: 16px;
-    out property <length> radius-pane: 20px;
+    out property <length> radius-pane: 16px;
     out property <length> radius-card: radius-pane;
-    out property <length> radius-xl: 24px;
-    out property <length> radius-xxl: 36px;
+    out property <length> radius-xl: 20px;
+    out property <length> radius-xxl: 32px;
     out property <length> radius-full: 999px;
 }
 
 export global M3Type {
-    out property <length> title-large: 16px;
+    out property <length> title-large: 20px;
     out property <int> title-large-weight: 600;
-    out property <length> title-medium: 14px;
+    out property <length> title-medium: 15px;
     out property <int> title-medium-weight: 600;
-    out property <length> label-large: 13px;
-    out property <int> label-large-weight: 600;
-    out property <length> label-medium: 11px;
-    out property <int> label-medium-weight: 700;
+    out property <length> title-small: 13px;
+    out property <int> title-small-weight: 600;
+    out property <length> body-large: 14px;
+    out property <int> body-large-weight: 400;
     out property <length> body-medium: 13px;
     out property <int> body-medium-weight: 400;
+    out property <length> body-small: 12px;
+    out property <int> body-small-weight: 400;
+    out property <length> label-large: 13px;
+    out property <int> label-large-weight: 500;
+    out property <length> label-medium: 12px;
+    out property <int> label-medium-weight: 500;
+    out property <length> label-small: 11px;
+    out property <int> label-small-weight: 500;
     out property <length> code-small: 12px;
     in property <string> code-family: "Consolas";
 }

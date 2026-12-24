@@ -18,6 +18,7 @@ import java.util.concurrent.TimeoutException
 object UsbHid {
     private const val REPORT_ID = 0x10
     private const val MAGIC = 0x5A
+    private const val OP_SDP = 0x0A
     internal const val ACTION_USB_PERMISSION = "dev.stadia.hidconfig.USB_PERMISSION"
     private const val FEATURE_REPORT = (3 shl 8) or REPORT_ID
 
@@ -168,6 +169,14 @@ object UsbHid {
                 }
         }
 
+    @JvmStatic
+    @Synchronized
+    fun hasControllerCandidate(): Boolean = hasUsbHost && usb?.let(::candidate) != null
+
+    @JvmStatic
+    @Synchronized
+    fun isControllerAttached(): Boolean = attached()
+
     /** Never throws: failures are messages translated by the UI. */
     @JvmStatic
     @Synchronized
@@ -286,15 +295,17 @@ object UsbHid {
         val itf = iface ?: throw IllegalStateException("USB not open")
         if (!attached()) throw IllegalStateException("USB detached")
         val reqOp = if (frame.size > 1) frame[1].toInt() and 0xFF else 0
+        val enteringUpdateMode = reqOp == OP_SDP
         val data = ByteArray(65)
         data[0] = REPORT_ID.toByte()
         System.arraycopy(frame, 0, data, 1, minOf(64, frame.size))
         val reply = ByteArray(65)
-        repeat(3) {
+        repeat(3) { attempt ->
             val sent = c.controlTransfer(0x21, 0x09, FEATURE_REPORT, itf.id, data, data.size, 1000)
+            if (sent < 0 && enteringUpdateMode && attempt > 0) return byteArrayOf()
             if (sent < 0) throw IllegalStateException("SET_REPORT failed: $sent")
             Thread.sleep(6)
-            val deadline = SystemClock.elapsedRealtime() + 150
+            val deadline = SystemClock.elapsedRealtime() + if (enteringUpdateMode) 500 else 150
             while (true) {
                 val remaining = deadline - SystemClock.elapsedRealtime()
                 if (remaining <= 0) break
@@ -307,7 +318,9 @@ object UsbHid {
                             reply.copyOfRange(0, 64)
                         }
                     val rop = out[1].toInt() and 0xFF
-                    if (out[0].toInt() and 0xFF == MAGIC && (rop == (reqOp or 0x80) || rop == reqOp)) {
+                    val errorForRequest = rop == 0xFF && out[2].toInt() == 2 &&
+                        (out[4].toInt() and 0xFF) == reqOp
+                    if (out[0].toInt() and 0xFF == MAGIC && (rop == (reqOp or 0x80) || rop == reqOp || errorForRequest)) {
                         return out
                     }
                 }
@@ -315,6 +328,8 @@ object UsbHid {
                 if (pause > 0) Thread.sleep(minOf(2L, pause))
             }
         }
+        // The update-mode reboot can remove the interface before GET_REPORT.
+        if (enteringUpdateMode) return byteArrayOf()
         throw IllegalStateException("no reply for op 0x${reqOp.toString(16)}")
     }
 
@@ -342,13 +357,14 @@ object UsbHid {
 
         fun rank(d: UsbDevice): Int =
             when (FuseChecks.deviceKind(d.vendorId, d.productId)) {
-                FuseChecks.DeviceKind.SDP -> 0
-                FuseChecks.DeviceKind.FLASHLOADER -> 1
+                FuseChecks.DeviceKind.SDP -> 1
+                FuseChecks.DeviceKind.FLASHLOADER -> 0
                 FuseChecks.DeviceKind.BOOTLOADER -> 2
                 FuseChecks.DeviceKind.STOCK -> 3
-                FuseChecks.DeviceKind.OTHER -> 4
+                FuseChecks.DeviceKind.OTHER ->
+                    if (known(d) && d.manufacturerName.equals("Stadia", ignoreCase = true)) 4 else 5
             }
-        val target = devices.filter { rank(it) < 4 }.minByOrNull { rank(it) } ?: return ""
+        val target = devices.minByOrNull(::rank)?.takeIf { rank(it) < 5 } ?: return ""
 
         fun clean(value: String?): String =
             value

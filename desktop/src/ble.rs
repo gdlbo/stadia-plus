@@ -88,7 +88,7 @@ pub fn config_targets() -> Result<Vec<ConfigTarget>, String> {
 fn matching_peripherals(central: &btleplug::platform::Adapter) -> Result<Vec<Peripheral>, String> {
     block_on(central.start_scan(ScanFilter::default())).map_err(|e| access_error("scan", e))?;
     let mut found = Vec::new();
-    for _ in 0..60 {
+    for _ in 0..24 {
         std::thread::sleep(Duration::from_millis(250));
         let peripherals =
             block_on(central.peripherals()).map_err(|e| format!("peripherals: {e}"))?;
@@ -219,10 +219,8 @@ impl BleController {
         std::thread::spawn(move || {
             let read = async move {
                 while let Some(note) = stream.next().await {
-                    if note.uuid == TX_UUID {
-                        if sender.send(note.value).is_err() {
-                            break;
-                        }
+                    if note.uuid == TX_UUID && sender.send(note.value).is_err() {
+                        break;
                     }
                 }
             };

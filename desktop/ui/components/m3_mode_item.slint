@@ -12,7 +12,7 @@ export component M3ModeItem inherits M3Control {
     private property <length> top-radius: root.is-pressed ? M3Shape.radius-sm : (root.selected || root.first ? M3Shape.radius-lg : M3Shape.radius-xs);
     private property <length> bottom-radius: root.is-pressed ? M3Shape.radius-sm : (root.selected || root.last ? M3Shape.radius-lg : M3Shape.radius-xs);
 
-    height: root.description == "" ? 44px : 58px;
+    height: root.description == "" ? 40px : 52px;
     border-top-left-radius: root.top-radius;
     border-top-right-radius: root.top-radius;
     border-bottom-left-radius: root.bottom-radius;

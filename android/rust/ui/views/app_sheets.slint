@@ -4,8 +4,10 @@ import { M3Dialog } from "../components/m3_dialog.slint";
 import { M3ListItem } from "../components/m3_list_item.slint";
 import { M3Segmented } from "../components/m3_segmented.slint";
 import { M3Sheet } from "../components/m3_sheet.slint";
+import { M3RadioSheet } from "../components/m3_radio_sheet.slint";
 import { M3SwitchRow } from "../components/m3_switch_row.slint";
 import { Icon } from "../../../../shared/ui/m3_icon.slint";
+import { PadGuide } from "../../../../shared/ui/pad_guide.slint";
 import { Caption } from "common.slint";
 
 export component AppSheets inherits Rectangle {
@@ -17,16 +19,20 @@ export component AppSheets inherits Rectangle {
     in property <string> info-text;
     in property <bool> ble-busy;
     in property <bool> ready;
+    in property <bool> has-tuning;
     in property <int> battery-percent;
     in property <bool> flash-image-ready;
     in property <bool> flash-busy;
+    in property <int> remap-button;
+    in property <int> remap-current;
+    in property <string> profile-name;
 
     in-out property <bool> settings-open;
     in-out property <bool> log-open;
     in-out property <int> language-index;
     in-out property <bool> connect-open;
-    in-out property <bool> calibrate-open;
-    in-out property <bool> range-active;
+    in-out property <bool> remap-sheet-open;
+    in-out property <bool> tuning-menu-open;
     in-out property <bool> unsaved;
     in-out property <bool> reset-armed;
     in-out property <bool> reset-defaults-armed;
@@ -37,13 +43,18 @@ export component AppSheets inherits Rectangle {
     callback open-github();
     callback connect-clicked();
     callback ble-connect-clicked();
-    callback calibrate-clicked();
-    callback range-calibration-clicked(int);
-    callback reset-calibration-clicked();
+    callback remap-chosen(int);
+    callback export-tuning-code();
+    callback import-tuning-code();
     callback reset-clicked();
     callback tuning-reset();
     callback sdp-clicked();
     callback install-firmware-clicked();
+
+    private property <int> profile-index: root.profile-name == "Switch Pro" ? 0 :
+        root.profile-name == "Xbox" ? 1 : root.profile-name == "Stadia Classic" ? 2 :
+        root.profile-name == "Stadia BLE" ? 3 : root.profile-name == "DualSense" ? 4 : -1;
+    private property <[string]> output-names: PadGuide.output-names(root.profile-index);
 
     M3Sheet {
         width: root.width;
@@ -60,9 +71,7 @@ export component AppSheets inherits Rectangle {
             font-weight: 600;
         }
 
-        Caption {
-            text: @tr("Theme");
-        }
+        Caption { text: @tr("Theme"); }
 
         M3Segmented {
             options: [@tr("Auto"), @tr("Light"), @tr("Dark")];
@@ -76,9 +85,7 @@ export component AppSheets inherits Rectangle {
             clicked => { root.dynamic-color-changed(!M3Theme.use-system-colors); }
         }
 
-        Caption {
-            text: @tr("Language");
-        }
+        Caption { text: @tr("Language"); }
 
         M3Segmented {
             options: ["English", "Русский", "简体中文"];
@@ -134,7 +141,6 @@ export component AppSheets inherits Rectangle {
             wrap: word-wrap;
         }
 
-        // Stacked full-width: "Connecting…" elides in half a sheet.
         VerticalLayout {
             spacing: 8px;
 
@@ -159,96 +165,77 @@ export component AppSheets inherits Rectangle {
         }
     }
 
+    // Overflow sheet for Tuning / Buttons (Export, Import, Reset to defaults)
     M3Sheet {
         width: root.width;
         height: root.height;
         insets: root.system-insets;
-        label: @tr("Calibrate sticks");
-        open: root.calibrate-open;
-        closed => { root.calibrate-open = false; }
+        label: @tr("More actions");
+        open: root.tuning-menu-open;
+        closed => { root.tuning-menu-open = false; }
 
         Text {
-            text: @tr("Calibrate sticks");
+            text: @tr("Profile: {}", root.profile-name);
             color: M3Theme.on-surface;
             font-size: M3Type.title-large;
             font-weight: 600;
         }
 
-        Text {
-            text: @tr("1 · Center — fix drift");
-            color: M3Theme.on-surface;
-            font-weight: 600;
-        }
-        M3Body {
-            text: @tr("If a stick pulls on its own: let go of both sticks, tap the button and do not touch them");
-            wrap: word-wrap;
-        }
-        M3Button {
-            label: @tr("Calibrate center");
-            icon: Icon.sticks;
-            enabled: root.ready && !root.range-active;
-            clicked => { root.unsaved = true; root.calibrate-clicked(); }
-        }
-
-        Text {
-            text: @tr("2 · Range — reach the edges");
-            color: M3Theme.on-surface;
-            font-weight: 600;
-        }
-        if !root.range-active: M3Body {
-            text: @tr("If a stick does not reach 100%: tap Start, roll both sticks around their edges, then tap Done");
-            wrap: word-wrap;
-        }
-        if root.range-active: M3Body {
-            text: @tr("Roll both sticks around their edges a few times, then tap Done");
-            wrap: word-wrap;
-        }
-        HorizontalLayout {
-            spacing: 8px;
-            if !root.range-active: M3Button {
-                label: @tr("Start");
-                variant: ButtonVariant.tonal;
-                enabled: root.ready;
-                clicked => { root.range-active = true; root.range-calibration-clicked(1); }
-            }
-            if root.range-active: M3Button {
-                label: @tr("Done");
-                enabled: root.ready;
-                clicked => { root.range-active = false; root.unsaved = true; root.range-calibration-clicked(2); }
-            }
-            if root.range-active: M3Button {
-                label: @tr("Cancel");
-                variant: ButtonVariant.text;
-                clicked => { root.range-active = false; root.range-calibration-clicked(3); }
-            }
-        }
-
-        // Label above the action: side by side it wrapped narrowly.
         VerticalLayout {
-            spacing: 4px;
-            M3Body {
-                text: @tr("Back to the factory center and range");
-                wrap: word-wrap;
+            spacing: 2px;
+
+            M3ListItem {
+                first: true;
+                icon: Icon.copy;
+                label: @tr("Export code");
+                enabled: root.ready && root.has-tuning;
+                clicked => {
+                    root.tuning-menu-open = false;
+                    root.export-tuning-code();
+                }
             }
-            HorizontalLayout {
-                alignment: end;
-                M3Button {
-                    label: @tr("Reset calibration");
-                    variant: ButtonVariant.text;
-                    enabled: root.ready && !root.range-active;
-                    clicked => { root.unsaved = true; root.reset-calibration-clicked(); }
+
+            M3ListItem {
+                icon: Icon.swap;
+                label: @tr("Import code");
+                enabled: root.ready && root.has-tuning;
+                clicked => {
+                    root.tuning-menu-open = false;
+                    root.import-tuning-code();
+                }
+            }
+
+            M3ListItem {
+                last: true;
+                icon: Icon.restore;
+                label: @tr("Reset to defaults");
+                destructive: true;
+                enabled: root.ready && root.has-tuning;
+                clicked => {
+                    root.tuning-menu-open = false;
+                    root.reset-defaults-armed = true;
                 }
             }
         }
+    }
 
-        HorizontalLayout {
-            alignment: end;
-            M3Button {
-                label: @tr("Close");
-                variant: ButtonVariant.text;
-                ink: M3Theme.on-surface-variant;
-                clicked => { root.calibrate-open = false; }
-            }
+    // Direct radio picker sheet for button remapping
+    M3RadioSheet {
+        width: root.width;
+        height: root.height;
+        insets: root.system-insets;
+        open: root.remap-sheet-open;
+        heading: root.remap-button >= 0 && root.remap-button < PadGuide.physical-names.length
+            ? @tr("{} sends", PadGuide.physical-names[root.remap-button])
+            : @tr("Button remapping");
+        subtitle: @tr("Profile: {}", root.profile-name);
+        options: root.output-names;
+        selected: root.remap-current;
+        default-index: root.remap-button;
+        closed => { root.remap-sheet-open = false; }
+        chosen(index) => {
+            root.remap-sheet-open = false;
+            root.remap-chosen(index);
         }
     }
 

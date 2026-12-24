@@ -6,7 +6,7 @@ import {
     M3Type,
     M3Motion,
 } from "theme.slint";
-export { M3Theme, M3Haptics, M3Type, LogEntry, LogFilter }
+export { M3Theme, M3Haptics, M3Type, LogEntry, LogFilter, UnlockCheckItem }
 import {
     ActivityLog,
     LogEntry,
@@ -18,18 +18,21 @@ import {
     ButtonVariant,
 } from "components/m3_button.slint";
 import { M3IconButton } from "components/m3_icon_button.slint";
+import { M3Control } from "components/m3_control.slint";
 import { Icon } from "../../../shared/ui/m3_icon.slint";
 import {
     M3NavigationBar,
     M3NavigationRail,
 } from "components/m3_navigation_bar.slint";
 import { M3StatusPill } from "components/m3_status.slint";
+import { FirmwareModeText } from "../../../shared/ui/firmware_mode.slint";
 import { M3LoadingIndicator, M3WavyProgress } from "../../../shared/ui/m3_loading.slint";
 import { M3Snackbar } from "components/m3_snackbar.slint";
 import { M3Tooltip } from "components/m3_tooltip.slint";
 import { AppSheets } from "views/app_sheets.slint";
-import { ControllerPage } from "views/controller_page.slint";
+import { ControllerPage, UnlockCheckItem } from "views/controller_page.slint";
 import { TuningPage } from "views/tuning_page.slint";
+import { ButtonsPage } from "views/buttons_page.slint";
 import { TestPage } from "views/test_page.slint";
 
 component LogHost inherits Window {
@@ -39,9 +42,6 @@ component LogHost inherits Window {
     in property <int> entry-count;
     in-out property <string> query;
     in-out property <LogFilter> filter;
-    // True while Back has an in-app destination (overlay open or
-    // non-root tab). The bridge registers its callback only then, so at
-    // the root Back exits the app.
     in property <bool> host-can-go-back: false;
     callback back-requested() -> bool;
 
@@ -63,8 +63,6 @@ component LogHost inherits Window {
         height: parent.height;
         focus-on-click: false;
         focus-on-tab-navigation: false;
-        // Back below Android 13 arrives as Key.Back; on 13+ the bridge
-        // callback handles it. Either way the topmost layer closes.
         capture-key-pressed(event) => {
             return root.host-can-go-back && event.text == Key.Back ? accept : reject;
         }
@@ -93,21 +91,11 @@ component LogHost inherits Window {
             entries: root.entries;
             query <=> root.query;
             filter <=> root.filter;
-            close => {
-                root.log-open = false;
-            }
-            copy-entry(entry) => {
-                root.copy-entry(entry);
-            }
-            copy-results => {
-                root.copy-results();
-            }
-            share-results => {
-                root.share-results();
-            }
-            clear => {
-                root.clear();
-            }
+            close => { root.log-open = false; }
+            copy-entry(entry) => { root.copy-entry(entry); }
+            copy-results => { root.copy-results(); }
+            share-results => { root.share-results(); }
+            clear => { root.clear(); }
         }
     }
 }
@@ -136,89 +124,61 @@ export component AppWindow inherits LogHost {
     callback copy-log-entry(LogEntry);
     callback share-log();
     callback log-filter-changed();
-    changed log-query => {
-        root.log-filter-changed();
-    }
-    changed log-filter => {
-        root.log-filter-changed();
-    }
-    clear => {
-        root.clear-log-clicked();
-    }
-    copy-results => {
-        root.copy-log();
-    }
-    copy-entry(entry) => {
-        root.copy-log-entry(entry);
-    }
-    share-results => {
-        root.share-log();
-    }
+    changed log-query => { root.log-filter-changed(); }
+    changed log-filter => { root.log-filter-changed(); }
+    clear => { root.clear-log-clicked(); }
+    copy-results => { root.copy-log(); }
+    copy-entry(entry) => { root.copy-log-entry(entry); }
+    share-results => { root.share-log(); }
 
     public function log-feedback(message: string, is-error: bool) {
         root.show-log-feedback(message, is-error);
     }
 
-    in-out property <bool> can-go-back: root.overlay-open || root.page != 0;
+    in-out property <int> controller-sub: 0;
+    in-out property <int> tuning-section: -1;
+    in-out property <bool> can-go-back: root.overlay-open || root.detail-open || root.page != 0;
     host-can-go-back: root.can-go-back;
 
-    // Nested back layers, in handle-back order: dialog over sheet over
-    // log over tab.
-    private property <bool> dialog-open: root.reset-armed || root.reset-defaults-armed || root.sdp-armed;
-    private property <bool> sheet-open: root.settings-open || root.connect-open || root.calibrate-open;
+    private property <bool> dialog-open: root.reset-armed || root.reset-defaults-armed || root.sdp-armed || root.flash-armed;
+    private property <bool> sheet-open: root.settings-open || root.connect-open || root.remap-sheet-open || root.tuning-menu-open;
     private property <bool> overlay-open: root.dialog-open || root.sheet-open || root.log-open;
-    back-requested => {
-        return root.handle-back();
-    }
+    private property <bool> controller-detail-open: root.page == 0 && root.controller-sub != 0 &&
+        (!root.expanded-width || root.controller-sub == 2);
+    private property <bool> detail-open: root.controller-detail-open ||
+        (root.page == 1 && !root.expanded-width && root.tuning-section >= 0);
 
-    // Close the topmost layer, or return to the root tab. Returns false at
-    // the root, where Back belongs to the system (exit).
+    back-requested => { return root.handle-back(); }
+
     private property <duration> last-back: -1s;
     public function handle-back() -> bool {
-        // One gesture can arrive twice (bridge callback and the
-        // Key.Back shim); close one layer per gesture.
-        if (animation-tick() - root.last-back < 300ms) {
-            return true;
-        }
+        if (animation-tick() - root.last-back < 300ms) { return true; }
         root.last-back = animation-tick();
-        if (root.reset-armed) {
-            root.reset-armed = false;
+        if (root.reset-armed) { root.reset-armed = false; return true; }
+        if (root.reset-defaults-armed) { root.reset-defaults-armed = false; return true; }
+        if (root.sdp-armed) { root.sdp-armed = false; return true; }
+        if (root.flash-armed) { root.flash-armed = false; return true; }
+        if (root.settings-open) { root.settings-open = false; return true; }
+        if (root.connect-open) { root.connect-open = false; return true; }
+        if (root.remap-sheet-open) { root.remap-sheet-open = false; return true; }
+        if (root.tuning-menu-open) { root.tuning-menu-open = false; return true; }
+        if (root.log-open) { root.log-go-back(); return true; }
+        if (root.controller-detail-open) {
+            root.controller-sub = 0;
             return true;
         }
-        if (root.reset-defaults-armed) {
-            root.reset-defaults-armed = false;
+        if (root.page == 1 && !root.expanded-width && root.tuning-section >= 0) {
+            root.tuning-section = -1;
             return true;
         }
-        if (root.sdp-armed) {
-            root.sdp-armed = false;
-            return true;
-        }
-        if (root.settings-open) {
-            root.settings-open = false;
-            return true;
-        }
-        if (root.connect-open) {
-            root.connect-open = false;
-            return true;
-        }
-        if (root.calibrate-open) {
-            root.calibrate-open = false;
-            return true;
-        }
-        if (root.log-open) {
-            root.log-go-back();
-            return true;
-        }
-        if (root.page != 0) {
-            root.page = 0;
-            return true;
-        }
+        if (root.page != 0) { root.page = 0; return true; }
         return false;
     }
 
     in-out property <bool> connected: false;
     in-out property <string> info-text: "";
     in-out property <[string]> profiles;
+    in-out property <[string]> profile-details;
     in-out property <int> current-profile: -1;
     in-out property <bool> ble-busy: false;
     in-out property <string> diagnostics-text: @tr("Connect to view controller health, battery, and firmware capabilities");
@@ -264,16 +224,17 @@ export component AppWindow inherits LogHost {
     in-out property <bool> settings-open: false;
     in-out property <bool> connect-open: false;
     in-out property <bool> calibrate-open: false;
+    in-out property <bool> remap-sheet-open: false;
+    in-out property <bool> tuning-menu-open: false;
     in-out property <bool> range-active: false;
     in-out property <bool> info-open: false;
     in-out property <bool> report-open: false;
     in-out property <bool> unsaved: false;
     in-out property <bool> reset-defaults-armed: false;
-    // FIELD_RETURN unlock checks (detection only; the burn is desktop-only).
     in-out property <string> unlock-text: "";
+    in-out property <[UnlockCheckItem]> unlock-check-items: [];
     in-out property <string> unlock-verdict: "not_in_sdp";
     in-out property <bool> unlock-acknowledged: false;
-    // Extended tuning, options, macros, and USB firmware flashing.
     in-out property <bool> has-extended-tuning: false;
     in-out property <bool> has-socd: false;
     in-out property <bool> has-macros: false;
@@ -288,7 +249,13 @@ export component AppWindow inherits LogHost {
     in-out property <string> flash-image-report: "";
     in-out property <bool> flash-image-ready: false;
     in-out property <bool> flash-image-official: false;
+    in-out property <bool> flashloader-ready: false;
+    in-out property <[bool]> flashloader-loaded: [false, false, false];
     in-out property <bool> flash-busy: false;
+    in property <bool> mode-action-busy;
+    in property <string> usb-firmware-mode: "none";
+    callback refresh-firmware-mode();
+    callback restart-normally();
     in-out property <string> flash-status: "";
     in-out property <float> flash-progress: 0;
     in-out property <bool> flash-armed: false;
@@ -317,6 +284,7 @@ export component AppWindow inherits LogHost {
     callback remap-changed(int, int);
     callback set-option-clicked(int, bool);
     callback swap-buttons(int, int);
+    callback reset-buttons-clicked();
     callback export-tuning-code();
     callback import-tuning-code();
     callback macro-select(int);
@@ -327,28 +295,35 @@ export component AppWindow inherits LogHost {
     callback macro-clear-steps();
     callback macro-save();
     callback pick-firmware-clicked();
+    callback pick-flashloader-clicked(int);
     callback install-firmware-clicked();
 
-    changed connected => {
-        root.unsaved = false;
-    }
+    changed connected => { root.unsaved = false; }
 
-    private property <length> safe-width: root.width - root.system-insets.left - root.system-insets.right;
-    // M3 window size class: medium starts at 600dp and gets the rail.
-    private property <bool> wide: root.safe-width >= 600px;
-    private property <length> rail: root.wide ? 96px : 0px;
-    private property <length> content-width: min(root.safe-width - root.rail, 672px);
-    private property <length> content-x: root.system-insets.left + root.rail + (root.safe-width - root.rail - root.content-width) / 2;
-    private property <length> bottom-edge: root.wide ? root.height - root.inset-bottom : dock.y;
-    private property <bool> ready: root.connected && !root.ble-busy;
-    // Full record, or the legacy 25 keys without the extension.
-    private property <bool> has-tuning: root.tuning-values.length == 25 || root.tuning-values.length >= 27;
-    private property <bool> tuned-view: false;
     private property <length> inset-top: root.system-insets.top;
     private property <length> inset-bottom: root.system-insets.bottom;
+    private property <length> safe-width: root.width - root.system-insets.left - root.system-insets.right;
+    private property <length> safe-height: root.height - root.inset-top - root.inset-bottom;
+    // Phone landscape (<480dp high) and medium/tablet (>=600dp wide) use the rail.
+    private property <bool> wide: root.safe-width >= 600px || root.safe-height < 480px;
+    private property <bool> expanded-width: root.safe-width >= 840px;
+    private property <length> rail: root.wide ? 88px : 0px;
+    private property <length> content-width: root.expanded-width
+        ? min(root.safe-width - root.rail, 1120px)
+        : min(root.safe-width - root.rail, 672px);
+    private property <length> content-x: root.system-insets.left + root.rail + (root.safe-width - root.rail - root.content-width) / 2;
+    private property <length> bottom-edge: root.wide ? root.height - root.inset-bottom : dock.y;
+    private property <bool> ready: root.connected && !root.ble-busy && !root.flash-busy;
+    private property <bool> has-tuning: root.tuning-values.length == 25 || root.tuning-values.length >= 27;
+    private property <bool> tuned-view: false;
     private property <string> profile-name: root.current-profile >= 0 && root.current-profile < root.profiles.length ? root.profiles[root.current-profile] : "—";
     private property <string> link-name: !root.connected ? @tr("Not connected") : root.transport == "BLE" ? "BLE" : "USB";
-    private property <int> remap-count: 16;
+    private property <bool> maintenance: !root.connected && FirmwareModeText.detected(root.usb-firmware-mode);
+    private property <string> status-label: root.maintenance ? FirmwareModeText.status(root.usb-firmware-mode) : !root.connected ? @tr("Not connected") :
+        root.link-name + (root.profile-name != "—" ? " · " + root.profile-name : "") +
+        (root.battery-percent >= 0 ? " · " + root.battery-percent + "%" : "");
+    private property <int> remap-current: root.has-tuning && root.remap-button >= 0 && (root.remap-button + 8) < root.tuning-values.length
+        ? root.tuning-values[root.remap-button + 8] : -1;
 
     public function show-toast(text: string, is-error: bool) {
         toast.show-message(text, is-error);
@@ -365,17 +340,6 @@ export component AppWindow inherits LogHost {
         root.tuning-changed(key, value);
     }
 
-    function step-remap(delta: int) {
-        if (!root.has-tuning) { return; }
-        let current = root.tuning-values[root.remap-button + 8];
-        root.remap-target = Math.mod(current + delta + root.remap-count, root.remap-count);
-        root.unsaved = true;
-        root.remap-changed(root.remap-button, root.remap-target);
-    }
-
-    // Main screen. Disabled while a sheet or the log is open, taking
-    // the background out of the Tab order (focus trap); pointer input
-    // is blocked by the overlay scrims instead.
     FocusScope {
         width: parent.width;
         height: parent.height;
@@ -387,19 +351,22 @@ export component AppWindow inherits LogHost {
             x: root.content-x;
             y: 0px;
             width: root.content-width;
+            visible: !root.detail-open;
             padding-top: root.inset-top;
             padding-left: 16px;
-            padding-right: 8px;
+            padding-right: 4px;
 
             HorizontalLayout {
-                height: 56px;
-                spacing: 8px;
+                height: root.safe-height < 480px ? 48px : 56px;
+                spacing: 6px;
 
                 Text {
                     horizontal-stretch: 1;
-                    text: root.page == 0 ? @tr("Controller") : root.page == 1 ? @tr("Tuning") : @tr("Test");
+                    text: root.page == 0 ? @tr("Controller") :
+                        root.page == 1 ? @tr("Tuning") :
+                        root.page == 2 ? @tr("Buttons") : @tr("Test");
                     color: M3Theme.on-surface;
-                    font-size: 22px;
+                    font-size: 20px;
                     font-weight: 600;
                     vertical-alignment: center;
                     overflow: elide;
@@ -407,7 +374,6 @@ export component AppWindow inherits LogHost {
 
                 if root.ble-busy: VerticalLayout {
                     alignment: center;
-
                     M3LoadingIndicator {
                         contained: true;
                         container: M3Theme.primary-container;
@@ -415,25 +381,55 @@ export component AppWindow inherits LogHost {
                         label: @tr("Working…");
                     }
                 }
+
                 VerticalLayout {
                     alignment: center;
-
                     M3StatusPill {
-                        // The Controller page already shows the charge on the device card,
-                        // so the pill repeats it only where that card is not visible.
-                        label: root.connected && root.battery-percent >= 0 && root.page != 0 ? root.link-name + " · " + root.battery-percent + "%" : root.link-name;
+                        label: root.status-label;
                         connected: root.connected;
-                        clicked => { root.connect-open = true; }
+                        maintenance: root.maintenance;
+                        clicked => {
+                            if (root.maintenance) {
+                                root.page = 0;
+                                root.controller-sub = 2;
+                            } else {
+                                root.connect-open = true;
+                            }
+                        }
+                    }
+                }
+
+                // Overflow ⋮ menu on Tuning & Buttons (Export, Import, Reset to defaults)
+                if root.connected && (root.page == 1 || root.page == 2): VerticalLayout {
+                    alignment: center;
+                    M3Control {
+                        width: 40px;
+                        height: 48px;
+                        border-radius: 20px;
+                        accessible-label: @tr("More actions");
+                        clicked => { root.tuning-menu-open = true; }
+
+                        VerticalLayout {
+                            x: (parent.width - 4px) / 2;
+                            y: (parent.height - 16px) / 2;
+                            width: 4px;
+                            height: 16px;
+                            spacing: 2.5px;
+                            for _ in 3: Rectangle {
+                                width: 3.5px;
+                                height: 3.5px;
+                                border-radius: 1.75px;
+                                background: M3Theme.on-surface;
+                            }
+                        }
                     }
                 }
 
                 VerticalLayout {
                     alignment: center;
-
                     Rectangle {
                         width: 48px;
                         height: 48px;
-
                         settings-button := M3IconButton {
                             suppress-click-after-long-press: true;
                             size: 48px;
@@ -459,13 +455,19 @@ export component AppWindow inherits LogHost {
 
         pages := Rectangle {
             x: root.content-x;
-            y: header.preferred-height + 8px;
+            y: root.detail-open ? root.inset-top : header.preferred-height + 4px;
             width: root.content-width;
-            height: root.height - self.y - (root.wide ? 0px : 64px) - root.inset-bottom;
+            height: root.wide ? root.height - self.y : dock.y - self.y;
             clip: true;
 
             ControllerPage {
+                width: parent.width;
+                height: parent.height;
                 current: root.page;
+                expanded-width: root.expanded-width;
+                compact-height: root.safe-height < 480px;
+                bottom-inset: root.wide ? root.inset-bottom : 0px;
+                sub <=> root.controller-sub;
                 connected: root.connected;
                 ble-busy: root.ble-busy;
                 ready: root.ready;
@@ -474,26 +476,47 @@ export component AppWindow inherits LogHost {
                 battery-percent: root.battery-percent;
                 battery-charging: root.battery-charging;
                 profiles: root.profiles;
+                profile-details: root.profile-details;
                 current-profile: root.current-profile;
                 diagnostics-text: root.diagnostics-text;
                 host-log-text: root.host-log-text;
-                host-log-open <=> root.host-log-open;
-                info-open <=> root.info-open;
+                range-active: root.range-active;
+                pad-lx: root.pad-lx;
+                pad-ly: root.pad-ly;
+                pad-rx: root.pad-rx;
+                pad-ry: root.pad-ry;
+                pad-ls: root.pad-ls;
+                pad-rs: root.pad-rs;
                 unlock-text: root.unlock-text;
+                unlock-check-items: root.unlock-check-items;
                 unlock-verdict: root.unlock-verdict;
                 unlock-acknowledged: root.unlock-acknowledged;
                 flash-image-name: root.flash-image-name;
                 flash-image-report: root.flash-image-report;
                 flash-image-ready: root.flash-image-ready;
+                flash-image-official: root.flash-image-official;
+                flashloader-ready: root.flashloader-ready;
+                flashloader-loaded: root.flashloader-loaded;
                 flash-busy: root.flash-busy;
+                mode-action-busy: root.mode-action-busy;
                 flash-status: root.flash-status;
                 flash-progress: root.flash-progress;
+                usb-firmware-mode: root.usb-firmware-mode;
+                refresh-firmware-mode => { root.refresh-firmware-mode(); }
+                restart-normally => { root.restart-normally(); }
                 connect-clicked => { root.connect-clicked(); }
                 ble-connect-clicked => { root.ble-connect-clicked(); }
                 open-connect => { root.connect-open = true; }
                 diagnostics-clicked => { root.diagnostics-clicked(); }
                 profile-chosen(i) => { root.profile-chosen(i); }
-                open-calibrate => { root.calibrate-open = true; }
+                calibrate-clicked => { root.unsaved = true; root.calibrate-clicked(); }
+                range-calibration-clicked(step) => {
+                    if (step == 1) { root.range-active = true; }
+                    else if (step == 2) { root.range-active = false; root.unsaved = true; }
+                    else if (step == 3) { root.range-active = false; }
+                    root.range-calibration-clicked(step);
+                }
+                reset-calibration-clicked => { root.unsaved = true; root.reset-calibration-clicked(); }
                 host-log-clicked => { root.host-log-clicked(); }
                 copy-host-log => { root.copy-host-log(); }
                 clear-host-log-clicked => { root.clear-host-log-clicked(); }
@@ -503,37 +526,66 @@ export component AppWindow inherits LogHost {
                 unlock-guide-clicked => { root.unlock-guide-clicked(); }
                 toggle-unlock-acknowledged => { root.toggle-unlock-acknowledged(); }
                 pick-firmware-clicked => { root.pick-firmware-clicked(); }
+                pick-flashloader-clicked(slot) => { root.pick-flashloader-clicked(slot); }
                 arm-flash => { root.flash-armed = true; }
             }
 
             TuningPage {
+                width: parent.width;
+                height: parent.height;
                 current: root.page;
+                expanded-width: root.expanded-width;
+                bottom-inset: root.wide ? root.inset-bottom : 0px;
+                section <=> root.tuning-section;
                 connected: root.connected;
                 ready: root.ready;
                 has-tuning: root.has-tuning;
                 has-extended-tuning: root.has-extended-tuning;
                 has-socd: root.has-socd;
+                unsaved: root.unsaved;
+                profile-name: root.profile-name;
+                tuning-values: root.tuning-values;
+                options: root.options;
+                options-supported: root.options-supported;
+                console-active: root.console-active;
+                pad-lx: root.pad-lx;
+                pad-ly: root.pad-ly;
+                pad-rx: root.pad-rx;
+                pad-ry: root.pad-ry;
+                pad-lt: root.pad-lt;
+                pad-rt: root.pad-rt;
+                open-connect => { root.connect-open = true; }
+                edit-tuning(k, v) => { root.edit(k, v); }
+                rumble-clicked(m) => { root.rumble-clicked(m); }
+                set-option-clicked(bit, on) => { root.set-option-clicked(bit, on); }
+            }
+
+            ButtonsPage {
+                width: parent.width;
+                height: parent.height;
+                current: root.page;
+                bottom-inset: root.wide ? root.inset-bottom : 0px;
+                connected: root.connected;
+                ready: root.ready;
+                has-tuning: root.has-tuning;
+                has-extended-tuning: root.has-extended-tuning;
                 has-macros: root.has-macros;
                 unsaved: root.unsaved;
                 profile-name: root.profile-name;
                 tuning-values: root.tuning-values;
                 remap-button <=> root.remap-button;
-                options: root.options;
-                options-supported: root.options-supported;
-                console-active: root.console-active;
                 macro-slot: root.macro-slot;
                 macro-enabled: root.macro-enabled;
                 macro-trigger: root.macro-trigger;
                 macro-steps: root.macro-steps;
                 open-connect => { root.connect-open = true; }
-                arm-reset-defaults => { root.reset-defaults-armed = true; }
-                export-tuning-code => { root.export-tuning-code(); }
-                import-tuning-code => { root.import-tuning-code(); }
-                edit-tuning(k, v) => { root.edit(k, v); }
-                rumble-clicked(m) => { root.rumble-clicked(m); }
-                set-option-clicked(bit, on) => { root.set-option-clicked(bit, on); }
+                open-remap-sheet(i) => {
+                    root.remap-button = i;
+                    root.remap-sheet-open = true;
+                }
                 swap-buttons(a, b) => { root.unsaved = true; root.swap-buttons(a, b); }
-                step-remap(d) => { root.step-remap(d); }
+                reset-buttons => { root.unsaved = true; root.reset-buttons-clicked(); }
+                edit-tuning(k, v) => { root.edit(k, v); }
                 macro-select(i) => { root.macro-select(i); }
                 macro-set-enabled(on) => { root.macro-set-enabled(on); }
                 macro-toggle-trigger(bit) => { root.macro-toggle-trigger(bit); }
@@ -544,7 +596,10 @@ export component AppWindow inherits LogHost {
             }
 
             TestPage {
+                width: parent.width;
+                height: parent.height;
                 current: root.page;
+                bottom-inset: root.wide ? root.inset-bottom : 0px;
                 has-tuning: root.has-tuning;
                 tuning-values: root.tuning-values;
                 tuned-view <=> root.tuned-view;
@@ -582,7 +637,7 @@ export component AppWindow inherits LogHost {
             width: min(480px, root.content-width - 32px);
             height: save-bar-content.preferred-height;
             y: root.bottom-edge - self.height - 12px + (shown || M3Motion.reduced-motion ? 0px : 16px);
-            private property <bool> shown: root.page == 1 && root.unsaved && root.connected;
+            private property <bool> shown: (root.page == 1 || root.page == 2) && root.unsaved && root.connected;
             visible: self.opacity > 0.01;
             opacity: self.shown ? 1 : 0;
             border-radius: M3Shape.radius-xl;
@@ -596,12 +651,10 @@ export component AppWindow inherits LogHost {
                 easing: M3Motion.emphasized;
             }
 
-            // Label on its own line, actions below: in one row the label
-            // was squeezed between the two buttons on a phone.
             save-bar-content := VerticalLayout {
                 padding-left: 16px;
                 padding-right: 8px;
-                padding-top: 12px;
+                padding-top: 10px;
                 padding-bottom: 8px;
                 spacing: 4px;
 
@@ -640,10 +693,12 @@ export component AppWindow inherits LogHost {
         }
 
         if root.wide: M3NavigationRail {
-            x: root.system-insets.left;
+            x: 0px;
             y: 0px;
-            height: root.height - root.inset-bottom;
+            height: root.height;
             top-inset: root.inset-top;
+            left-inset: root.system-insets.left;
+            bottom-inset: root.inset-bottom;
             selected <=> root.page;
             chosen(i) => { root.page = i; }
         }
@@ -664,13 +719,11 @@ export component AppWindow inherits LogHost {
         }
     }
 
-    // Settings tooltip: over the header button, but declared after the
-    // pages so they do not cover the bubble. Sheets draw over it.
     M3Tooltip {
         width: 48px;
         height: 48px;
-        x: root.content-x + root.content-width - 56px;
-        y: root.inset-top + 4px;
+        x: root.content-x + root.content-width - 52px;
+        y: root.inset-top + (root.safe-height < 480px ? 0px : 4px);
         text: @tr("Settings");
         below: true;
         anchor-pressed: settings-button.is-pressed;
@@ -688,16 +741,20 @@ export component AppWindow inherits LogHost {
         info-text: root.info-text;
         ble-busy: root.ble-busy;
         ready: root.ready;
+        has-tuning: root.has-tuning;
         battery-percent: root.battery-percent;
         flash-image-ready: root.flash-image-ready;
         flash-busy: root.flash-busy;
+        remap-button: root.remap-button;
+        remap-current: root.remap-current;
+        profile-name: root.profile-name;
 
         settings-open <=> root.settings-open;
         log-open <=> root.log-open;
         language-index <=> root.language-index;
         connect-open <=> root.connect-open;
-        calibrate-open <=> root.calibrate-open;
-        range-active <=> root.range-active;
+        remap-sheet-open <=> root.remap-sheet-open;
+        tuning-menu-open <=> root.tuning-menu-open;
         unsaved <=> root.unsaved;
         reset-armed <=> root.reset-armed;
         reset-defaults-armed <=> root.reset-defaults-armed;
@@ -708,9 +765,13 @@ export component AppWindow inherits LogHost {
         open-github => { root.open-github(); }
         connect-clicked => { root.connect-clicked(); }
         ble-connect-clicked => { root.ble-connect-clicked(); }
-        calibrate-clicked => { root.calibrate-clicked(); }
-        range-calibration-clicked(action) => { root.range-calibration-clicked(action); }
-        reset-calibration-clicked => { root.reset-calibration-clicked(); }
+        remap-chosen(index) => {
+            root.unsaved = true;
+            root.remap-target = index;
+            root.remap-changed(root.remap-button, index);
+        }
+        export-tuning-code => { root.export-tuning-code(); }
+        import-tuning-code => { root.import-tuning-code(); }
         reset-clicked => { root.reset-clicked(); }
         tuning-reset => { root.tuning-reset(); }
         sdp-clicked => { root.sdp-clicked(); }

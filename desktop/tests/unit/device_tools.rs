@@ -13,6 +13,14 @@ fn xbox_usb_without_a_settings_target_uses_the_ble_settings_channel() {
 }
 
 #[test]
+fn profile_change_avoids_redundant_ble_retry() {
+    assert!(!should_retry_ble_after_profile_change(true, None, false));
+    assert!(!should_retry_ble_after_profile_change(true, None, true));
+    assert!(should_retry_ble_after_profile_change(false, None, false));
+    assert!(!should_retry_ble_after_profile_change(false, None, true));
+}
+
+#[test]
 fn slider_values_coalesce_without_reordering_save() {
     let (send, receive) = mpsc::channel();
     send.send(Request::Tune(0, 2)).unwrap();

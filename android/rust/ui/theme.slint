@@ -12,8 +12,12 @@ export global M3Theme {
     // neutral1 (14..26) and neutral2 (27..39) ramps, tone 100 down to 0.
     in property <[color]> system-accents: [];
     in-out property <bool> use-system-colors: false;
+    // Set from Rust when the Material You primary accent has low chroma
+    // (monochrome wallpaper), so sliders and selected states keep brand contrast.
+    in property <bool> dynamic-low-chroma: false;
     out property <bool> dynamic-available: self.system-accents.length == 40;
     out property <bool> dynamic: self.use-system-colors && self.dynamic-available;
+    private property <bool> use-dynamic-primary: self.dynamic && !self.dynamic-low-chroma;
     out property <bool> is-dark: self.mode == 2 || (self.mode == 0 && self.system-dark);
     changed is-dark => {
         Palette.color-scheme = self.is-dark ? ColorScheme.dark : ColorScheme.light;
@@ -50,10 +54,10 @@ export global M3Theme {
     out property <color> outline-variant: dynamic ? (is-dark ? nv-30 : nv-80) : is-dark ? #323846 : #CDD3DF;
     out property <color> focus-indicator: dynamic ? (is-dark ? nv-70 : nv-40) : is-dark ? #A7B2C4 : #5A6270;
 
-    out property <color> primary: dynamic ? system-accents[is-dark ? 1 : 0] : is-dark ? #F05A38 : #D94426;
-    out property <color> on-primary: dynamic ? system-accents[is-dark ? 3 : 2] : #FFFFFF;
-    out property <color> primary-container: dynamic ? system-accents[is-dark ? 5 : 4] : is-dark ? #3A2420 : #FFDBD1;
-    out property <color> on-primary-container: dynamic ? system-accents[is-dark ? 7 : 6] : is-dark ? #FFC7B9 : #3A0A00;
+    out property <color> primary: use-dynamic-primary ? system-accents[is-dark ? 1 : 0] : is-dark ? #F05A38 : #D94426;
+    out property <color> on-primary: use-dynamic-primary ? system-accents[is-dark ? 3 : 2] : #FFFFFF;
+    out property <color> primary-container: use-dynamic-primary ? system-accents[is-dark ? 5 : 4] : is-dark ? #3A2420 : #FFDBD1;
+    out property <color> on-primary-container: use-dynamic-primary ? system-accents[is-dark ? 7 : 6] : is-dark ? #FFC7B9 : #3A0A00;
     out property <color> brand: primary;
 
     out property <color> secondary: dynamic ? system-accents[is-dark ? 13 : 12] : is-dark ? #B9C3D6 : #4A5568;
@@ -90,6 +94,8 @@ export global M3Shape {
     out property <length> radius-sm: 8px;
     out property <length> radius-md: 12px;
     out property <length> radius-lg: 16px;
+    out property <length> radius-group-outer: 20px;
+    out property <length> radius-group-inner: 4px;
     out property <length> radius-pane: 20px;
     out property <length> radius-card: 20px;
     out property <length> radius-xl: 28px;
@@ -106,13 +112,13 @@ export global M3Type {
     out property <length> headline-small: 24px * self.font-scale;
     out property <int> headline-small-weight: 700;
     out property <length> title-large: 20px * self.font-scale;
-    out property <int> title-large-weight: 700;
+    out property <int> title-large-weight: 600;
     out property <length> title-medium: 16px * self.font-scale;
-    out property <int> title-medium-weight: 600;
+    out property <int> title-medium-weight: 500;
     out property <length> title-small: 14px * self.font-scale;
     out property <int> title-small-weight: 600;
     out property <length> label-large: 14px * self.font-scale;
-    out property <int> label-large-weight: 700;
+    out property <int> label-large-weight: 600;
     out property <length> label-medium: 12px * self.font-scale;
     out property <int> label-medium-weight: 700;
     out property <length> label-small: 11px * self.font-scale;

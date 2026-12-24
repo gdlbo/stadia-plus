@@ -185,7 +185,7 @@ mod xinput_ffi {
                 if h.is_null() {
                     continue;
                 }
-                let p = GetProcAddress(h, b"XInputGetState\0".as_ptr());
+                let p = GetProcAddress(h, c"XInputGetState".as_ptr().cast());
                 if !p.is_null() {
                     return Some(std::mem::transmute::<*mut c_void, GetState>(p));
                 }
@@ -444,15 +444,18 @@ pub fn open() -> Option<Gamepad> {
     list().into_iter().find_map(|info| open_selected(&info.key))
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct ReadError;
+
 impl Gamepad {
-    pub fn read_state(&self) -> Result<Option<PadState>, ()> {
+    pub fn read_state(&self) -> Result<Option<PadState>, ReadError> {
         match &self.source {
             Source::Hid(dev) => {
                 let mut buf = [0u8; 64];
                 match dev.read_timeout(&mut buf, 50) {
                     Ok(0) => Ok(None),
                     Ok(n) => Ok(decode(&buf[..n])),
-                    Err(_) => Err(()),
+                    Err(_) => Err(ReadError),
                 }
             }
             #[cfg(windows)]
@@ -463,7 +466,7 @@ impl Gamepad {
                     std::thread::sleep(std::time::Duration::from_millis(8));
                     Ok(Some(s))
                 }
-                None => Err(()),
+                None => Err(ReadError),
             },
         }
     }
@@ -634,10 +637,11 @@ fn decode_switch(v: &[u8], s: &mut PadState) -> Option<()> {
     let ly = ((v[6] >> 4) as u16) | ((v[7] as u16) << 4);
     let rx = v[8] as u16 | (((v[9] & 0x0F) as u16) << 8);
     let ry = ((v[9] >> 4) as u16) | ((v[10] as u16) << 4);
+    // Switch 0x30 12-bit Y is already up-positive (4095 = up), matching PadState.
     s.lx = axis12(lx);
-    s.ly = -axis12(ly);
+    s.ly = axis12(ly);
     s.rx = axis12(rx);
-    s.ry = -axis12(ry);
+    s.ry = axis12(ry);
     // Switch right-byte bits: Y=1, B=2, A=4, X=8. Map by physical position to
     // the same preview as Stadia: X=left, Y=top, B=right, A=bottom.
     s.x = br & 0x01 != 0;

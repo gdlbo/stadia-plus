@@ -993,3 +993,354 @@ msgstr "宏写入状态 {}"
 
 msgid "Macro {} saved · {} steps"
 msgstr "宏 {} 已保存 · {} 步"
+
+msgid "1 · Choose .bin file"
+msgstr "1 · 选择 .bin 文件"
+
+msgid "2 · Install"
+msgstr "2 · 安装"
+
+msgid "Android only checks the lock state. Unlocking (burning FIELD_RETURN) is one-time, irreversible, and desktop-only"
+msgstr "Android 仅检测锁定状态。解锁（烧录 FIELD_RETURN 熔丝）为一次性不可逆操作，仅可在桌面端完成"
+
+msgid "Assistant + Capture + Stadia 1 s"
+msgstr "Assistant + Capture + Stadia 1 秒"
+
+msgid "Assistant + D-pad up / down"
+msgstr "Assistant + 十字键上 / 下"
+
+msgid "Assistant + Options + Menu 5 s"
+msgstr "Assistant + Options + Menu 5 秒"
+
+msgid "Assistant alone"
+msgstr "单独按 Assistant"
+
+msgid "Assistant three times"
+msgstr "连按三次 Assistant"
+
+msgid "Buttons"
+msgstr "按键"
+
+msgid "Calibrate stick centers: let go of the sticks. Save in the app to keep it"
+msgstr "校准摇杆中心：松开摇杆。在应用中保存以持久化"
+
+msgid "Check lock state (unlock is desktop-only)"
+msgstr "检测锁定状态（仅桌面端可解锁）"
+
+msgid "Checks"
+msgstr "检查项"
+
+msgid "Choose a mode: the light blinks amber, then press a face button (list below). Stadia or Capture cancels; it times out after 15 s"
+msgstr "选择模式：指示灯琥珀色闪烁后按面键（见下方列表）。Stadia 或 Capture 取消；15 秒后超时"
+
+msgid "Circle"
+msgstr "圆圈"
+
+msgid "Connect the controller by USB in update mode (SDP) and tap Check status. FR Blank means unlocked, SP/SE Blank means locked"
+msgstr "通过 USB 以更新模式（SDP）连接手柄并点击“检查状态”。FR Blank 表示已解锁，SP/SE Blank 表示已锁定"
+
+msgid "Create"
+msgstr "Create"
+
+msgid "Cross"
+msgstr "叉"
+
+msgid "Custom firmware requires a controller unlocked on the desktop app first; Google-signed stock images work on locked controllers too"
+msgstr "自定义固件需先在桌面端解锁手柄；Google 签名官方镜像也可安装在锁定手柄上"
+
+msgid "D-pad down"
+msgstr "十字键下"
+
+msgid "D-pad left"
+msgstr "十字键左"
+
+msgid "D-pad right"
+msgstr "十字键右"
+
+msgid "D-pad right + B"
+msgstr "十字键右 + B"
+
+msgid "D-pad up"
+msgstr "十字键上"
+
+msgid "Default"
+msgstr "默认"
+
+msgid "Diagnostics"
+msgstr "诊断"
+
+msgid "Disconnect from the current host (the pairing is kept)"
+msgstr "断开当前主机连接（保留配对）"
+
+msgid "Forget the pairing of this mode and pair again"
+msgstr "清除此模式的配对并重新配对"
+
+msgid "Hold Assistant 1 s"
+msgstr "长按 Assistant 1 秒"
+
+msgid "Hold Options while plugging in USB, then hold Options + Assistant + A + Y about 1 s. The light stays off; the update tool finds the controller"
+msgstr "插入 USB 时按住 Options，再同时按住 Options + Assistant + A + Y 约 1 秒。指示灯熄灭，更新工具即可识别手柄"
+
+msgid "Install a .bin image over USB"
+msgstr "通过 USB 安装 .bin 镜像"
+
+msgid "L stick"
+msgstr "左摇杆"
+
+msgid "LED"
+msgstr "LED"
+
+msgid "Light brightness"
+msgstr "指示灯亮度"
+
+msgid "Locked"
+msgstr "已锁定"
+
+msgid "Menu"
+msgstr "Menu"
+
+msgid "More actions"
+msgstr "更多操作"
+
+msgid "No app connection? Tap Assistant, then hold 3 s to switch modes on the controller"
+msgstr "未连接应用？轻按 Assistant 后长按 3 秒可在手柄上切换模式"
+
+msgid "No host packets recorded"
+msgstr "暂无主机数据包记录"
+
+msgid "Options"
+msgstr "Options"
+
+msgid "Power off"
+msgstr "关机"
+
+msgid "Profile: {} · changes apply at once"
+msgstr "配置：{} · 更改立即生效"
+
+msgid "R stick"
+msgstr "右摇杆"
+
+msgid "Raw"
+msgstr "原始"
+
+msgid "Remap buttons, turbo and macros"
+msgstr "按键重映射、连发与宏"
+
+msgid "Remapped"
+msgstr "已重映射"
+
+msgid "Reset all"
+msgstr "全部重置"
+
+msgid "Same for both sticks"
+msgstr "两个摇杆同步设置"
+
+msgid "Select an item from Device and service"
+msgstr "请从“设备与服务”中选择一项"
+
+msgid "Sends Assistant in Stadia modes; reserved for gestures in other modes"
+msgstr "在 Stadia 模式下发送 Assistant；其他模式下保留用于手势"
+
+msgid "Share"
+msgstr "Share"
+
+msgid "Show the current mode on the light: 1 pulse Stadia Classic or Switch, 2 Xbox or Stadia BLE, 3 DualSense"
+msgstr "通过指示灯显示当前模式：闪 1 次为 Stadia Classic 或 Switch，2 次为 Xbox 或 Stadia BLE，3 次为 DualSense"
+
+msgid "Square"
+msgstr "方块"
+
+msgid "Stadia + Y"
+msgstr "Stadia + Y"
+
+msgid "Tap Assistant, then hold it 3 s"
+msgstr "轻按 Assistant 后长按 3 秒"
+
+msgid "Touchpad"
+msgstr "触控板"
+
+msgid "Triangle"
+msgstr "三角"
+
+msgid "Tuned"
+msgstr "调校后"
+
+msgid "Unknown"
+msgstr "未知"
+
+msgid "Unlocked"
+msgstr "已解锁"
+
+msgid "Vibration, light and power"
+msgstr "振动、灯光与电源"
+
+msgid "View"
+msgstr "View"
+
+msgid "{} sends"
+msgstr "{} 发送"
+
+msgid "2 · Flashloader files (required, 3)"
+msgstr "2 · flashloader 文件（必需，共 3 个）"
+
+msgid "3 · Install"
+msgstr "3 · 安装"
+
+msgid "Choose 3 files"
+msgstr "选择 3 个文件"
+
+msgid "Not chosen"
+msgstr "未选择"
+
+msgid "Flashloader files ready (3/3)"
+msgstr "flashloader 文件已就绪 (3/3)"
+
+msgid "Files live in firmware/tools/stadiatool/data/ in the stadia-plus repository"
+msgstr "它们位于 stadia-plus 仓库的 firmware/tools/stadiatool/data/ 中"
+
+msgid "Choose all 3 flashloader files first"
+msgstr "请先选择全部 3 个 flashloader 文件"
+
+msgid "Ignored unknown file: {}"
+msgstr "已忽略未知文件：{}"
+
+msgid "Rejected {}: expected {} ({} bytes), got {}"
+msgstr "已拒绝 {}：应为 {}（{} 字节），实际为 {}"
+
+msgid "Firmware update"
+msgstr "固件更新"
+
+msgid "Firmware image (.bin)"
+msgstr "固件镜像 (.bin)"
+
+msgid "Choose a .bin firmware image — validated before anything is written"
+msgstr "选择 .bin 固件镜像 — 写入前会先验证"
+
+msgid "Flashloader files (required, 3)"
+msgstr "flashloader 文件（必需，共 3 个）"
+
+msgid "Controller state"
+msgstr "手柄状态"
+
+msgid "Custom firmware · USB connected"
+msgstr "自定义固件 · USB 已连接"
+
+msgid "Custom firmware · Bluetooth (use USB to flash)"
+msgstr "自定义固件 · 蓝牙（刷机请使用 USB）"
+
+msgid "SDP mode · FR Blank — permanently unlocked"
+msgstr "SDP 模式 · FR Blank — 已永久解锁"
+
+msgid "SDP mode · SP/SE Blank — locked (secure boot)"
+msgstr "SDP 模式 · SP/SE Blank — 已锁定（安全启动）"
+
+msgid "No controller detected"
+msgstr "未检测到手柄"
+
+msgid "Keep the USB cable connected until installation finishes"
+msgstr "安装完成前请保持 USB 数据线连接"
+
+msgid "Bluetooth cannot be used for flashing. Connect the controller over USB"
+msgstr "无法通过蓝牙刷机，请使用 USB 连接手柄"
+
+msgid "This controller is locked (SP/SE Blank) and the image is unsigned/custom. Unlock it on the desktop app first"
+msgstr "手柄已锁定 (SP/SE Blank)，且镜像为自定义/未签名。请先在桌面应用中解锁"
+
+msgid "Choose a .bin firmware image in step 1"
+msgstr "请在第 1 步选择 .bin 固件镜像"
+
+msgid "Choose all 3 flashloader files in step 2"
+msgstr "请在第 2 步选择全部 3 个 flashloader 文件"
+
+msgid "Install writes the selected image to the controller via USB (SDP → flashloader). On stock firmware, follow the SDP steps below"
+msgstr "点击后会通过 USB (SDP → flashloader) 写入所选镜像。若为原厂固件，请按下方 SDP 步骤操作"
+
+msgid "Stock firmware / SDP update mode"
+msgstr "原厂固件 / SDP 更新模式"
+
+msgid "If the controller is not running our custom firmware, put it into NXP SDP mode manually:"
+msgstr "如果手柄未运行我们的自定义固件，请手动进入 NXP SDP 模式："
+
+msgid "1. Unplug the USB cable. If the controller is on, hold the Stadia button (center) for about 4 seconds to power it off first"
+msgstr "1. 拔下 USB 线。如果手柄已开启，请长按中间的 Stadia 键约 4 秒将其关机"
+
+msgid "2. Hold Options (three dots, left of the pad) while plugging USB-C back in, then release Options. The status light should stay off"
+msgstr "2. 按住 Options（左侧三点键）插入 USB-C，然后松开 Options。指示灯应保持熄灭"
+
+msgid "3. Press and hold Options + Assistant + A + Y together for about 1 second"
+msgstr "3. 同时按住 Options + Assistant + A + Y 约 1 秒"
+
+msgid "Stuck or the controller is not detected? Unplug it, hold the Stadia button for about 4 seconds to power it off, then repeat from step 1"
+msgstr "卡住或未检测到手柄？拔下 USB，长按 Stadia 键约 4 秒关机，然后从第 1 步重试"
+
+msgid "Firmware installed"
+msgstr "固件已安装"
+
+msgid "Controller is restarting into update mode…"
+msgstr "手柄正在重启进入更新模式…"
+
+msgid "Google bootloader"
+msgstr "Google 引导程序"
+
+msgid "Stock or other firmware · USB"
+msgstr "原厂或其他固件 · USB"
+
+msgid "USB controller detected"
+msgstr "已检测到 USB 手柄"
+
+msgid "Update mode (SDP)"
+msgstr "更新模式 (SDP)"
+
+msgid "Reboot normally"
+msgstr "重启至正常模式"
+
+msgid "Restart requested"
+msgstr "已请求重启"
+
+msgid "Connect one controller in update mode at a time"
+msgstr "请一次仅连接一个处于更新模式的手柄"
+
+msgid "Unplug the controller, turn it off, then reconnect without holding any buttons"
+msgstr "拔下手柄，关机后在不按任何按键的情况下重新连接"
+
+msgid "Connect USB"
+msgstr "通过 USB 连接"
+
+msgid "Choose update files"
+msgstr "选择更新文件"
+
+msgid "Drop the firmware image and flashloader files here"
+msgstr "将固件镜像和引导加载程序文件拖到此处"
+
+msgid "Drop one firmware image at a time"
+msgstr "每次只拖入一个固件镜像"
+
+msgid "SDP mode · lock state unknown"
+msgstr "SDP 模式 · 锁定状态未知"
+
+msgid "Flashloader ready (15A2:0073)"
+msgstr "引导加载程序已就绪 (15A2:0073)"
+
+msgid "Bootloader mode (18D1:946B)"
+msgstr "引导程序模式 (18D1:946B)"
+
+msgid "Validated before anything is written"
+msgstr "写入前会进行校验"
+
+msgid "Flashloader files"
+msgstr "Flashloader 文件"
+
+msgid "Firmware .bin image"
+msgstr "固件 .bin 镜像"
+
+msgid "Controller in update mode"
+msgstr "控制器已进入更新模式"
+
+msgid "Missing"
+msgstr "缺失"
+
+msgid "Valid"
+msgstr "有效"
+
+msgid "Invalid"
+msgstr "无效"

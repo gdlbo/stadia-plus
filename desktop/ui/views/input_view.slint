@@ -1,12 +1,12 @@
 import { M3ScrollView } from "../components/m3_scroll_view.slint";
 import { SmoothAxis } from "../../../shared/ui/motion.slint";
-import { M3Theme, M3Shape, M3Body, M3Title, M3Motion } from "../theme.slint";
+import { M3Theme, M3Shape, M3Body, M3Title, M3Code, M3Motion } from "../theme.slint";
 import { M3Card } from "../components/m3_card.slint";
-import { StickSettings, TriggerSettings } from "tuning_view.slint";
 import { M3Button, ButtonVariant } from "../components/m3_button.slint";
 import { M3AxisBar } from "../components/m3_axis_bar.slint";
 import { Icon } from "../../../shared/ui/m3_icon.slint";
 import { M3IconTile } from "../../../shared/ui/m3_icon_tile.slint";
+import { TesterView, PadInput } from "tester_view.slint";
 
 // Values are normalized to -1..1, with positive Y pointing up.
 component StickPlot inherits Rectangle {
@@ -24,27 +24,16 @@ component StickPlot inherits Rectangle {
     in property <float> max-y;
     in property <float> deadzone;
 
-    raw-x-motion := SmoothAxis {
-        target: root.raw-x;
-    }
-
-    raw-y-motion := SmoothAxis {
-        target: root.raw-y;
-    }
-
-    preview-x-motion := SmoothAxis {
-        target: root.preview-x;
-    }
-
-    preview-y-motion := SmoothAxis {
-        target: root.preview-y;
-    }
+    raw-x-motion := SmoothAxis { target: root.raw-x; }
+    raw-y-motion := SmoothAxis { target: root.raw-y; }
+    preview-x-motion := SmoothAxis { target: root.preview-x; }
+    preview-y-motion := SmoothAxis { target: root.preview-y; }
 
     private property <length> margin: 8px;
     private property <length> span: max(0px, min(root.width, root.height) - 2 * root.margin);
     background: M3Theme.surface-container;
     border-color: M3Theme.outline-variant;
-    border-width: 2px;
+    border-width: 1.5px;
     border-radius: min(root.width, root.height) / 2;
     accessible-role: image;
     accessible-label: @tr("{}. Hollow dot is the controller. Solid dot is the preview. The outline shows the movement range", root.label);
@@ -104,15 +93,16 @@ component StickPlot inherits Rectangle {
     }
 }
 
+// Dedicated Test page: full pad diagram + large stick plots + axes + raw report.
+// Duplicate "Preview settings" sandbox removed (Tuning applies live).
 export component InputView inherits M3ScrollView {
     in property <[float]> preview-axes;
     in property <[float]> preview-extent;
-    in property <string> preview-result;
     in property <[int]> preview-settings;
-    callback preview-change-setting(int, int);
-    callback preview-reset();
+    in property <string> input-source;
+    in property <string> latency;
+    in property <PadInput> pad;
     in property <bool> live;
-    in property <bool> xinput;
     in property <string> pressed;
     in property <string> values;
     in property <string> report;
@@ -123,257 +113,223 @@ export component InputView inherits M3ScrollView {
     in property <float> lt;
     in property <float> rt;
 
-    private property <bool> tuning-open;
+    private property <bool> show-raw: false;
+    private property <bool> two-col: root.visible-width >= 860px;
 
-    content-height: sections.preferred-height;
+    content-height: layout-root.preferred-height;
 
-    sections := VerticalLayout {
+    layout-root := VerticalLayout {
         width: root.visible-width;
-        spacing: 10px;
         padding-right: 12px;
-        padding-bottom: 4px;
+        padding-bottom: 16px;
+        spacing: 14px;
 
-        M3Card {
-            preferred-height: telemetry.preferred-height;
+        if root.two-col: HorizontalLayout {
+            spacing: 14px;
 
-            telemetry := VerticalLayout {
-                padding: 14px;
-                padding-left: 16px;
-                padding-right: 16px;
-                spacing: 6px;
-
-                HorizontalLayout {
-                    spacing: 10px;
-
-                    M3IconTile {
-                        icon: Icon.sticks;
-                        size: 28px;
-                        container: M3Theme.secondary-container;
-                        ink: M3Theme.on-secondary-container;
-                    }
-
-                    M3Title {
-                        text: @tr("Controller input");
-                        font-size: 13px;
-                        vertical-alignment: center;
-                        horizontal-stretch: 0;
-                    }
-
-                    M3Body {
-                        text: root.live && root.pressed != "" ? root.pressed : @tr("Pressed: —");
-                        font-size: 12px;
-                        horizontal-alignment: right;
-                        vertical-alignment: center;
-                        wrap: word-wrap;
-                        horizontal-stretch: 1;
-                    }
-                }
-
-                M3Body {
-                    text: @tr("Sticks & triggers");
-                    font-size: 11px;
-                }
-
-                HorizontalLayout {
-                    spacing: 16px;
-
-                    VerticalLayout {
-                        spacing: 6px;
-                        horizontal-stretch: 1;
-
-                        M3AxisBar {
-                            label: "LX";
-                            value: root.lx;
-                            live: root.live;
-                        }
-
-                        M3AxisBar {
-                            label: "LY";
-                            value: root.ly;
-                            live: root.live;
-                        }
-
-                        M3AxisBar {
-                            label: "LT";
-                            value: root.lt;
-                            live: root.live;
-                            bipolar: false;
-                        }
-                    }
-
-                    VerticalLayout {
-                        spacing: 6px;
-                        horizontal-stretch: 1;
-
-                        M3AxisBar {
-                            label: "RX";
-                            value: root.rx;
-                            live: root.live;
-                        }
-
-                        M3AxisBar {
-                            label: "RY";
-                            value: root.ry;
-                            live: root.live;
-                        }
-
-                        M3AxisBar {
-                            label: "RT";
-                            value: root.rt;
-                            live: root.live;
-                            bipolar: false;
-                        }
-                    }
-                }
-
-                if !root.live: M3Body {
-                    text: @tr("Connect a controller to test its buttons and sticks");
-                    font-size: 11px;
-                    wrap: word-wrap;
-                }
+            TesterView {
+                horizontal-stretch: 1;
+                input-source: root.input-source;
+                latency: root.latency;
+                pressed: root.live && root.pressed != "" ? root.pressed : @tr("Pressed: —");
+                pad: root.pad;
             }
-        }
 
-        M3Card {
-            preferred-height: preview-content.preferred-height;
+            VerticalLayout {
+                horizontal-stretch: 1;
+                spacing: 14px;
 
-            preview-content := VerticalLayout {
-                padding: 12px;
-                padding-left: 16px;
-                padding-right: 16px;
-                spacing: 6px;
+                M3Card {
+                    preferred-height: plots-wide.preferred-height;
+                    plots-wide := VerticalLayout {
+                        padding: 16px;
+                        spacing: 12px;
 
-                HorizontalLayout {
-                    spacing: 10px;
-
-                    VerticalLayout {
-                        alignment: center;
-
-                        M3IconTile {
-                            icon: Icon.tune;
-                            size: 28px;
-                            container: M3Theme.secondary-container;
-                            ink: M3Theme.on-secondary-container;
+                        HorizontalLayout {
+                            spacing: 10px;
+                            M3IconTile {
+                                icon: Icon.sticks;
+                                size: 28px;
+                                container: M3Theme.secondary-container;
+                                ink: M3Theme.on-secondary-container;
+                            }
+                            M3Title {
+                                text: @tr("Stick response");
+                                font-size: 14px;
+                                vertical-alignment: center;
+                                horizontal-stretch: 1;
+                            }
                         }
-                    }
 
-                    M3Title {
-                        text: @tr("Stick response");
-                        font-size: 13px;
-                        vertical-alignment: center;
-                        horizontal-stretch: 1;
-                    }
+                        HorizontalLayout {
+                            spacing: 24px;
+                            alignment: center;
 
-                    M3Button {
-                        label: root.tuning-open ? @tr("Hide preview settings") : @tr("Preview settings");
-                        variant: ButtonVariant.tonal;
-                        control-height: 32px;
-                        horizontal-stretch: 0;
-                        clicked => {
-                            root.tuning-open = !root.tuning-open;
-                        }
-                    }
-                }
+                            for title[i] in [@tr("Left stick"), @tr("Right stick")]: VerticalLayout {
+                                spacing: 6px;
+                                alignment: center;
 
-                M3Body {
-                    text: root.live ? @tr("Move either stick to see how it responds") : @tr("Stick movement will appear here when a controller is connected");
-                    font-size: 11px;
-                    wrap: word-wrap;
-                }
+                                StickPlot {
+                                    width: 136px;
+                                    height: 136px;
+                                    label: title;
+                                    live: root.live;
+                                    deadzone: root.preview-settings.length >= 36 ? root.preview-settings[i == 0 ? 1 : 25] / 100 : 0;
+                                    has-preview: root.preview-axes.length == 6;
+                                    has-extent: root.preview-extent.length == 8;
+                                    raw-x: i == 0 ? root.lx : root.rx;
+                                    raw-y: i == 0 ? root.ly : root.ry;
+                                    preview-x: root.preview-axes.length == 6 ? root.preview-axes[i * 2] : 0;
+                                    preview-y: root.preview-axes.length == 6 ? root.preview-axes[i * 2 + 1] : 0;
+                                    min-x: root.preview-extent.length == 8 ? root.preview-extent[i * 2] : 0;
+                                    min-y: root.preview-extent.length == 8 ? root.preview-extent[i * 2 + 1] : 0;
+                                    max-x: root.preview-extent.length == 8 ? root.preview-extent[i * 2 + 4] : 0;
+                                    max-y: root.preview-extent.length == 8 ? root.preview-extent[i * 2 + 5] : 0;
+                                }
 
-                if root.live: HorizontalLayout {
-                    spacing: 12px;
-                    for title[i] in [@tr("Left stick"), @tr("Right stick")]: HorizontalLayout {
-                        spacing: 6px;
-                        horizontal-stretch: 1;
-
-                        StickPlot {
-                            width: 88px;
-                            height: 88px;
-                            label: title;
-                            live: root.live;
-                            deadzone: root.preview-settings.length >= 36 ? root.preview-settings[i == 0 ? 1 : 25] / 100 : 0;
-                            has-preview: root.preview-axes.length == 6;
-                            has-extent: root.preview-extent.length == 8;
-                            raw-x: i == 0 ? root.lx : root.rx;
-                            raw-y: i == 0 ? root.ly : root.ry;
-                            preview-x: root.preview-axes.length == 6 ? root.preview-axes[i * 2] : 0;
-                            preview-y: root.preview-axes.length == 6 ? root.preview-axes[i * 2 + 1] : 0;
-                            min-x: root.preview-extent.length == 8 ? root.preview-extent[i * 2] : 0;
-                            min-y: root.preview-extent.length == 8 ? root.preview-extent[i * 2 + 1] : 0;
-                            max-x: root.preview-extent.length == 8 ? root.preview-extent[i * 2 + 4] : 0;
-                            max-y: root.preview-extent.length == 8 ? root.preview-extent[i * 2 + 5] : 0;
+                                M3Body {
+                                    text: title;
+                                    font-size: 12px;
+                                    horizontal-alignment: center;
+                                }
+                            }
                         }
 
                         M3Body {
-                            text: title;
+                            text: @tr("Hollow dot: controller  ·  Solid dot: preview  ·  Outline: movement range");
                             font-size: 11px;
-                            vertical-alignment: center;
+                            horizontal-alignment: center;
                             wrap: word-wrap;
                         }
                     }
                 }
-                if root.live: M3Body {
-                    text: @tr("Hollow dot: controller  ·  Solid dot: preview  ·  Outline: movement range");
-                    font-size: 11px;
-                    wrap: word-wrap;
+
+                M3Card {
+                    preferred-height: axes-wide.preferred-height;
+                    axes-wide := VerticalLayout {
+                        padding: 16px;
+                        spacing: 10px;
+
+                        HorizontalLayout {
+                            spacing: 10px;
+                            M3Title {
+                                text: @tr("Sticks & triggers");
+                                font-size: 14px;
+                                vertical-alignment: center;
+                                horizontal-stretch: 1;
+                            }
+                            M3Button {
+                                label: root.show-raw ? @tr("Hide raw report") : @tr("Show raw report");
+                                variant: ButtonVariant.text;
+                                control-height: 28px;
+                                clicked => { root.show-raw = !root.show-raw; }
+                            }
+                        }
+
+                        HorizontalLayout {
+                            spacing: 24px;
+                            VerticalLayout {
+                                horizontal-stretch: 1;
+                                spacing: 6px;
+                                M3AxisBar { label: "LX"; value: root.lx; live: root.live; }
+                                M3AxisBar { label: "LY"; value: root.ly; live: root.live; }
+                                M3AxisBar { label: "LT"; value: root.lt; live: root.live; bipolar: false; }
+                            }
+                            VerticalLayout {
+                                horizontal-stretch: 1;
+                                spacing: 6px;
+                                M3AxisBar { label: "RX"; value: root.rx; live: root.live; }
+                                M3AxisBar { label: "RY"; value: root.ry; live: root.live; }
+                                M3AxisBar { label: "RT"; value: root.rt; live: root.live; bipolar: false; }
+                            }
+                        }
+
+                        if root.show-raw: Rectangle {
+                            border-radius: M3Shape.radius-sm;
+                            background: M3Theme.surface-container;
+                            preferred-height: raw-wide.preferred-height;
+
+                            raw-wide := VerticalLayout {
+                                padding: 10px;
+                                spacing: 4px;
+                                if root.values != "": M3Code { text: root.values; wrap: word-wrap; }
+                                if root.report != "": M3Code { text: root.report; wrap: word-wrap; color: M3Theme.on-surface-variant; }
+                            }
+                        }
+
+                        if !root.live: M3Body {
+                            text: @tr("Connect a controller to test its buttons and sticks");
+                            font-size: 12px;
+                            wrap: word-wrap;
+                        }
+                    }
                 }
             }
         }
 
-        Rectangle {
-            clip: true;
-            visible: self.height > 0.5px;
-            height: root.tuning-open ? preview-card.preferred-height : 0px;
-            animate height {
-                duration: M3Motion.reduced-motion ? 0ms : M3Motion.spatial-fast;
-                easing: M3Motion.emphasized;
+        if !root.two-col: VerticalLayout {
+            spacing: 12px;
+
+            TesterView {
+                input-source: root.input-source;
+                latency: root.latency;
+                pressed: root.live && root.pressed != "" ? root.pressed : @tr("Pressed: —");
+                pad: root.pad;
             }
 
-            preview-card := M3Card {
-                width: parent.width;
-                height: tuning.preferred-height;
-                opacity: root.tuning-open ? 1 : 0;
-                animate opacity {
-                    duration: M3Motion.reduced-motion ? 0ms : (root.tuning-open ? M3Motion.effects : M3Motion.effects-fast);
-                    easing: M3Motion.standard-ease;
-                }
-
-                tuning := VerticalLayout {
+            M3Card {
+                preferred-height: plots-narrow.preferred-height;
+                plots-narrow := VerticalLayout {
                     padding: 16px;
-                    spacing: 8px;
+                    spacing: 10px;
 
                     M3Title {
-                        text: @tr("Preview settings");
-                        font-size: 13px;
+                        text: @tr("Stick response");
+                        font-size: 14px;
                     }
 
-                    M3Body {
-                        text: @tr("Try adjustments here before changing your controller settings");
-                        font-size: 11px;
-                        wrap: word-wrap;
-                    }
-
-                    StickSettings {
-                        settings: root.preview-settings;
-                        change-setting(key, value) => {
-                            root.preview-change-setting(key, value);
+                    HorizontalLayout {
+                        spacing: 16px;
+                        alignment: center;
+                        for title[i] in [@tr("Left stick"), @tr("Right stick")]: VerticalLayout {
+                            spacing: 6px;
+                            alignment: center;
+                            StickPlot {
+                                width: 116px;
+                                height: 116px;
+                                label: title;
+                                live: root.live;
+                                deadzone: root.preview-settings.length >= 36 ? root.preview-settings[i == 0 ? 1 : 25] / 100 : 0;
+                                has-preview: root.preview-axes.length == 6;
+                                has-extent: root.preview-extent.length == 8;
+                                raw-x: i == 0 ? root.lx : root.rx;
+                                raw-y: i == 0 ? root.ly : root.ry;
+                                preview-x: root.preview-axes.length == 6 ? root.preview-axes[i * 2] : 0;
+                                preview-y: root.preview-axes.length == 6 ? root.preview-axes[i * 2 + 1] : 0;
+                                min-x: root.preview-extent.length == 8 ? root.preview-extent[i * 2] : 0;
+                                min-y: root.preview-extent.length == 8 ? root.preview-extent[i * 2 + 1] : 0;
+                                max-x: root.preview-extent.length == 8 ? root.preview-extent[i * 2 + 4] : 0;
+                                max-y: root.preview-extent.length == 8 ? root.preview-extent[i * 2 + 5] : 0;
+                            }
+                            M3Body { text: title; font-size: 12px; horizontal-alignment: center; }
                         }
                     }
 
-                    TriggerSettings {
-                        settings: root.preview-settings;
-                        change-setting(key, value) => {
-                            root.preview-change-setting(key, value);
+                    HorizontalLayout {
+                        spacing: 16px;
+                        VerticalLayout {
+                            horizontal-stretch: 1;
+                            spacing: 6px;
+                            M3AxisBar { label: "LX"; value: root.lx; live: root.live; }
+                            M3AxisBar { label: "LY"; value: root.ly; live: root.live; }
+                            M3AxisBar { label: "LT"; value: root.lt; live: root.live; bipolar: false; }
                         }
-                    }
-
-                    M3Button {
-                        label: @tr("Reset preview");
-                        variant: ButtonVariant.tonal;
-                        control-height: 34px;
-                        clicked => {
-                            root.preview-reset();
+                        VerticalLayout {
+                            horizontal-stretch: 1;
+                            spacing: 6px;
+                            M3AxisBar { label: "RX"; value: root.rx; live: root.live; }
+                            M3AxisBar { label: "RY"; value: root.ry; live: root.live; }
+                            M3AxisBar { label: "RT"; value: root.rt; live: root.live; bipolar: false; }
                         }
                     }
                 }

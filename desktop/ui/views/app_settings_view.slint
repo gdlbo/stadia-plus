@@ -1,0 +1,215 @@
+import { M3ScrollView } from "../components/m3_scroll_view.slint";
+import { M3Theme, M3Body, M3Label, M3Title } from "../theme.slint";
+import { M3Card } from "../components/m3_card.slint";
+import { M3Segmented } from "../components/m3_segmented.slint";
+import { M3Select } from "../components/m3_select.slint";
+import { M3Switch } from "../components/m3_switch.slint";
+import { M3Button, ButtonVariant } from "../components/m3_button.slint";
+import { Icon } from "../../../shared/ui/m3_icon.slint";
+import { Divider } from "tuning_sticks.slint";
+
+// App Settings destination (gear at bottom of rail): theme, language, live pad pane, sources, about.
+export component AppSettingsView inherits M3ScrollView {
+    in property <bool> active;
+    in property <int> language-index;
+    in-out property <bool> live-pad-open;
+    in property <string> input-details;
+    in property <[string]> input-sources;
+    in property <int> input-index;
+    in property <[string]> config-sources;
+    in property <int> config-index;
+
+    callback theme-toggled(int);
+    callback language-chosen(int);
+    callback live-pad-toggled(bool);
+    callback input-chosen(int);
+    callback config-chosen(int);
+    callback notify(string);
+
+    private property <string> repo-url: "https://github.com/gdlbo/stadia-plus";
+
+    enabled: root.active;
+    content-height: sections.preferred-height;
+
+    clipboard := TextInput {
+        visible: false;
+        width: 0;
+        height: 0;
+    }
+
+    sections := VerticalLayout {
+        width: min(root.visible-width, 720px);
+        padding-right: 12px;
+        padding-bottom: 16px;
+        spacing: 14px;
+
+        // Appearance
+        M3Card {
+            preferred-height: appearance.preferred-height;
+
+            appearance := VerticalLayout {
+                padding: 16px;
+                spacing: 12px;
+
+                M3Title {
+                    text: @tr("Appearance");
+                    font-size: 14px;
+                }
+
+                HorizontalLayout {
+                    spacing: 12px;
+                    M3Label {
+                        width: 140px;
+                        text: @tr("Theme");
+                        color: M3Theme.on-surface;
+                        vertical-alignment: center;
+                    }
+                    M3Segmented {
+                        horizontal-stretch: 1;
+                        options: [@tr("System"), @tr("Light"), @tr("Dark")];
+                        selected: M3Theme.mode;
+                        chosen(index) => {
+                            M3Theme.apply-mode(index);
+                            root.theme-toggled(M3Theme.mode);
+                        }
+                    }
+                }
+
+                Divider {}
+
+                HorizontalLayout {
+                    spacing: 12px;
+                    M3Label {
+                        width: 140px;
+                        text: @tr("Language");
+                        color: M3Theme.on-surface;
+                        vertical-alignment: center;
+                    }
+                    M3Segmented {
+                        horizontal-stretch: 1;
+                        options: ["English", "Русский", "简体中文"];
+                        selected: root.language-index;
+                        chosen(index) => { root.language-chosen(index); }
+                    }
+                }
+
+                Divider {}
+
+                M3Switch {
+                    label: @tr("Show live pad on Tuning & Buttons");
+                    description: @tr("Keeps a compact controller diagram docked on the right side");
+                    checked: root.live-pad-open;
+                    toggled(on) => {
+                        root.live-pad-open = on;
+                        root.live-pad-toggled(on);
+                    }
+                }
+            }
+        }
+
+        // Sources (moved out of Firmware)
+        M3Card {
+            preferred-height: sources.preferred-height;
+
+            sources := VerticalLayout {
+                padding: 16px;
+                spacing: 12px;
+
+                M3Title {
+                    text: @tr("Device sources");
+                    font-size: 14px;
+                }
+
+                HorizontalLayout {
+                    spacing: 12px;
+                    VerticalLayout {
+                        width: 140px;
+                        alignment: center;
+                        M3Label {
+                            text: @tr("Input source");
+                            color: M3Theme.on-surface;
+                        }
+                    }
+                    VerticalLayout {
+                        horizontal-stretch: 1;
+                        spacing: 3px;
+                        M3Select {
+                            label: @tr("Input source");
+                            model: root.input-sources;
+                            current-index: root.input-index;
+                            enabled: root.input-sources.length > 0;
+                            chosen(index) => { root.input-chosen(index); }
+                        }
+                        if root.input-details != "": M3Body {
+                            text: root.input-details;
+                            font-size: 11px;
+                        }
+                    }
+                }
+
+                Divider {}
+
+                HorizontalLayout {
+                    spacing: 12px;
+                    M3Label {
+                        width: 140px;
+                        text: @tr("Configuration source");
+                        color: M3Theme.on-surface;
+                        vertical-alignment: center;
+                    }
+                    M3Select {
+                        horizontal-stretch: 1;
+                        label: @tr("Configuration source");
+                        model: root.config-sources;
+                        current-index: root.config-index;
+                        enabled: root.config-sources.length > 0;
+                        chosen(index) => { root.config-chosen(index); }
+                    }
+                }
+            }
+        }
+
+        // About
+        M3Card {
+            preferred-height: about.preferred-height;
+
+            about := VerticalLayout {
+                padding: 16px;
+                spacing: 8px;
+
+                M3Title {
+                    text: @tr("About");
+                    font-size: 14px;
+                }
+
+                HorizontalLayout {
+                    spacing: 12px;
+                    VerticalLayout {
+                        horizontal-stretch: 1;
+                        spacing: 2px;
+                        M3Body {
+                            text: "Stadia+ Desktop";
+                            color: M3Theme.on-surface;
+                            font-weight: 600;
+                        }
+                        M3Body {
+                            text: root.repo-url;
+                            font-size: 12px;
+                        }
+                    }
+                    M3Button {
+                        label: @tr("Copy link");
+                        icon: Icon.copy;
+                        variant: ButtonVariant.tonal;
+                        clicked => {
+                            clipboard.text = root.repo-url;
+                            clipboard.select-all();
+                            clipboard.copy();
+                            root.notify(@tr("Link copied"));
+                        }
+                    }
+                }
+            }
+        }
+    }
+}

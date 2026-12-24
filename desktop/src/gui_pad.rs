@@ -248,7 +248,7 @@ pub(super) fn spawn_pad(feed: Arc<Mutex<PadFeed>>) {
                             break;
                         }
                     }
-                    Err(()) => break,
+                    Err(_) => break,
                 }
             }
             let mut state = feed.lock().unwrap();

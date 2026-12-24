@@ -1857,3 +1857,330 @@ msgstr "锦标赛锁已开启 · 在手柄上按住 Capture + Options + Menu 2 �
 
 msgid "Search log"
 msgstr "搜索日志"
+
+msgid "About"
+msgstr "关于"
+
+msgid "Activity"
+msgstr "活动"
+
+msgid "Advanced: FIELD_RETURN eFuse"
+msgstr "高级：FIELD_RETURN 熔丝"
+
+msgid "All changes saved"
+msgstr "所有更改已保存"
+
+msgid "Appearance"
+msgstr "外观"
+
+msgid "Apply code"
+msgstr "应用代码"
+
+msgid "Battery {}"
+msgstr "电量 {}"
+
+msgid "Button remapping"
+msgstr "按键重映射"
+
+msgid "Center — fix drift"
+msgstr "中心校准 — 修复漂移"
+
+msgid "Choose firmware image"
+msgstr "选择固件镜像"
+
+msgid "Click a button to select it"
+msgstr "点击按键以选中"
+
+msgid "Close"
+msgstr "关闭"
+
+msgid "Connect over USB-C cable or scan for Bluetooth LE"
+msgstr "通过 USB-C 数据线连接或搜索 Bluetooth LE"
+
+msgid "Connect your controller"
+msgstr "连接手柄"
+
+msgid "Connected"
+msgstr "已连接"
+
+msgid "Controller mode"
+msgstr "手柄模式"
+
+msgid "Controller state"
+msgstr "手柄状态"
+
+msgid "Copy link"
+msgstr "复制链接"
+
+msgid "Copy to mode…"
+msgstr "复制到模式…"
+
+msgid "D-pad"
+msgstr "十字键"
+
+msgid "D-pad SOCD is not available on this controller firmware. Update from the Firmware tab"
+msgstr "当前固件不支持十字键 SOCD，请在固件页更新"
+
+msgid "Danger zone"
+msgstr "危险操作"
+
+msgid "Dark"
+msgstr "深色"
+
+msgid "Deadzone"
+msgstr "死区"
+
+msgid "Device sources"
+msgstr "设备来源"
+
+msgid "Enabled"
+msgstr "已启用"
+
+msgid "Export code"
+msgstr "导出代码"
+
+msgid "Firmware update"
+msgstr "固件更新"
+
+msgid "Hide raw report"
+msgstr "隐藏原始报告"
+
+msgid "Host packets"
+msgstr "主机数据包"
+
+msgid "Import code"
+msgstr "导入代码"
+
+msgid "Invert X"
+msgstr "反转 X"
+
+msgid "Invert Y"
+msgstr "反转 Y"
+
+msgid "Keeps a compact controller diagram docked on the right side"
+msgstr "在右侧固定显示紧凑手柄图示"
+
+msgid "Light"
+msgstr "浅色"
+
+msgid "Link copied"
+msgstr "链接已复制"
+
+msgid "Live pad"
+msgstr "实时图示"
+
+msgid "Macro slots"
+msgstr "宏槽位"
+
+msgid "Macros are not available on this controller firmware. Update from the Firmware tab"
+msgstr "当前固件不支持宏，请在固件页更新"
+
+msgid "More actions"
+msgstr "更多操作"
+
+msgid "Names follow the {} mode. Click a button on the live pad to select it"
+msgstr "名称随 {} 模式变化。点击实时图示上的按键即可选中"
+
+msgid "No host packet entries loaded yet"
+msgstr "尚未加载主机数据包记录"
+
+msgid "Packets the controller sent to the host, as recorded by the firmware"
+msgstr "固件记录的手柄发送至主机的数据包"
+
+msgid "Range — reach the edges"
+msgstr "范围校准 — 到达边缘"
+
+msgid "Recording range…"
+msgstr "正在记录范围…"
+
+msgid "Remap"
+msgstr "重映射"
+
+msgid "Response curve"
+msgstr "响应曲线"
+
+msgid "Roll both sticks around their edges a few times, then press Finish"
+msgstr "将两个摇杆沿边缘旋转数圈，然后点击完成"
+
+msgid "Same settings for both sticks"
+msgstr "两个摇杆使用相同设置"
+
+msgid "Save •"
+msgstr "保存 •"
+
+msgid "Search host packets"
+msgstr "搜索主机数据包"
+
+msgid "Show live pad on Tuning & Buttons"
+msgstr "在调校与按键页显示实时图示"
+
+msgid "Show raw report"
+msgstr "显示原始报告"
+
+msgid "Slot {}"
+msgstr "槽位 {}"
+
+msgid "Swaps the left and right analog sticks"
+msgstr "互换左右摇杆"
+
+msgid "System"
+msgstr "跟随系统"
+
+msgid "Test"
+msgstr "测试"
+
+msgid "Theme"
+msgstr "主题"
+
+msgid "This controller is locked (SP/SE Blank) and the selected image is unsigned/custom. Booting it requires the one-time, irreversible FIELD_RETURN eFuse unlock. The fuse burn is done only from the desktop app — follow the unlock guide above, then return and install. Android and web can only check the state. Controllers already showing FR Blank need no unlock"
+msgstr "此手柄已锁定（SP/SE Blank），且所选镜像为未签名/自定义固件。启动前需要一次性不可逆的 FIELD_RETURN 熔丝解锁。熔丝烧录仅可在桌面端完成——请按上方指南操作后再回来安装。Android 与网页端仅支持状态检测。已显示 FR Blank 的手柄无需解锁"
+
+msgid "Toggle live pad"
+msgstr "显示/隐藏实时图示"
+
+msgid "Turbo is not available on this controller firmware. Update from the Firmware tab"
+msgstr "当前固件不支持连发，请在固件页更新"
+
+msgid "USB headphone audio drives the motors while the game sends no vibration of its own. Not in DualSense mode"
+msgstr "当游戏未发送振动时，使用 USB 耳机音频驱动马达。DualSense 模式下不可用"
+
+msgid "Unsaved changes"
+msgstr "有未保存的更改"
+
+msgid "Vibration & power"
+msgstr "振动与电源"
+
+msgid "Firmware image (.bin)"
+msgstr "固件镜像 (.bin)"
+
+msgid "Choose a .bin firmware image — validated before anything is written"
+msgstr "选择 .bin 固件镜像 — 写入前会先验证"
+
+msgid "Flashloader files (required, 3)"
+msgstr "flashloader 文件（必需，共 3 个）"
+
+msgid "Choose 3 files"
+msgstr "选择 3 个文件"
+
+msgid "Not chosen"
+msgstr "未选择"
+
+msgid "Flashloader files ready (3/3)"
+msgstr "flashloader 文件已就绪 (3/3)"
+
+msgid "Files live in firmware/tools/stadiatool/data/ in the stadia-plus repository"
+msgstr "它们位于 stadia-plus 仓库的 firmware/tools/stadiatool/data/ 中"
+
+msgid "Choose a .bin firmware image in step 1"
+msgstr "请在第 1 步选择 .bin 固件镜像"
+
+msgid "Choose all 3 flashloader files in step 2"
+msgstr "请在第 2 步选择全部 3 个 flashloader 文件"
+
+msgid "Choose all 3 flashloader files first"
+msgstr "请先选择全部 3 个 flashloader 文件"
+
+msgid "Install failed: choose all 3 flashloader files first"
+msgstr "安装失败：请先选择全部 3 个 flashloader 文件"
+
+msgid "Flashloader"
+msgstr "Flashloader"
+
+msgid "Custom image: not a known stock release"
+msgstr "自定义镜像：不是已知的官方原厂版本"
+
+msgid "Unknown image: no stock match"
+msgstr "未知镜像：未匹配到官方原厂版本"
+
+msgid "Ignored unknown file: {}"
+msgstr "已忽略未知文件：{}"
+
+msgid "Rejected {}: expected {} ({} bytes), got {}"
+msgstr "已拒绝 {}：应为 {}（{} 字节），实际为 {}"
+
+msgid "Drop the firmware image and flashloader files here"
+msgstr "将固件镜像和引导加载程序文件拖到此处"
+
+msgid "Drop one firmware image at a time"
+msgstr "每次只拖入一个固件镜像"
+
+msgid "Google bootloader"
+msgstr "Google 引导程序"
+
+msgid "Stock or other firmware · USB"
+msgstr "原厂或其他固件 · USB"
+
+msgid "USB controller detected"
+msgstr "已检测到 USB 手柄"
+
+msgid "Update mode (SDP)"
+msgstr "更新模式 (SDP)"
+
+msgid "Reboot normally"
+msgstr "重启至正常模式"
+
+msgid "Reboot to update mode"
+msgstr "重启至更新模式"
+
+msgid "Restart requested"
+msgstr "已请求重启"
+
+msgid "Connect one controller in update mode at a time"
+msgstr "请一次仅连接一个处于更新模式的手柄"
+
+msgid "No controller in update mode on USB"
+msgstr "未通过 USB 检测到处于更新模式的手柄"
+
+msgid "USB not connected"
+msgstr "USB 未连接"
+
+msgid "The controller is ready for installation"
+msgstr "手柄已准备好安装固件"
+
+msgid "Unplug the controller, turn it off, then reconnect without holding any buttons"
+msgstr "拔下手柄，关机后在不按任何按键的情况下重新连接"
+
+msgid "Connect USB"
+msgstr "通过 USB 连接"
+
+msgid "Drop .bin firmware image or flashloader files here"
+msgstr "将 .bin 固件镜像或 flashloader 文件拖放到此处"
+
+msgid "Validated before anything is written"
+msgstr "写入前会进行校验"
+
+msgid "Firmware image"
+msgstr "固件镜像"
+
+msgid "Selected file"
+msgstr "已选文件"
+
+msgid "Valid"
+msgstr "有效"
+
+msgid "Invalid"
+msgstr "无效"
+
+msgid "Replace"
+msgstr "替换"
+
+msgid "Flashloader files"
+msgstr "Flashloader 文件"
+
+msgid "Ready"
+msgstr "就绪"
+
+msgid "Missing"
+msgstr "缺失"
+
+msgid "Located in"
+msgstr "文件位于"
+
+msgid "in the stadia-plus repository"
+msgstr "（stadia-plus 仓库中）"
+
+msgid "Firmware .bin image"
+msgstr "固件 .bin 镜像"
+
+msgid "Controller in update mode"
+msgstr "控制器已进入更新模式"

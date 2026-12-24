@@ -18,8 +18,8 @@ mod worker;
 use activity_log::Log;
 use i18n::{t, tf};
 use jni_bridge::{
-    copy_text, local_timestamp, open_url, perform_haptic, pick_firmware_file, push_back_enabled,
-    save_pref, set_language_choice,
+    copy_text, local_timestamp, open_url, perform_haptic, pick_firmware_file,
+    pick_flashloader_files, push_back_enabled, save_pref, set_language_choice,
 };
 use transport::{
     ble_access, ble_action, ble_open, ble_read_info, ble_set_profile, calibration_step,
@@ -38,6 +38,9 @@ slint::include_modules!();
 /// does not export it yet (`std::__ndk1::__hash_memory`). Hash values are not
 /// persisted anywhere, so a stable 64-bit mix is sufficient; containers still
 /// handle collisions.
+///
+/// # Safety
+/// `p` must be valid for reads of `n` bytes (or `n == 0`).
 #[no_mangle]
 #[allow(non_snake_case)]
 pub unsafe extern "C" fn _ZNSt6__ndk113__hash_memoryEPKvm(p: *const u8, n: usize) -> usize {
@@ -165,21 +168,46 @@ fn android_main(app: slint::android::AndroidApp) {
         move || {
             let weak = weak.clone();
             std::thread::spawn(move || {
-                let (text, verdict) = flasher::fuse_checks_text();
+                let (text, verdict, items) = flasher::fuse_checks_data();
                 let _ = slint::invoke_from_event_loop(move || {
                     let Some(ui) = weak.upgrade() else { return };
                     ui.set_unlock_text(text.into());
                     ui.set_unlock_verdict(verdict.into());
+                    ui.set_unlock_check_items(ModelRc::new(VecModel::from(items)));
                     ui.set_unlock_acknowledged(flasher::FUSE_ACKNOWLEDGED.load(Ordering::SeqCst));
                 });
             });
         }
     });
     let log = SESSION_LOG.get_or_init(Log::default).clone();
+    let usb_mode_stop = std::sync::Arc::new(AtomicBool::new(false));
+    flasher::watch_usb_mode(&ui, usb_mode_stop.clone());
     activity_log::refresh(&ui, &log);
+    ui.on_refresh_firmware_mode({
+        let weak = ui.as_weak();
+        move || {
+            if let Some(ui) = weak.upgrade() {
+                flasher::refresh_usb_mode(&ui);
+            }
+        }
+    });
+    ui.on_restart_normally({
+        let weak = ui.as_weak();
+        let log = log.clone();
+        move || {
+            if let Some(ui) = weak.upgrade() {
+                flasher::start_mode_action(&ui, &log, true);
+            }
+        }
+    });
     ui.on_pick_firmware_clicked(|| {
         if !flasher::FLASH_BUSY.load(Ordering::SeqCst) {
             pick_firmware_file();
+        }
+    });
+    ui.on_pick_flashloader_clicked(|slot| {
+        if !flasher::FLASH_BUSY.load(Ordering::SeqCst) {
+            pick_flashloader_files(slot);
         }
     });
     ui.on_install_firmware_clicked({
@@ -192,6 +220,11 @@ fn android_main(app: slint::android::AndroidApp) {
     });
     let profiles: Vec<SharedString> = PROFILES.iter().map(|s| (*s).into()).collect();
     ui.set_profiles(ModelRc::new(VecModel::from(profiles)));
+    let details: Vec<SharedString> = stadia_core::protocol::profile_details()
+        .into_iter()
+        .map(SharedString::from)
+        .collect();
+    ui.set_profile_details(ModelRc::new(VecModel::from(details)));
     let input_timer = slint::Timer::default();
     let input_ui = ui.as_weak();
     let timer_log = log.clone();
@@ -201,6 +234,10 @@ fn android_main(app: slint::android::AndroidApp) {
         Duration::from_millis(33),
         move || {
             let Some(ui) = input_ui.upgrade() else { return };
+            flasher::FIRMWARE_PAGE_OPEN.store(
+                ui.get_page() == 0 && ui.get_controller_sub() == 2,
+                Ordering::Relaxed,
+            );
             push_back_enabled(&ui);
             apply_pending_destination(&ui);
             if let Some(entries) = take_expired_tuning(ui.get_ble_busy()) {
@@ -227,12 +264,19 @@ fn android_main(app: slint::android::AndroidApp) {
                 applied_insets = system_insets;
             }
             if ACCENTS_DIRTY.swap(false, Ordering::Relaxed) {
-                let colors: Vec<slint::Color> = SYSTEM_ACCENTS
-                    .lock()
-                    .unwrap()
+                let raw = SYSTEM_ACCENTS.lock().unwrap();
+                let low_chroma = raw.first().is_some_and(|argb| {
+                    let r = ((argb >> 16) & 0xFF) as i32;
+                    let g = ((argb >> 8) & 0xFF) as i32;
+                    let b = (argb & 0xFF) as i32;
+                    r.max(g).max(b) - r.min(g).min(b) < 28
+                });
+                let colors: Vec<slint::Color> = raw
                     .iter()
                     .map(|argb| slint::Color::from_argb_encoded(*argb))
                     .collect();
+                drop(raw);
+                ui.global::<M3Theme>().set_dynamic_low_chroma(low_chroma);
                 ui.global::<M3Theme>()
                     .set_system_accents(ModelRc::new(VecModel::from(colors)));
             }
@@ -246,6 +290,11 @@ fn android_main(app: slint::android::AndroidApp) {
                 set_language_choice(language);
                 let _ = slint::select_bundled_translation(i18n::language());
                 save_pref("lang", language);
+                let details: Vec<SharedString> = stadia_core::protocol::profile_details()
+                    .into_iter()
+                    .map(SharedString::from)
+                    .collect();
+                ui.set_profile_details(ModelRc::new(VecModel::from(details)));
             }
             let dark = SYSTEM_DARK.load(Ordering::Relaxed);
             if ui.global::<M3Theme>().get_system_dark() != dark {
@@ -323,6 +372,9 @@ fn android_main(app: slint::android::AndroidApp) {
         let log = log.clone();
         move || {
             let Some(ui) = weak.upgrade() else { return };
+            if flasher::FLASH_BUSY.load(Ordering::SeqCst) {
+                return;
+            }
             cancel_pending_tuning();
             spawn_with_access(
                 &ui,
@@ -513,42 +565,12 @@ fn android_main(app: slint::android::AndroidApp) {
     });
 
     callbacks::bind_tuning_and_log(&ui, &log);
-    ui.run().expect("ui run");
+    let result = ui.run();
+    usb_mode_stop.store(true, Ordering::Relaxed);
+    flasher::FIRMWARE_PAGE_OPEN.store(false, Ordering::Relaxed);
+    result.expect("ui run");
 }
 
 #[cfg(test)]
-mod tests {
-    #[test]
-    fn catalogs_have_msgid_parity() {
-        const EN: &str = include_str!("../locales/en/LC_MESSAGES/stadia_hid_config_android.po");
-        const RU: &str = include_str!("../locales/ru/LC_MESSAGES/stadia_hid_config_android.po");
-        const ZH: &str = include_str!("../locales/zh_CN/LC_MESSAGES/stadia_hid_config_android.po");
-
-        fn entries(po: &str) -> Vec<(&str, &str)> {
-            let mut entries = Vec::new();
-            let mut msgid = None;
-            for line in po.lines() {
-                if let Some(rest) = line.strip_prefix("msgid ") {
-                    msgid = Some(rest);
-                } else if let Some(rest) = line.strip_prefix("msgstr ") {
-                    entries.push((msgid.take().expect("msgstr without msgid"), rest));
-                }
-            }
-            entries
-        }
-
-        let en = entries(EN);
-        for (name, po) in [("ru", RU), ("zh_CN", ZH)] {
-            let catalog = entries(po);
-            assert_eq!(catalog.len(), en.len(), "{name} entry count");
-            for ((en_id, _), (id, text)) in en.iter().zip(&catalog) {
-                assert_eq!(id, en_id, "{name} msgid order");
-                assert_eq!(
-                    text.matches("{}").count(),
-                    en_id.matches("{}").count(),
-                    "{name} placeholders in {en_id}"
-                );
-            }
-        }
-    }
-}
+#[path = "../tests/unit/lib.rs"]
+mod tests;

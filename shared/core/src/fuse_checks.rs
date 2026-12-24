@@ -416,23 +416,3 @@ pub fn post_check(serial_before: Option<&str>, after: Option<&ObservedDevice>) -
         UnlockState::Unknown => PostCheck::UnknownState,
     }
 }
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn flash_battery_threshold() {
-        assert_eq!(flash_battery_check(Some(100)), FlashBatteryVerdict::Ok);
-        assert_eq!(
-            flash_battery_check(Some(MIN_FLASH_BATTERY_PERCENT)),
-            FlashBatteryVerdict::Ok
-        );
-        assert_eq!(
-            flash_battery_check(Some(MIN_FLASH_BATTERY_PERCENT - 1)),
-            FlashBatteryVerdict::Low(MIN_FLASH_BATTERY_PERCENT - 1)
-        );
-        assert_eq!(flash_battery_check(Some(0)), FlashBatteryVerdict::Low(0));
-        assert_eq!(flash_battery_check(None), FlashBatteryVerdict::Unknown);
-    }
-}

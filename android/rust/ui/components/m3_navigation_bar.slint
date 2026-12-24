@@ -8,7 +8,6 @@ export component M3NavItem inherits M3Control {
     in property <bool> selected;
 
     background: transparent;
-    // No state layer/ripple: only the selected indicator shows.
     state-layer-enabled: false;
     border-width: 0px;
     ink: root.selected ? M3Theme.on-surface : M3Theme.on-surface-variant;
@@ -58,18 +57,19 @@ export component M3NavItem inherits M3Control {
     }
 
     Text {
-        y: 6px + 32px + 3px;
-        width: parent.width;
+        x: 2px;
+        y: 41px;
+        width: parent.width - 4px;
         text: root.label;
         color: root.ink;
-        font-size: M3Type.label-medium;
-        font-weight: root.selected ? 700 : 500;
+        font-size: 12px * min(M3Type.font-scale, 1.2);
+        font-weight: root.selected ? 600 : 500;
         horizontal-alignment: center;
         overflow: elide;
     }
 }
 
-// The dock surface extends behind the system navigation controls.
+// 4 destinations: 0 Controller, 1 Tuning, 2 Buttons, 3 Test.
 export component M3NavigationBar inherits Rectangle {
     in-out property <int> selected: 0;
     in property <Edges> insets;
@@ -88,6 +88,7 @@ export component M3NavigationBar inherits Rectangle {
         for item[i] in [
             { label: @tr("Controller"), icon: Icon.gamepad },
             { label: @tr("Tuning"), icon: Icon.tune },
+            { label: @tr("Buttons"), icon: Icon.swap },
             { label: @tr("Test"), icon: Icon.sticks },
         ]: M3NavItem {
             label: item.label;
@@ -104,28 +105,32 @@ export component M3NavigationBar inherits Rectangle {
     }
 }
 
-// Navigation rail for medium/wide screens (landscape, tablets): the same
-// destinations, stacked. 96px is the M3E collapsed rail width.
+// Navigation rail for medium/expanded screens and phone landscape.
 export component M3NavigationRail inherits Rectangle {
     in-out property <int> selected: 0;
     in property <length> top-inset: 0px;
+    in property <length> left-inset: 0px;
+    in property <length> bottom-inset: 0px;
     callback chosen(int);
 
-    width: 96px;
+    width: 88px + root.left-inset;
     background: M3Theme.surface-container;
     accessible-role: tab-list;
     accessible-label: @tr("Sections");
 
     VerticalLayout {
-        padding-top: root.top-inset + 16px;
-        spacing: 12px;
+        padding-top: root.top-inset + 12px;
+        padding-left: root.left-inset;
+        padding-bottom: root.bottom-inset + 12px;
+        spacing: 8px;
         alignment: start;
         for item[i] in [
             { label: @tr("Controller"), icon: Icon.gamepad },
             { label: @tr("Tuning"), icon: Icon.tune },
+            { label: @tr("Buttons"), icon: Icon.swap },
             { label: @tr("Test"), icon: Icon.sticks },
         ]: M3NavItem {
-            height: 64px;
+            height: 62px;
             label: item.label;
             icon: item.icon;
             selected: i == root.selected;

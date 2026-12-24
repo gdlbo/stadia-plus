@@ -4,12 +4,12 @@ import {
   validateImage,
   MIN_FLASH_BATTERY_PERCENT,
   flashBatteryCheck,
-} from "./protocol.js?v=20261223f";
+} from "./protocol.js?v=20261224a";
 import {
   WebHidTransport,
   loadFlashloader,
   Flashloader,
-} from "./flasher.js?v=20261223f";
+} from "./flasher.js?v=20261224a";
 
 const FLASHLOADER_FILES = [
   ["flashloader", "restricted_ivt_flashloader.bin", 100672],

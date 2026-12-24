@@ -266,3 +266,97 @@ fn macro_write_payloads_chunk_and_commit() {
     }
     assert_eq!(offset, MACRO_SLOT_BYTES);
 }
+
+fn host_log_page_payload() -> Vec<u8> {
+    // ver, total, start, count, out=0x1234, bad=7, then two records.
+    let mut payload = vec![1, 3, 0, 2, 0x34, 0x12, 7, 0];
+    // seq 12, x50, usb-out, switch, accepted+rumble, len 64.
+    payload.extend([12, 0, 50, 0, 0, 0, 2, 64]);
+    payload.extend([0x10, 0x00, 0x74, 0xc8, 0x3d, 0x72, 0, 0, 0, 0, 0, 0]);
+    // seq 62, x1, usb-ep0, switch, accepted, len 12.
+    payload.extend([62, 0, 1, 0, 1, 0, 1, 12]);
+    payload.extend([
+        0x01, 0, 0, 0x01, 0x40, 0x40, 0, 0x01, 0x40, 0x40, 0x48, 0x01,
+    ]);
+    payload
+}
+
+#[test]
+fn host_log_page_parses() {
+    use stadia_core::protocol::HostLogPage;
+    let page = HostLogPage::parse(&host_log_page_payload()).unwrap();
+    assert_eq!(
+        (page.total, page.start, page.out, page.bad),
+        (3, 0, 0x1234, 7)
+    );
+    assert_eq!(page.entries.len(), 2);
+    let first = page.entries[0];
+    assert_eq!((first.seq, first.repeats, first.transport), (12, 50, 0));
+    assert_eq!((first.profile, first.result, first.len), (0, 2, 64));
+    assert_eq!(&first.data[..4], &[0x10, 0x00, 0x74, 0xc8]);
+    assert_eq!(page.entries[1].seq, 62);
+    // Empty page past the end is how a finished walk looks.
+    let empty = HostLogPage::parse(&[1, 3, 3, 0, 0, 0, 0, 0]).unwrap();
+    assert!(empty.entries.is_empty());
+}
+
+#[test]
+fn host_log_page_rejects_malformed() {
+    use stadia_core::protocol::HostLogPage;
+    assert!(HostLogPage::parse(&[]).is_none());
+    let mut bad = host_log_page_payload();
+    bad[0] = 2; // version
+    assert!(HostLogPage::parse(&bad).is_none());
+    let mut bad = host_log_page_payload();
+    bad[3] = 3; // more than a page holds
+    assert!(HostLogPage::parse(&bad).is_none());
+    let mut bad = host_log_page_payload();
+    bad[1] = 1; // count runs past total
+    assert!(HostLogPage::parse(&bad).is_none());
+    let mut bad = host_log_page_payload();
+    bad[10] = 0;
+    bad[11] = 0; // repeats 0
+    assert!(HostLogPage::parse(&bad).is_none());
+    assert!(HostLogPage::parse(&host_log_page_payload()[..20]).is_none()); // truncated record
+}
+
+#[test]
+fn host_log_formats() {
+    use stadia_core::protocol::{format_host_log, HostLogEntry, HostLogPage};
+    let page = HostLogPage::parse(&host_log_page_payload()).unwrap();
+    assert_eq!(
+        format_host_log(&page.entries, page.out, page.bad),
+        "out=4660 bad=7\n\
+         #12 x50 usb-out profile=switch result=accepted+rumble len=64 \
+         data=10 00 74 c8 3d 72 00 00 00 00 00 00 ...\n\
+         #62 x1 usb-ep0 profile=switch result=accepted len=12 \
+         data=01 00 00 01 40 40 00 01 40 40 48 01"
+    );
+    assert_eq!(format_host_log(&[], 0, 0), "out=0 bad=0\n(empty)");
+    let unknown = HostLogEntry {
+        seq: 1,
+        repeats: 1,
+        transport: 9,
+        profile: 9,
+        result: 9,
+        len: 0,
+        data: [0; 12],
+    };
+    assert_eq!(
+        format_host_log(&[unknown], 1, 2),
+        "out=1 bad=2\n#1 x1 transport-9 profile=unknown-9 result=unknown-9 len=0 data=-"
+    );
+}
+
+#[test]
+fn host_log_request_is_tagged_and_advertised() {
+    use stadia_core::protocol::{CAP_HOST_LOG, CAP_OPTIONS, OP_HOST_LOG};
+    let (request, tag) = request_frame(OP_HOST_LOG, &[0], false);
+    assert_ne!(tag, 0);
+    assert_eq!(request[62], tag);
+    let response = parse(&request).unwrap();
+    assert_eq!((response.op, response.tag), (OP_HOST_LOG, tag));
+    assert_eq!(response.payload, [0]);
+    let build = BuildInfo::parse(&[1, 0xFF, 0x01, b'x']).unwrap();
+    assert!(build.supports(CAP_HOST_LOG | CAP_OPTIONS));
+}

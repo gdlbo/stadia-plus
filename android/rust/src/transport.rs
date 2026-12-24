@@ -12,7 +12,7 @@ use stadia_core::protocol::{
     format_host_log, frame, MacroSlot, Options, Response as Rsp, CAP_CALIBRATION, CAP_HOST_LOG,
     CAP_MACROS, CAP_OPTIONS, CAP_TELEMETRY, CAP_TUNING, MACRO_SLOTS, MACRO_SLOT_BYTES,
     OP_CALIBRATE, OP_GET, OP_GET_MACRO, OP_GET_OPTIONS, OP_HOST_LOG, OP_INFO, OP_NVM_DIAGNOSTICS,
-    OP_SET_PROFILE, OP_TELEMETRY, PROFILES, REPORT_SIZE,
+    OP_SDP, OP_SET_PROFILE, OP_TELEMETRY, PROFILES, REPORT_SIZE,
 };
 use uuid::Uuid;
 
@@ -563,6 +563,17 @@ pub(crate) fn usb_access(method: &str) -> Result<(), String> {
 }
 
 pub(crate) fn usb_cmd(op: u8, payload: &[u8]) -> Result<Rsp, String> {
+    usb_exchange(op, payload)?.ok_or_else(|| t("bad USB reply"))
+}
+
+pub(crate) fn usb_enter_sdp() -> Result<(), String> {
+    if let Some(reply) = usb_exchange(OP_SDP, &[])? {
+        reply.checked_payload()?;
+    }
+    Ok(())
+}
+
+fn usb_exchange(op: u8, payload: &[u8]) -> Result<Option<Rsp>, String> {
     if !USB_OPEN.load(Ordering::SeqCst) {
         return Err(t("USB not connected"));
     }
@@ -588,7 +599,10 @@ pub(crate) fn usb_cmd(op: u8, payload: &[u8]) -> Result<Rsp, String> {
         USB_OPEN.store(false, Ordering::SeqCst);
         return Err(t("USB connection lost. Reconnect the controller"));
     };
-    parse(&bytes).ok_or_else(|| t("bad USB reply"))
+    if op == OP_SDP && bytes.is_empty() {
+        return Ok(None);
+    }
+    parse(&bytes).map(Some).ok_or_else(|| t("bad USB reply"))
 }
 
 pub(crate) fn usb_read_info() -> Result<BleInfo, String> {
@@ -631,6 +645,19 @@ pub(crate) fn usb_action(op: u8, msg: &'static str) -> Result<BleOutcome, String
 
 pub(crate) fn usb_is_open() -> bool {
     USB_OPEN.load(Ordering::SeqCst)
+}
+
+pub(crate) fn usb_controller_attached() -> bool {
+    with_java_class(&USB_HID_CLASS, |env, class| {
+        env.call_static_method(
+            class,
+            jni_str!("isControllerAttached"),
+            jni_sig!("()Z"),
+            &[],
+        )?
+        .z()
+    })
+    .unwrap_or(false)
 }
 
 pub(crate) fn usb_forget() -> Result<(), String> {

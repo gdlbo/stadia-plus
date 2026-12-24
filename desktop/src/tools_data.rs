@@ -8,7 +8,7 @@ use std::{
     collections::VecDeque,
     fs::File,
     io::{self, Read},
-    path::{Path, PathBuf},
+    path::Path,
 };
 
 /// Applies tuning to a copy. Each map byte is the destination index for its
@@ -153,59 +153,12 @@ impl DiagnosticSummary {
     }
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Verification {
-    Verified,
-    Missing,
-    Corrupt,
-    Unknown,
-}
-#[derive(Clone, Debug)]
-pub struct CatalogEntry {
-    pub filename: &'static str,
-    pub flavor: &'static str,
-    pub size: u64,
-    pub sha256: &'static str,
-    pub recommended: bool,
-    pub path: Option<PathBuf>,
-    pub verification: Verification,
-}
-const FILES: [(&str, &str, &str, bool); 3] = [
-    (
-        "stadia_profiles_a20_hidcfg_ble_prod_startfix2.bin",
-        "Start button fix",
-        "0e42bfc36086109271149163eceb285d0599e780bc4e22bab270f9808348dc88",
-        true,
-    ),
-    (
-        "stadia_profiles_a20_hidcfg_ble_prod.bin",
-        "Previous release",
-        "be15211a012a95b0ba50a3f596230d3de4016275d157306eabb217a1a713a8ff",
-        false,
-    ),
-    (
-        "stadia_profiles_a20_hidcfg_ble.bin",
-        "Diagnostic release",
-        "289a83d0dc56f33cf546caea4ede8fcf965e24bcfa6aa6b13aa2d9ea72acd1c1",
-        false,
-    ),
-];
-/// Catalog flavor for display. The stored flavor stays the English key.
-pub fn flavor_text(flavor: &str) -> String {
-    match flavor {
-        "Start button fix" => t("Start button fix"),
-        "Previous release" => t("Previous release"),
-        "Diagnostic release" => t("Diagnostic release"),
-        other => other.to_owned(),
-    }
-}
-
 fn known_text(known: &str) -> String {
     match known {
         "Official Google-signed stock image: Bruce PVT A" => {
             t("Official Google-signed stock image: Bruce PVT A")
         }
-        other => flavor_text(other),
+        other => other.to_owned(),
     }
 }
 
@@ -256,10 +209,9 @@ impl FlashImage {
     }
 
     pub fn report(&self) -> String {
-        let label = self.known.map_or_else(
-            || t("Custom image: not in the repository catalog"),
-            known_text,
-        );
+        let label = self
+            .known
+            .map_or_else(|| t("Custom image: not a known stock release"), known_text);
         let mut report = tf(
             "{}\n{} bytes\n{} ({})\nSHA-256: {}",
             &[
@@ -328,7 +280,7 @@ fn image_from_bytes(bytes: &[u8], filename: String) -> io::Result<FlashImage> {
         "466ddd2dbcd8d1a66e2826f25849a6e5e45d9bb7e696e3fe0d500af56a5507a3" => {
             Some("Official Google-signed stock image: Bruce PVT A")
         }
-        _ => FILES.iter().find(|item| item.2 == hash).map(|item| item.1),
+        _ => None,
     };
     let official = OFFICIAL_IMAGE_SHA256.contains(&hash.as_str());
     Ok(FlashImage {
@@ -360,99 +312,6 @@ pub fn validate_flash_image(path: &Path) -> io::Result<FlashImage> {
         .to_string_lossy()
         .into_owned();
     image_from_bytes(&bytes, filename)
-}
-
-fn verify(path: &Path, expected: &str) -> io::Result<bool> {
-    let mut file = File::open(path)?;
-    if !file.metadata()?.is_file() {
-        return Err(io::Error::new(
-            io::ErrorKind::InvalidData,
-            t("not a regular file"),
-        ));
-    }
-    let mut digest = Sha256::new();
-    let mut buf = [0; 16384];
-    let mut total = 0u64;
-    loop {
-        let n = file.read(&mut buf)?;
-        if n == 0 {
-            break;
-        }
-        total += n as u64;
-        if total > IMAGE_SIZE {
-            return Ok(false);
-        }
-        digest.update(&buf[..n]);
-    }
-    Ok(total == IMAGE_SIZE && hex_lower(&digest.finalize()) == expected)
-}
-
-/// Search beside the executable and cwd, then each ancestor's firmware and
-/// builds/firmware folders. A verified copy wins over a corrupt earlier copy.
-/// Unknown denotes an I/O error; Missing means no candidate existed.
-pub fn catalog() -> Vec<CatalogEntry> {
-    let mut roots = Vec::new();
-    if let Ok(exe) = std::env::current_exe() {
-        if let Some(dir) = exe.parent() {
-            roots.push(dir.to_path_buf());
-        }
-    }
-    if let Ok(cwd) = std::env::current_dir() {
-        roots.push(cwd);
-    }
-    catalog_in(&roots)
-}
-pub fn catalog_in(roots: &[PathBuf]) -> Vec<CatalogEntry> {
-    FILES
-        .iter()
-        .map(|&(filename, flavor, sha256, recommended)| {
-            let mut entry = CatalogEntry {
-                filename,
-                flavor,
-                size: IMAGE_SIZE,
-                sha256,
-                recommended,
-                path: None,
-                verification: Verification::Missing,
-            };
-            let mut seen = std::collections::HashSet::new();
-            for root in roots {
-                for ancestor in root.ancestors() {
-                    for dir in [
-                        ancestor.to_path_buf(),
-                        ancestor.join("firmware"),
-                        ancestor.join("builds").join("firmware"),
-                    ] {
-                        let path = dir.join(filename);
-                        if !seen.insert(path.clone()) {
-                            continue;
-                        }
-                        match verify(&path, sha256) {
-                            Ok(true) => {
-                                entry.path = Some(path);
-                                entry.verification = Verification::Verified;
-                                return entry;
-                            }
-                            Ok(false) => {
-                                if entry.verification != Verification::Corrupt {
-                                    entry.path = Some(path);
-                                    entry.verification = Verification::Corrupt;
-                                }
-                            }
-                            Err(e) if e.kind() == io::ErrorKind::NotFound => {}
-                            Err(_) => {
-                                if entry.verification == Verification::Missing {
-                                    entry.path = Some(path);
-                                    entry.verification = Verification::Unknown;
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-            entry
-        })
-        .collect()
 }
 
 #[cfg(test)]

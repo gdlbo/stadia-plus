@@ -1857,3 +1857,330 @@ msgstr "Турнирный лок включён · удерживайте Captu
 
 msgid "Search log"
 msgstr "Поиск по журналу"
+
+msgid "About"
+msgstr "О приложении"
+
+msgid "Activity"
+msgstr "Активность"
+
+msgid "Advanced: FIELD_RETURN eFuse"
+msgstr "Дополнительно: eFuse FIELD_RETURN"
+
+msgid "All changes saved"
+msgstr "Все изменения сохранены"
+
+msgid "Appearance"
+msgstr "Оформление"
+
+msgid "Apply code"
+msgstr "Применить код"
+
+msgid "Battery {}"
+msgstr "Батарея {}"
+
+msgid "Button remapping"
+msgstr "Переназначение кнопок"
+
+msgid "Center — fix drift"
+msgstr "Центр — устранение дрифта"
+
+msgid "Choose firmware image"
+msgstr "Выберите образ прошивки"
+
+msgid "Click a button to select it"
+msgstr "Нажмите кнопку, чтобы выбрать её"
+
+msgid "Close"
+msgstr "Закрыть"
+
+msgid "Connect over USB-C cable or scan for Bluetooth LE"
+msgstr "Подключите по кабелю USB-C или выполните поиск Bluetooth LE"
+
+msgid "Connect your controller"
+msgstr "Подключите контроллер"
+
+msgid "Connected"
+msgstr "Подключён"
+
+msgid "Controller mode"
+msgstr "Режим контроллера"
+
+msgid "Controller state"
+msgstr "Состояние контроллера"
+
+msgid "Copy link"
+msgstr "Копировать ссылку"
+
+msgid "Copy to mode…"
+msgstr "Копировать в режим…"
+
+msgid "D-pad"
+msgstr "Крестовина"
+
+msgid "D-pad SOCD is not available on this controller firmware. Update from the Firmware tab"
+msgstr "SOCD крестовины недоступен на этой прошивке. Обновите её на вкладке Прошивка"
+
+msgid "Danger zone"
+msgstr "Опасная зона"
+
+msgid "Dark"
+msgstr "Тёмная"
+
+msgid "Deadzone"
+msgstr "Мёртвая зона"
+
+msgid "Device sources"
+msgstr "Источники устройства"
+
+msgid "Enabled"
+msgstr "Включено"
+
+msgid "Export code"
+msgstr "Экспорт кода"
+
+msgid "Firmware update"
+msgstr "Обновление прошивки"
+
+msgid "Hide raw report"
+msgstr "Скрыть сырой отчёт"
+
+msgid "Host packets"
+msgstr "Пакеты к хосту"
+
+msgid "Import code"
+msgstr "Импорт кода"
+
+msgid "Invert X"
+msgstr "Инверсия X"
+
+msgid "Invert Y"
+msgstr "Инверсия Y"
+
+msgid "Keeps a compact controller diagram docked on the right side"
+msgstr "Закрепляет компактную схему контроллера справа"
+
+msgid "Light"
+msgstr "Светлая"
+
+msgid "Link copied"
+msgstr "Ссылка скопирована"
+
+msgid "Live pad"
+msgstr "Схема"
+
+msgid "Macro slots"
+msgstr "Слоты макросов"
+
+msgid "Macros are not available on this controller firmware. Update from the Firmware tab"
+msgstr "Макросы недоступны на этой прошивке. Обновите её на вкладке Прошивка"
+
+msgid "More actions"
+msgstr "Другие действия"
+
+msgid "Names follow the {} mode. Click a button on the live pad to select it"
+msgstr "Названия соответствуют режиму {}. Нажмите кнопку на схеме, чтобы выбрать её"
+
+msgid "No host packet entries loaded yet"
+msgstr "Записи пакетов к хосту ещё не загружены"
+
+msgid "Packets the controller sent to the host, as recorded by the firmware"
+msgstr "Пакеты, отправленные контроллером хосту и записанные прошивкой"
+
+msgid "Range — reach the edges"
+msgstr "Диапазон — до краёв"
+
+msgid "Recording range…"
+msgstr "Запись диапазона…"
+
+msgid "Remap"
+msgstr "Кнопки"
+
+msgid "Response curve"
+msgstr "Кривая отклика"
+
+msgid "Roll both sticks around their edges a few times, then press Finish"
+msgstr "Несколько раз покрутите оба стика по краю, затем нажмите Готово"
+
+msgid "Same settings for both sticks"
+msgstr "Одинаково для обоих стиков"
+
+msgid "Save •"
+msgstr "Сохранить •"
+
+msgid "Search host packets"
+msgstr "Поиск пакетов к хосту"
+
+msgid "Show live pad on Tuning & Buttons"
+msgstr "Показывать схему в Настройке и Кнопках"
+
+msgid "Show raw report"
+msgstr "Показать сырой отчёт"
+
+msgid "Slot {}"
+msgstr "Слот {}"
+
+msgid "Swaps the left and right analog sticks"
+msgstr "Меняет местами левый и правый стики"
+
+msgid "System"
+msgstr "Системная"
+
+msgid "Test"
+msgstr "Тест"
+
+msgid "Theme"
+msgstr "Тема"
+
+msgid "This controller is locked (SP/SE Blank) and the selected image is unsigned/custom. Booting it requires the one-time, irreversible FIELD_RETURN eFuse unlock. The fuse burn is done only from the desktop app — follow the unlock guide above, then return and install. Android and web can only check the state. Controllers already showing FR Blank need no unlock"
+msgstr "Контроллер заблокирован (SP/SE Blank), а выбранный образ — неподписанный/кастомный. Для его запуска требуется одноразовая необратимая разблокировка eFuse FIELD_RETURN. Прожиг фьюза выполняется только в настольном приложении — следуйте инструкции выше, затем вернитесь к установке. Android и веб умеют только проверять состояние. Контроллерам с FR Blank разблокировка не нужна"
+
+msgid "Toggle live pad"
+msgstr "Показать/скрыть схему"
+
+msgid "Turbo is not available on this controller firmware. Update from the Firmware tab"
+msgstr "Турбо недоступно на этой прошивке. Обновите её на вкладке Прошивка"
+
+msgid "USB headphone audio drives the motors while the game sends no vibration of its own. Not in DualSense mode"
+msgstr "Звук с USB-наушников приводит моторы в движение, когда игра сама не отправляет вибрацию. Недоступно в режиме DualSense"
+
+msgid "Unsaved changes"
+msgstr "Есть несохранённые изменения"
+
+msgid "Vibration & power"
+msgstr "Вибрация и питание"
+
+msgid "Firmware image (.bin)"
+msgstr "Образ прошивки (.bin)"
+
+msgid "Choose a .bin firmware image — validated before anything is written"
+msgstr "Выберите файл .bin — образ проверяется до записи"
+
+msgid "Flashloader files (required, 3)"
+msgstr "Файлы flashloader (обязательно, 3 шт.)"
+
+msgid "Choose 3 files"
+msgstr "Выбрать 3 файла"
+
+msgid "Not chosen"
+msgstr "Не выбран"
+
+msgid "Flashloader files ready (3/3)"
+msgstr "Файлы flashloader готовы (3/3)"
+
+msgid "Files live in firmware/tools/stadiatool/data/ in the stadia-plus repository"
+msgstr "Они лежат в firmware/tools/stadiatool/data/ в репозитории stadia-plus"
+
+msgid "Choose a .bin firmware image in step 1"
+msgstr "Выберите образ прошивки .bin на шаге 1"
+
+msgid "Choose all 3 flashloader files in step 2"
+msgstr "Выберите все 3 файла flashloader на шаге 2"
+
+msgid "Choose all 3 flashloader files first"
+msgstr "Сначала выберите все 3 файла flashloader"
+
+msgid "Install failed: choose all 3 flashloader files first"
+msgstr "Установка не удалась: сначала выберите все 3 файла flashloader"
+
+msgid "Flashloader"
+msgstr "Flashloader"
+
+msgid "Custom image: not a known stock release"
+msgstr "Свой образ: не относится к известным официальным прошивкам"
+
+msgid "Unknown image: no stock match"
+msgstr "Неизвестный образ: нет совпадения с официальной прошивкой"
+
+msgid "Ignored unknown file: {}"
+msgstr "Пропущен неизвестный файл: {}"
+
+msgid "Rejected {}: expected {} ({} bytes), got {}"
+msgstr "Отклонён {}: ожидался {} ({} Б), получено {}"
+
+msgid "Drop the firmware image and flashloader files here"
+msgstr "Перетащите сюда образ прошивки и файлы flashloader"
+
+msgid "Drop one firmware image at a time"
+msgstr "Перетаскивайте по одному образу прошивки"
+
+msgid "Google bootloader"
+msgstr "Загрузчик Google"
+
+msgid "Stock or other firmware · USB"
+msgstr "Заводская или другая прошивка · USB"
+
+msgid "USB controller detected"
+msgstr "Контроллер обнаружен по USB"
+
+msgid "Update mode (SDP)"
+msgstr "Режим обновления (SDP)"
+
+msgid "Reboot normally"
+msgstr "Перезагрузить в обычный режим"
+
+msgid "Reboot to update mode"
+msgstr "Перезагрузить в режим обновления"
+
+msgid "Restart requested"
+msgstr "Запрошена перезагрузка"
+
+msgid "Connect one controller in update mode at a time"
+msgstr "Подключите только один контроллер в режиме обновления"
+
+msgid "No controller in update mode on USB"
+msgstr "По USB не найден контроллер в режиме обновления"
+
+msgid "USB not connected"
+msgstr "Нет подключения по USB"
+
+msgid "The controller is ready for installation"
+msgstr "Контроллер готов к установке"
+
+msgid "Unplug the controller, turn it off, then reconnect without holding any buttons"
+msgstr "Отключите кабель, выключите контроллер и подключите снова, не удерживая кнопки"
+
+msgid "Connect USB"
+msgstr "Подключить по USB"
+
+msgid "Drop .bin firmware image or flashloader files here"
+msgstr "Перетащите образ прошивки .bin или файлы flashloader сюда"
+
+msgid "Validated before anything is written"
+msgstr "Проверяется перед любой записью"
+
+msgid "Firmware image"
+msgstr "Образ прошивки"
+
+msgid "Selected file"
+msgstr "Выбранный файл"
+
+msgid "Valid"
+msgstr "Подходит"
+
+msgid "Invalid"
+msgstr "Не подходит"
+
+msgid "Replace"
+msgstr "Заменить"
+
+msgid "Flashloader files"
+msgstr "Файлы flashloader"
+
+msgid "Ready"
+msgstr "Готов"
+
+msgid "Missing"
+msgstr "Не выбран"
+
+msgid "Located in"
+msgstr "Файлы лежат в"
+
+msgid "in the stadia-plus repository"
+msgstr "в репозитории stadia-plus"
+
+msgid "Firmware .bin image"
+msgstr "Образ прошивки .bin"
+
+msgid "Controller in update mode"
+msgstr "Контроллер в режиме обновления"

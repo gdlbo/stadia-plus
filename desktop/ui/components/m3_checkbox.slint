@@ -1,0 +1,63 @@
+import { M3Theme, M3Type, M3Motion } from "../theme.slint";
+import { M3Control } from "m3_control.slint";
+import { Icon, M3Icon } from "../../../shared/ui/m3_icon.slint";
+
+export component M3Checkbox inherits M3Control {
+    in property <string> label;
+    in property <bool> checked;
+    callback toggled(bool);
+
+    accessible-role: checkbox;
+    accessible-label: root.label;
+    accessible-checkable: true;
+    accessible-checked: root.checked;
+    height: 30px;
+    min-width: row.preferred-width + 8px;
+    preferred-width: self.min-width;
+    border-radius: 6px;
+    hover-layer: M3Theme.surface-container;
+    clicked => {
+        root.toggled(!root.checked);
+    }
+
+    row := HorizontalLayout {
+        padding-left: 4px;
+        padding-right: 4px;
+        spacing: 8px;
+        alignment: start;
+
+        VerticalLayout {
+            alignment: center;
+            Rectangle {
+                width: 18px;
+                height: 18px;
+                border-radius: 4px;
+                background: !root.enabled ? (root.checked ? M3Theme.disabled-content : transparent) :
+                    root.checked ? M3Theme.primary : transparent;
+                border-width: root.checked ? 0px : 1.5px;
+                border-color: !root.enabled ? M3Theme.disabled-content : M3Theme.outline;
+                animate background {
+                    duration: M3Motion.reduced-motion ? 0ms : M3Motion.effects-fast;
+                    easing: M3Motion.standard-ease;
+                }
+
+                if root.checked: M3Icon {
+                    width: 14px;
+                    height: 14px;
+                    x: 2px;
+                    y: 2px;
+                    icon: Icon.check;
+                    ink: root.enabled ? M3Theme.on-primary : M3Theme.disabled-container;
+                }
+            }
+        }
+
+        if root.label != "": Text {
+            text: root.label;
+            color: root.enabled ? M3Theme.on-surface : M3Theme.disabled-label;
+            font-size: M3Type.body-medium;
+            vertical-alignment: center;
+            overflow: elide;
+        }
+    }
+}

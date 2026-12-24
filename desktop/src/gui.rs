@@ -1,17 +1,21 @@
+use std::cell::RefCell;
 use std::path::PathBuf;
+use std::rc::Rc;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
+use slint::winit_030::{winit::event::WindowEvent, EventResult, WinitWindowAccessor};
 use slint::{Model, ModelRc, SharedString, VecModel};
 
+use crate::flasher::{FlashloaderFiles, FlashloaderSlot};
 use crate::gamepad::{self, DeviceInfo};
 use crate::i18n::{self, t, tf};
 use crate::protocol::{
     export_record, import_record, profile_details, record_valid, DEFAULT_RECORD, PROFILES,
     RECORD_LEN, TUNING_LEN,
 };
-use crate::tools_data::{self, CatalogEntry, Diagnostics, Verification};
+use crate::tools_data::{self, Diagnostics};
 use device_tools::Request;
 use gui_pad::{apply_pad, input_description, publish_preview, spawn_pad, PadFeed};
 use gui_storage::{load_setting, push_log, save_setting, start_file_logger, Log, UiHeartbeat};
@@ -52,59 +56,56 @@ fn post(weak: &slint::Weak<AppWindow>, update: impl FnOnce(AppWindow) + Send + '
     });
 }
 
-fn show_catalog_entry(ui: &AppWindow, entry: &CatalogEntry, index: i32) {
-    let verification = match entry.verification {
-        Verification::Verified => t("Catalog SHA-256 matches"),
-        Verification::Missing => t("Image file unavailable"),
-        Verification::Corrupt => t("Image does not match the packaged release"),
-        Verification::Unknown => t("Image could not be verified"),
-    };
-    let location = entry
-        .path
-        .as_ref()
-        .map(|path| path.display().to_string())
-        .unwrap_or_else(|| format!("builds/firmware/{}", entry.filename));
-    ui.set_tools_image_index(index);
-    ui.set_tools_firmware_summary(verification.clone().into());
-    ui.set_tools_firmware(
-        tf(
-            "{}\n{} · {} bytes\n{}\n{}",
-            &[
-                &tools_data::flavor_text(entry.flavor),
-                &verification,
-                &entry.size,
-                &location,
-                &entry.sha256,
-            ],
-        )
-        .into(),
-    );
+fn sync_flashloader_ui(ui: &AppWindow, files: &FlashloaderFiles) {
+    let flags = files.loaded_flags();
+    ui.set_flashloader_loaded(ModelRc::new(VecModel::from(flags.to_vec())));
+    ui.set_flashloader_ready(files.is_complete());
 }
 
-fn catalog_images(entries: &[CatalogEntry]) -> ModelRc<SharedString> {
-    strings(entries.iter().map(|entry| {
-        if entry.recommended {
-            tf(
-                "{} · Recommended",
-                &[&tools_data::flavor_text(entry.flavor)],
-            )
-        } else {
-            tools_data::flavor_text(entry.flavor)
-        }
-    }))
-}
-
-fn refresh_catalog(weak: slint::Weak<AppWindow>, catalog: Arc<Mutex<Vec<CatalogEntry>>>) {
-    std::thread::spawn(move || {
-        let found = tools_data::catalog();
-        post(&weak, move |ui| {
-            let selection = ui.get_tools_image_index().max(0) as usize;
-            ui.set_tools_images(catalog_images(&found));
-            if let Some(entry) = found.get(selection) {
-                show_catalog_entry(&ui, entry, selection as i32);
+fn accept_flashloader_paths(
+    weak: &slint::Weak<AppWindow>,
+    flashloader_files: &Arc<Mutex<FlashloaderFiles>>,
+    log: &Log,
+    paths: Vec<PathBuf>,
+    force_slot: Option<FlashloaderSlot>,
+) {
+    let mut rejected = Vec::new();
+    let mut accepted = Vec::new();
+    for path in paths {
+        let name = path
+            .file_name()
+            .unwrap_or_default()
+            .to_string_lossy()
+            .into_owned();
+        let bytes = match std::fs::read(&path) {
+            Ok(data) => data,
+            Err(err) => {
+                rejected.push(tf("{}: {}", &[&name, &err]));
+                continue;
             }
-            *catalog.lock().unwrap() = found;
-        });
+        };
+        match flashloader_files
+            .lock()
+            .unwrap()
+            .accept(&name, bytes, force_slot)
+        {
+            Ok(slot) => accepted.push(format!("{name} ({})", slot.expected_size())),
+            Err(err) => rejected.push(err),
+        }
+    }
+    let snapshot = flashloader_files.lock().unwrap().clone();
+    let log = log.clone();
+    post(weak, move |ui| {
+        sync_flashloader_ui(&ui, &snapshot);
+        for item in accepted {
+            push_log(&ui, &log, format!("Flashloader file loaded: {item}"));
+        }
+        if let Some(first_err) = rejected.first().cloned() {
+            for err in &rejected {
+                push_log(&ui, &log, err.clone());
+            }
+            ui.invoke_show_notice(first_err.into());
+        }
     });
 }
 
@@ -161,12 +162,17 @@ pub fn run() -> Result<(), slint::PlatformError> {
             save_setting("theme", name);
         }
     });
+    let live_pad_open = load_setting("live_pad").as_deref() != Some("0");
+    ui.set_live_pad_open(live_pad_open);
+    ui.on_live_pad_toggled(move |open| {
+        save_setting("live_pad", if open { "1" } else { "0" });
+    });
     let log: Log = Arc::new(Mutex::new(Vec::new()));
     let log_path = start_file_logger();
     push_log(&ui, &log, "Renderer · Winit + Skia");
     let weak = ui.as_weak();
     let feed = Arc::new(Mutex::new(PadFeed::default()));
-    let catalog = Arc::new(Mutex::new(Vec::new()));
+    let flashloader_files = Arc::new(Mutex::new(FlashloaderFiles::default()));
     let selected_image: Arc<Mutex<Option<PathBuf>>> = Arc::new(Mutex::new(None));
     // Last checked .bin (valid or not), so its report and flash target can
     // be regenerated in the new language instead of keeping the old text.
@@ -183,7 +189,6 @@ pub fn run() -> Result<(), slint::PlatformError> {
     ui.on_language_chosen({
         let request = request.clone();
         let weak = weak.clone();
-        let catalog = catalog.clone();
         let checked_image = checked_image.clone();
         let language_dirty = language_dirty.clone();
         move |index| {
@@ -194,14 +199,6 @@ pub fn run() -> Result<(), slint::PlatformError> {
                 ui.set_language_index(i18n::language_index());
                 ui.set_profiles(strings(PROFILES.map(str::to_owned)));
                 ui.set_profile_details(strings(profile_details()));
-                let entries = catalog.lock().unwrap().clone();
-                if !entries.is_empty() {
-                    let selection = ui.get_tools_image_index().max(0) as usize;
-                    ui.set_tools_images(catalog_images(&entries));
-                    if let Some(entry) = entries.get(selection) {
-                        show_catalog_entry(&ui, entry, selection as i32);
-                    }
-                }
             }
             if let Some(path) = checked_image.lock().unwrap().clone() {
                 let weak = weak.clone();
@@ -268,6 +265,24 @@ pub fn run() -> Result<(), slint::PlatformError> {
             let _ = request.send(Request::UpdateMode);
         }
     });
+    ui.on_refresh_firmware_mode({
+        let request = request.clone();
+        move || {
+            let _ = request.send(Request::RefreshFirmwareMode);
+        }
+    });
+    ui.on_restart_normally({
+        let weak = weak.clone();
+        let request = request.clone();
+        move || {
+            let Some(ui) = weak.upgrade() else { return };
+            if !ui.get_flash_busy() && request.send(Request::RestartNormally).is_ok() {
+                ui.set_flash_progress(0.0);
+                ui.set_mode_action_busy(true);
+                ui.set_flash_busy(true);
+            }
+        }
+    });
     ui.on_unlock_acknowledged_changed({
         let request = request.clone();
         move |acknowledged| {
@@ -296,11 +311,8 @@ pub fn run() -> Result<(), slint::PlatformError> {
     });
     ui.on_tools_refresh({
         let request = request.clone();
-        let weak = weak.clone();
-        let catalog = catalog.clone();
         move || {
             let _ = request.send(Request::Refresh);
-            refresh_catalog(weak.clone(), catalog.clone());
         }
     });
     ui.on_tools_host_log({
@@ -519,30 +531,29 @@ pub fn run() -> Result<(), slint::PlatformError> {
             }
         }
     });
-    ui.on_check_file({
+    let select_image = {
         let weak = weak.clone();
         let selected_image = selected_image.clone();
         let checked_image = checked_image.clone();
-        move || {
+        move |path: PathBuf| {
             let Some(ui) = weak.upgrade() else { return };
             if ui.get_checking_file() || ui.get_flash_busy() {
                 return;
             }
-            let filter_name = t("Firmware");
-            let Some(path) = rfd::FileDialog::new()
-                .add_filter(&filter_name, &["bin"])
-                .pick_file()
-            else {
-                return;
-            };
+            let name = path
+                .file_name()
+                .unwrap_or_default()
+                .to_string_lossy()
+                .into_owned();
             ui.set_checking_file(true);
             *selected_image.lock().unwrap() = None;
-            post(&weak, |ui| {
-                ui.set_image_ready(false);
-                ui.set_image_official(false);
-                ui.set_flash_target("".into());
-                ui.set_flash_status("".into());
-            });
+            ui.set_file_name(name.into());
+            ui.set_file_report("".into());
+            ui.set_image_ready(false);
+            ui.set_image_official(false);
+            ui.set_flash_target("".into());
+            ui.set_flash_status("".into());
+            ui.set_flash_progress(0.0);
             let weak = weak.clone();
             let selected_image = selected_image.clone();
             let checked_image = checked_image.clone();
@@ -573,10 +584,153 @@ pub fn run() -> Result<(), slint::PlatformError> {
                 });
             });
         }
+    };
+    ui.on_clear_file({
+        let weak = weak.clone();
+        let selected_image = selected_image.clone();
+        let checked_image = checked_image.clone();
+        move || {
+            let Some(ui) = weak.upgrade() else { return };
+            if ui.get_checking_file() || ui.get_flash_busy() {
+                return;
+            }
+            *selected_image.lock().unwrap() = None;
+            *checked_image.lock().unwrap() = None;
+            ui.set_file_name("".into());
+            ui.set_file_report("".into());
+            ui.set_image_ready(false);
+            ui.set_image_official(false);
+            ui.set_flash_target("".into());
+            ui.set_flash_status("".into());
+            ui.set_flash_progress(0.0);
+        }
+    });
+    ui.on_check_file({
+        let weak = weak.clone();
+        let select_image = select_image.clone();
+        move || {
+            let Some(ui) = weak.upgrade() else { return };
+            if ui.get_checking_file() || ui.get_flash_busy() {
+                return;
+            }
+            if let Some(path) = rfd::FileDialog::new()
+                .add_filter(t("Firmware"), &["bin"])
+                .pick_file()
+            {
+                select_image(path);
+            }
+        }
+    });
+    ui.window().on_winit_window_event({
+        let weak = weak.clone();
+        let files = flashloader_files.clone();
+        let log = log.clone();
+        let paths = Rc::new(RefCell::new(Vec::new()));
+        let timer = slint::Timer::default();
+        move |_, event| {
+            let WindowEvent::DroppedFile(path) = event else {
+                return EventResult::Propagate;
+            };
+            let Some(ui) = weak.upgrade() else {
+                return EventResult::Propagate;
+            };
+            if !ui.get_firmware_view_open() || ui.get_flash_busy() || ui.get_checking_file() {
+                return EventResult::Propagate;
+            }
+            paths.borrow_mut().push(path.clone());
+            let paths = paths.clone();
+            let weak = weak.clone();
+            let files = files.clone();
+            let log = log.clone();
+            let select_image = select_image.clone();
+            // Winit emits one event per file in a multi-file drop.
+            timer.start(
+                slint::TimerMode::SingleShot,
+                Duration::from_millis(80),
+                move || {
+                    let paths = std::mem::take(&mut *paths.borrow_mut());
+                    let Some(ui) = weak.upgrade() else { return };
+                    if !ui.get_firmware_view_open() || ui.get_flash_busy() || ui.get_checking_file()
+                    {
+                        return;
+                    }
+                    ui.invoke_close_flash_confirmation();
+                    let (loaders, other): (Vec<_>, Vec<_>) = paths.into_iter().partition(|path| {
+                        path.file_name()
+                            .and_then(|name| name.to_str())
+                            .and_then(FlashloaderSlot::from_filename)
+                            .is_some()
+                    });
+                    if !loaders.is_empty() {
+                        accept_flashloader_paths(&weak, &files, &log, loaders, None);
+                    }
+                    let mut images = Vec::new();
+                    for path in other {
+                        if path
+                            .extension()
+                            .is_some_and(|ext| ext.eq_ignore_ascii_case("bin"))
+                        {
+                            images.push(path);
+                        } else {
+                            let name = path.file_name().unwrap_or_default().to_string_lossy();
+                            ui.invoke_show_notice(tf("Ignored unknown file: {}", &[&name]).into());
+                        }
+                    }
+                    match images.len() {
+                        0 => {}
+                        1 => select_image(images.pop().unwrap()),
+                        _ => ui.invoke_show_notice(t("Drop one firmware image at a time").into()),
+                    }
+                },
+            );
+            EventResult::PreventDefault
+        }
+    });
+    ui.on_pick_flashloader_files({
+        let weak = weak.clone();
+        let flashloader_files = flashloader_files.clone();
+        let log = log.clone();
+        move || {
+            let Some(ui) = weak.upgrade() else { return };
+            if ui.get_flash_busy() {
+                return;
+            }
+            let filter_name = t("Flashloader");
+            let Some(paths) = rfd::FileDialog::new()
+                .add_filter(&filter_name, &["bin"])
+                .pick_files()
+            else {
+                return;
+            };
+            accept_flashloader_paths(&weak, &flashloader_files, &log, paths, None);
+        }
+    });
+    ui.on_pick_flashloader_slot({
+        let weak = weak.clone();
+        let flashloader_files = flashloader_files.clone();
+        let log = log.clone();
+        move |slot_index| {
+            let Some(ui) = weak.upgrade() else { return };
+            if ui.get_flash_busy() {
+                return;
+            }
+            let Some(slot) = FlashloaderSlot::from_index(slot_index.max(0) as usize) else {
+                return;
+            };
+            let filter_name = t("Flashloader");
+            let Some(path) = rfd::FileDialog::new()
+                .add_filter(&filter_name, &["bin"])
+                .pick_file()
+            else {
+                return;
+            };
+            accept_flashloader_paths(&weak, &flashloader_files, &log, vec![path], Some(slot));
+        }
     });
     ui.on_flash_now({
         let weak = weak.clone();
         let selected_image = selected_image.clone();
+        let flashloader_files = flashloader_files.clone();
         let request = request.clone();
         move || {
             let Some(ui) = weak.upgrade() else { return };
@@ -586,21 +740,15 @@ pub fn run() -> Result<(), slint::PlatformError> {
             let Some(path) = selected_image.lock().unwrap().clone() else {
                 return;
             };
-            ui.set_flash_busy(true);
-            ui.set_flash_status(t("Starting firmware install…").into());
-            let _ = request.send(Request::Flash(path));
-        }
-    });
-    ui.on_tools_image_chosen({
-        let weak = weak.clone();
-        let catalog = catalog.clone();
-        move |index| {
-            if let Some(ui) = weak.upgrade() {
-                let entry = catalog.lock().unwrap().get(index as usize).cloned();
-                if let Some(entry) = entry {
-                    show_catalog_entry(&ui, &entry, index);
-                }
+            let files = flashloader_files.lock().unwrap().clone();
+            if !files.is_complete() {
+                ui.invoke_show_notice(t("Choose all 3 flashloader files first").into());
+                return;
             }
+            ui.set_flash_busy(true);
+            ui.set_flash_progress(0.0);
+            ui.set_flash_status(t("Starting firmware install…").into());
+            let _ = request.send(Request::Flash { image: path, files });
         }
     });
 
@@ -620,7 +768,6 @@ pub fn run() -> Result<(), slint::PlatformError> {
         push_log(&ui, &log, format!("Diagnostic log · {}", path.display()));
     }
     let _ = request.send(Request::ConnectUsb);
-    refresh_catalog(weak.clone(), catalog);
     spawn_pad(feed.clone());
     let input_timer = slint::Timer::default();
     let heartbeat = UiHeartbeat::start(&ui);

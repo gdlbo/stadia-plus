@@ -13,6 +13,9 @@ export component StickTuningPreview inherits HorizontalLayout {
     in property <bool> per-axis;
     in property <int> curve;
     in property <int> exponent: 16;
+    in property <bool> live: false;
+    in property <float> raw-x: 0;
+    in property <float> raw-y: 0;
 
     private property <float> top: max(100 - root.outer, root.deadzone + 0.1);
     private property <float> span: root.top - root.deadzone;
@@ -81,6 +84,16 @@ export component StickTuningPreview inherits HorizontalLayout {
                 background: M3Theme.primary-container;
                 border-width: 1px;
                 border-color: M3Theme.primary;
+            }
+            if root.live: Rectangle {
+                x: (parent.width - self.width) / 2 + clamp(root.raw-x, -1, 1) * (parent.width - 8px) / 2;
+                y: (parent.height - self.height) / 2 - clamp(root.raw-y, -1, 1) * (parent.height - 8px) / 2;
+                width: 8px;
+                height: 8px;
+                border-radius: 4px;
+                background: M3Theme.primary;
+                border-width: 1.5px;
+                border-color: M3Theme.surface-container-lowest;
             }
         }
     }

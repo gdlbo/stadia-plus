@@ -1,0 +1,47 @@
+import { M3Theme, M3Type, M3Motion } from "../theme.slint";
+
+export component M3Tooltip inherits Rectangle {
+    in property <string> text;
+    in property <bool> anchor-hovered;
+    in property <bool> below: true;
+    private property <bool> open;
+
+    delay-timer := Timer {
+        interval: 450ms;
+        running: root.anchor-hovered && !root.open && root.text != "";
+        triggered => { root.open = true; }
+    }
+
+    changed anchor-hovered => {
+        if (!root.anchor-hovered) {
+            root.open = false;
+        }
+    }
+
+    visible: self.opacity > 0.01;
+    opacity: root.open ? 1 : 0;
+    animate opacity {
+        duration: M3Motion.reduced-motion ? 0ms : M3Motion.effects-fast;
+    }
+
+    bubble := Rectangle {
+        x: (parent.width - self.width) / 2;
+        y: root.below ? parent.height + 6px : -self.height - 6px;
+        width: label.preferred-width + 16px;
+        height: 26px;
+        border-radius: 6px;
+        background: M3Theme.inverse-surface;
+
+        label := Text {
+            x: 8px;
+            width: parent.width - 16px;
+            height: parent.height;
+            text: root.text;
+            color: M3Theme.inverse-on-surface;
+            font-size: M3Type.label-small;
+            font-weight: 500;
+            horizontal-alignment: center;
+            vertical-alignment: center;
+        }
+    }
+}

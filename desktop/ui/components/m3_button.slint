@@ -10,7 +10,7 @@ export component M3Button inherits M3Control {
     in property <Icon> icon;
     in property <ButtonVariant> variant: ButtonVariant.filled;
     in property <ButtonShape> shape: ButtonShape.standard;
-    in property <length> control-height: 40px;
+    in property <length> control-height: 34px;
     private property <bool> show-icon: root.icon != Icon.none && root.width >= root.preferred-width;
     private property <length> round: root.control-height / 2;
     private property <length> leading-radius: root.is-pressed ? M3Shape.radius-sm :
@@ -50,7 +50,7 @@ export component M3Button inherits M3Control {
         text: root.label;
         color: root.ink;
         font-size: M3Type.label-large;
-        font-weight: M3Type.label-large-weight;
+        font-weight: 600;
         horizontal-alignment: center;
         vertical-alignment: center;
     }

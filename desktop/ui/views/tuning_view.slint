@@ -1,102 +1,26 @@
 import { M3ScrollView } from "../components/m3_scroll_view.slint";
-import {
-    M3Theme,
-    M3Shape,
-    M3Body,
-    M3Label,
-    M3Title,
-    M3Motion,
-} from "../theme.slint";
+import { M3Theme, M3Shape, M3Body, M3Label, M3Title } from "../theme.slint";
 import { M3Slider } from "../components/m3_slider.slint";
 import { M3Segmented } from "../components/m3_segmented.slint";
 import { M3Select } from "../components/m3_select.slint";
 import { M3Card } from "../components/m3_card.slint";
 import { M3Switch } from "../components/m3_switch.slint";
 import { M3Button, ButtonShape, ButtonVariant } from "../components/m3_button.slint";
-import { Icon, M3Icon } from "../../../shared/ui/m3_icon.slint";
-import { PadGuide } from "../../../shared/ui/pad_guide.slint";
+import { Icon } from "../../../shared/ui/m3_icon.slint";
 import {
     Keys,
     Hint,
     Divider,
-    ChipGrid,
     StickSettings,
     TriggerSettings,
 } from "tuning_sticks.slint";
-import { MacroCard } from "tuning_macros.slint";
-import { TuningSection } from "tuning_section.slint";
 
 export { StickSettings, TriggerSettings }
 
-component RemapRow inherits Rectangle {
-    in property <string> name;
-    in property <[string]> outputs;
-    in property <int> target;
-    in property <int> own;
-    in property <bool> enabled;
-    callback chosen(int);
-    private property <bool> changed: root.target != root.own;
-    height: 40px;
-    border-radius: M3Shape.radius-sm;
-    background: root.changed ? M3Theme.secondary-container.with-alpha(0.45) : transparent;
-    animate background {
-        duration: M3Motion.standard;
-        easing: ease-out;
-    }
-
-    HorizontalLayout {
-        padding-left: 8px;
-        padding-right: 4px;
-        padding-top: 2px;
-        padding-bottom: 2px;
-        spacing: 8px;
-
-        M3Body {
-            width: 96px;
-            text: root.name;
-            color: M3Theme.on-surface;
-            font-weight: root.changed ? 600 : 400;
-            vertical-alignment: center;
-            overflow: elide;
-        }
-
-        M3Icon {
-            width: 14px;
-            height: 14px;
-            icon: Icon.arrow_right;
-            ink: M3Theme.on-surface-variant;
-        }
-
-        M3Select {
-            label: @tr("{} sends", root.name);
-            model: root.outputs;
-            current-index: root.target < root.outputs.length ? root.target : -1;
-            placeholder: @tr("Nothing");
-            enabled: root.enabled;
-            chosen(index) => {
-                root.chosen(index);
-            }
-        }
-
-        VerticalLayout {
-            width: 64px;
-            alignment: center;
-
-            M3Button {
-                label: @tr("Reset");
-                variant: ButtonVariant.tonal;
-                control-height: 30px;
-                visible: root.changed;
-                enabled: root.enabled && root.changed;
-                clicked => {
-                    root.chosen(root.own);
-                }
-            }
-        }
-    }
-}
-
+// Sub-tabbed desktop Tuning view (no endless accordion).
+// Tabs: 0 Sticks, 1 Triggers, 2 D-pad, 3 Vibration & power, 4 Calibration.
 export component TuningView inherits M3ScrollView {
+    in property <int> tab: 0;
     in property <[int]> settings;
     in property <int> profile-index: 2;
     in property <[string]> profiles;
@@ -106,53 +30,38 @@ export component TuningView inherits M3ScrollView {
     // -1 unsupported, 0 factory range, 1 recording, 2 calibrated.
     in property <int> range-status: -1;
     in property <string> status;
+    in property <int> options: -1;
+    in property <int> options-supported: 0;
+    in property <bool> socd-supported: false;
+    in property <bool> live: false;
+    in property <float> lx: 0;
+    in property <float> ly: 0;
+    in property <float> rx: 0;
+    in property <float> ry: 0;
+    in property <float> lt: 0;
+    in property <float> rt: 0;
+
+    in-out property <int> share-mode: 0; // 0 closed, 1 export, 2 import, 3 copy-to-mode
+    in-out property <string> shared-text;
+    in-out property <bool> import-failed;
+
     callback change-setting(int, int);
-    callback undo-settings();
-    callback default-settings();
-    callback save();
+    callback set-option(int, bool);
     callback calibrate();
     callback range-calibration(int);
     callback rumble(int);
     callback copy-to-profile(int);
-    callback reset-buttons();
     callback export-record([int]) -> string;
     callback import-record(string) -> bool;
     callback notify(string);
-    in property <int> options: -1;
-    in property <int> options-supported: 0;
-    callback set-option(int, bool);
-    in property <bool> socd-supported: false;
-    in property <bool> macro-supported: false;
-    in property <int> macro-slot: 0;
-    in property <bool> macro-enabled: false;
-    in property <int> macro-trigger: 0;
-    in property <[string]> macro-steps: [];
-    callback macro-select(int);
-    callback macro-set-enabled(bool);
-    callback macro-set-trigger(int);
-    callback macro-add-step(int, int, int, int, int, int, int, int);
-    callback macro-remove-step(int);
-    callback macro-clear-steps();
-    callback macro-save();
 
     private property <bool> ready: root.settings.length >= 25;
     private property <bool> extended: root.settings.length >= 36;
-    private property <[string]> outputs: PadGuide.output-names(root.profile-index);
     private property <string> profile-name: root.profile-index >= 0 && root.profile-index < root.profiles.length ? root.profiles[root.profile-index] : "";
-    private property <string> shared-text;
-    private property <int> share-mode; // 0 closed, 1 export, 2 import
-    private property <bool> import-failed;
     private property <[string]> socd-modes: [@tr("Off"), @tr("Neutral"), @tr("Last input"), @tr("Up priority")];
-
-    function swap(a: int, b: int) {
-        let first = root.settings[Keys.remap + a];
-        root.change-setting(Keys.remap + a, root.settings[Keys.remap + b]);
-        root.change-setting(Keys.remap + b, first);
-    }
 
     content-height: sections.preferred-height;
 
-    // Holds text for the clipboard; never painted.
     clipboard := TextInput {
         visible: false;
         width: 0;
@@ -162,136 +71,81 @@ export component TuningView inherits M3ScrollView {
     sections := VerticalLayout {
         width: root.visible-width;
         padding-right: 12px;
-        padding-bottom: 4px;
-        spacing: 10px;
+        padding-bottom: 16px;
+        spacing: 12px;
 
-        M3Card {
-            preferred-height: header.preferred-height;
+        // Disconnected / unsupported notice
+        if !root.connected || !root.ready: M3Card {
+            preferred-height: notice.preferred-height;
+            notice := VerticalLayout {
+                padding: 16px;
+                spacing: 4px;
 
-            header := VerticalLayout {
+                M3Title {
+                    text: root.connected ? @tr("Tuning") : @tr("Connect your controller");
+                    font-size: 14px;
+                }
+                Hint {
+                    text: !root.connected
+                        ? @tr("Connect the controller in the Controller tab to change its settings")
+                        : @tr("Tuning is not available on this controller yet. Install Stadia+ firmware from the Firmware tab");
+                }
+            }
+        }
+
+        // Contextual Share / Import / Copy bar opened from command-bar overflow menu
+        if root.share-mode != 0 && root.ready: M3Card {
+            preferred-height: share-box.preferred-height;
+
+            share-box := VerticalLayout {
                 padding: 14px;
-                padding-left: 16px;
-                padding-right: 16px;
                 spacing: 8px;
 
-                HorizontalLayout {
-                    spacing: 8px;
-
-                    VerticalLayout {
-                        horizontal-stretch: 1;
-                        spacing: 2px;
-
-                        M3Title {
-                            text: root.ready ? @tr("Tuning · {}", root.profile-name) : @tr("Tuning");
-                            font-size: 15px;
-                        }
-
-                        Hint {
-                            text: !root.connected ? @tr("Connect the controller in the Controller tab to change its settings") :
-                                !root.ready ? @tr("Tuning is not available on this controller yet. Install Stadia+ firmware from the Firmware tab") :
-                                @tr("Each mode keeps its own settings. Changes apply at once; Save keeps them after power off");
-                        }
-                    }
-
-                    VerticalLayout {
-                        alignment: center;
-                        horizontal-stretch: 0;
-
-                        M3Button {
-                            label: @tr("Save");
-                            icon: Icon.save;
-                            control-height: 40px;
-                            enabled: root.ready;
-                            clicked => { root.save(); }
-                        }
-                    }
-                }
-
-                if root.ready: HorizontalLayout {
-                    spacing: 2px;
-
-                    M3Button {
-                        label: @tr("Undo");
-                        shape: ButtonShape.leading;
-                        variant: ButtonVariant.tonal;
-                        control-height: 34px;
-                        clicked => { root.undo-settings(); }
-                    }
-
-                    M3Button {
-                        label: @tr("Defaults");
-                        shape: ButtonShape.middle;
-                        variant: ButtonVariant.tonal;
-                        control-height: 34px;
-                        clicked => { root.default-settings(); }
-                    }
-
-                    M3Button {
-                        label: @tr("Export");
-                        shape: ButtonShape.middle;
-                        variant: root.share-mode == 1 ? ButtonVariant.filled : ButtonVariant.tonal;
-                        control-height: 34px;
-                        clicked => {
-                            root.shared-text = root.export-record(root.settings);
-                            root.share-mode = root.share-mode == 1 ? 0 : 1;
-                        }
-                    }
-
-                    M3Button {
-                        label: @tr("Import");
-                        shape: ButtonShape.trailing;
-                        variant: root.share-mode == 2 ? ButtonVariant.filled : ButtonVariant.tonal;
-                        control-height: 34px;
-                        clicked => {
-                            root.shared-text = "";
-                            root.import-failed = false;
-                            root.share-mode = root.share-mode == 2 ? 0 : 2;
-                        }
-                    }
-
-                    Rectangle {
-                        horizontal-stretch: 1;
-                    }
-                }
-                if root.extended: HorizontalLayout {
-                    spacing: 8px;
-
-                    M3Body {
+                if root.share-mode == 3: HorizontalLayout {
+                    spacing: 10px;
+                    M3Label {
                         text: @tr("Copy these settings to another mode");
-                        font-size: 12px;
+                        color: M3Theme.on-surface;
                         vertical-alignment: center;
                     }
-
                     M3Select {
-                        height: 32px;
-                        preferred-width: 180px;
+                        width: 190px;
                         horizontal-stretch: 0;
                         label: @tr("Copy these settings to another mode");
                         model: root.profiles;
                         current-index: -1;
                         placeholder: @tr("Copy to…");
                         chosen(index) => {
-                            if (index != root.profile-index) { root.copy-to-profile(index); }
+                            if (index != root.profile-index) {
+                                root.copy-to-profile(index);
+                            }
+                            root.share-mode = 0;
                         }
                     }
-
-                    Rectangle {
-                        horizontal-stretch: 1;
+                    Rectangle { horizontal-stretch: 1; }
+                    M3Button {
+                        label: @tr("Close");
+                        variant: ButtonVariant.text;
+                        control-height: 30px;
+                        clicked => { root.share-mode = 0; }
                     }
                 }
-                if root.share-mode != 0: VerticalLayout {
+
+                if root.share-mode == 1 || root.share-mode == 2: VerticalLayout {
                     spacing: 6px;
 
                     Hint {
-                        text: root.share-mode == 1 ? @tr("Share this code or keep it as a backup. Import it on any controller to get the same settings") :
-                            root.import-failed ? @tr("That code is not valid. Paste the whole code, starting with STADIA1-") :
-                            @tr("Paste a settings code. It replaces this mode's settings except light brightness");
+                        text: root.share-mode == 1
+                            ? @tr("Share this code or keep it as a backup. Import it on any controller to get the same settings")
+                            : root.import-failed
+                            ? @tr("That code is not valid. Paste the whole code, starting with STADIA1-")
+                            : @tr("Paste a settings code. It replaces this mode's settings except light brightness");
                         color: root.import-failed ? M3Theme.error : M3Theme.on-surface-variant;
                     }
 
                     Rectangle {
-                        height: 36px;
-                        border-radius: 10px;
+                        height: 34px;
+                        border-radius: 8px;
                         background: M3Theme.surface-container;
                         border-width: 1px;
                         border-color: code.has-focus ? M3Theme.primary : M3Theme.outline-variant;
@@ -299,6 +153,7 @@ export component TuningView inherits M3ScrollView {
                         code := TextInput {
                             x: 10px;
                             width: parent.width - 20px;
+                            height: parent.height;
                             text <=> root.shared-text;
                             read-only: root.share-mode == 1;
                             single-line: true;
@@ -312,13 +167,14 @@ export component TuningView inherits M3ScrollView {
                     }
 
                     HorizontalLayout {
-                        spacing: 2px;
+                        spacing: 6px;
                         alignment: end;
+
                         if root.share-mode == 1: M3Button {
                             label: @tr("Copy code");
                             icon: Icon.copy;
                             variant: ButtonVariant.tonal;
-                            control-height: 34px;
+                            control-height: 30px;
                             clicked => {
                                 clipboard.text = root.shared-text;
                                 clipboard.select-all();
@@ -326,320 +182,127 @@ export component TuningView inherits M3ScrollView {
                                 root.notify(@tr("Settings code copied"));
                             }
                         }
+
                         if root.share-mode == 2: M3Button {
                             label: @tr("Paste");
                             variant: ButtonVariant.tonal;
-                            shape: ButtonShape.leading;
-                            control-height: 34px;
+                            control-height: 30px;
                             clicked => {
-                                code.select-all();
+                                code.text = "";
                                 code.paste();
+                                root.import-failed = false;
                             }
                         }
+
                         if root.share-mode == 2: M3Button {
-                            label: @tr("Apply");
+                            label: @tr("Apply code");
                             variant: ButtonVariant.filled;
-                            shape: ButtonShape.trailing;
-                            control-height: 34px;
-                            enabled: root.shared-text != "";
+                            control-height: 30px;
                             clicked => {
                                 if (root.import-record(root.shared-text)) {
                                     root.share-mode = 0;
+                                    root.import-failed = false;
                                 } else {
                                     root.import-failed = true;
                                 }
                             }
                         }
-                    }
-                }
-                if root.ready && !root.extended: Hint {
-                    text: @tr("Per-stick settings, click point, turbo, import and copy are not available on this controller yet");
-                    color: M3Theme.primary;
-                }
-                if root.status != "": Hint {
-                    text: root.status;
-                }
-            }
-        }
 
-        if root.ready: TuningSection {
-            title: @tr("Sticks");
-            icon: Icon.sticks;
-            summary: (root.extended ? @tr("Left stick deadzone") : @tr("Stick deadzone")) + ": " + root.settings[Keys.deadzone] + "%";
-            initially-expanded: true;
-
-            VerticalLayout {
-                spacing: 8px;
-
-                StickSettings {
-                    settings: root.settings;
-                    change-setting(key, value) => { root.change-setting(key, value); }
-                }
-
-                Divider { }
-
-                M3Label {
-                    text: @tr("Calibration");
-                }
-
-                M3Label {
-                    text: @tr("1 · Center — fix drift");
-                }
-                Hint {
-                    text: @tr("If a stick pulls on its own: let go of both sticks, press the button and do not touch them");
-                }
-                HorizontalLayout {
-                    M3Button {
-                        label: @tr("Calibrate center");
-                        variant: ButtonVariant.tonal;
-                        control-height: 34px;
-                        enabled: root.can-calibrate && root.range-status != 1;
-                        clicked => { root.calibrate(); }
-                    }
-                    Rectangle { horizontal-stretch: 1; }
-                }
-
-                M3Label {
-                    text: @tr("2 · Range — reach the edges");
-                }
-                Hint {
-                    text: @tr("If a stick does not reach 100%: press Start, roll both sticks around their edges, then press Finish");
-                }
-                HorizontalLayout {
-                    spacing: 2px;
-
-                    if root.range-status >= 0 && root.range-status != 1: M3Button {
-                        label: @tr("Start");
-                        variant: ButtonVariant.tonal;
-                        control-height: 34px;
-                        enabled: root.can-calibrate;
-                        clicked => { root.range-calibration(1); }
-                    }
-                    if root.range-status == 1: M3Button {
-                        label: @tr("Finish");
-                        variant: ButtonVariant.filled;
-                        shape: ButtonShape.leading;
-                        control-height: 34px;
-                        clicked => { root.range-calibration(2); }
-                    }
-                    if root.range-status == 1: M3Button {
-                        label: @tr("Cancel");
-                        variant: ButtonVariant.tonal;
-                        shape: ButtonShape.trailing;
-                        control-height: 34px;
-                        clicked => { root.range-calibration(3); }
-                    }
-                    Rectangle {
-                        horizontal-stretch: 1;
-                    }
-
-                    if root.range-status >= 0: M3Body {
-                        text: root.range-status == 1 ? @tr("Recording… the light alternates amber and white") :
-                            root.range-status == 2 ? @tr("Range calibrated") : @tr("Factory range");
-                        font-size: 11px;
-                        color: root.range-status == 1 ? M3Theme.primary : M3Theme.on-surface-variant;
-                        vertical-alignment: center;
-                    }
-                }
-
-                HorizontalLayout {
-                    spacing: 6px;
-                    Hint {
-                        text: @tr("Back to the factory center and range");
-                        vertical-alignment: center;
-                    }
-                    Rectangle { horizontal-stretch: 1; }
-                    M3Button {
-                        label: @tr("Reset calibration");
-                        variant: ButtonVariant.tonal;
-                        control-height: 34px;
-                        enabled: root.can-calibrate && root.range-status != 1;
-                        clicked => { root.range-calibration(5); }
+                        M3Button {
+                            label: @tr("Close");
+                            variant: ButtonVariant.text;
+                            control-height: 30px;
+                            clicked => { root.share-mode = 0; root.import-failed = false; }
+                        }
                     }
                 }
             }
         }
 
-        if root.ready: TuningSection {
-            title: @tr("Triggers");
-            icon: Icon.tune;
-            summary: root.settings[Keys.trigger-low] + "% – " + root.settings[Keys.trigger-high] + "%";
-            initially-expanded: true;
-
-            VerticalLayout {
-                TriggerSettings {
-                    settings: root.settings;
-                    change-setting(key, value) => { root.change-setting(key, value); }
-                }
-            }
+        // Sub-tab 0: Sticks
+        if root.tab == 0 && root.ready: StickSettings {
+            settings: root.settings;
+            enabled: root.connected && root.ready;
+            live: root.live;
+            lx: root.lx;
+            ly: root.ly;
+            rx: root.rx;
+            ry: root.ry;
+            change-setting(k, v) => { root.change-setting(k, v); }
         }
 
-        if root.ready: TuningSection {
-            title: @tr("Buttons");
-            icon: Icon.gamepad;
-            summary: @tr("Names follow the {} mode", root.profile-name);
-
-            VerticalLayout {
-                spacing: 6px;
-
-                Hint {
-                    text: @tr("Pick what each Stadia button sends. Two buttons may send the same output. Controller gestures (Assistant, Stadia chords) keep working");
-                }
-
-                HorizontalLayout {
-                    spacing: 2px;
-
-                    M3Button {
-                        label: @tr("Swap A / B");
-                        variant: ButtonVariant.tonal;
-                        shape: ButtonShape.leading;
-                        control-height: 34px;
-                        clicked => { root.swap(0, 1); }
-                    }
-
-                    M3Button {
-                        label: @tr("Swap X / Y");
-                        variant: ButtonVariant.tonal;
-                        shape: ButtonShape.middle;
-                        control-height: 34px;
-                        clicked => { root.swap(2, 3); }
-                    }
-
-                    M3Button {
-                        label: @tr("Reset buttons");
-                        variant: ButtonVariant.tonal;
-                        shape: ButtonShape.trailing;
-                        control-height: 34px;
-                        clicked => { root.reset-buttons(); }
-                    }
-
-                    Rectangle {
-                        horizontal-stretch: 1;
-                    }
-                }
-
-                for name[i] in PadGuide.physical-names: RemapRow {
-                    name: name;
-                    outputs: root.outputs;
-                    target: root.settings[Keys.remap + i];
-                    own: i;
-                    enabled: root.ready;
-                    chosen(index) => { root.change-setting(Keys.remap + i, index); }
-                }
-            }
+        // Sub-tab 1: Triggers
+        if root.tab == 1 && root.ready: TriggerSettings {
+            settings: root.settings;
+            enabled: root.connected && root.ready;
+            live: root.live;
+            lt: root.lt;
+            rt: root.rt;
+            change-setting(k, v) => { root.change-setting(k, v); }
         }
 
-        if root.socd-supported && root.settings.length >= 50: TuningSection {
-            title: @tr("D-pad SOCD");
-            icon: Icon.swap;
-            summary: root.socd-modes[root.settings[Keys.socd]];
+        // Sub-tab 2: D-pad SOCD
+        if root.tab == 2 && root.ready: M3Card {
+            preferred-height: dpad-body.preferred-height;
 
-            VerticalLayout {
-                spacing: 8px;
+            dpad-body := VerticalLayout {
+                padding: 16px;
+                spacing: 12px;
+
+                M3Title {
+                    text: @tr("D-pad SOCD");
+                    font-size: 14px;
+                }
 
                 Hint {
                     text: @tr("What happens when opposite D-pad directions are held together, as fighting games expect");
                 }
 
-                M3Segmented {
-                    options: root.socd-modes;
-                    selected: root.settings[Keys.socd];
-                    enabled: root.ready;
-                    chosen(index) => {
-                        root.change-setting(Keys.socd, index);
+                if root.socd-supported: VerticalLayout {
+                    spacing: 10px;
+
+                    M3Segmented {
+                        options: root.socd-modes;
+                        selected: root.settings.length > Keys.socd ? root.settings[Keys.socd] : 0;
+                        enabled: root.connected && root.ready;
+                        chosen(i) => { root.change-setting(Keys.socd, i); }
+                    }
+
+                    Hint {
+                        text: (root.settings.length > Keys.socd ? root.settings[Keys.socd] : 0) == 0
+                            ? @tr("Both directions are sent as pressed")
+                            : (root.settings.length > Keys.socd ? root.settings[Keys.socd] : 0) == 1
+                            ? @tr("Opposite directions cancel each other")
+                            : (root.settings.length > Keys.socd ? root.settings[Keys.socd] : 0) == 2
+                            ? @tr("The direction pressed last wins; releasing it brings back the other")
+                            : @tr("Up wins over Down; Left and Right cancel each other");
                     }
                 }
 
-                Hint {
-                    text: root.settings[Keys.socd] == 0 ? @tr("Both directions are sent as pressed") :
-                        root.settings[Keys.socd] == 1 ? @tr("Opposite directions cancel each other") :
-                        root.settings[Keys.socd] == 2 ? @tr("The direction pressed last wins; releasing it brings back the other") :
-                        @tr("Up wins over Down; Left and Right cancel each other");
+                if !root.socd-supported: Hint {
+                    text: @tr("D-pad SOCD is not available on this controller firmware. Update from the Firmware tab");
                 }
             }
         }
 
-        if root.extended: TuningSection {
-            title: @tr("Turbo");
-            icon: Icon.bolt;
-            summary: root.settings[Keys.turbo] == 0 && root.settings[Keys.turbo + 1] == 0 && root.settings[Keys.turbo + 2] == 0
-                ? @tr("Off") : root.settings[Keys.turbo-rate] + @tr(" per s");
+        // Sub-tab 3: Vibration, light and sleep
+        if root.tab == 3 && root.ready: M3Card {
+            preferred-height: feedback-body.preferred-height;
 
-            VerticalLayout {
-                spacing: 8px;
-
-                Hint {
-                    text: @tr("Held turbo buttons repeat on their own. Chosen by output, so a remapped button keeps its turbo");
-                }
-
-                ChipGrid {
-                    labels: root.outputs;
-                    checked: [
-                        Keys.has-bit(root.settings[32], 1),
-                        Keys.has-bit(root.settings[32], 2),
-                        Keys.has-bit(root.settings[32], 4),
-                        Keys.has-bit(root.settings[32], 8),
-                        Keys.has-bit(root.settings[32], 16),
-                        Keys.has-bit(root.settings[32], 32),
-                        Keys.has-bit(root.settings[32], 64),
-                        Keys.has-bit(root.settings[32], 128),
-                        Keys.has-bit(root.settings[33], 1),
-                        Keys.has-bit(root.settings[33], 2),
-                        Keys.has-bit(root.settings[33], 4),
-                        Keys.has-bit(root.settings[33], 8),
-                        Keys.has-bit(root.settings[33], 16),
-                        Keys.has-bit(root.settings[33], 32),
-                        Keys.has-bit(root.settings[33], 64),
-                        Keys.has-bit(root.settings[33], 128),
-                        Keys.has-bit(root.settings[34], 1),
-                    ];
-                    toggled(i, on) => {
-                        let key = Keys.turbo + floor(i / 8);
-                        root.change-setting(key, Keys.with-bit(root.settings[key], Keys.bits[Math.mod(i, 8)], on));
-                    }
-                }
-
-                M3Slider {
-                    label: @tr("Turbo speed");
-                    unit: @tr(" per s");
-                    minimum: 2;
-                    maximum: 30;
-                    value: root.settings[Keys.turbo-rate];
-                    released(value) => { root.change-setting(Keys.turbo-rate, value); }
-                }
-            }
-        }
-
-        if root.macro-supported: MacroCard {
-            macro-slot: root.macro-slot;
-            macro-enabled: root.macro-enabled;
-            macro-trigger: root.macro-trigger;
-            macro-steps: root.macro-steps;
-            macro-select(slot) => { root.macro-select(slot); }
-            macro-set-enabled(on) => { root.macro-set-enabled(on); }
-            macro-set-trigger(mask) => { root.macro-set-trigger(mask); }
-            macro-add-step(b, lx, ly, rx, ry, lt, rt, d) => { root.macro-add-step(b, lx, ly, rx, ry, lt, rt, d); }
-            macro-remove-step(i) => { root.macro-remove-step(i); }
-            macro-clear-steps() => { root.macro-clear-steps(); }
-            macro-save() => { root.macro-save(); }
-        }
-
-        if root.ready: TuningSection {
-            title: @tr("Light, vibration and sleep");
-            icon: Icon.vibration;
-            summary: @tr("Vibration strength") + ": " + root.settings[Keys.rumble] + "%";
-
-            VerticalLayout {
-                spacing: 8px;
+            feedback-body := VerticalLayout {
+                padding: 16px;
+                spacing: 12px;
 
                 M3Slider {
                     label: @tr("Light brightness");
-                    hint: @tr("Shared by all modes. Also Assistant + D-pad up/down on the controller. While charging, the light shows the charge instead");
                     minimum: 0;
                     maximum: 4;
                     value: root.settings[Keys.led];
-                    released(value) => { root.change-setting(Keys.led, value); }
+                    enabled: root.connected && root.ready;
+                    released(v) => { root.change-setting(Keys.led, v); }
                 }
+
+                Divider {}
 
                 M3Slider {
                     label: @tr("Vibration strength");
@@ -647,60 +310,226 @@ export component TuningView inherits M3ScrollView {
                     minimum: 0;
                     maximum: 100;
                     value: root.settings[Keys.rumble];
-                    released(value) => { root.change-setting(Keys.rumble, value); }
+                    enabled: root.connected && root.ready;
+                    released(v) => { root.change-setting(Keys.rumble, v); }
                 }
 
-                HorizontalLayout {
-                    spacing: 2px;
+                if root.can-rumble: HorizontalLayout {
+                    spacing: 6px;
+                    alignment: end;
 
                     M3Button {
                         label: @tr("Test left motor");
+                        icon: Icon.vibration;
                         variant: ButtonVariant.tonal;
                         shape: ButtonShape.leading;
-                        control-height: 34px;
-                        enabled: root.can-rumble;
+                        enabled: root.connected;
                         clicked => { root.rumble(0); }
                     }
 
                     M3Button {
                         label: @tr("Test right motor");
+                        icon: Icon.vibration;
                         variant: ButtonVariant.tonal;
                         shape: ButtonShape.trailing;
-                        control-height: 34px;
-                        enabled: root.can-rumble;
+                        enabled: root.connected;
                         clicked => { root.rumble(1); }
                     }
-
-                    Rectangle {
-                        horizontal-stretch: 1;
-                    }
                 }
 
-                if Math.mod(floor(root.options-supported / 8), 2) == 1: M3Switch {
-                    label: @tr("Audio vibration");
-                    description: @tr("USB headphone audio drives the motors while the game sends no vibration of its own. Not in DualSense mode, where audio already carries haptics");
-                    checked: root.options >= 0 && Math.mod(floor(root.options / 8), 2) == 1;
-                    toggled(on) => { root.set-option(8, on); }
-                }
+                Divider {}
 
                 M3Slider {
                     label: @tr("Sleep when not connected");
-                    hint: @tr("0 never sleeps");
                     unit: @tr(" min");
                     minimum: 0;
                     maximum: 60;
                     value: root.settings[Keys.idle];
-                    released(value) => { root.change-setting(Keys.idle, value); }
+                    enabled: root.connected && root.ready;
+                    released(v) => { root.change-setting(Keys.idle, v); }
                 }
+
+                Divider {}
 
                 M3Slider {
                     label: @tr("Sleep when idle while connected");
-                    hint: @tr("No buttons or sticks touched for this long. 0 never sleeps");
                     unit: @tr(" min");
                     minimum: 0;
                     maximum: 60;
                     value: root.settings[Keys.idle-linked];
-                    released(value) => { root.change-setting(Keys.idle-linked, value); }
+                    enabled: root.connected && root.ready;
+                    released(v) => { root.change-setting(Keys.idle-linked, v); }
+                }
+
+                if root.options >= 0 && Math.mod(floor(root.options-supported / 8), 2) == 1: Divider {}
+
+                if root.options >= 0 && Math.mod(floor(root.options-supported / 8), 2) == 1: M3Switch {
+                    label: @tr("Audio vibration");
+                    description: @tr("USB headphone audio drives the motors while the game sends no vibration of its own. Not in DualSense mode");
+                    checked: Math.mod(floor(root.options / 8), 2) == 1;
+                    enabled: root.connected;
+                    toggled(on) => { root.set-option(8, on); }
+                }
+            }
+        }
+
+        // Sub-tab 4: Calibration (2-step stepper)
+        if root.tab == 4 && root.ready: M3Card {
+            preferred-height: cal-body.preferred-height;
+
+            cal-body := VerticalLayout {
+                padding: 16px;
+                spacing: 14px;
+
+                HorizontalLayout {
+                    spacing: 10px;
+                    M3Title {
+                        text: @tr("Calibration");
+                        font-size: 14px;
+                        vertical-alignment: center;
+                        horizontal-stretch: 1;
+                    }
+
+                    if root.range-status >= 0: Rectangle {
+                        height: 24px;
+                        width: range-badge.preferred-width + 16px;
+                        border-radius: 12px;
+                        background: root.range-status == 1 ? M3Theme.tertiary-container :
+                            root.range-status == 2 ? M3Theme.primary-container : M3Theme.surface-container;
+
+                        range-badge := Text {
+                            x: 8px;
+                            width: parent.width - 16px;
+                            height: parent.height;
+                            text: root.range-status == 1 ? @tr("Recording range…") :
+                                root.range-status == 2 ? @tr("Range calibrated") : @tr("Factory range");
+                            color: root.range-status == 1 ? M3Theme.on-tertiary-container :
+                                root.range-status == 2 ? M3Theme.on-primary-container : M3Theme.on-surface-variant;
+                            font-size: 11px;
+                            font-weight: 600;
+                            horizontal-alignment: center;
+                            vertical-alignment: center;
+                        }
+                    }
+                }
+
+                // Step 1: Center
+                HorizontalLayout {
+                    spacing: 12px;
+                    VerticalLayout {
+                        width: 26px;
+                        alignment: start;
+                        Rectangle {
+                            width: 24px;
+                            height: 24px;
+                            border-radius: 12px;
+                            background: M3Theme.secondary-container;
+                            Text {
+                                text: "1";
+                                color: M3Theme.on-secondary-container;
+                                font-size: 12px;
+                                font-weight: 700;
+                                horizontal-alignment: center;
+                                vertical-alignment: center;
+                            }
+                        }
+                    }
+                    VerticalLayout {
+                        horizontal-stretch: 1;
+                        spacing: 4px;
+                        M3Label {
+                            text: @tr("Center — fix drift");
+                            color: M3Theme.on-surface;
+                        }
+                        Hint {
+                            text: @tr("If a stick pulls on its own: let go of both sticks, press the button and do not touch them");
+                        }
+                        HorizontalLayout {
+                            alignment: start;
+                            M3Button {
+                                label: @tr("Calibrate center");
+                                variant: ButtonVariant.tonal;
+                                enabled: root.connected && root.can-calibrate && root.range-status != 1;
+                                clicked => { root.calibrate(); }
+                            }
+                        }
+                    }
+                }
+
+                Divider {}
+
+                // Step 2: Range
+                HorizontalLayout {
+                    spacing: 12px;
+                    VerticalLayout {
+                        width: 26px;
+                        alignment: start;
+                        Rectangle {
+                            width: 24px;
+                            height: 24px;
+                            border-radius: 12px;
+                            background: root.range-status == 1 ? M3Theme.primary-container : M3Theme.secondary-container;
+                            Text {
+                                text: "2";
+                                color: root.range-status == 1 ? M3Theme.on-primary-container : M3Theme.on-secondary-container;
+                                font-size: 12px;
+                                font-weight: 700;
+                                horizontal-alignment: center;
+                                vertical-alignment: center;
+                            }
+                        }
+                    }
+                    VerticalLayout {
+                        horizontal-stretch: 1;
+                        spacing: 4px;
+                        M3Label {
+                            text: @tr("Range — reach the edges");
+                            color: M3Theme.on-surface;
+                        }
+                        Hint {
+                            text: root.range-status == 1
+                                ? @tr("Roll both sticks around their edges a few times, then press Finish")
+                                : @tr("If a stick does not reach 100%: press Start, roll both sticks around their edges, then press Finish");
+                        }
+                        HorizontalLayout {
+                            alignment: start;
+                            spacing: 6px;
+                            if root.range-status != 1: M3Button {
+                                label: @tr("Start");
+                                variant: ButtonVariant.tonal;
+                                enabled: root.connected && root.range-status >= 0;
+                                clicked => { root.range-calibration(1); }
+                            }
+                            if root.range-status == 1: M3Button {
+                                label: @tr("Finish");
+                                variant: ButtonVariant.filled;
+                                clicked => { root.range-calibration(2); }
+                            }
+                            if root.range-status == 1: M3Button {
+                                label: @tr("Cancel");
+                                variant: ButtonVariant.text;
+                                clicked => { root.range-calibration(3); }
+                            }
+                        }
+                    }
+                }
+
+                Divider {}
+
+                HorizontalLayout {
+                    spacing: 12px;
+                    Hint {
+                        horizontal-stretch: 1;
+                        text: @tr("Back to the factory center and range");
+                        vertical-alignment: center;
+                    }
+                    M3Button {
+                        horizontal-stretch: 0;
+                        label: @tr("Reset calibration");
+                        variant: ButtonVariant.tonal;
+                        enabled: root.connected && root.can-calibrate && root.range-status != 1;
+                        clicked => { root.range-calibration(4); }
+                    }
                 }
             }
         }

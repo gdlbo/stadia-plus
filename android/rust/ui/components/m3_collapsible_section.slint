@@ -11,6 +11,7 @@ export component M3CollapsibleSection inherits M3Card {
     height: header.height + body-clip.height;
 
     header := M3Control {
+        y: 0px;
         width: parent.width;
         height: max(52px, row.preferred-height);
         border-radius: M3Shape.radius-card;

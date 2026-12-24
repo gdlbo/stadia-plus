@@ -1,7 +1,7 @@
 use std::sync::atomic::Ordering;
 use std::sync::OnceLock;
 
-use jni::objects::{Global, JByteArray, JClass, JIntArray, JString};
+use jni::objects::{Global, JByteArray, JClass, JIntArray, JObjectArray, JString};
 use jni::{jni_sig, jni_str, Env, EnvUnowned};
 
 use crate::{
@@ -82,7 +82,7 @@ pub(crate) fn local_timestamp() -> Result<String, String> {
                 &[],
             )?
             .l()?;
-        Ok(env.cast_local::<JString>(time)?.try_to_string(env)?)
+        env.cast_local::<JString>(time)?.try_to_string(env)
     })
 }
 
@@ -115,6 +115,18 @@ pub(crate) fn paste_text() -> String {
 pub(crate) fn pick_firmware_file() {
     let _ = with_java_class(&NATIVE_BRIDGE_CLASS, |env, class| {
         env.call_static_method(class, jni_str!("pickFirmwareFile"), jni_sig!("()V"), &[])?;
+        Ok(())
+    });
+}
+
+pub(crate) fn pick_flashloader_files(slot: i32) {
+    let _ = with_java_class(&NATIVE_BRIDGE_CLASS, |env, class| {
+        env.call_static_method(
+            class,
+            jni_str!("pickFlashloaderFiles"),
+            jni_sig!("(I)V"),
+            &[slot.into()],
+        )?;
         Ok(())
     });
 }
@@ -218,18 +230,17 @@ pub extern "system" fn Java_dev_stadia_hidconfig_platform_NativeBridge_setSystem
     _class: JClass,
     colors: JIntArray,
 ) {
-    let _ = env
-        .with_env(|env| -> jni::errors::Result<()> {
-            if colors.len(env)? != 40 {
-                return Ok(());
-            }
-            let mut buf = [0i32; 40];
-            colors.get_region(env, 0, &mut buf)?;
-            *SYSTEM_ACCENTS.lock().unwrap() = buf.iter().map(|v| *v as u32).collect();
-            ACCENTS_DIRTY.store(true, Ordering::Relaxed);
-            Ok(())
-        })
-        .resolve::<jni::errors::LogErrorAndDefault>();
+    env.with_env(|env| -> jni::errors::Result<()> {
+        if colors.len(env)? != 40 {
+            return Ok(());
+        }
+        let mut buf = [0i32; 40];
+        colors.get_region(env, 0, &mut buf)?;
+        *SYSTEM_ACCENTS.lock().unwrap() = buf.iter().map(|v| *v as u32).collect();
+        ACCENTS_DIRTY.store(true, Ordering::Relaxed);
+        Ok(())
+    })
+    .resolve::<jni::errors::LogErrorAndDefault>();
 }
 
 #[no_mangle]
@@ -260,13 +271,12 @@ pub extern "system" fn Java_dev_stadia_hidconfig_platform_NativeBridge_setBleAdd
     _class: JClass,
     addr: JString,
 ) {
-    let _ = env
-        .with_env(|env| -> jni::errors::Result<()> {
-            let s = addr.try_to_string(env)?;
-            *BONDED_ADDR.lock().unwrap() = if s.is_empty() { None } else { Some(s) };
-            Ok(())
-        })
-        .resolve::<jni::errors::LogErrorAndDefault>();
+    env.with_env(|env| -> jni::errors::Result<()> {
+        let s = addr.try_to_string(env)?;
+        *BONDED_ADDR.lock().unwrap() = if s.is_empty() { None } else { Some(s) };
+        Ok(())
+    })
+    .resolve::<jni::errors::LogErrorAndDefault>();
 }
 
 #[no_mangle]
@@ -349,9 +359,40 @@ pub extern "system" fn Java_dev_stadia_hidconfig_platform_NativeBridge_openDesti
 }
 
 #[no_mangle]
-pub extern "system" fn Java_dev_stadia_hidconfig_platform_NativeBridge_firmwareFilePicked(
+pub extern "system" fn Java_dev_stadia_hidconfig_platform_NativeBridge_firmwareFilesPicked(
     mut env: EnvUnowned,
     _class: JClass,
+    names: JObjectArray<JString>,
+    files: JObjectArray<JByteArray>,
+) {
+    let parsed = env
+        .with_env(|env| {
+            (0..names.len(env)?.min(files.len(env)?))
+                .map(|index| {
+                    let name = names.get_element(env, index)?.try_to_string(env)?;
+                    let bytes = files.get_element(env, index)?;
+                    Ok((name, env.convert_byte_array(&bytes)?))
+                })
+                .collect::<jni::errors::Result<Vec<_>>>()
+        })
+        .resolve::<jni::errors::LogErrorAndDefault>();
+    flasher::handle_picked_update_files(parsed);
+}
+
+#[no_mangle]
+pub extern "system" fn Java_dev_stadia_hidconfig_platform_NativeBridge_canDropFirmwareFiles(
+    _env: EnvUnowned,
+    _class: JClass,
+) -> jni::sys::jboolean {
+    (flasher::FIRMWARE_PAGE_OPEN.load(Ordering::Relaxed)
+        && !flasher::FLASH_BUSY.load(Ordering::SeqCst)) as jni::sys::jboolean
+}
+
+#[no_mangle]
+pub extern "system" fn Java_dev_stadia_hidconfig_platform_NativeBridge_flashloaderFilePicked(
+    mut env: EnvUnowned,
+    _class: JClass,
+    slot: jni::sys::jint,
     name: JString,
     bytes: JByteArray,
 ) {
@@ -362,7 +403,7 @@ pub extern "system" fn Java_dev_stadia_hidconfig_platform_NativeBridge_firmwareF
             Ok((filename, raw))
         })
         .resolve::<jni::errors::LogErrorAndDefault>();
-    flasher::handle_picked_firmware(parsed.0, parsed.1);
+    flasher::handle_picked_flashloader(slot, parsed.0, parsed.1);
 }
 
 /// Cache the app classes from Java for native threads, whose `FindClass`
@@ -373,35 +414,34 @@ pub extern "system" fn Java_dev_stadia_hidconfig_platform_NativeBridge_initJavaB
     bridge_class: JClass,
     usb_class: JClass,
 ) {
-    let _ = env
-        .with_env(|env| -> jni::errors::Result<()> {
-            for (cache, class) in [
-                (&NATIVE_BRIDGE_CLASS, &bridge_class),
-                (&USB_HID_CLASS, &usb_class),
-            ] {
-                if cache.get().is_some() {
-                    continue;
-                }
-                match env.new_global_ref(class) {
-                    Ok(class) => {
-                        let _ = cache.set(class);
-                    }
-                    Err(error) => {
-                        env.exception_clear();
-                        eprintln!("Android JNI bridge init failed: {error}");
-                    }
-                }
+    env.with_env(|env| -> jni::errors::Result<()> {
+        for (cache, class) in [
+            (&NATIVE_BRIDGE_CLASS, &bridge_class),
+            (&USB_HID_CLASS, &usb_class),
+        ] {
+            if cache.get().is_some() {
+                continue;
             }
-            // btleplug's init also registers its vendored jni-utils helpers.
-            BLE_BRIDGE_READY.get_or_init(|| match btleplug::platform::init(env) {
-                Ok(()) => true,
+            match env.new_global_ref(class) {
+                Ok(class) => {
+                    let _ = cache.set(class);
+                }
                 Err(error) => {
                     env.exception_clear();
-                    eprintln!("btleplug init failed: {error:?}");
-                    false
+                    eprintln!("Android JNI bridge init failed: {error}");
                 }
-            });
-            Ok(())
-        })
-        .resolve::<jni::errors::LogErrorAndDefault>();
+            }
+        }
+        // btleplug's init also registers its vendored jni-utils helpers.
+        BLE_BRIDGE_READY.get_or_init(|| match btleplug::platform::init(env) {
+            Ok(()) => true,
+            Err(error) => {
+                env.exception_clear();
+                eprintln!("btleplug init failed: {error:?}");
+                false
+            }
+        });
+        Ok(())
+    })
+    .resolve::<jni::errors::LogErrorAndDefault>();
 }

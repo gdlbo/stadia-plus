@@ -23,6 +23,7 @@ export component Page inherits Rectangle {
     in property <int> index;
     in property <int> current;
     in property <length> bottom-space: 0px;
+    in property <length> bottom-inset: 0px;
     private property <bool> active: root.index == root.current;
     visible: root.opacity > 0.01;
     opacity: root.active ? 1 : 0;
@@ -42,7 +43,7 @@ export component Page inherits Rectangle {
             padding-left: 16px;
             padding-right: 16px;
             padding-top: 8px;
-            padding-bottom: root.bottom-space;
+            padding-bottom: root.bottom-space + root.bottom-inset;
             spacing: 12px;
             @children
         }

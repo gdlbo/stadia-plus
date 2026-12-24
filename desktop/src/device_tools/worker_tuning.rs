@@ -210,7 +210,7 @@ impl Worker {
                         t("Debug mode off · the controller reconnects")
                     });
                     if usb {
-                        self.reconnect_after_profile_change();
+                        self.reconnect_after_profile_change(true);
                         return;
                     }
                 }
@@ -264,23 +264,40 @@ impl Worker {
         match result {
             Ok(Some(log)) => {
                 let count = log.entries.len();
-                self.log(tf(
+                let header = tf(
                     "Host packet log: {} entries · out {} · bad {}",
                     &[&count, &log.out, &log.bad],
-                ));
+                );
+                self.log(header.clone());
+                let mut rows: Vec<slint::SharedString> = Vec::with_capacity(count + 1);
+                rows.push(header.into());
                 // The shared formatter's first line repeats out/bad.
                 for line in format_host_log(&log.entries, log.out, log.bad)
                     .lines()
                     .skip(1)
                 {
                     self.log(line);
+                    rows.push(line.into());
                 }
+                let text = rows
+                    .iter()
+                    .map(slint::SharedString::as_str)
+                    .collect::<Vec<_>>()
+                    .join("\n");
+                post(&self.weak, move |ui| {
+                    ui.set_host_log_text(text.into());
+                    ui.set_host_log_lines(slint::ModelRc::new(slint::VecModel::from(rows)));
+                });
                 self.status(tf(
                     "Host packet log: {} entries written to the Log tab",
                     &[&count],
                 ));
             }
             Ok(None) => {
+                post(&self.weak, |ui| {
+                    ui.set_host_log_text("".into());
+                    ui.set_host_log_lines(slint::ModelRc::default());
+                });
                 self.log("host packet log: cleared");
                 self.status(t("Host packet log cleared"));
             }
