@@ -306,8 +306,7 @@ fn restart_normally() -> Result<(), String> {
         let loader = include_bytes!(
             "../../../firmware/tools/stadiatool/data/restricted_ivt_flashloader.bin"
         );
-        raw_hid_request_access(SDP_ID.0, SDP_ID.1)?;
-        raw_hid_open(SDP_ID.0, SDP_ID.1)?;
+        open_raw_with_access(SDP_ID.0, SDP_ID.1)?;
         load_flashloader(&mut AndroidRawHidTransport, loader)?;
         wait_for_hid(
             &[FLASHLOADER_ID],
@@ -317,8 +316,7 @@ fn restart_normally() -> Result<(), String> {
     } else if !loader_present {
         return Err(t("No controller in update mode on USB"));
     }
-    raw_hid_request_access(FLASHLOADER_ID.0, FLASHLOADER_ID.1)?;
-    raw_hid_open(FLASHLOADER_ID.0, FLASHLOADER_ID.1)?;
+    open_raw_with_access(FLASHLOADER_ID.0, FLASHLOADER_ID.1)?;
     Flashloader::new(&mut AndroidRawHidTransport).reset()
 }
 
@@ -432,6 +430,31 @@ fn raw_hid_open(vid: u16, pid: u16) -> Result<(), String> {
     } else {
         Err(t(&status))
     }
+}
+
+/// The controller re-enumerates at every mode change, so a permission
+/// granted for one enumeration can be stale by the time we open the
+/// next; re-request against the fresh device instead of failing.
+fn open_raw_with_access(vid: u16, pid: u16) -> Result<(), String> {
+    let mut last = String::new();
+    for attempt in 0..5 {
+        if attempt > 0 {
+            std::thread::sleep(Duration::from_millis(500));
+        }
+        wait_for_hid(
+            &[(vid, pid)],
+            Duration::from_secs(15),
+            "Stadia controller not found in update mode",
+        )?;
+        if (vid, pid) == FLASHLOADER_ID {
+            std::thread::sleep(Duration::from_millis(600));
+        }
+        match raw_hid_request_access(vid, pid).and_then(|()| raw_hid_open(vid, pid)) {
+            Ok(()) => return Ok(()),
+            Err(err) => last = err,
+        }
+    }
+    Err(last)
 }
 
 fn raw_hid_close() {
@@ -685,7 +708,7 @@ pub(crate) fn start_firmware_install(ui: &AppWindow, log: &Log) {
                     return Err(t("Choose all 3 flashloader files first"));
                 };
                 set_status(Progress::LoadingFlashloader.text(), Some(0.04), None);
-                raw_hid_open(SDP_ID.0, SDP_ID.1)?;
+                open_raw_with_access(SDP_ID.0, SDP_ID.1)?;
                 let mut sdp = AndroidRawHidTransport;
                 load_flashloader(&mut sdp, bundle.flashloader)?;
                 drop(sdp);
@@ -703,8 +726,7 @@ pub(crate) fn start_firmware_install(ui: &AppWindow, log: &Log) {
                 Some(0.05),
                 Some("flashloader"),
             );
-            raw_hid_request_access(FLASHLOADER_ID.0, FLASHLOADER_ID.1)?;
-            raw_hid_open(FLASHLOADER_ID.0, FLASHLOADER_ID.1)?;
+            open_raw_with_access(FLASHLOADER_ID.0, FLASHLOADER_ID.1)?;
             let mut fl = AndroidRawHidTransport;
             Flashloader::new(&mut fl).flash(
                 &image,

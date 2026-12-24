@@ -514,6 +514,49 @@ object UsbHid {
         manager.requestPermission(target, intent)
     }
 
+    // The flashloader is a composite device: the first HID interface is
+    // not necessarily the vendor one carrying reports 1-4, which is why
+    // desktop and web select by usage page / declared reports.
+    private fun interfaceScore(
+        connection: UsbDeviceConnection,
+        itf: UsbInterface,
+    ): Int {
+        val descriptor = ByteArray(1024)
+        val n =
+            try {
+                connection.controlTransfer(0x81, 0x06, 0x22 shl 8, itf.id, descriptor, descriptor.size, 1000)
+            } catch (_: RuntimeException) {
+                -1
+            }
+        if (n <= 0) return 0
+        var score = 0
+        var usagePage = 0
+        var reportId = 0
+        var i = 0
+        while (i < n) {
+            val prefix = descriptor[i].toInt() and 0xFF
+            if (prefix == 0xFE) break
+            val size = when (prefix and 0x03) {
+                3 -> 4
+                else -> prefix and 0x03
+            }
+            val type = (prefix shr 2) and 0x03
+            val tag = (prefix shr 4) and 0x0F
+            var value = 0
+            for (j in 0 until size) {
+                if (i + 1 + j < n) value = value or ((descriptor[i + 1 + j].toInt() and 0xFF) shl (8 * j))
+            }
+            if (type == 1 && tag == 0) usagePage = value
+            if (type == 1 && tag == 8) reportId = value
+            if (type == 0 && usagePage == 0xFF00) {
+                if (tag == 9 && (reportId == 1 || reportId == 2)) score += 2
+                if (tag == 8 && (reportId == 3 || reportId == 4)) score += 2
+            }
+            i += 1 + size
+        }
+        return score
+    }
+
     @JvmStatic
     @Synchronized
     fun openRawHid(
@@ -530,28 +573,29 @@ object UsbHid {
                 ?: return "USB device not found"
         authorizedRawDevice = null
         if (!manager.hasPermission(d)) return "USB permission was denied"
-        for (i in 0 until d.interfaceCount) {
-            val itf = d.getInterface(i)
-            if (itf.interfaceClass != UsbConstants.USB_CLASS_HID) continue
-            var epIn: UsbEndpoint? = null
-            var epOut: UsbEndpoint? = null
-            for (e in 0 until itf.endpointCount) {
-                val ep = itf.getEndpoint(e)
-                if (ep.type == UsbConstants.USB_ENDPOINT_XFER_INT) {
-                    if (ep.direction == UsbConstants.USB_DIR_IN && epIn == null) {
-                        epIn = ep
-                    } else if (ep.direction == UsbConstants.USB_DIR_OUT && epOut == null) {
-                        epOut = ep
+        val c = manager.openDevice(d) ?: return "USB device not found"
+        var retained = false
+        try {
+            val interfaces =
+                (0 until d.interfaceCount)
+                    .map { d.getInterface(it) }
+                    .filter { it.interfaceClass == UsbConstants.USB_CLASS_HID }
+                    .sortedByDescending { interfaceScore(c, it) }
+            for (itf in interfaces) {
+                var epIn: UsbEndpoint? = null
+                var epOut: UsbEndpoint? = null
+                for (e in 0 until itf.endpointCount) {
+                    val ep = itf.getEndpoint(e)
+                    if (ep.type == UsbConstants.USB_ENDPOINT_XFER_INT) {
+                        if (ep.direction == UsbConstants.USB_DIR_IN && epIn == null) {
+                            epIn = ep
+                        } else if (ep.direction == UsbConstants.USB_DIR_OUT && epOut == null) {
+                            epOut = ep
+                        }
                     }
                 }
-            }
-            if (epIn == null) continue
-            val c = manager.openDevice(d) ?: continue
-            var claimed = false
-            var retained = false
-            try {
-                claimed = c.claimInterface(itf, true)
-                if (!claimed) continue
+                if (epIn == null) continue
+                if (!c.claimInterface(itf, true)) continue
                 rawConn = c
                 rawIface = itf
                 rawDevice = d
@@ -559,11 +603,11 @@ object UsbHid {
                 rawOut = epOut
                 retained = true
                 return "OK"
-            } finally {
-                if (!retained) release(c, if (claimed) itf else null)
             }
+            return "HID interface not found"
+        } finally {
+            if (!retained) release(c, null)
         }
-        return "HID interface not found"
     }
 
     @JvmStatic
@@ -575,14 +619,19 @@ object UsbHid {
         if (data.isEmpty()) return "empty report"
         return try {
             val out = rawOut
-            val rc =
-                if (out != null) {
-                    c.bulkTransfer(out, data, data.size, 5000)
-                } else {
-                    val value = (2 shl 8) or (data[0].toInt() and 0xFF)
-                    c.controlTransfer(0x21, 0x09, value, itf.id, data, data.size, 5000)
+            if (out != null) {
+                var sent = 0
+                while (sent < data.size) {
+                    val rc = c.bulkTransfer(out, data, sent, data.size - sent, 5000)
+                    if (rc <= 0) return "HID write failed: $rc"
+                    sent += rc
                 }
-            if (rc >= 0) "OK" else "HID write failed: $rc"
+                "OK"
+            } else {
+                val value = (2 shl 8) or (data[0].toInt() and 0xFF)
+                val rc = c.controlTransfer(0x21, 0x09, value, itf.id, data, data.size, 5000)
+                if (rc == data.size) "OK" else "HID write failed: $rc"
+            }
         } catch (_: RuntimeException) {
             "HID write failed"
         }
@@ -594,9 +643,30 @@ object UsbHid {
         val c = rawConn ?: return null
         val epIn = rawIn ?: return null
         return try {
-            val buf = ByteArray(maxOf(epIn.maxPacketSize, 1025))
-            val n = c.bulkTransfer(epIn, buf, buf.size, timeoutMs.coerceAtLeast(1))
-            if (n > 0) buf.copyOf(n) else null
+            val deadline = SystemClock.elapsedRealtime() + timeoutMs.coerceAtLeast(1)
+            fun packet(): ByteArray? {
+                val remaining = (deadline - SystemClock.elapsedRealtime()).toInt()
+                if (remaining <= 0) return null
+                val buf = ByteArray(epIn.maxPacketSize.coerceAtLeast(64))
+                val n = c.bulkTransfer(epIn, buf, buf.size, remaining)
+                return if (n > 0) buf.copyOf(n) else null
+            }
+            val first = packet() ?: return null
+            // Flashloader frames declare their length in the header and
+            // arrive split over 64-byte interrupt packets; desktop and
+            // web get whole reports from the OS, Android must reassemble.
+            val isFlashloader = rawDevice?.vendorId == 0x15A2 && rawDevice?.productId == 0x0073
+            if (!isFlashloader || first.size < 4) return first
+            val size = (first[2].toInt() and 0xFF) or ((first[3].toInt() and 0xFF) shl 8)
+            val total = 4 + size
+            if (first.size >= total) return first
+            val frame = java.io.ByteArrayOutputStream()
+            frame.write(first)
+            while (frame.size() < total) {
+                val next = packet() ?: return null
+                frame.write(next)
+            }
+            frame.toByteArray()
         } catch (_: RuntimeException) {
             null
         }
