@@ -20,37 +20,55 @@ export global TuningBits {
 
 // One top-level destination; pages fade through with a short slide
 // toward their spatial order.
-export component Page inherits Rectangle {
+export component TabPage inherits Rectangle {
     in property <int> index;
     in property <int> current;
-    in property <bool> back-preview: false;
-    in property <length> bottom-space: 0px;
-    in property <length> bottom-inset: 0px;
+    in property <int> back-tab: -1;
+    in property <duration> enter-delay: 90ms;
+    in property <duration> slide-duration: 300ms;
     private property <bool> active: root.index == root.current;
-    private property <bool> back-active: root.active && root.back-preview && M3BackGesture.active;
-    visible: root.opacity > 0.01;
-    opacity: root.active ? (root.back-active ? 1 - M3BackGesture.exit-progress : 1) : 0;
-    x: root.active
-        ? (root.back-active ? M3BackGesture.dir * (min(120px, root.width * 0.28) * M3BackGesture.eased + min(180px, root.width * 0.35) * M3BackGesture.exit-progress) : 0px)
-        : (root.index < root.current ? -28px : 28px);
+    private property <bool> previewing: root.back-tab >= 0 && M3BackGesture.active;
+    private property <bool> back-active: root.active && root.previewing;
+    private property <bool> underlay: !root.active && root.previewing && root.index == root.back-tab;
+    private property <float> navigation-opacity: root.previewing && M3BackGesture.committing
+        ? (root.underlay ? 1 : 0)
+        : (root.active ? 1 : 0);
+    animate navigation-opacity {
+        duration: root.previewing || M3Motion.reduced-motion ? 0ms : (root.active ? 210ms : 90ms);
+        delay: root.previewing || M3Motion.reduced-motion || !root.active ? 0ms : root.enter-delay;
+        easing: M3Motion.standard-ease;
+    }
+    visible: root.opacity > 0.01 && (!root.previewing || root.back-active || root.underlay);
+    z: root.back-active ? 1 : 0;
+    opacity: {
+        // Settle both tabs before handing rendering back to the normal transition.
+        let navigation-opacity = root.navigation-opacity;
+        return root.back-active ? 1 - M3BackGesture.exit-progress
+            : root.underlay ? 0.75 + 0.25 * (M3BackGesture.eased + (1 - M3BackGesture.eased) * M3BackGesture.exit-progress)
+            : navigation-opacity;
+    }
+    x: root.back-active
+        ? M3BackGesture.dir * (min(120px, root.width * 0.28) * M3BackGesture.eased + min(180px, root.width * 0.35) * M3BackGesture.exit-progress)
+        : root.underlay ? -M3BackGesture.dir * 20px * (1 - M3BackGesture.eased) * (1 - M3BackGesture.exit-progress)
+        : root.active ? 0px : (root.index < root.current ? -28px : 28px);
     border-radius: root.back-active ? 32px * M3BackGesture.eased : 0px;
     drop-shadow-blur: root.back-active ? 28px * M3BackGesture.eased : 0px;
     drop-shadow-color: M3Theme.is-dark ? #00000090 : #00000030;
     clip: root.back-active;
     background: root.back-active ? M3Theme.surface : transparent;
-    animate opacity {
-        duration: root.back-active || M3Motion.reduced-motion ? 0ms : (root.active ? 210ms : 90ms);
-        delay: root.back-active ? 0ms : (root.active ? 90ms : 0ms);
-        easing: M3Motion.standard-ease;
-    }
     animate x {
-        duration: root.back-active || M3Motion.reduced-motion ? 0ms : 300ms;
+        duration: root.previewing || M3Motion.reduced-motion ? 0ms : root.slide-duration;
         easing: M3Motion.emphasized;
     }
     animate border-radius {
         duration: root.back-active || M3Motion.reduced-motion ? 0ms : 220ms;
         easing: M3Motion.emphasized;
     }
+}
+
+export component Page inherits TabPage {
+    in property <length> bottom-space: 0px;
+    in property <length> bottom-inset: 0px;
 
     M3ScrollView {
         VerticalLayout {

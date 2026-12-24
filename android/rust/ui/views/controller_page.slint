@@ -21,7 +21,7 @@ import { M3Switch } from "../components/m3_switch.slint";
 import { M3SubScreen } from "../components/m3_sub_screen.slint";
 import { M3StickView } from "../components/m3_stick_view.slint";
 import { StadiaPad } from "../../../../shared/ui/stadia_pad.slint";
-import { Page, IconTile } from "common.slint";
+import { Page, TabPage, IconTile } from "common.slint";
 import { ControllerFlashScreen } from "controller_flash.slint";
 
 export struct UnlockCheckItem {
@@ -61,12 +61,13 @@ component ControllerTips inherits VerticalLayout {
 
 // Controller home + list-detail sub-screens (1 calibrate, 2 firmware, 3 bootloader, 4 info, 5 diagnostics).
 // Bootloader status is CHECK-ONLY on Android — fuse burning stays desktop-only.
-export component ControllerPage inherits Rectangle {
-    in property <int> current;
+export component ControllerPage inherits TabPage {
+    index: 0;
+    enter-delay: 0ms;
+    slide-duration: 260ms;
     in property <bool> expanded-width: false;
     in property <bool> compact-height: false;
     in property <bool> back-preview: false;
-    in property <bool> back-underlay: false;
     in property <length> bottom-inset: 0px;
     in-out property <int> sub: 0;
 
@@ -127,8 +128,6 @@ export component ControllerPage inherits Rectangle {
     callback refresh-firmware-mode();
     callback restart-normally();
 
-    private property <bool> active: root.current == 0;
-    private property <bool> underlay: !root.active && root.back-underlay;
     private property <bool> wide-home: root.expanded-width && root.sub == 0;
     private property <bool> split-layout: root.expanded-width && root.sub != 0 && root.sub != 2;
     private property <bool> show-detail: root.sub != 0;
@@ -164,18 +163,6 @@ export component ControllerPage inherits Rectangle {
         } else if (FirmwareModeText.can-restart(root.firmware-mode)) {
             root.restart-normally();
         }
-    }
-
-    visible: root.opacity > 0.01;
-    opacity: root.active ? 1 : (root.underlay ? 0.75 + 0.25 * (M3BackGesture.eased + (1 - M3BackGesture.eased) * M3BackGesture.exit-progress) : 0);
-    x: root.active ? 0px : (root.underlay ? -M3BackGesture.dir * 20px * (1 - M3BackGesture.eased) * (1 - M3BackGesture.exit-progress) : -28px);
-    animate opacity {
-        duration: root.underlay || M3Motion.reduced-motion ? 0ms : (root.active ? 210ms : 90ms);
-        easing: M3Motion.standard-ease;
-    }
-    animate x {
-        duration: root.underlay || M3Motion.reduced-motion ? 0ms : 260ms;
-        easing: M3Motion.emphasized;
     }
 
     // Home list pane

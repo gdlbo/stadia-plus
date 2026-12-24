@@ -17,15 +17,16 @@ import { M3ToggleChip } from "../components/m3_toggle_chip.slint";
 import { M3ListItem } from "../components/m3_list_item.slint";
 import { M3AxisBar } from "../components/m3_axis_bar.slint";
 import { M3SubScreen } from "../components/m3_sub_screen.slint";
-import { Page, Caption, IconTile, TuningBits } from "common.slint";
+import { Page, TabPage, Caption, IconTile, TuningBits } from "common.slint";
 
 // Category list -> detail screens (replaces the long accordion).
 // Section: -1 list, 0 Sticks, 1 Triggers, 2 Vibration/light/power, 3 D-pad SOCD.
-export component TuningPage inherits Rectangle {
-    in property <int> current;
+export component TuningPage inherits TabPage {
+    index: 1;
+    enter-delay: 0ms;
+    slide-duration: 260ms;
     in property <bool> expanded-width: false;
     in property <bool> back-preview: false;
-    in property <bool> tab-back-preview: false;
     in property <length> bottom-inset: 0px;
     in-out property <int> section: -1;
 
@@ -52,7 +53,6 @@ export component TuningPage inherits Rectangle {
     callback rumble-clicked(int);
     callback set-option-clicked(int, bool);
 
-    private property <bool> active: root.current == 1;
     private property <int> stick-side: 0; // 0 left, 1 right
     private property <bool> link-sticks: false;
     private property <int> active-detail: root.section >= 0 ? root.section : (root.expanded-width ? 0 : -1);
@@ -81,30 +81,6 @@ export component TuningPage inherits Rectangle {
 
     function curve-name(c: int) -> string {
         return c == 1 ? @tr("Precision") : c == 2 ? @tr("Fast") : @tr("Linear");
-    }
-
-    private property <bool> tab-back: root.active && root.tab-back-preview && M3BackGesture.active;
-    visible: root.opacity > 0.01;
-    opacity: root.active ? (root.tab-back ? 1 - M3BackGesture.exit-progress : 1) : 0;
-    x: root.active
-        ? (root.tab-back ? M3BackGesture.dir * (min(120px, root.width * 0.28) * M3BackGesture.eased + min(180px, root.width * 0.35) * M3BackGesture.exit-progress) : 0px)
-        : (1 < root.current ? -28px : 28px);
-    border-radius: root.tab-back ? 32px * M3BackGesture.eased : 0px;
-    drop-shadow-blur: root.tab-back ? 28px * M3BackGesture.eased : 0px;
-    drop-shadow-color: M3Theme.is-dark ? #00000090 : #00000030;
-    clip: root.tab-back;
-    background: root.tab-back ? M3Theme.surface : transparent;
-    animate opacity {
-        duration: root.tab-back || M3Motion.reduced-motion ? 0ms : (root.active ? 210ms : 90ms);
-        easing: M3Motion.standard-ease;
-    }
-    animate x {
-        duration: root.tab-back || M3Motion.reduced-motion ? 0ms : 260ms;
-        easing: M3Motion.emphasized;
-    }
-    animate border-radius {
-        duration: root.tab-back || M3Motion.reduced-motion ? 0ms : 220ms;
-        easing: M3Motion.emphasized;
     }
 
     // Category list pane (full width when disconnected)

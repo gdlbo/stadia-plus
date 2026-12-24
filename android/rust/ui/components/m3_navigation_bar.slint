@@ -71,7 +71,7 @@ export component M3NavItem inherits M3Control {
 
 // 4 destinations: 0 Controller, 1 Tuning, 2 Buttons, 3 Test.
 export component M3NavigationBar inherits Rectangle {
-    in-out property <int> selected: 0;
+    in property <int> selected: 0;
     in property <Edges> insets;
     callback chosen(int);
 
@@ -98,7 +98,6 @@ export component M3NavigationBar inherits Rectangle {
                 if (i != root.selected) {
                     M3Haptics.perform(0);
                 }
-                root.selected = i;
                 root.chosen(i);
             }
         }
@@ -107,7 +106,7 @@ export component M3NavigationBar inherits Rectangle {
 
 // Navigation rail for medium/expanded screens and phone landscape.
 export component M3NavigationRail inherits Rectangle {
-    in-out property <int> selected: 0;
+    in property <int> selected: 0;
     in property <length> top-inset: 0px;
     in property <length> left-inset: 0px;
     in property <length> bottom-inset: 0px;
@@ -138,7 +137,6 @@ export component M3NavigationRail inherits Rectangle {
                 if (i != root.selected) {
                     M3Haptics.perform(0);
                 }
-                root.selected = i;
                 root.chosen(i);
             }
         }

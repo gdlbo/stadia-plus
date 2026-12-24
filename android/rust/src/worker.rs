@@ -62,7 +62,7 @@ pub(crate) fn apply_pending_destination(ui: &AppWindow) {
         _ => {
             ui.set_activity_log_open(false);
             ui.set_settings_open(false);
-            ui.set_page(2);
+            ui.invoke_navigate_tab(2);
         }
     }
 }
