@@ -118,38 +118,33 @@ export component AppSheets inherits Rectangle {
             }
         }
 
+        Caption { text: @tr("Authors"); }
+
         VerticalLayout {
             spacing: 2px;
-            M3Label {
-                text: @tr("Stadia Plus {}", root.app-version);
-                horizontal-alignment: center;
+
+            M3ListItem {
+                first: true;
+                last: false;
+                icon: Icon.link;
+                label: "Kr3st1k";
+                supporting: "github.com/kr3st1k";
+                clicked => { root.open-url("https://github.com/kr3st1k"); }
             }
-            M3Label {
-                text: @tr("Authors");
-                horizontal-alignment: center;
+
+            M3ListItem {
+                first: false;
+                last: true;
+                icon: Icon.link;
+                label: "gdlbo";
+                supporting: "github.com/gdlbo";
+                clicked => { root.open-url("https://github.com/gdlbo"); }
             }
-            HorizontalLayout {
-                alignment: center;
-                spacing: 16px;
-                TouchArea {
-                    width: author-kr3st1k.preferred-width;
-                    height: author-kr3st1k.preferred-height;
-                    clicked => { root.open-url("https://github.com/kr3st1k"); }
-                    author-kr3st1k := M3Label {
-                        text: "Kr3st1k";
-                        color: M3Theme.primary;
-                    }
-                }
-                TouchArea {
-                    width: author-gdlbo.preferred-width;
-                    height: author-gdlbo.preferred-height;
-                    clicked => { root.open-url("https://github.com/gdlbo"); }
-                    author-gdlbo := M3Label {
-                        text: "gdlbo";
-                        color: M3Theme.primary;
-                    }
-                }
-            }
+        }
+
+        M3Label {
+            text: @tr("Stadia Plus {}", root.app-version);
+            horizontal-alignment: center;
         }
     }
 

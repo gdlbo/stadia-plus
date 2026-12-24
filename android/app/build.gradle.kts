@@ -18,6 +18,16 @@ val rustProfile = providers.gradleProperty("rustProfile").orElse("release").get(
 require(rustProfile in setOf("debug", "release")) { "rustProfile must be debug or release" }
 val rustJniDir = layout.buildDirectory.dir("generated/rustJniLibs/$rustProfile/${selectedAbis.sorted().joinToString("-")}")
 
+val gitCommit =
+    runCatching {
+        providers
+            .environmentVariable("GITHUB_SHA")
+            .orElse(
+                providers.exec { commandLine("git", "rev-parse", "HEAD") }.standardOutput.asText,
+            ).map { it.trim().take(7) }
+            .get()
+    }.getOrDefault("dev").ifBlank { "dev" }
+
 android {
     namespace = "dev.stadia.hidconfig"
     compileSdk = 37
@@ -28,7 +38,7 @@ android {
         minSdk = 26
         targetSdk = 37
         versionCode = 1
-        versionName = "0.1"
+        versionName = "0.1-$gitCommit"
     }
 
     splits {
