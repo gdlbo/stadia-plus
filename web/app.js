@@ -933,6 +933,10 @@ fetch("https://api.github.com/repos/kr3st1k/stadia-plus/commits/main", {
   .then((r) => (r.ok ? r.text() : ""))
   .then((sha) => {
     const el = document.getElementById("build-commit");
-    if (el && /^[0-9a-f]{40}$/.test(sha.trim())) el.textContent = "· " + sha.trim().slice(0, 7);
+    const full = sha.trim();
+    if (el && /^[0-9a-f]{40}$/.test(full)) {
+      el.textContent = full.slice(0, 7);
+      el.href = "https://github.com/kr3st1k/stadia-plus/commit/" + full;
+    }
   })
   .catch(() => {});

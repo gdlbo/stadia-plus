@@ -398,7 +398,6 @@ export const ru = {
       "Батарея, профиль и прошивка доступны после подключения по USB",
     footerDisclaimer:
       "Открытый экспериментальный проект, не аффилирован с Google, Nintendo, Microsoft и Sony",
-    footerAuthors: "Авторы:",
     themeLight: "Светлая тема",
     themeDark: "Тёмная тема",
     btnNames: [

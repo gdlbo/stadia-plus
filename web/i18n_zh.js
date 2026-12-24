@@ -372,7 +372,6 @@ export const zh = {
     diagUsbNote: "通过 USB 连接后可查看电池、配置和固件信息",
     footerDisclaimer:
       "开放的实验性项目，与 Google、Nintendo、Microsoft 和 Sony 无关",
-    footerAuthors: "作者：",
     themeLight: "浅色主题",
     themeDark: "深色主题",
     btnNames: [
