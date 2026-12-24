@@ -8,7 +8,7 @@ use crate::{
     flasher, i18n, AppWindow, ACCENTS_DIRTY, BACK_ENABLED_PUSHED, BACK_PUSH_ERROR_LOGGED,
     BACK_PUSH_TICKS, BONDED_ADDR, FONT_SCALE, LAST_LANGUAGE_UI, PAD_AXES, PAD_BUTTONS,
     PAD_CONNECTED, PAD_LATENCY, PENDING_DESTINATION, SAVED_ACCENT, SAVED_LANG, SAVED_THEME,
-    SYSTEM_ACCENTS, SYSTEM_DARK, SYSTEM_INSETS, UI_WEAK,
+    SYSTEM_ACCENTS, SYSTEM_DARK, UI_WEAK,
 };
 
 pub(crate) static NATIVE_BRIDGE_CLASS: OnceLock<Global<JClass<'static>>> = OnceLock::new();
@@ -202,18 +202,6 @@ pub(crate) fn set_language_choice(choice: i32) {
 }
 
 #[no_mangle]
-pub extern "system" fn Java_dev_stadia_hidconfig_platform_NativeBridge_setSystemInsets(
-    _env: EnvUnowned,
-    _class: JClass,
-    left: f32,
-    top: f32,
-    right: f32,
-    bottom: f32,
-) {
-    *SYSTEM_INSETS.lock().unwrap() = Some([left, top, right, bottom]);
-}
-
-#[no_mangle]
 pub extern "system" fn Java_dev_stadia_hidconfig_platform_NativeBridge_setSystemDark(
     _env: EnvUnowned,
     _class: JClass,
@@ -249,7 +237,7 @@ pub extern "system" fn Java_dev_stadia_hidconfig_platform_NativeBridge_setFontSc
     _class: JClass,
     scale: jni::sys::jfloat,
 ) {
-    FONT_SCALE.store(scale.clamp(0.85, 1.3).to_bits(), Ordering::Relaxed);
+    FONT_SCALE.store(scale.clamp(0.85, 1.75).to_bits(), Ordering::Relaxed);
 }
 
 #[no_mangle]

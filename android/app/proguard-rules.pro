@@ -2,6 +2,7 @@
 # resolves at runtime.
 -keep class dev.stadia.hidconfig.platform.NativeBridge { *; }
 -keep class dev.stadia.hidconfig.UsbHid { *; }
+-keep class dev.slint.android.** { *; }
 
 # btleplug (with its vendored jni-utils helpers) creates these objects and
 # resolve their methods from Rust-side class and method names.

@@ -42,7 +42,7 @@ cargo test  --locked
 
 ## Android app
 
-Requires JDK 21, Android SDK platform 36, build-tools `36.0.0`, NDK `29.0.14206865`, `cargo-ndk`, and the Rust targets `aarch64-linux-android` and `x86_64-linux-android` (add `armv7-linux-androideabi` only if building 32-bit ARM).
+Requires JDK 25, Android SDK platform 36, build-tools `36.0.0`, NDK `30.0.16248370`, `cargo-ndk`, and the Rust targets `aarch64-linux-android` and `x86_64-linux-android` (add `armv7-linux-androideabi` only if building 32-bit ARM).
 
 From `android/` (`gradlew.bat` on Windows):
 

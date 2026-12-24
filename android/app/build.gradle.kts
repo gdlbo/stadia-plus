@@ -2,7 +2,7 @@ plugins {
     id("com.android.application")
 }
 
-val configuredNdkVersion = "29.0.14206865"
+val configuredNdkVersion = "30.0.16248370"
 val supportedAbis = setOf("arm64-v8a", "armeabi-v7a", "x86_64")
 val selectedAbis =
     providers
@@ -76,8 +76,8 @@ android {
     }
 
     compileOptions {
-        sourceCompatibility = JavaVersion.VERSION_17
-        targetCompatibility = JavaVersion.VERSION_17
+        sourceCompatibility = JavaVersion.VERSION_21
+        targetCompatibility = JavaVersion.VERSION_21
     }
 
     sourceSets["main"].assets.srcDir("../../shared/ui/licenses")

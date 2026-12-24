@@ -102,14 +102,13 @@ component LogHost inherits Window {
 
 export component AppWindow inherits LogHost {
     title: @tr("Stadia Controller");
-    full-screen: true;
     background: M3Theme.surface;
     default-font-size: M3Type.body-medium;
     init => {
         Palette.color-scheme = M3Theme.is-dark ? ColorScheme.dark : ColorScheme.light;
     }
 
-    in property <Edges> system-insets: root.safe-area-insets;
+    private property <Edges> system-insets: root.safe-area-insets;
     in property <[LogEntry]> log-entries;
     in property <int> log-total;
     in-out property <string> log-query <=> root.query;

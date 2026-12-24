@@ -1,6 +1,5 @@
 package dev.stadia.hidconfig.platform
 
-import dev.stadia.hidconfig.appearance.SafeArea
 import dev.stadia.hidconfig.bluetooth.BluetoothStatus
 import dev.stadia.hidconfig.input.GamepadState
 import dev.stadia.hidconfig.settings.AppLanguage
@@ -73,8 +72,6 @@ internal object NativeBridge {
         languageChoice = choice
         applyLanguageChoice(choice)
     }
-
-    fun safeArea(value: SafeArea) = setSystemInsets(value.left, value.top, value.right, value.bottom)
 
     fun gamepad(value: GamepadState) =
         updateGamepad(
@@ -189,14 +186,6 @@ internal object NativeBridge {
 
     @JvmStatic
     private external fun initJavaBridge(usbClass: Class<*>)
-
-    @JvmStatic
-    private external fun setSystemInsets(
-        left: Float,
-        top: Float,
-        right: Float,
-        bottom: Float,
-    )
 
     @JvmStatic
     private external fun setSavedPrefs(

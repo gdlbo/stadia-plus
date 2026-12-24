@@ -47,7 +47,6 @@ class MainActivity : NativeActivity() {
         appearance =
             WindowAppearance(
                 this,
-                NativeBridge::safeArea,
                 NativeBridge::setSystemDark,
                 NativeBridge::setSystemAccents,
                 NativeBridge::setFontScale,
@@ -120,7 +119,6 @@ class MainActivity : NativeActivity() {
         if (::actions.isInitialized) NativeBridge.detach(actions)
         if (::bluetooth.isInitialized) bluetooth.cancel()
         UsbHid.cancelAccess()
-        if (::appearance.isInitialized) appearance.detach()
         super.onDestroy()
     }
 

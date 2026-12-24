@@ -82,7 +82,6 @@ pub(crate) static BACK_PUSH_ERROR_LOGGED: AtomicBool = AtomicBool::new(false);
 /// cold start and onNewIntent work.
 pub(crate) static PENDING_DESTINATION: AtomicI32 = AtomicI32::new(-1);
 pub(crate) static BONDED_ADDR: Mutex<Option<String>> = Mutex::new(None);
-pub(crate) static SYSTEM_INSETS: Mutex<Option<[f32; 4]>> = Mutex::new(None);
 static SESSION_LOG: OnceLock<Log> = OnceLock::new();
 
 pub(crate) static SESSION_CAPS: AtomicU32 = AtomicU32::new(0);
@@ -228,7 +227,6 @@ fn android_main(app: slint::android::AndroidApp) {
     let input_timer = slint::Timer::default();
     let input_ui = ui.as_weak();
     let timer_log = log.clone();
-    let mut applied_insets = None;
     input_timer.start(
         slint::TimerMode::Repeated,
         Duration::from_millis(33),
@@ -249,19 +247,6 @@ fn android_main(app: slint::android::AndroidApp) {
                         Err(error) => Ok(BleOutcome::TuningFailed(error)),
                     }
                 });
-            }
-            // Keep the latest measurement for a new Slint window after Activity recreation.
-            let system_insets = *SYSTEM_INSETS.lock().unwrap();
-            if let Some([left, top, right, bottom]) =
-                system_insets.filter(|_| system_insets != applied_insets)
-            {
-                let mut insets = ui.get_system_insets();
-                insets.left = left;
-                insets.top = top;
-                insets.right = right;
-                insets.bottom = bottom;
-                ui.set_system_insets(insets);
-                applied_insets = system_insets;
             }
             if ACCENTS_DIRTY.swap(false, Ordering::Relaxed) {
                 let raw = SYSTEM_ACCENTS.lock().unwrap();

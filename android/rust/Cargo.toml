@@ -24,6 +24,7 @@ ndk-context = "0.1"
 
 [patch.crates-io]
 btleplug = { path = "vendor/btleplug" }
+i-slint-backend-android-activity = { path = "vendor/i-slint-backend-android-activity" }
 
 [build-dependencies]
 slint-build = "1.8"
