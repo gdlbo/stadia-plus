@@ -58,6 +58,12 @@ msgstr "Откалибруйте стики и проверьте ввод"
 msgid "Cancel"
 msgstr "Отмена"
 
+msgid "Capture"
+msgstr "Снимок"
+
+msgid "Guide"
+msgstr "Stadia"
+
 msgid "Choose the emulation mode"
 msgstr "Выберите режим эмуляции"
 
@@ -102,6 +108,9 @@ msgstr "Диагностика недоступна: {}"
 
 msgid "Disconnected idle (minutes)"
 msgstr "Автовыключение без связи (мин)"
+
+msgid "Dynamic color"
+msgstr "Динамический цвет"
 
 msgid "Emulation mode"
 msgstr "Режим эмуляции"
@@ -987,3 +996,354 @@ msgstr "статус записи макроса {}"
 
 msgid "Macro {} saved · {} steps"
 msgstr "Макрос {} сохранён · {} шагов"
+
+msgid "1 · Choose .bin file"
+msgstr "1 · Выберите файл .bin"
+
+msgid "2 · Install"
+msgstr "2 · Установка"
+
+msgid "Android only checks the lock state. Unlocking (burning FIELD_RETURN) is one-time, irreversible, and desktop-only"
+msgstr "Android только проверяет состояние блокировки. Разблокировка (прожиг FIELD_RETURN) одноразовая, необратимая и выполняется только на ПК"
+
+msgid "Assistant + Capture + Stadia 1 s"
+msgstr "Assistant + Capture + Stadia, 1 с"
+
+msgid "Assistant + D-pad up / down"
+msgstr "Assistant + крестовина вверх / вниз"
+
+msgid "Assistant + Options + Menu 5 s"
+msgstr "Assistant + Options + Menu, 5 с"
+
+msgid "Assistant alone"
+msgstr "Только Assistant"
+
+msgid "Assistant three times"
+msgstr "Assistant три раза"
+
+msgid "Buttons"
+msgstr "Кнопки"
+
+msgid "Calibrate stick centers: let go of the sticks. Save in the app to keep it"
+msgstr "Калибровка центра стиков: отпустите стики. Сохраните в приложении, чтобы запомнить"
+
+msgid "Check lock state (unlock is desktop-only)"
+msgstr "Проверка блокировки (разблокировка только на ПК)"
+
+msgid "Checks"
+msgstr "Проверки"
+
+msgid "Choose a mode: the light blinks amber, then press a face button (list below). Stadia or Capture cancels; it times out after 15 s"
+msgstr "Выбор режима: индикатор мигает янтарным, нажмите кнопку (список ниже). Stadia или Capture — отмена; таймаут 15 с"
+
+msgid "Circle"
+msgstr "Круг"
+
+msgid "Connect the controller by USB in update mode (SDP) and tap Check status. FR Blank means unlocked, SP/SE Blank means locked"
+msgstr "Подключите контроллер по USB в режиме обновления (SDP) и нажмите «Проверить статус». FR Blank — разблокирован, SP/SE Blank — заблокирован"
+
+msgid "Create"
+msgstr "Create"
+
+msgid "Cross"
+msgstr "Крест"
+
+msgid "Custom firmware requires a controller unlocked on the desktop app first; Google-signed stock images work on locked controllers too"
+msgstr "Для кастомной прошивки сначала разблокируйте контроллер в настольном приложении; официальные образы Google ставятся и на заблокированный"
+
+msgid "D-pad down"
+msgstr "Крестовина вниз"
+
+msgid "D-pad left"
+msgstr "Крестовина влево"
+
+msgid "D-pad right"
+msgstr "Крестовина вправо"
+
+msgid "D-pad right + B"
+msgstr "Крестовина вправо + B"
+
+msgid "D-pad up"
+msgstr "Крестовина вверх"
+
+msgid "Default"
+msgstr "По умолчанию"
+
+msgid "Diagnostics"
+msgstr "Диагностика"
+
+msgid "Disconnect from the current host (the pairing is kept)"
+msgstr "Отключиться от текущего хоста (сопряжение сохраняется)"
+
+msgid "Forget the pairing of this mode and pair again"
+msgstr "Забыть сопряжение этого режима и выполнить новое"
+
+msgid "Hold Assistant 1 s"
+msgstr "Удерживать Assistant 1 с"
+
+msgid "Hold Options while plugging in USB, then hold Options + Assistant + A + Y about 1 s. The light stays off; the update tool finds the controller"
+msgstr "Удерживайте Options при подключении USB, затем нажмите Options + Assistant + A + Y на 1 с. Индикатор не горит; утилита найдёт контроллер"
+
+msgid "Install a .bin image over USB"
+msgstr "Установка образа .bin по USB"
+
+msgid "L stick"
+msgstr "Левый стик"
+
+msgid "LED"
+msgstr "LED"
+
+msgid "Light brightness"
+msgstr "Яркость светодиода"
+
+msgid "Locked"
+msgstr "Заблокирован"
+
+msgid "Menu"
+msgstr "Menu"
+
+msgid "More actions"
+msgstr "Другие действия"
+
+msgid "No app connection? Tap Assistant, then hold 3 s to switch modes on the controller"
+msgstr "Нет связи с приложением? Нажмите Assistant, затем удерживайте 3 с для смены режима на контроллере"
+
+msgid "No host packets recorded"
+msgstr "Пакеты к хосту не записаны"
+
+msgid "Options"
+msgstr "Options"
+
+msgid "Power off"
+msgstr "Выключение"
+
+msgid "Profile: {} · changes apply at once"
+msgstr "Профиль: {} · изменения применяются сразу"
+
+msgid "R stick"
+msgstr "Правый стик"
+
+msgid "Raw"
+msgstr "Сырой"
+
+msgid "Remap buttons, turbo and macros"
+msgstr "Переназначение, турбо и макросы"
+
+msgid "Remapped"
+msgstr "Изменено"
+
+msgid "Reset all"
+msgstr "Сбросить всё"
+
+msgid "Same for both sticks"
+msgstr "Одинаково для обоих стиков"
+
+msgid "Select an item from Device and service"
+msgstr "Выберите пункт в разделе «Обслуживание контроллера»"
+
+msgid "Sends Assistant in Stadia modes; reserved for gestures in other modes"
+msgstr "Отправляет Assistant в режимах Stadia; в остальных занята жестами"
+
+msgid "Share"
+msgstr "Share"
+
+msgid "Show the current mode on the light: 1 pulse Stadia Classic or Switch, 2 Xbox or Stadia BLE, 3 DualSense"
+msgstr "Показать текущий режим индикатором: 1 мигание — Stadia Classic или Switch, 2 — Xbox или Stadia BLE, 3 — DualSense"
+
+msgid "Square"
+msgstr "Квадрат"
+
+msgid "Stadia + Y"
+msgstr "Stadia + Y"
+
+msgid "Tap Assistant, then hold it 3 s"
+msgstr "Нажать Assistant, затем удерживать 3 с"
+
+msgid "Touchpad"
+msgstr "Сенсорная панель"
+
+msgid "Triangle"
+msgstr "Треугольник"
+
+msgid "Tuned"
+msgstr "С настройками"
+
+msgid "Unknown"
+msgstr "Неизвестно"
+
+msgid "Unlocked"
+msgstr "Разблокирован"
+
+msgid "Vibration, light and power"
+msgstr "Вибрация, свет и питание"
+
+msgid "View"
+msgstr "View"
+
+msgid "{} sends"
+msgstr "{} отправляет"
+
+msgid "2 · Flashloader files (required, 3)"
+msgstr "2 · Файлы flashloader (обязательно, 3 шт.)"
+
+msgid "3 · Install"
+msgstr "3 · Установка"
+
+msgid "Choose 3 files"
+msgstr "Выбрать 3 файла"
+
+msgid "Not chosen"
+msgstr "Не выбран"
+
+msgid "Flashloader files ready (3/3)"
+msgstr "Файлы flashloader готовы (3/3)"
+
+msgid "Files live in firmware/tools/stadiatool/data/ in the stadia-plus repository"
+msgstr "Они лежат в firmware/tools/stadiatool/data/ в репозитории stadia-plus"
+
+msgid "Choose all 3 flashloader files first"
+msgstr "Сначала выберите все 3 файла flashloader"
+
+msgid "Ignored unknown file: {}"
+msgstr "Пропущен неизвестный файл: {}"
+
+msgid "Rejected {}: expected {} ({} bytes), got {}"
+msgstr "Отклонён {}: ожидался {} ({} Б), получено {}"
+
+msgid "Firmware update"
+msgstr "Обновление прошивки"
+
+msgid "Firmware image (.bin)"
+msgstr "Образ прошивки (.bin)"
+
+msgid "Choose a .bin firmware image — validated before anything is written"
+msgstr "Выберите файл .bin — образ проверяется до записи"
+
+msgid "Flashloader files (required, 3)"
+msgstr "Файлы flashloader (обязательно, 3 шт.)"
+
+msgid "Controller state"
+msgstr "Состояние контроллера"
+
+msgid "Custom firmware · USB connected"
+msgstr "Кастомная прошивка · USB подключён"
+
+msgid "Custom firmware · Bluetooth (use USB to flash)"
+msgstr "Кастомная прошивка · Bluetooth (для прошивки нужен USB)"
+
+msgid "SDP mode · FR Blank — permanently unlocked"
+msgstr "Режим SDP · FR Blank — разблокирован навсегда"
+
+msgid "SDP mode · SP/SE Blank — locked (secure boot)"
+msgstr "Режим SDP · SP/SE Blank — заблокирован (secure boot)"
+
+msgid "No controller detected"
+msgstr "Контроллер не обнаружен"
+
+msgid "Keep the USB cable connected until installation finishes"
+msgstr "Не отключайте кабель USB до завершения установки"
+
+msgid "Bluetooth cannot be used for flashing. Connect the controller over USB"
+msgstr "Bluetooth нельзя использовать для прошивки. Подключите контроллер по USB"
+
+msgid "This controller is locked (SP/SE Blank) and the image is unsigned/custom. Unlock it on the desktop app first"
+msgstr "Контроллер заблокирован (SP/SE Blank), а образ кастомный/неподписанный. Сначала разблокируйте его в десктопном приложении"
+
+msgid "Choose a .bin firmware image in step 1"
+msgstr "Выберите образ прошивки .bin на шаге 1"
+
+msgid "Choose all 3 flashloader files in step 2"
+msgstr "Выберите все 3 файла flashloader на шаге 2"
+
+msgid "Install writes the selected image to the controller via USB (SDP → flashloader). On stock firmware, follow the SDP steps below"
+msgstr "Кнопка запишет выбранный образ на контроллер по USB (SDP → flashloader). На стоковой прошивке выполните шаги SDP ниже"
+
+msgid "Stock firmware / SDP update mode"
+msgstr "Стоковая прошивка / режим обновления SDP"
+
+msgid "If the controller is not running our custom firmware, put it into NXP SDP mode manually:"
+msgstr "Если на контроллере не установлена наша прошивка, переведите его в режим NXP SDP вручную:"
+
+msgid "1. Unplug the USB cable. If the controller is on, hold the Stadia button (center) for about 4 seconds to power it off first"
+msgstr "1. Отключите кабель USB. Если контроллер включён, удерживайте кнопку Stadia (по центру) около 4 секунд, чтобы выключить его"
+
+msgid "2. Hold Options (three dots, left of the pad) while plugging USB-C back in, then release Options. The status light should stay off"
+msgstr "2. Зажмите Options (три точки слева) и подключите USB-C, затем отпустите Options. Индикатор должен остаться погашенным"
+
+msgid "3. Press and hold Options + Assistant + A + Y together for about 1 second"
+msgstr "3. Одновременно зажмите Options + Assistant + A + Y примерно на 1 секунду"
+
+msgid "Stuck or the controller is not detected? Unplug it, hold the Stadia button for about 4 seconds to power it off, then repeat from step 1"
+msgstr "Зависло или контроллер не определяется? Отключите USB, удерживайте кнопку Stadia около 4 секунд для выключения и повторите с шага 1"
+
+msgid "Firmware installed"
+msgstr "Прошивка установлена"
+
+msgid "Controller is restarting into update mode…"
+msgstr "Контроллер перезагружается в режим обновления…"
+
+msgid "Google bootloader"
+msgstr "Загрузчик Google"
+
+msgid "Stock or other firmware · USB"
+msgstr "Заводская или другая прошивка · USB"
+
+msgid "USB controller detected"
+msgstr "Контроллер обнаружен по USB"
+
+msgid "Update mode (SDP)"
+msgstr "Режим обновления (SDP)"
+
+msgid "Reboot normally"
+msgstr "Перезагрузить в обычный режим"
+
+msgid "Restart requested"
+msgstr "Запрошена перезагрузка"
+
+msgid "Connect one controller in update mode at a time"
+msgstr "Подключите только один контроллер в режиме обновления"
+
+msgid "Unplug the controller, turn it off, then reconnect without holding any buttons"
+msgstr "Отключите кабель, выключите контроллер и подключите снова, не удерживая кнопки"
+
+msgid "Connect USB"
+msgstr "Подключить по USB"
+
+msgid "Choose update files"
+msgstr "Выбрать файлы для обновления"
+
+msgid "Drop the firmware image and flashloader files here"
+msgstr "Перетащите сюда образ прошивки и файлы flashloader"
+
+msgid "Drop one firmware image at a time"
+msgstr "Перетаскивайте по одному образу прошивки"
+
+msgid "SDP mode · lock state unknown"
+msgstr "Режим SDP · состояние блокировки неизвестно"
+
+msgid "Flashloader ready (15A2:0073)"
+msgstr "Flashloader готов (15A2:0073)"
+
+msgid "Bootloader mode (18D1:946B)"
+msgstr "Режим загрузчика (18D1:946B)"
+
+msgid "Validated before anything is written"
+msgstr "Проверяется перед любой записью"
+
+msgid "Flashloader files"
+msgstr "Файлы flashloader"
+
+msgid "Firmware .bin image"
+msgstr "Образ прошивки .bin"
+
+msgid "Controller in update mode"
+msgstr "Контроллер в режиме обновления"
+
+msgid "Missing"
+msgstr "Отсутствует"
+
+msgid "Valid"
+msgstr "Корректный"
+
+msgid "Invalid"
+msgstr "Некорректный"

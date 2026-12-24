@@ -7,7 +7,7 @@ use std::time::{Duration, Instant};
 #[cfg(not(windows))]
 use std::time::{SystemTime, UNIX_EPOCH};
 
-use slint::{ComponentHandle, ModelRc, SharedString, VecModel};
+use slint::{ComponentHandle, Model, ModelRc, SharedString, VecModel};
 
 use super::AppWindow;
 
@@ -72,6 +72,27 @@ pub(super) fn push_log(ui: &AppWindow, log: &Log, text: impl Into<SharedString>)
     ui.set_log_text(text.into());
     ui.set_log_lines(ModelRc::new(VecModel::from(snapshot)));
 }
+
+pub(super) fn filter_log(
+    lines: ModelRc<SharedString>,
+    query: SharedString,
+) -> ModelRc<SharedString> {
+    let query = query.trim().to_lowercase();
+    if query.is_empty() {
+        return lines;
+    }
+
+    ModelRc::new(VecModel::from(
+        lines
+            .iter()
+            .filter(|line| line.to_lowercase().contains(&query))
+            .collect::<Vec<_>>(),
+    ))
+}
+
+#[cfg(test)]
+#[path = "../tests/unit/gui_storage.rs"]
+mod tests;
 
 fn write_log_line(line: String) {
     if let Some(file_log) = FILE_LOG.get() {

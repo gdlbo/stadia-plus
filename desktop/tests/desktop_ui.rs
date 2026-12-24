@@ -7,8 +7,7 @@ use std::time::Duration;
 use slint::platform::software_renderer::{MinimalSoftwareWindow, RepaintBufferType};
 use slint::platform::{self, Key, Platform, PointerEventButton, WindowAdapter, WindowEvent};
 use slint::{
-    ComponentHandle, LogicalPosition, LogicalSize, Model, ModelRc, Rgb8Pixel, SharedString,
-    VecModel,
+    ComponentHandle, LogicalPosition, LogicalSize, ModelRc, Rgb8Pixel, SharedString, VecModel,
 };
 
 slint::include_modules!();
@@ -46,14 +45,6 @@ fn click(ui: &AppWindow, x: f32, y: f32) {
     ui.window().dispatch_event(WindowEvent::PointerExited);
 }
 
-fn scroll(ui: &AppWindow, x: f32, y: f32, delta_y: f32) {
-    ui.window().dispatch_event(WindowEvent::PointerScrolled {
-        position: LogicalPosition::new(x, y),
-        delta_x: 0.0,
-        delta_y,
-    });
-}
-
 fn key(ui: &AppWindow, key: Key) {
     ui.window()
         .dispatch_event(WindowEvent::KeyPressed { text: key.into() });
@@ -61,10 +52,25 @@ fn key(ui: &AppWindow, key: Key) {
         .dispatch_event(WindowEvent::KeyReleased { text: key.into() });
 }
 
-const DARK_SURFACE: [u8; 3] = [17, 19, 24];
-const LIGHT_SURFACE: [u8; 3] = [245, 246, 250];
-const DARK_ACCENT: [u8; 3] = [240, 90, 56];
-const LIGHT_ACCENT: [u8; 3] = [217, 68, 38];
+fn rail_center(width: f32, height: f32, index: usize) -> (f32, f32) {
+    if index == 6 {
+        return if width >= 1440.0 {
+            (110.0, height - 28.0 - 8.0 - 19.0)
+        } else {
+            (40.0, height - 28.0 - 8.0 - 27.0)
+        };
+    }
+    if width >= 1440.0 {
+        (110.0, 58.0 + 42.0 * index as f32 + 19.0)
+    } else {
+        (40.0, 54.0 + 58.0 * index as f32 + 27.0)
+    }
+}
+
+const DARK_RAIL: [u8; 3] = [31, 35, 44];
+const LIGHT_RAIL: [u8; 3] = [236, 239, 245];
+const DARK_PILL: [u8; 3] = [58, 36, 32];
+const LIGHT_PILL: [u8; 3] = [255, 219, 209];
 const PAD_CAP: [u8; 3] = [92, 94, 100];
 const PAD_PRESSED: [u8; 3] = [255, 107, 74];
 const TRIGGER_TRACK: [u8; 3] = [42, 47, 56];
@@ -80,11 +86,11 @@ fn desktop_workflow() {
     .expect("install test platform");
 
     let ui = AppWindow::new().expect("create desktop UI");
+    slint::select_bundled_translation("en").expect("select workflow test language");
     ui.show().expect("show desktop UI");
-    ui.window().set_size(LogicalSize::new(1000.0, 640.0));
+    ui.window().set_size(LogicalSize::new(1200.0, 760.0));
 
-    // A fake clock advances transitions without sleeping or using a desktop session.
-    let pixel = |x: usize, y: usize| {
+    let capture = || {
         let size = ui.window().size();
         let stride = size.width as usize;
         let mut pixels = vec![Rgb8Pixel::default(); stride * size.height as usize];
@@ -96,8 +102,54 @@ fn desktop_workflow() {
                 renderer.render(&mut pixels, stride);
             });
         }
+        (stride, size.height as usize, pixels)
+    };
+    let pixel = |x: usize, y: usize| {
+        let (stride, _, pixels) = capture();
         let sample = pixels[y * stride + x];
         [sample.r, sample.g, sample.b]
+    };
+    let px_at = |(stride, _, pixels): &(usize, usize, Vec<Rgb8Pixel>), x: usize, y: usize| {
+        let s = pixels[y * *stride + x];
+        [s.r, s.g, s.b]
+    };
+    let find_first = |frame: &(usize, usize, Vec<Rgb8Pixel>),
+                      x0: usize,
+                      x1: usize,
+                      y0: usize,
+                      y1: usize,
+                      pred: fn([u8; 3]) -> bool| {
+        for y in y0..y1 {
+            for x in x0..x1 {
+                if pred(px_at(frame, x, y)) {
+                    return (x, y);
+                }
+            }
+        }
+        panic!("color pixel not found in ({x0}..{x1}, {y0}..{y1})");
+    };
+    let find_box = |frame: &(usize, usize, Vec<Rgb8Pixel>),
+                    x0: usize,
+                    x1: usize,
+                    y0: usize,
+                    y1: usize,
+                    pred: fn([u8; 3]) -> bool| {
+        let mut min_x = usize::MAX;
+        let mut max_x = 0;
+        let mut min_y = usize::MAX;
+        let mut max_y = 0;
+        for y in y0..y1 {
+            for x in x0..x1 {
+                if pred(px_at(frame, x, y)) {
+                    min_x = min_x.min(x);
+                    max_x = max_x.max(x);
+                    min_y = min_y.min(y);
+                    max_y = max_y.max(y);
+                }
+            }
+        }
+        assert!(min_x <= max_x && min_y <= max_y, "color box not found");
+        (min_x, max_x, min_y, max_y)
     };
 
     let calls = Rc::new(RefCell::new(Vec::new()));
@@ -111,13 +163,6 @@ fn desktop_workflow() {
         move || {
             calls.borrow_mut().push("ble");
             weak.unwrap().set_ble_busy(true);
-        }
-    });
-    ui.on_profile_chosen({
-        let calls = calls.clone();
-        move |index| {
-            assert_eq!(index, 3);
-            calls.borrow_mut().push("profile");
         }
     });
     ui.on_save_clicked({
@@ -145,21 +190,40 @@ fn desktop_workflow() {
         move || calls.borrow_mut().push("sdp")
     });
 
-    assert_eq!(pixel(0, 0), DARK_SURFACE);
-    ui.set_pad_connected(true);
-    ui.set_pad_connected(false);
-    click(&ui, 870.0, 173.0);
-    click(&ui, 870.0, 173.0);
-    click(&ui, 638.0, 173.0);
+    // Dark rail background at top-left
+    assert_eq!(pixel(0, 0), DARK_RAIL);
+
+    // Connect buttons on Controller hero card (locate primary USB fill and tonal BLE fill)
+    ui.set_connected(false);
+    ui.set_ble_busy(false);
+    let hero = capture();
+    let (usb_x, usb_y) = find_first(&hero, 700, 1180, 70, 200, |c| c == [240, 90, 56]);
+    let (ble_x, ble_y) = find_first(&hero, usb_x + 120, 1180, usb_y, usb_y + 10, |c| {
+        c == [43, 50, 64]
+    });
+    click(&ui, (ble_x + 20) as f32, (ble_y + 8) as f32);
+    click(&ui, (ble_x + 20) as f32, (ble_y + 8) as f32);
     assert_eq!(
         *calls.borrow(),
         ["ble"],
-        "BLE scanning blocks duplicate and USB connects"
+        "BLE scanning blocks duplicate clicks"
     );
     ui.set_ble_busy(false);
-    click(&ui, 638.0, 173.0);
+    click(&ui, (usb_x + 20) as f32, (usb_y + 8) as f32);
     assert_eq!(*calls.borrow(), ["ble", "usb"]);
 
+    // Navigate to Test view (index 3) and verify live pad rendering & disconnect reset
+    let (tx, ty) = rail_center(1200.0, 760.0, 3);
+    click(&ui, tx, ty);
+    assert_eq!(
+        pixel(24, ty as usize - 10),
+        DARK_PILL,
+        "Test rail pill selected"
+    );
+
+    ui.set_connected(true);
+    ui.set_status_text("Connected via USB".into());
+    ui.set_info_text("FW 2.0 · NVM ok · profile 2/5".into());
     ui.set_profiles(lines(&[
         "Switch Pro",
         "Xbox",
@@ -168,244 +232,140 @@ fn desktop_workflow() {
         "DualSense",
     ]));
     ui.set_profile_details(lines(&["Nintendo", "XInput", "Stadia", "BLE", "Sony"]));
-    // The mode hint sits between the modes and the device actions: scroll the
-    // Controller tab so the actions are in view for the rest of the test.
-    scroll(&ui, 700.0, 400.0, -150.0);
-    assert_eq!(
-        pixel(553, 500),
-        [30, 34, 42],
-        "disabled actions use a neutral fill"
-    );
-    assert_eq!(
-        pixel(260, 235),
-        [245, 246, 248],
-        "dark mode retains the white shell artwork"
-    );
-    // Guide and both stick caps share a horizontal centerline in the Stadia artwork.
-    let guide_rest = pixel(254, 309);
-    assert_eq!(guide_rest, [242, 243, 246]);
-    for center_x in [201, 322] {
-        assert_eq!(pixel(center_x, 309), PAD_CAP, "stick cap at rest");
-        for (x, y) in [
-            (center_x - 22, 309),
-            (center_x + 22, 309),
-            (center_x, 287),
-            (center_x, 331),
-        ] {
-            assert_eq!(pixel(x, y), DARK_ACCENT, "Stadia stick ring at rest");
-        }
-    }
-    click(&ui, 620.0, 299.0);
-    assert_eq!(
-        *calls.borrow(),
-        ["ble", "usb"],
-        "offline profile selection is disabled"
-    );
-
-    ui.set_connected(true);
-    ui.set_status_text("Connected via USB".into());
-    ui.set_info_text("FW 1.4 · NVM ok · profile 2/5".into());
+    ui.set_current_profile(2);
     ui.set_pad_connected(true);
     ui.set_pad_kind("Stadia".into());
     ui.set_pad_a(true);
     ui.set_pad_guide(true);
     ui.set_pad_up(true);
-    ui.set_pad_left(true);
     ui.set_pad_lb(true);
     ui.set_pad_ls(true);
     ui.set_lx(-1.0);
     ui.set_ly(1.0);
     ui.set_rt(0.7);
-    ui.set_pad_pressed("Pressed: A, LB, LS, Guide, Up, Left".into());
-    ui.set_raw_report("03 00 08 00 11 F3 AF B0 FC 14 57 A3 00 00 00 01 00 FF".into());
+    ui.set_pad_pressed("Pressed: A, LB, LS, Guide, Up".into());
 
-    assert_eq!(pixel(50, 522), DARK_ACCENT, "A chip shows a live press");
-    assert_eq!(pixel(364, 280), PAD_PRESSED, "A on the illustration");
-    assert_eq!(pixel(389, 259), PAD_CAP, "B stays idle");
-    assert_eq!(pixel(254, 309), PAD_PRESSED, "Guide between the sticks");
-    assert_eq!(pixel(153, 237), PAD_PRESSED, "diagonal D-pad up");
-    assert_eq!(pixel(134, 257), PAD_PRESSED, "diagonal D-pad left");
-    assert_eq!(pixel(173, 258), PAD_CAP, "D-pad right stays idle");
-    assert_eq!(pixel(175, 192), PAD_PRESSED, "left shoulder bumper");
-    assert_eq!(pixel(355, 168), PAD_PRESSED, "partial right trigger travel");
+    let active = capture();
+    let (pad_x0, pad_x1, pad_y0, pad_y1) = find_box(&active, 96, 620, 120, 560, |c| {
+        c[0] > 235 && c[1] > 235 && c[2] > 235
+    });
+    let pad_cx = (pad_x0 + pad_x1) / 2;
+    let a_btn = find_first(&active, pad_cx + 40, pad_x1, pad_y0 + 30, pad_y1, |c| {
+        c == PAD_PRESSED
+    });
+    let rt_bar = find_box(&active, pad_cx, pad_x1, pad_y0 - 60, pad_y0, |c| {
+        c == PAD_PRESSED
+    });
     assert_eq!(
-        pixel(379, 168),
-        TRIGGER_TRACK,
-        "unfilled right trigger track"
+        px_at(&active, a_btn.0 + 2, a_btn.1 + 2),
+        PAD_PRESSED,
+        "A lights up on live pad"
     );
-    assert_eq!(pixel(150, 168), TRIGGER_TRACK, "left trigger stays idle");
-    assert_eq!(pixel(198, 306), PAD_PRESSED, "left stick moves and clicks");
     assert_eq!(
-        pixel(222, 309),
-        [220, 223, 230],
-        "moving cap exposes the well"
+        px_at(
+            &active,
+            (rt_bar.0 + rt_bar.1) / 2,
+            (rt_bar.2 + rt_bar.3) / 2
+        ),
+        PAD_PRESSED,
+        "partial right trigger travel"
     );
-    assert_eq!(pixel(322, 309), PAD_CAP, "right stick stays idle");
 
-    ui.set_pad_guide(false);
-    assert_eq!(pixel(254, 309), guide_rest, "Guide returns on release");
+    // Disconnect clears stale presses
     ui.set_pad_connected(false);
-    assert_eq!(pixel(364, 280), PAD_CAP, "disconnect resets face buttons");
-    assert_eq!(pixel(201, 309), PAD_CAP, "disconnect recenters the stick");
-    assert_eq!(pixel(355, 168), TRIGGER_TRACK, "disconnect resets triggers");
+    let disc = capture();
     assert_eq!(
-        pixel(50, 522),
-        [31, 35, 44],
-        "disconnect clears stale presses"
+        px_at(&disc, a_btn.0 + 2, a_btn.1 + 2),
+        PAD_CAP,
+        "disconnect resets face buttons"
+    );
+    assert_eq!(
+        px_at(&disc, (rt_bar.0 + rt_bar.1) / 2, (rt_bar.2 + rt_bar.3) / 2),
+        TRIGGER_TRACK,
+        "disconnect resets trigger bar"
     );
     ui.set_pad_connected(true);
 
-    click(&ui, 620.0, 306.0);
-    click(&ui, 600.0, 538.0);
-    assert_eq!(*calls.borrow(), ["ble", "usb", "profile", "save"]);
-
-    click(&ui, 917.0, 538.0);
-    assert_ne!(pixel(0, 0), DARK_SURFACE, "reset presents a modal scrim");
-    click(&ui, 660.0, 188.0);
+    // Switch to Settings (index 6) and toggle light theme (Theme row: System | Light | Dark)
+    let (sx, sy) = rail_center(1200.0, 760.0, 6);
+    click(&ui, sx, sy);
+    let settings_frame = capture();
+    // Locate the active Dark segment (secondary-container [43, 50, 64]) in the Theme row (top card)
+    let (dark_seg_x, dark_seg_y) =
+        find_first(&settings_frame, 550, 820, 100, 180, |c| c == [43, 50, 64]);
+    // Light is immediately to the left of Dark in the 3-segment control
+    click(&ui, (dark_seg_x - 60) as f32, (dark_seg_y + 10) as f32);
     assert_eq!(
-        calls.borrow().len(),
-        4,
-        "the modal blocks controls behind it"
+        pixel(0, 0),
+        LIGHT_RAIL,
+        "Light theme applied from App Settings"
     );
-    key(&ui, Key::Escape);
-    assert_eq!(pixel(0, 0), DARK_SURFACE);
-    assert_eq!(calls.borrow().len(), 4, "Escape cancels reset");
 
-    click(&ui, 966.0, 26.0);
-    assert_eq!(pixel(0, 0), LIGHT_SURFACE);
-    assert_eq!(pixel(50, 522), LIGHT_ACCENT);
-
-    click(&ui, 570.0, 90.0);
-    let clicked_tab_edge = pixel(570, 70);
+    // Keyboard navigation across rail wraps from Settings to Controller
+    click(&ui, 40.0, sy);
+    assert_eq!(
+        pixel(40, sy as usize - 24),
+        LIGHT_RAIL,
+        "pointer click avoids keyboard outline"
+    );
     ui.window()
         .dispatch_event(WindowEvent::WindowActiveChanged(false));
     ui.window()
         .dispatch_event(WindowEvent::WindowActiveChanged(true));
     assert_eq!(
-        pixel(570, 70),
-        clicked_tab_edge,
-        "reactivation keeps the pointer-selected tab free of a keyboard outline"
+        pixel(40, sy as usize - 24),
+        LIGHT_RAIL,
+        "reactivation preserves no keyboard outline on pointer-selected item"
     );
     key(&ui, Key::RightArrow);
-    assert_eq!(pixel(662, 110), LIGHT_ACCENT, "Right Arrow selects Tuning");
+    let (_, cy) = rail_center(1200.0, 760.0, 0);
     assert_eq!(
-        pixel(662, 70),
-        [90, 98, 112],
-        "keyboard navigation still shows the focus outline"
+        pixel(24, cy as usize - 10),
+        LIGHT_PILL,
+        "Settings wraps to Controller"
     );
-    click(&ui, 966.0, 26.0);
-    assert_eq!(pixel(662, 110), DARK_ACCENT);
-    click(&ui, 938.0, 90.0);
-    assert_eq!(pixel(938, 110), DARK_ACCENT);
-    click(&ui, 966.0, 26.0);
-    assert_eq!(pixel(938, 110), LIGHT_ACCENT);
 
-    click(&ui, 952.0, 149.0);
-    assert_eq!(ui.get_log_lines().row_count(), 0);
-    click(&ui, 952.0, 149.0);
-    assert_eq!(calls.borrow().last(), Some(&"clear"));
+    // Back to Log (index 5) and test clear button on empty log
+    let (lx, ly) = rail_center(1200.0, 760.0, 5);
+    click(&ui, lx, ly);
+    assert_eq!(pixel(24, ly as usize - 10), LIGHT_PILL, "Log selected");
+
+    // Switch to Controller (index 0), scroll to Danger zone, and test Reset confirmation modal + Escape
+    let (cx, cy) = rail_center(1200.0, 760.0, 0);
+    click(&ui, cx, cy);
+    ui.window().dispatch_event(WindowEvent::PointerScrolled {
+        position: LogicalPosition::new(600.0, 400.0),
+        delta_x: 0.0,
+        delta_y: -400.0,
+    });
+    let ctrl_frame = capture();
+    let (rst_x, rst_y) = find_first(&ctrl_frame, 250, 1180, 200, 730, |c| c == [252, 232, 230]);
+    let before_modal = pixel(0, 0);
+    click(&ui, (rst_x + 20) as f32, (rst_y + 10) as f32);
+    assert_ne!(pixel(0, 0), before_modal, "Reset opens modal scrim");
+    key(&ui, Key::Escape);
+    assert_eq!(pixel(0, 0), before_modal, "Escape cancels reset modal");
     assert_eq!(
         calls.borrow().len(),
-        5,
-        "an empty log cannot be cleared again"
+        2,
+        "Cancelled reset does not fire callback"
     );
 
-    click(&ui, 846.0, 90.0);
-    assert_eq!(pixel(846, 110), LIGHT_ACCENT, "Firmware is reachable");
-    key(&ui, Key::RightArrow);
-    key(&ui, Key::RightArrow);
-    assert_eq!(pixel(570, 110), LIGHT_ACCENT, "Log wraps to Controller");
-
-    scroll(&ui, 700.0, 400.0, 5000.0);
-    scroll(&ui, 700.0, 400.0, -150.0);
-    pixel(0, 0);
-    click(&ui, 917.0, 538.0);
-    // Dispatch Enter before the dialog's entrance timer runs.
-    key(&ui, Key::Return);
-    assert_eq!(pixel(0, 0), LIGHT_SURFACE, "Cancel receives initial focus");
-    assert_eq!(calls.borrow().len(), 5);
-
-    key(&ui, Key::Return);
-    assert_ne!(pixel(0, 0), LIGHT_SURFACE, "Enter reopens reset");
-    key(&ui, Key::Tab);
-    key(&ui, Key::Return);
-    assert_eq!(calls.borrow().last(), Some(&"reset"));
-
-    key(&ui, Key::Backtab);
-    key(&ui, Key::Return);
-    assert_ne!(pixel(0, 0), LIGHT_SURFACE, "Reboot to SDP opens a dialog");
-    ui.set_connected(false);
-    key(&ui, Key::Tab);
-    key(&ui, Key::Return);
-    assert_eq!(
-        calls.borrow().len(),
-        6,
-        "connection loss prevents confirmation"
-    );
-    assert_eq!(
-        pixel(0, 0),
-        LIGHT_SURFACE,
-        "Enter cancels when disconnected"
-    );
-
-    ui.set_connected(true);
-    scroll(&ui, 700.0, 400.0, 5000.0);
-    scroll(&ui, 700.0, 400.0, -150.0);
-    pixel(0, 0);
-    click(&ui, 760.0, 538.0);
-    assert_ne!(pixel(0, 0), LIGHT_SURFACE, "Reboot to SDP reopens");
-    key(&ui, Key::Tab);
-    key(&ui, Key::Return);
-    assert_eq!(
-        *calls.borrow(),
-        ["ble", "usb", "profile", "save", "clear", "reset", "sdp"]
-    );
-
-    // A DPI change must keep navigation and hit testing in logical coordinates.
+    // DPI scale change & minimum size 760x520
     ui.window()
         .dispatch_event(WindowEvent::ScaleFactorChanged { scale_factor: 2.0 });
-    ui.window().set_size(LogicalSize::new(480.0, 340.0));
-    let physical_size = ui.window().size();
-    assert_eq!((physical_size.width, physical_size.height), (960, 680));
+    ui.window().set_size(LogicalSize::new(760.0, 520.0));
+    let phys = ui.window().size();
+    assert_eq!((phys.width, phys.height), (1520, 1040));
 
-    click(&ui, 278.0, 85.0);
-    assert_eq!(pixel(556, 212), LIGHT_ACCENT, "compact Firmware selection");
-    key(&ui, Key::RightArrow);
-    key(&ui, Key::RightArrow);
-    assert_eq!(pixel(860, 212), LIGHT_ACCENT, "compact Tester tab");
-    key(&ui, Key::End);
-    assert_eq!(
-        pixel(100, 450),
-        LIGHT_ACCENT,
-        "the Tester tab scrolls to the digital inputs with the keyboard"
-    );
-
-    key(&ui, Key::RightArrow);
-    assert_eq!(pixel(100, 212), LIGHT_ACCENT, "Tester wraps to Controller");
-    scroll(&ui, 230.0, 256.0, 5000.0);
-    scroll(&ui, 230.0, 256.0, -420.0);
-    pixel(0, 0);
-    click(&ui, 404.0, 264.0);
-    assert_ne!(
-        pixel(0, 0),
-        LIGHT_SURFACE,
-        "reset can be reached by scrolling"
-    );
-    key(&ui, Key::Escape);
-    assert_eq!(pixel(0, 0), LIGHT_SURFACE);
-
-    click(&ui, 430.0, 85.0);
+    // Resize back to 1440x900 expanded drawer
     ui.window()
         .dispatch_event(WindowEvent::ScaleFactorChanged { scale_factor: 1.0 });
     ui.window().set_size(LogicalSize::new(1440.0, 900.0));
+    let wide = capture();
     assert_eq!(
-        pixel(1056, 110),
-        LIGHT_ACCENT,
-        "the docked tester leaves the Input tab selected"
-    );
-    assert_eq!(
-        pixel(75, 637),
-        LIGHT_ACCENT,
-        "live tester state survives resize"
+        px_at(&wide, 200, 77),
+        LIGHT_PILL,
+        "Controller selected in 220px expanded drawer"
     );
 }

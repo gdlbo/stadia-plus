@@ -1,17 +1,20 @@
-import { M3Body, M3Label } from "../theme.slint";
-import { M3Slider } from "../components/m3_slider.slint";
-import { M3Segmented } from "../components/m3_segmented.slint";
+import { M3Theme, M3Shape, M3Body, M3Label, M3Title } from "../theme.slint";
 import { M3Card } from "../components/m3_card.slint";
+import { M3Control } from "../components/m3_control.slint";
+import { M3Slider } from "../components/m3_slider.slint";
 import { M3Switch } from "../components/m3_switch.slint";
-import { M3Button, ButtonVariant } from "../components/m3_button.slint";
+import { M3Button, ButtonShape, ButtonVariant } from "../components/m3_button.slint";
+import { Icon } from "../../../shared/ui/m3_icon.slint";
 import { PadGuide } from "../../../shared/ui/pad_guide.slint";
-import { Keys, SectionTitle, Hint, ChipGrid } from "tuning_sticks.slint";
+import { Keys, Hint, ChipGrid, Divider } from "tuning_sticks.slint";
 
-export component MacroCard inherits M3Card {
+// Desktop list-detail macro editor: 4 slots on the left, selected slot editor on the right.
+export component MacroEditor inherits Rectangle {
     in property <int> macro-slot: 0;
     in property <bool> macro-enabled: false;
     in property <int> macro-trigger: 0;
     in property <[string]> macro-steps: [];
+    in property <bool> enabled: true;
     callback macro-select(int);
     callback macro-set-enabled(bool);
     callback macro-set-trigger(int);
@@ -29,6 +32,7 @@ export component MacroCard inherits M3Card {
     private property <int> step-rt: 0;
     private property <int> step-duration: 100;
     private property <[int]> bit-values: [1, 2, 4, 8, 16, 32, 64, 128, 256, 512, 1024, 2048, 4096, 8192, 16384, 32768];
+    private property <bool> wide: root.width >= 660px;
 
     pure function mask-checked(mask: int) -> [bool] {
         return [
@@ -51,185 +55,293 @@ export component MacroCard inherits M3Card {
         ];
     }
 
-    preferred-height: macros.preferred-height;
+    preferred-height: layout.preferred-height;
 
-    macros := VerticalLayout {
-        padding: 14px;
-        padding-left: 16px;
-        padding-right: 16px;
-        spacing: 8px;
+    layout := HorizontalLayout {
+        spacing: 12px;
 
-        SectionTitle {
-            text: @tr("Macros");
-        }
+        // Left slot list (or top strip when narrow)
+        if root.wide: VerticalLayout {
+            width: 170px;
+            alignment: start;
 
-        Hint {
-            text: @tr("A macro plays its steps when the trigger buttons are pressed together. Any other button, stick or trigger cancels it. Press Save macro to write it to the controller");
-        }
+            M3Card {
+                preferred-height: slot-list.preferred-height;
 
-        M3Segmented {
-            options: ["1", "2", "3", "4"];
-            selected: root.macro-slot;
-            chosen(index) => { root.macro-select(index); }
-        }
+                slot-list := VerticalLayout {
+                    padding: 10px;
+                    spacing: 4px;
 
-        M3Switch {
-            label: @tr("Macro enabled");
-            checked: root.macro-enabled;
-            toggled(on) => { root.macro-set-enabled(on); }
-        }
+                    HorizontalLayout {
+                        padding-left: 8px;
+                        M3Label {
+                            text: @tr("Macro slots");
+                            color: M3Theme.on-surface-variant;
+                        }
+                    }
 
-        M3Label {
-            text: @tr("Trigger buttons");
-        }
+                    for i in 4: M3Control {
+                        height: 44px;
+                        border-radius: M3Shape.radius-sm;
+                        background: root.macro-slot == i ? M3Theme.secondary-container : transparent;
+                        hover-layer: root.macro-slot == i ? M3Theme.on-secondary-container.with-alpha(0.08) : M3Theme.surface-container;
+                        clicked => { root.macro-select(i); }
 
-        ChipGrid {
-            labels: PadGuide.physical-names;
-            disabled-index: 10;
-            checked: root.mask-checked(root.macro-trigger);
-            chip-width: 104px;
-            toggled(i, on) => {
-                root.macro-set-trigger(Keys.with-bit(root.macro-trigger, root.bit-values[i], on));
-            }
-        }
+                        VerticalLayout {
+                            padding-left: 10px;
+                            padding-right: 10px;
+                            alignment: center;
+                            spacing: 1px;
 
-        Hint {
-            text: @tr("Stadia and Assistant cannot be part of a macro: their chords belong to controller gestures");
-        }
+                            Text {
+                                text: @tr("Slot {}", i + 1);
+                                color: root.macro-slot == i ? M3Theme.on-secondary-container : M3Theme.on-surface;
+                                font-size: 13px;
+                                font-weight: root.macro-slot == i ? 600 : 500;
+                            }
 
-        M3Label {
-            text: @tr("Steps ({})", root.macro-steps.length);
-        }
-
-        for summary[i] in root.macro-steps: HorizontalLayout {
-            spacing: 6px;
-
-            M3Body {
-                text: summary;
-                font-size: 12px;
-                vertical-alignment: center;
-                horizontal-stretch: 1;
-                overflow: elide;
-            }
-
-            M3Button {
-                label: @tr("Remove");
-                variant: ButtonVariant.text;
-                control-height: 30px;
-                clicked => { root.macro-remove-step(i); }
-            }
-        }
-
-        if root.macro-steps.length == 0: Hint {
-            text: @tr("No steps yet. Pick buttons below and add the first step");
-        }
-
-        M3Label {
-            text: @tr("New step buttons");
-        }
-
-        ChipGrid {
-            labels: PadGuide.physical-names;
-            disabled-index: 10;
-            checked: root.mask-checked(root.step-buttons);
-            chip-width: 104px;
-            toggled(i, on) => {
-                root.step-buttons = Keys.with-bit(root.step-buttons, root.bit-values[i], on);
-            }
-        }
-
-        M3Slider {
-            label: @tr("Left stick X");
-            unit: "%";
-            minimum: -100;
-            maximum: 100;
-            value: root.step-lx;
-            released(value) => { root.step-lx = value; }
-        }
-
-        M3Slider {
-            label: @tr("Left stick Y");
-            unit: "%";
-            minimum: -100;
-            maximum: 100;
-            value: root.step-ly;
-            released(value) => { root.step-ly = value; }
-        }
-
-        M3Slider {
-            label: @tr("Right stick X");
-            unit: "%";
-            minimum: -100;
-            maximum: 100;
-            value: root.step-rx;
-            released(value) => { root.step-rx = value; }
-        }
-
-        M3Slider {
-            label: @tr("Right stick Y");
-            unit: "%";
-            minimum: -100;
-            maximum: 100;
-            value: root.step-ry;
-            released(value) => { root.step-ry = value; }
-        }
-
-        M3Slider {
-            label: @tr("LT");
-            unit: "%";
-            minimum: 0;
-            maximum: 100;
-            value: root.step-lt;
-            released(value) => { root.step-lt = value; }
-        }
-
-        M3Slider {
-            label: @tr("RT");
-            unit: "%";
-            minimum: 0;
-            maximum: 100;
-            value: root.step-rt;
-            released(value) => { root.step-rt = value; }
-        }
-
-        M3Slider {
-            label: @tr("Step duration");
-            unit: @tr(" ms");
-            minimum: 10;
-            maximum: 2550;
-            value: root.step-duration;
-            released(value) => { root.step-duration = round(value / 10) * 10; }
-        }
-
-        HorizontalLayout {
-            spacing: 6px;
-
-            M3Button {
-                label: @tr("Add step");
-                variant: ButtonVariant.outlined;
-                control-height: 32px;
-                enabled: root.macro-steps.length < 32;
-                clicked => {
-                    root.macro-add-step(root.step-buttons, root.step-lx, root.step-ly, root.step-rx, root.step-ry, root.step-lt, root.step-rt, root.step-duration);
+                            if root.macro-slot == i: Text {
+                                text: (root.macro-enabled ? @tr("Enabled") : @tr("Off")) + " · " + @tr("Steps ({})", root.macro-steps.length);
+                                color: M3Theme.on-secondary-container;
+                                font-size: 11px;
+                                overflow: elide;
+                            }
+                        }
+                    }
                 }
             }
+        }
 
-            M3Button {
-                label: @tr("Clear steps");
-                variant: ButtonVariant.text;
-                control-height: 32px;
-                enabled: root.macro-steps.length > 0;
-                clicked => { root.macro-clear-steps(); }
-            }
+        // Right detail editor
+        M3Card {
+            horizontal-stretch: 1;
+            preferred-height: editor.preferred-height;
 
-            Rectangle {
-                horizontal-stretch: 1;
-            }
+            editor := VerticalLayout {
+                padding: 16px;
+                spacing: 10px;
 
-            M3Button {
-                label: @tr("Save macro");
-                control-height: 32px;
-                clicked => { root.macro-save(); }
+                if !root.wide: HorizontalLayout {
+                    spacing: 4px;
+                    for i in 4: M3Button {
+                        horizontal-stretch: 1;
+                        label: @tr("Slot {}", i + 1);
+                        variant: root.macro-slot == i ? ButtonVariant.filled : ButtonVariant.tonal;
+                        control-height: 30px;
+                        clicked => { root.macro-select(i); }
+                    }
+                }
+
+                HorizontalLayout {
+                    spacing: 12px;
+                    M3Title {
+                        text: @tr("Slot {}", root.macro-slot + 1);
+                        font-size: 15px;
+                        vertical-alignment: center;
+                        horizontal-stretch: 1;
+                    }
+                    M3Button {
+                        horizontal-stretch: 0;
+                        label: @tr("Save macro");
+                        icon: Icon.save;
+                        variant: ButtonVariant.filled;
+                        enabled: root.enabled;
+                        clicked => { root.macro-save(); }
+                    }
+                }
+
+                Hint {
+                    text: @tr("A macro plays its steps when the trigger buttons are pressed together. Any other button, stick or trigger cancels it. Press Save macro to write it to the controller");
+                }
+
+                M3Switch {
+                    label: @tr("Macro enabled");
+                    checked: root.macro-enabled;
+                    enabled: root.enabled;
+                    toggled(on) => { root.macro-set-enabled(on); }
+                }
+
+                Divider {}
+
+                M3Label {
+                    text: @tr("Trigger buttons");
+                    color: M3Theme.on-surface;
+                }
+
+                ChipGrid {
+                    labels: PadGuide.physical-names;
+                    disabled-index: 10;
+                    checked: root.mask-checked(root.macro-trigger);
+                    enabled: root.enabled;
+                    chip-width: 142px;
+                    toggled(i, on) => {
+                        root.macro-set-trigger(Keys.with-bit(root.macro-trigger, root.bit-values[i], on));
+                    }
+                }
+
+                Hint {
+                    text: @tr("Stadia and Assistant cannot be part of a macro: their chords belong to controller gestures");
+                }
+
+                Divider {}
+
+                HorizontalLayout {
+                    spacing: 8px;
+                    M3Label {
+                        text: @tr("Steps ({})", root.macro-steps.length);
+                        color: M3Theme.on-surface;
+                        vertical-alignment: center;
+                        horizontal-stretch: 1;
+                    }
+                    M3Button {
+                        horizontal-stretch: 0;
+                        label: @tr("Clear steps");
+                        variant: ButtonVariant.tonal;
+                        control-height: 28px;
+                        enabled: root.enabled && root.macro-steps.length > 0;
+                        clicked => { root.macro-clear-steps(); }
+                    }
+                }
+
+                for summary[i] in root.macro-steps: HorizontalLayout {
+                    spacing: 6px;
+
+                    M3Body {
+                        text: summary;
+                        font-size: 12px;
+                        color: M3Theme.on-surface;
+                        vertical-alignment: center;
+                        horizontal-stretch: 1;
+                        overflow: elide;
+                    }
+
+                    M3Button {
+                        horizontal-stretch: 0;
+                        label: @tr("Remove");
+                        variant: ButtonVariant.tonal;
+                        control-height: 28px;
+                        enabled: root.enabled;
+                        clicked => { root.macro-remove-step(i); }
+                    }
+                }
+
+                if root.macro-steps.length == 0: Hint {
+                    text: @tr("No steps yet. Pick buttons below and add the first step");
+                }
+
+                Divider {}
+
+                M3Label {
+                    text: @tr("New step buttons");
+                    color: M3Theme.on-surface;
+                }
+
+                ChipGrid {
+                    labels: PadGuide.physical-names;
+                    disabled-index: 10;
+                    checked: root.mask-checked(root.step-buttons);
+                    enabled: root.enabled;
+                    chip-width: 142px;
+                    toggled(i, on) => {
+                        root.step-buttons = Keys.with-bit(root.step-buttons, root.bit-values[i], on);
+                    }
+                }
+
+                HorizontalLayout {
+                    spacing: 16px;
+                    VerticalLayout {
+                        horizontal-stretch: 1;
+                        spacing: 6px;
+                        M3Slider {
+                            inline: false;
+                            label: @tr("Left stick X");
+                            unit: "%";
+                            minimum: -100;
+                            maximum: 100;
+                            value: root.step-lx;
+                            enabled: root.enabled;
+                            released(v) => { root.step-lx = v; }
+                        }
+                        M3Slider {
+                            inline: false;
+                            label: @tr("Left stick Y");
+                            unit: "%";
+                            minimum: -100;
+                            maximum: 100;
+                            value: root.step-ly;
+                            enabled: root.enabled;
+                            released(v) => { root.step-ly = v; }
+                        }
+                        M3Slider {
+                            inline: false;
+                            label: @tr("LT");
+                            unit: "%";
+                            minimum: 0;
+                            maximum: 100;
+                            value: root.step-lt;
+                            enabled: root.enabled;
+                            released(v) => { root.step-lt = v; }
+                        }
+                    }
+                    VerticalLayout {
+                        horizontal-stretch: 1;
+                        spacing: 6px;
+                        M3Slider {
+                            inline: false;
+                            label: @tr("Right stick X");
+                            unit: "%";
+                            minimum: -100;
+                            maximum: 100;
+                            value: root.step-rx;
+                            enabled: root.enabled;
+                            released(v) => { root.step-rx = v; }
+                        }
+                        M3Slider {
+                            inline: false;
+                            label: @tr("Right stick Y");
+                            unit: "%";
+                            minimum: -100;
+                            maximum: 100;
+                            value: root.step-ry;
+                            enabled: root.enabled;
+                            released(v) => { root.step-ry = v; }
+                        }
+                        M3Slider {
+                            inline: false;
+                            label: @tr("RT");
+                            unit: "%";
+                            minimum: 0;
+                            maximum: 100;
+                            value: root.step-rt;
+                            enabled: root.enabled;
+                            released(v) => { root.step-rt = v; }
+                        }
+                    }
+                }
+
+                M3Slider {
+                    label: @tr("Step duration");
+                    unit: @tr(" ms");
+                    minimum: 10;
+                    maximum: 2550;
+                    value: root.step-duration;
+                    enabled: root.enabled;
+                    released(v) => { root.step-duration = round(v / 10) * 10; }
+                }
+
+                HorizontalLayout {
+                    alignment: end;
+                    spacing: 6px;
+
+                    M3Button {
+                        label: @tr("Add step");
+                        variant: ButtonVariant.tonal;
+                        enabled: root.enabled && root.macro-steps.length < 32;
+                        clicked => {
+                            root.macro-add-step(root.step-buttons, root.step-lx, root.step-ly, root.step-rx, root.step-ry, root.step-lt, root.step-rt, root.step-duration);
+                        }
+                    }
+                }
             }
         }
     }

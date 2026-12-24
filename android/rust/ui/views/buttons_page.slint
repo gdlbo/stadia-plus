@@ -1,0 +1,240 @@
+import { M3Theme, M3Shape, M3Type, M3Body } from "../theme.slint";
+import { M3Button, ButtonShape, ButtonVariant } from "../components/m3_button.slint";
+import { M3Card, M3Section } from "../components/m3_card.slint";
+import { M3ListItem } from "../components/m3_list_item.slint";
+import { M3Slider } from "../components/m3_slider.slint";
+import { M3ToggleChip } from "../components/m3_toggle_chip.slint";
+import { Icon, M3Icon } from "../../../../shared/ui/m3_icon.slint";
+import { StadiaPad } from "../../../../shared/ui/stadia_pad.slint";
+import { PadGuide } from "../../../../shared/ui/pad_guide.slint";
+import { Page, IconTile, TuningBits } from "common.slint";
+import { MacrosSection } from "macros_section.slint";
+
+// New Buttons tab (index 2): interactive StadiaPad + 16-row remap opening M3RadioSheet + Turbo + Macros.
+export component ButtonsPage inherits Page {
+    in property <bool> connected;
+    in property <bool> ready;
+    in property <bool> has-tuning;
+    in property <bool> has-extended-tuning;
+    in property <bool> has-macros;
+    in property <bool> unsaved;
+    in property <string> profile-name;
+    in property <[int]> tuning-values;
+    in-out property <int> remap-button;
+    in property <int> macro-slot;
+    in property <bool> macro-enabled;
+    in property <int> macro-trigger;
+    in property <[string]> macro-steps;
+
+    callback open-connect();
+    callback open-remap-sheet(int);
+    callback swap-buttons(int, int);
+    callback reset-buttons();
+    callback edit-tuning(int, int);
+    callback macro-select(int);
+    callback macro-set-enabled(bool);
+    callback macro-toggle-trigger(int);
+    callback macro-add-step(int, int, int, int, int, int, int, int);
+    callback macro-remove-step(int);
+    callback macro-clear-steps();
+    callback macro-save();
+
+    private property <int> profile-index: root.profile-name == "Switch Pro" ? 0 :
+        root.profile-name == "Xbox" ? 1 : root.profile-name == "Stadia Classic" ? 2 :
+        root.profile-name == "Stadia BLE" ? 3 : root.profile-name == "DualSense" ? 4 : -1;
+    private property <[string]> output-names: PadGuide.output-names(root.profile-index);
+
+    function tuning-value(key: int) -> int {
+        if (!root.has-tuning || key >= root.tuning-values.length) { return 0; }
+        return root.tuning-values[key];
+    }
+
+    function output-label(index: int) -> string {
+        if (!root.has-tuning) { return "—"; }
+        let out = root.tuning-value(index + 8);
+        return out >= 0 && out < root.output-names.length ? root.output-names[out] : @tr("Output {}", out);
+    }
+
+    function set-turbo-bit(index: int, on: bool) {
+        let byte-key = 32 + floor(index / 8);
+        let bit = pow(2, Math.mod(index, 8));
+        let cur = root.tuning-value(byte-key);
+        let next = TuningBits.has-bit(cur, bit) == on ? cur : (on ? cur + bit : cur - bit);
+        root.edit-tuning(byte-key, next);
+    }
+
+    index: 2;
+    bottom-space: root.unsaved && root.connected ? 116px : 20px;
+
+    if !root.connected: VerticalLayout {
+        min-height: max(0px, root.height - 28px - root.bottom-inset);
+        alignment: center;
+
+        HorizontalLayout {
+            alignment: center;
+
+            M3Card {
+                width: min(root.width - 32px, 440px);
+                height: empty-card.preferred-height;
+
+                empty-card := VerticalLayout {
+                    padding: 24px;
+                    spacing: 12px;
+                    alignment: center;
+
+                    HorizontalLayout {
+                        alignment: center;
+                        IconTile {
+                            icon: Icon.swap;
+                        }
+                    }
+
+                    Text {
+                        text: @tr("Connect your controller");
+                        color: M3Theme.on-surface;
+                        font-size: M3Type.title-medium;
+                        font-weight: 600;
+                        horizontal-alignment: center;
+                        wrap: word-wrap;
+                    }
+
+                    M3Body {
+                        text: @tr("Connect your controller to change settings");
+                        horizontal-alignment: center;
+                        wrap: word-wrap;
+                    }
+
+                    HorizontalLayout {
+                        alignment: center;
+                        M3Button {
+                            horizontal-stretch: 0;
+                            control-height: 44px;
+                            label: @tr("Connect");
+                            variant: ButtonVariant.filled;
+                            clicked => { root.open-connect(); }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    if root.connected: M3Card {
+        height: pad-box.preferred-height;
+
+        pad-box := VerticalLayout {
+            padding: 14px;
+            spacing: 10px;
+
+            StadiaPad {
+                height: self.preferred-height;
+                label-ink: M3Theme.on-surface-variant;
+                down-is-positive: true;
+                interactive: root.ready && root.has-tuning;
+                selected-button: root.remap-button;
+                button-clicked(i) => {
+                    root.remap-button = i;
+                    root.open-remap-sheet(i);
+                }
+            }
+
+            HorizontalLayout {
+                spacing: 4px;
+                M3Button {
+                    horizontal-stretch: 1;
+                    control-height: 36px;
+                    label: @tr("Swap A / B");
+                    variant: ButtonVariant.tonal;
+                    shape: ButtonShape.leading;
+                    enabled: root.ready && root.has-tuning;
+                    clicked => { root.swap-buttons(0, 1); }
+                }
+                M3Button {
+                    horizontal-stretch: 1;
+                    control-height: 36px;
+                    label: @tr("Swap X / Y");
+                    variant: ButtonVariant.tonal;
+                    shape: ButtonShape.middle;
+                    enabled: root.ready && root.has-tuning;
+                    clicked => { root.swap-buttons(2, 3); }
+                }
+                M3Button {
+                    horizontal-stretch: 1;
+                    control-height: 36px;
+                    label: @tr("Reset all");
+                    variant: ButtonVariant.tonal;
+                    shape: ButtonShape.trailing;
+                    enabled: root.ready && root.has-tuning;
+                    clicked => { root.reset-buttons(); }
+                }
+            }
+        }
+    }
+
+    if root.connected: M3Section {
+        boxed: false;
+        heading: @tr("Button remapping");
+
+        VerticalLayout {
+            spacing: 2px;
+            for name[i] in PadGuide.physical-names: M3ListItem {
+                first: i == 0;
+                last: i == PadGuide.physical-names.length - 1;
+                label: name;
+                supporting: root.has-tuning && root.tuning-value(i + 8) != i ? @tr("Remapped") : "";
+                value: root.output-label(i);
+                enabled: root.ready && root.has-tuning;
+                clicked => {
+                    root.remap-button = i;
+                    root.open-remap-sheet(i);
+                }
+            }
+        }
+    }
+
+    if root.connected && root.has-extended-tuning: M3Section {
+        heading: @tr("Turbo");
+
+        M3Body {
+            text: @tr("Held turbo buttons repeat on their own. Chosen by output, so a remapped button keeps its turbo");
+            wrap: word-wrap;
+        }
+
+        GridLayout {
+            spacing: 6px;
+            for name[i] in root.output-names: M3ToggleChip {
+                row: floor(i / 4);
+                col: mod(i, 4);
+                label: name;
+                label-size: M3Type.label-small;
+                checked: TuningBits.has-bit(root.tuning-value(32 + floor(i / 8)), pow(2, Math.mod(i, 8)));
+                enabled: root.ready && root.has-tuning;
+                clicked => { root.set-turbo-bit(i, !self.checked); }
+            }
+        }
+
+        M3Slider {
+            label: @tr("Turbo speed");
+            minimum: 2;
+            maximum: 30;
+            value: max(2, root.tuning-value(35));
+            enabled: root.ready && root.has-tuning;
+            released(v) => { root.edit-tuning(35, v); }
+        }
+    }
+
+    if root.connected && root.has-macros: MacrosSection {
+        ready: root.ready;
+        macro-slot: root.macro-slot;
+        macro-enabled: root.macro-enabled;
+        macro-trigger: root.macro-trigger;
+        macro-steps: root.macro-steps;
+        macro-select(i) => { root.macro-select(i); }
+        macro-set-enabled(on) => { root.macro-set-enabled(on); }
+        macro-toggle-trigger(bit) => { root.macro-toggle-trigger(bit); }
+        macro-add-step(b, lx, ly, rx, ry, lt, rt, d) => { root.macro-add-step(b, lx, ly, rx, ry, lt, rt, d); }
+        macro-remove-step(idx) => { root.macro-remove-step(idx); }
+        macro-clear-steps() => { root.macro-clear-steps(); }
+        macro-save() => { root.macro-save(); }
+    }
+}

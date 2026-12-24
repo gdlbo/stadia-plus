@@ -1,0 +1,98 @@
+import { M3Theme, M3Haptics, M3Type, M3Shape, M3Body } from "../theme.slint";
+import { M3Sheet } from "m3_sheet.slint";
+import { M3Control } from "m3_control.slint";
+import { Icon, M3Icon } from "../../../../shared/ui/m3_icon.slint";
+
+// Bottom-sheet radio list for direct selection (replaces ‹ › cycling in remap).
+export component M3RadioSheet inherits Rectangle {
+    in property <Edges> insets;
+    in property <bool> open;
+    in property <string> heading;
+    in property <string> subtitle;
+    in property <[string]> options;
+    in property <int> selected: -1;
+    in property <int> default-index: -1;
+    callback chosen(int);
+    callback closed();
+
+    M3Sheet {
+        width: root.width;
+        height: root.height;
+        insets: root.insets;
+        label: root.heading;
+        open: root.open;
+        closed => { root.closed(); }
+
+        Text {
+            text: root.heading;
+            color: M3Theme.on-surface;
+            font-size: M3Type.title-large;
+            font-weight: 600;
+            wrap: word-wrap;
+        }
+
+        if root.subtitle != "": M3Body {
+            text: root.subtitle;
+            wrap: word-wrap;
+        }
+
+        VerticalLayout {
+            spacing: 2px;
+
+            for option[i] in root.options: M3Control {
+                height: max(48px, opt-row.preferred-height);
+                border-top-left-radius: i == 0 ? M3Shape.radius-group-outer : M3Shape.radius-group-inner;
+                border-top-right-radius: i == 0 ? M3Shape.radius-group-outer : M3Shape.radius-group-inner;
+                border-bottom-left-radius: i == root.options.length - 1 ? M3Shape.radius-group-outer : M3Shape.radius-group-inner;
+                border-bottom-right-radius: i == root.options.length - 1 ? M3Shape.radius-group-outer : M3Shape.radius-group-inner;
+                background: i == root.selected ? M3Theme.primary-container : M3Theme.surface-container;
+                ink: i == root.selected ? M3Theme.on-primary-container : M3Theme.on-surface;
+                accessible-role: radio-button;
+                accessible-label: option;
+                accessible-checkable: true;
+                accessible-checked: i == root.selected;
+                clicked => {
+                    M3Haptics.perform(1);
+                    root.chosen(i);
+                }
+
+                opt-row := HorizontalLayout {
+                    padding-left: 16px;
+                    padding-right: 16px;
+                    padding-top: 8px;
+                    padding-bottom: 8px;
+                    spacing: 12px;
+
+                    Text {
+                        horizontal-stretch: 1;
+                        text: option;
+                        color: i == root.selected ? M3Theme.on-primary-container : M3Theme.on-surface;
+                        font-size: M3Type.title-small;
+                        font-weight: i == root.selected ? 600 : 500;
+                        vertical-alignment: center;
+                        wrap: word-wrap;
+                    }
+
+                    if i == root.default-index: VerticalLayout {
+                        alignment: center;
+                        Text {
+                            text: @tr("Default");
+                            color: i == root.selected ? M3Theme.on-primary-container.with-alpha(0.8) : M3Theme.on-surface-variant;
+                            font-size: M3Type.label-small;
+                        }
+                    }
+
+                    if i == root.selected: VerticalLayout {
+                        alignment: center;
+                        M3Icon {
+                            width: 20px;
+                            height: 20px;
+                            icon: Icon.check;
+                            ink: M3Theme.on-primary-container;
+                        }
+                    }
+                }
+            }
+        }
+    }
+}

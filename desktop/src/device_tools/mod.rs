@@ -1,6 +1,7 @@
 mod fuse_ui;
 mod session;
 mod worker;
+mod worker_flash;
 mod worker_tuning;
 
 use std::path::PathBuf;
@@ -18,9 +19,10 @@ use super::{post, push_log, show_info, strings, tuning_model, AppWindow, Control
 
 #[cfg(test)]
 use fuse_ui::fuse_post_check_text;
+use worker::Worker;
 #[cfg(test)]
-use worker::{should_fallback_to_ble, TargetId};
-use worker::{FirmwareMode, Worker};
+use worker::{should_fallback_to_ble, should_retry_ble_after_profile_change, TargetId};
+use worker_flash::FirmwareMode;
 
 const POLL_INTERVAL: Duration = Duration::from_secs(5);
 const SLIDER_SETTLE: Duration = Duration::from_millis(75);
@@ -34,7 +36,12 @@ pub enum Request {
     Save,
     Reset,
     UpdateMode,
-    Flash(PathBuf),
+    RefreshFirmwareMode,
+    RestartNormally,
+    Flash {
+        image: PathBuf,
+        files: crate::flasher::FlashloaderFiles,
+    },
     Tune(u8, u8),
     /// Back to the values last read from or saved to the controller.
     RevertTuning,

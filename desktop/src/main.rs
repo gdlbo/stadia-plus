@@ -282,7 +282,7 @@ fn run(args: &[String]) -> Result<(), String> {
                         }
                     }
                     Ok(None) => {}
-                    Err(()) => return Err(t("gamepad read error (disconnected?)")),
+                    Err(_) => return Err(t("gamepad read error (disconnected?)")),
                 }
             }
             println!("{}", tf("reports: {}", &[&seen]));
@@ -367,10 +367,10 @@ fn run(args: &[String]) -> Result<(), String> {
                     let st = c.enter_sdp()?;
                     println!(
                         "sdp: {}",
-                        if st == 0 {
-                            t("entering serial download")
-                        } else {
-                            status_message(st)
+                        match st {
+                            Some(0) => t("entering serial download"),
+                            Some(status) => status_message(status),
+                            None => t("Waiting for the controller in update mode…"),
                         }
                     );
                     Ok(())

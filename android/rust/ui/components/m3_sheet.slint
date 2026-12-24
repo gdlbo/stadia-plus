@@ -69,7 +69,7 @@ export component M3Sheet inherits Rectangle {
 
     // No easing lag while the finger drives the offset.
     animate drag-offset {
-        duration: root.dragging ? 0ms : 280ms;
+        duration: root.dragging || M3Motion.reduced-motion ? 0ms : 280ms;
         easing: M3Motion.emphasized;
     }
 
@@ -77,7 +77,7 @@ export component M3Sheet inherits Rectangle {
         background: M3Theme.scrim;
         opacity: root.open ? 1 - 0.85 * root.dismiss-fraction : 0;
         animate opacity {
-            duration: root.dragging ? 0ms : M3Motion.effects;
+            duration: root.dragging || M3Motion.reduced-motion ? 0ms : M3Motion.effects;
             easing: M3Motion.standard-ease;
         }
         TouchArea {
@@ -95,7 +95,7 @@ export component M3Sheet inherits Rectangle {
         border-top-left-radius: M3Shape.radius-xl;
         border-top-right-radius: M3Shape.radius-xl;
         animate y {
-            duration: root.dragging ? 0ms : root.open ? 380ms : 220ms;
+            duration: root.dragging || M3Motion.reduced-motion ? 0ms : root.open ? 380ms : 220ms;
             easing: root.open ? M3Motion.emphasized : M3Motion.standard-ease;
         }
 
@@ -163,10 +163,14 @@ export component M3Sheet inherits Rectangle {
 
                         Rectangle {
                             x: (parent.width - self.width) / 2;
-                            width: 32px;
+                            width: root.dragging && !M3Motion.reduced-motion ? 36px + min(root.dismiss-offset / 12, 12px) : 32px;
                             height: 4px;
                             border-radius: 2px;
                             background: root.dragging ? M3Theme.on-surface-variant : M3Theme.outline;
+                            animate width {
+                                duration: root.dragging || M3Motion.reduced-motion ? 0ms : M3Motion.spatial-fast;
+                                easing: M3Motion.spring-soft;
+                            }
                         }
                     }
 

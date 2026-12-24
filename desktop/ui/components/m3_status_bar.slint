@@ -1,0 +1,119 @@
+import { M3Theme, M3Type, M3Motion } from "../theme.slint";
+
+export component M3StatusBar inherits Rectangle {
+    in property <bool> connected;
+    in property <bool> maintenance;
+    in property <string> status-text;
+    in property <string> profile-name;
+    in property <string> info-text;
+    in property <string> battery-text;
+    in property <string> latency;
+    in property <bool> unsaved;
+
+    height: 28px;
+    background: M3Theme.surface-container;
+    animate background {
+        duration: M3Motion.standard;
+        easing: ease-out;
+    }
+
+    Rectangle {
+        x: 0px;
+        y: 0px;
+        width: parent.width;
+        height: 1px;
+        background: M3Theme.outline-variant.with-alpha(0.7);
+    }
+
+    HorizontalLayout {
+        x: 0px;
+        y: 1px;
+        width: parent.width;
+        height: parent.height - 1px;
+        padding-left: 14px;
+        padding-right: 14px;
+        spacing: 12px;
+
+        // Connection status dot + label
+        HorizontalLayout {
+            spacing: 6px;
+            alignment: start;
+
+            VerticalLayout {
+                alignment: center;
+                Rectangle {
+                    width: 8px;
+                    height: 8px;
+                    border-radius: 4px;
+                    background: root.connected ? M3Theme.success : root.maintenance ? M3Theme.primary : transparent;
+                    border-width: root.connected || root.maintenance ? 0px : 1.5px;
+                    border-color: M3Theme.outline;
+                }
+            }
+
+            Text {
+                text: root.status-text;
+                color: root.connected || root.maintenance ? M3Theme.on-surface : M3Theme.on-surface-variant;
+                font-size: M3Type.label-small;
+                font-weight: 500;
+                vertical-alignment: center;
+            }
+        }
+
+        if root.connected && root.profile-name != "": Text {
+            text: "·  " + root.profile-name;
+            color: M3Theme.on-surface-variant;
+            font-size: M3Type.label-small;
+            vertical-alignment: center;
+        }
+
+        if root.connected && root.info-text != "": Text {
+            text: "·  " + root.info-text;
+            color: M3Theme.on-surface-variant;
+            font-size: M3Type.label-small;
+            vertical-alignment: center;
+            overflow: elide;
+        }
+
+        if root.connected && root.battery-text != "": Text {
+            text: "·  " + @tr("Battery {}", root.battery-text);
+            color: M3Theme.on-surface-variant;
+            font-size: M3Type.label-small;
+            vertical-alignment: center;
+        }
+
+        Rectangle {
+            horizontal-stretch: 1;
+        }
+
+        if root.latency != "": Text {
+            text: root.latency;
+            color: M3Theme.on-surface-variant;
+            font-size: M3Type.label-small;
+            vertical-alignment: center;
+        }
+
+        if root.connected: HorizontalLayout {
+            spacing: 5px;
+            alignment: end;
+
+            VerticalLayout {
+                alignment: center;
+                Rectangle {
+                    width: 6px;
+                    height: 6px;
+                    border-radius: 3px;
+                    background: root.unsaved ? M3Theme.primary : M3Theme.success;
+                }
+            }
+
+            Text {
+                text: root.unsaved ? @tr("Unsaved changes") : @tr("All changes saved");
+                color: root.unsaved ? M3Theme.primary : M3Theme.on-surface-variant;
+                font-size: M3Type.label-small;
+                font-weight: root.unsaved ? 600 : 500;
+                vertical-alignment: center;
+            }
+        }
+    }
+}

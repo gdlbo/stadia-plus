@@ -8,7 +8,11 @@ export component M3ButtonChip inherits Rectangle {
     horizontal-stretch: 1;
     min-width: 0px;
     preferred-width: 0px;
-    border-radius: M3Shape.radius-sm;
+    border-radius: root.active ? self.height / 2 : M3Shape.radius-sm;
+    animate border-radius {
+        duration: M3Motion.reduced-motion ? 0ms : M3Motion.spatial-fast;
+        easing: M3Motion.spring;
+    }
     background: root.active ? M3Theme.primary : M3Theme.surface-container;
     animate background {
         duration: root.active ? M3Motion.press : M3Motion.release;

@@ -1,0 +1,105 @@
+import { M3Theme, M3Shape, M3Type, M3Motion, M3Body } from "../theme.slint";
+import { M3Control } from "m3_control.slint";
+import { Icon, M3Icon } from "../../../../shared/ui/m3_icon.slint";
+
+export component M3SwitchRow inherits M3Control {
+    in property <string> label;
+    in property <string> description;
+    in property <bool> checked;
+
+    min-height: max(48px, row.preferred-height);
+    border-radius: M3Shape.radius-md;
+    ink: root.enabled ? M3Theme.on-surface : M3Theme.disabled-label;
+    accessible-role: switch;
+    accessible-label: root.label;
+    accessible-description: root.description;
+    accessible-checkable: true;
+    accessible-checked: root.checked;
+
+    row := HorizontalLayout {
+        padding: 4px;
+        spacing: 12px;
+
+        VerticalLayout {
+            alignment: center;
+            horizontal-stretch: 1;
+            spacing: 2px;
+
+            Text {
+                text: root.label;
+                color: root.ink;
+                font-size: M3Type.title-small;
+                font-weight: 500;
+                wrap: word-wrap;
+            }
+
+            if root.description != "": M3Body {
+                text: root.description;
+                wrap: word-wrap;
+            }
+        }
+
+        VerticalLayout {
+            alignment: center;
+
+            Rectangle {
+                width: 52px;
+                height: 32px;
+                border-radius: self.height / 2;
+                background: !root.enabled ? M3Theme.disabled-container : root.checked ? M3Theme.primary : M3Theme.surface-container-highest;
+                border-width: root.checked ? 0px : 2px;
+                border-color: root.enabled ? M3Theme.outline : M3Theme.disabled-content;
+                animate background, border-color {
+                    duration: M3Motion.reduced-motion ? 0ms : M3Motion.effects;
+                    easing: M3Motion.standard-ease;
+                }
+
+                Rectangle {
+                    private property <length> center-x: root.checked ? 38px : 14px;
+                    width: root.is-pressed ? 28px : 24px;
+                    height: self.width;
+                    x: self.center-x - self.width / 2;
+                    border-radius: self.width / 2;
+                    background: !root.enabled ? M3Theme.disabled-content : root.checked ? M3Theme.on-primary : M3Theme.outline;
+                    animate center-x, width {
+                        duration: M3Motion.reduced-motion ? 0ms : M3Motion.spatial-fast;
+                        easing: M3Motion.spring;
+                    }
+
+                    M3Icon {
+                        x: (parent.width - self.width) / 2;
+                        y: (parent.height - self.height) / 2;
+                        width: 16px;
+                        height: 16px;
+                        icon: Icon.check;
+                        ink: root.enabled ? M3Theme.on-primary-container : M3Theme.disabled-container;
+                        opacity: root.checked ? 1 : 0;
+                        animate opacity {
+                            duration: M3Motion.reduced-motion ? 0ms : M3Motion.effects;
+                            easing: M3Motion.standard-ease;
+                        }
+                    }
+
+                    Path {
+                        x: (parent.width - self.width) / 2;
+                        y: (parent.height - self.height) / 2;
+                        width: 12px;
+                        height: 12px;
+                        viewbox-x: 0;
+                        viewbox-y: 0;
+                        viewbox-width: 12;
+                        viewbox-height: 12;
+                        commands: "M 2.5 2.5 L 9.5 9.5 M 9.5 2.5 L 2.5 9.5";
+                        stroke: !root.enabled ? M3Theme.disabled-container : M3Theme.surface-container-highest;
+                        stroke-width: 2px;
+                        opacity: root.checked ? 0 : 1;
+                        animate opacity {
+                            duration: M3Motion.reduced-motion ? 0ms : M3Motion.effects;
+                            easing: M3Motion.standard-ease;
+                        }
+                    }
+                }
+            }
+        }
+    }
+}

@@ -130,6 +130,11 @@ internal object NativeBridge {
     }
 
     @JvmStatic
+    fun pickFlashloaderFiles(slot: Int) {
+        actions?.pickFlashloaderFiles(slot)
+    }
+
+    @JvmStatic
     fun shareLog(text: String) {
         actions?.shareLog(text)
     }
@@ -154,7 +159,17 @@ internal object NativeBridge {
     external fun setBleAddress(address: String)
 
     @JvmStatic
-    external fun firmwareFilePicked(
+    external fun firmwareFilesPicked(
+        names: Array<String>,
+        files: Array<ByteArray>,
+    )
+
+    @JvmStatic
+    external fun canDropFirmwareFiles(): Boolean
+
+    @JvmStatic
+    external fun flashloaderFilePicked(
+        slot: Int,
         name: String,
         bytes: ByteArray,
     )

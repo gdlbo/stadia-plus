@@ -85,10 +85,12 @@ fn flashes_an_application_image_through_the_flashloader_protocol() {
             flash_id,
             ..Default::default()
         };
+        let fcb_vendor = [0u8; 512];
+        let fcb_w25q = [0u8; 512];
         let image = sample_image();
         let mut steps = Vec::new();
         Flashloader::new(&mut fake)
-            .flash(&image, &mut |step| steps.push(step))
+            .flash(&image, &fcb_vendor, &fcb_w25q, &mut |step| steps.push(step))
             .unwrap();
         let written = fake
             .writes
@@ -108,14 +110,16 @@ fn rejects_unknown_flash_and_bad_images() {
         flash_id: 0x1234,
         ..Default::default()
     };
+    let fcb_vendor = [0u8; 512];
+    let fcb_w25q = [0u8; 512];
     assert!(Flashloader::new(&mut fake)
-        .flash(&sample_image(), &mut |_| {})
+        .flash(&sample_image(), &fcb_vendor, &fcb_w25q, &mut |_| {})
         .unwrap_err()
         .contains("unknown flash type"));
     let mut bad = sample_image();
     bad[0x400] ^= 1;
     assert!(Flashloader::new(&mut Fake::default())
-        .flash(&bad, &mut |_| {})
+        .flash(&bad, &fcb_vendor, &fcb_w25q, &mut |_| {})
         .is_err());
 }
 
@@ -146,7 +150,6 @@ fn sdp_load_sends_the_flashloader_then_jumps() {
     assert_eq!(&sdp.writes[0][1..3], &[0x04, 0x04]);
     assert_eq!(sdp.writes[1].len(), 1025);
     assert_eq!(&sdp.writes[4][1..3], &[0x0B, 0x0B]);
-    assert!(!FLASHLOADER_IMAGE.is_empty());
 }
 
 #[test]

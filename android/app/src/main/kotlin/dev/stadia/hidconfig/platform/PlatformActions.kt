@@ -115,9 +115,31 @@ internal class PlatformActions(
                 Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
                     addCategory(Intent.CATEGORY_OPENABLE)
                     type = "*/*"
+                    putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true)
                 }
             @Suppress("DEPRECATION")
             activity.startActivityForResult(intent, REQUEST_PICK_FIRMWARE)
+        }
+    }
+
+    fun pickFlashloaderFiles(slot: Int) {
+        onMainThread("pick flashloader files") {
+            val intent =
+                Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
+                    addCategory(Intent.CATEGORY_OPENABLE)
+                    type = "*/*"
+                    if (slot < 0) {
+                        putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true)
+                    }
+                }
+            val code =
+                if (slot in 0..2) {
+                    REQUEST_PICK_FLASHLOADER_SLOT_BASE + slot
+                } else {
+                    REQUEST_PICK_FLASHLOADER_MULTI
+                }
+            @Suppress("DEPRECATION")
+            activity.startActivityForResult(intent, code)
         }
     }
 
@@ -156,5 +178,7 @@ internal class PlatformActions(
 
     companion object {
         const val REQUEST_PICK_FIRMWARE = 4201
+        const val REQUEST_PICK_FLASHLOADER_MULTI = 4202
+        const val REQUEST_PICK_FLASHLOADER_SLOT_BASE = 4210
     }
 }

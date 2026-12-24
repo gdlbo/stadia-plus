@@ -86,7 +86,7 @@ impl Assembler {
     }
 
     pub(crate) fn ldr_offset(&mut self, rt: u8, rn: u8, imm: u16) {
-        debug_assert!(rt < 8 && rn < 8 && imm <= 124 && imm % 4 == 0);
+        debug_assert!(rt < 8 && rn < 8 && imm <= 124 && imm.is_multiple_of(4));
         self.emit16(0x6800 | ((imm / 4) << 6) | ((rn as u16) << 3) | (rt as u16));
     }
 
@@ -96,7 +96,7 @@ impl Assembler {
     }
 
     pub(crate) fn str_offset(&mut self, rt: u8, rn: u8, imm: u16) {
-        debug_assert!(rt < 8 && rn < 8 && imm <= 124 && imm % 4 == 0);
+        debug_assert!(rt < 8 && rn < 8 && imm <= 124 && imm.is_multiple_of(4));
         self.emit16(0x6000 | ((imm / 4) << 6) | ((rn as u16) << 3) | (rt as u16));
     }
 
@@ -174,12 +174,12 @@ impl Assembler {
     }
 
     pub(crate) fn word(&mut self, value: u32) {
-        debug_assert!((self.base + self.code.len() as u32) % 4 == 0);
+        debug_assert!((self.base + self.code.len() as u32).is_multiple_of(4));
         self.code.extend_from_slice(&value.to_le_bytes());
     }
 
     pub(crate) fn align_code_to_word(&mut self) {
-        while (self.base + self.code.len() as u32) % 4 != 0 {
+        while !(self.base + self.code.len() as u32).is_multiple_of(4) {
             self.emit16(NOP);
         }
     }
@@ -195,7 +195,7 @@ impl Assembler {
 
     /// Resolve labels and literal pools, returning the encoded bytes.
     pub fn finish(mut self) -> Result<Vec<u8>, Error> {
-        if self.base % 2 != 0 {
+        if !self.base.is_multiple_of(2) {
             return Err(Error::UnalignedShellcode(self.base));
         }
 

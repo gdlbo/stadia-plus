@@ -1853,3 +1853,333 @@ msgstr "Locks profile switching, tuning and auto-repeat. Unlock with Capture + O
 
 msgid "Tournament lock on · hold Capture + Options + Menu for 2 s on the controller to unlock"
 msgstr "Tournament lock on · hold Capture + Options + Menu for 2 s on the controller to unlock"
+
+msgid "Search log"
+msgstr "Search log"
+
+msgid "About"
+msgstr "About"
+
+msgid "Activity"
+msgstr "Activity"
+
+msgid "Advanced: FIELD_RETURN eFuse"
+msgstr "Advanced: FIELD_RETURN eFuse"
+
+msgid "All changes saved"
+msgstr "All changes saved"
+
+msgid "Appearance"
+msgstr "Appearance"
+
+msgid "Apply code"
+msgstr "Apply code"
+
+msgid "Battery {}"
+msgstr "Battery {}"
+
+msgid "Button remapping"
+msgstr "Button remapping"
+
+msgid "Center — fix drift"
+msgstr "Center — fix drift"
+
+msgid "Choose firmware image"
+msgstr "Choose firmware image"
+
+msgid "Click a button to select it"
+msgstr "Click a button to select it"
+
+msgid "Close"
+msgstr "Close"
+
+msgid "Connect over USB-C cable or scan for Bluetooth LE"
+msgstr "Connect over USB-C cable or scan for Bluetooth LE"
+
+msgid "Connect your controller"
+msgstr "Connect your controller"
+
+msgid "Connected"
+msgstr "Connected"
+
+msgid "Controller mode"
+msgstr "Controller mode"
+
+msgid "Controller state"
+msgstr "Controller state"
+
+msgid "Copy link"
+msgstr "Copy link"
+
+msgid "Copy to mode…"
+msgstr "Copy to mode…"
+
+msgid "D-pad"
+msgstr "D-pad"
+
+msgid "D-pad SOCD is not available on this controller firmware. Update from the Firmware tab"
+msgstr "D-pad SOCD is not available on this controller firmware. Update from the Firmware tab"
+
+msgid "Danger zone"
+msgstr "Danger zone"
+
+msgid "Dark"
+msgstr "Dark"
+
+msgid "Deadzone"
+msgstr "Deadzone"
+
+msgid "Device sources"
+msgstr "Device sources"
+
+msgid "Enabled"
+msgstr "Enabled"
+
+msgid "Export code"
+msgstr "Export code"
+
+msgid "Firmware update"
+msgstr "Firmware update"
+
+msgid "Hide raw report"
+msgstr "Hide raw report"
+
+msgid "Host packets"
+msgstr "Host packets"
+
+msgid "Import code"
+msgstr "Import code"
+
+msgid "Invert X"
+msgstr "Invert X"
+
+msgid "Invert Y"
+msgstr "Invert Y"
+
+msgid "Keeps a compact controller diagram docked on the right side"
+msgstr "Keeps a compact controller diagram docked on the right side"
+
+msgid "Light"
+msgstr "Light"
+
+msgid "Link copied"
+msgstr "Link copied"
+
+msgid "Live pad"
+msgstr "Live pad"
+
+msgid "Macro slots"
+msgstr "Macro slots"
+
+msgid "Macros are not available on this controller firmware. Update from the Firmware tab"
+msgstr "Macros are not available on this controller firmware. Update from the Firmware tab"
+
+msgid "More actions"
+msgstr "More actions"
+
+msgid "Names follow the {} mode. Click a button on the live pad to select it"
+msgstr "Names follow the {} mode. Click a button on the live pad to select it"
+
+msgid "No host packet entries loaded yet"
+msgstr "No host packet entries loaded yet"
+
+msgid "Packets the controller sent to the host, as recorded by the firmware"
+msgstr "Packets the controller sent to the host, as recorded by the firmware"
+
+msgid "Range — reach the edges"
+msgstr "Range — reach the edges"
+
+msgid "Recording range…"
+msgstr "Recording range…"
+
+msgid "Remap"
+msgstr "Remap"
+
+msgid "Response curve"
+msgstr "Response curve"
+
+msgid "Roll both sticks around their edges a few times, then press Finish"
+msgstr "Roll both sticks around their edges a few times, then press Finish"
+
+msgid "Same settings for both sticks"
+msgstr "Same settings for both sticks"
+
+msgid "Save •"
+msgstr "Save •"
+
+msgid "Search host packets"
+msgstr "Search host packets"
+
+msgid "Show live pad on Tuning & Buttons"
+msgstr "Show live pad on Tuning & Buttons"
+
+msgid "Show raw report"
+msgstr "Show raw report"
+
+msgid "Slot {}"
+msgstr "Slot {}"
+
+msgid "Swaps the left and right analog sticks"
+msgstr "Swaps the left and right analog sticks"
+
+msgid "System"
+msgstr "System"
+
+msgid "Test"
+msgstr "Test"
+
+msgid "Theme"
+msgstr "Theme"
+
+msgid "This controller is locked (SP/SE Blank) and the selected image is unsigned/custom. Booting it requires the one-time, irreversible FIELD_RETURN eFuse unlock. The fuse burn is done only from the desktop app — follow the unlock guide above, then return and install. Android and web can only check the state. Controllers already showing FR Blank need no unlock"
+msgstr "This controller is locked (SP/SE Blank) and the selected image is unsigned/custom. Booting it requires the one-time, irreversible FIELD_RETURN eFuse unlock. The fuse burn is done only from the desktop app — follow the unlock guide above, then return and install. Android and web can only check the state. Controllers already showing FR Blank need no unlock"
+
+msgid "Toggle live pad"
+msgstr "Toggle live pad"
+
+msgid "Turbo is not available on this controller firmware. Update from the Firmware tab"
+msgstr "Turbo is not available on this controller firmware. Update from the Firmware tab"
+
+msgid "USB headphone audio drives the motors while the game sends no vibration of its own. Not in DualSense mode"
+msgstr "USB headphone audio drives the motors while the game sends no vibration of its own. Not in DualSense mode"
+
+msgid "Unsaved changes"
+msgstr "Unsaved changes"
+
+msgid "Vibration & power"
+msgstr "Vibration & power"
+
+msgid "Firmware image (.bin)"
+msgstr "Firmware image (.bin)"
+
+msgid "Choose a .bin firmware image — validated before anything is written"
+msgstr "Choose a .bin firmware image — validated before anything is written"
+
+msgid "Flashloader files (required, 3)"
+msgstr "Flashloader files (required, 3)"
+
+msgid "Choose 3 files"
+msgstr "Choose 3 files"
+
+msgid "Not chosen"
+msgstr "Not chosen"
+
+msgid "Flashloader files ready (3/3)"
+msgstr "Flashloader files ready (3/3)"
+
+msgid "Files live in firmware/tools/stadiatool/data/ in the stadia-plus repository"
+msgstr "Files live in firmware/tools/stadiatool/data/ in the stadia-plus repository"
+
+msgid "Choose a .bin firmware image in step 1"
+msgstr "Choose a .bin firmware image in step 1"
+
+msgid "Choose all 3 flashloader files in step 2"
+msgstr "Choose all 3 flashloader files in step 2"
+
+msgid "Choose all 3 flashloader files first"
+msgstr "Choose all 3 flashloader files first"
+
+msgid "Install failed: choose all 3 flashloader files first"
+msgstr "Install failed: choose all 3 flashloader files first"
+
+msgid "Flashloader"
+msgstr "Flashloader"
+
+msgid "Custom image: not a known stock release"
+msgstr "Custom image: not a known stock release"
+
+msgid "Unknown image: no stock match"
+msgstr "Unknown image: no stock match"
+
+msgid "Ignored unknown file: {}"
+msgstr "Ignored unknown file: {}"
+
+msgid "Rejected {}: expected {} ({} bytes), got {}"
+msgstr "Rejected {}: expected {} ({} bytes), got {}"
+
+msgid "Drop the firmware image and flashloader files here"
+msgstr "Drop the firmware image and flashloader files here"
+
+msgid "Drop one firmware image at a time"
+msgstr "Drop one firmware image at a time"
+
+msgid "Google bootloader"
+msgstr "Google bootloader"
+
+msgid "Stock or other firmware · USB"
+msgstr "Stock or other firmware · USB"
+
+msgid "USB controller detected"
+msgstr "USB controller detected"
+
+msgid "Update mode (SDP)"
+msgstr "Update mode (SDP)"
+
+msgid "Reboot normally"
+msgstr "Reboot normally"
+
+msgid "Reboot to update mode"
+msgstr "Reboot to update mode"
+
+msgid "Restart requested"
+msgstr "Restart requested"
+
+msgid "Connect one controller in update mode at a time"
+msgstr "Connect one controller in update mode at a time"
+
+msgid "No controller in update mode on USB"
+msgstr "No controller in update mode on USB"
+
+msgid "USB not connected"
+msgstr "USB not connected"
+
+msgid "The controller is ready for installation"
+msgstr "The controller is ready for installation"
+
+msgid "Unplug the controller, turn it off, then reconnect without holding any buttons"
+msgstr "Unplug the controller, turn it off, then reconnect without holding any buttons"
+
+msgid "Connect USB"
+msgstr "Connect USB"
+
+msgid "Drop .bin firmware image or flashloader files here"
+msgstr "Drop .bin firmware image or flashloader files here"
+
+msgid "Validated before anything is written"
+msgstr "Validated before anything is written"
+
+msgid "Firmware image"
+msgstr "Firmware image"
+
+msgid "Selected file"
+msgstr "Selected file"
+
+msgid "Valid"
+msgstr "Valid"
+
+msgid "Invalid"
+msgstr "Invalid"
+
+msgid "Replace"
+msgstr "Replace"
+
+msgid "Flashloader files"
+msgstr "Flashloader files"
+
+msgid "Ready"
+msgstr "Ready"
+
+msgid "Missing"
+msgstr "Missing"
+
+msgid "Located in"
+msgstr "Located in"
+
+msgid "in the stadia-plus repository"
+msgstr "in the stadia-plus repository"
+
+msgid "Firmware .bin image"
+msgstr "Firmware .bin image"
+
+msgid "Controller in update mode"
+msgstr "Controller in update mode"

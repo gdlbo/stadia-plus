@@ -10,7 +10,20 @@ export component M3Control inherits Rectangle {
     out property <bool> is-hovered: pointer.has-hover && !root.pointer-focus;
     private property <bool> key-down;
     private property <bool> pointer-focus;
-    private property <bool> keyboard-focus: root.has-focus && !root.pointer-focus;
+    private property <bool> keyboard-focus: root.enabled && root.has-focus && !root.pointer-focus;
+    private property <bool> ripple-expanding;
+
+    changed is-pressed => {
+        if (root.is-pressed) {
+            root.ripple-expanding = true;
+        }
+    }
+
+    ripple-reset := Timer {
+        interval: M3Motion.effects;
+        running: root.ripple-expanding && !root.is-pressed;
+        triggered => { root.ripple-expanding = false; }
+    }
 
     callback clicked();
     callback navigation-key(string) -> EventResult;
@@ -23,24 +36,57 @@ export component M3Control inherits Rectangle {
             root.clicked();
         }
     }
+    border-top-left-radius: root.border-radius;
+    border-top-right-radius: root.border-radius;
+    border-bottom-left-radius: root.border-radius;
+    border-bottom-right-radius: root.border-radius;
     border-width: root.keyboard-focus ? 2px : root.outlined && root.enabled ? 1px : 0px;
     border-color: root.keyboard-focus ? M3Theme.focus-indicator : M3Theme.outline-variant;
     animate background {
-        duration: M3Motion.standard;
-        easing: ease-out;
+        duration: M3Motion.reduced-motion ? 0ms : M3Motion.effects;
+        easing: M3Motion.standard-ease;
     }
 
     Rectangle {
-        width: parent.width;
-        height: parent.height;
+        width: root.width;
+        height: root.height;
+        border-width: root.border-width;
+        border-color: transparent;
         border-top-left-radius: root.border-top-left-radius;
         border-top-right-radius: root.border-top-right-radius;
         border-bottom-left-radius: root.border-bottom-left-radius;
         border-bottom-right-radius: root.border-bottom-right-radius;
-        background: !root.enabled ? transparent : root.is-pressed ? root.ink.with-alpha(0.12) : root.is-hovered ? root.hover-layer : transparent;
-        animate background {
-            duration: M3Motion.standard;
-            easing: ease-out;
+        clip: true;
+
+        Rectangle {
+            width: root.width;
+            height: root.height;
+            background: !root.enabled ? transparent : root.is-pressed && M3Motion.reduced-motion ?
+                root.ink.with-alpha(0.12) : root.is-hovered && !root.is-pressed ? root.hover-layer : transparent;
+            animate background {
+                duration: M3Motion.reduced-motion ? 0ms : M3Motion.effects-fast;
+                easing: M3Motion.standard-ease;
+            }
+        }
+
+        Rectangle {
+            private property <length> diameter: root.ripple-expanding ?
+                sqrt(pow(root.width / 1px, 2) + pow(root.height / 1px, 2)) * 1px : 0px;
+            width: self.diameter;
+            height: self.diameter;
+            x: (root.width - self.width) / 2;
+            y: (root.height - self.height) / 2;
+            border-radius: self.width / 2;
+            background: root.ink.with-alpha(0.12);
+            opacity: root.is-pressed && !M3Motion.reduced-motion ? 1 : 0;
+            animate diameter {
+                duration: root.ripple-expanding && !M3Motion.reduced-motion ? M3Motion.spatial-fast : 0ms;
+                easing: ease-out;
+            }
+            animate opacity {
+                duration: !root.enabled || M3Motion.reduced-motion ? 0ms : root.is-pressed ? M3Motion.press : M3Motion.effects;
+                easing: M3Motion.standard-ease;
+            }
         }
     }
 
@@ -49,6 +95,12 @@ export component M3Control inherits Rectangle {
     pointer := TouchArea {
         enabled: root.enabled;
         mouse-cursor: MouseCursor.pointer;
+        pointer-event(event) => {
+            if (event.kind == PointerEventKind.down) {
+                root.pointer-focus = true;
+                focus-target.focus();
+            }
+        }
         clicked => {
             root.pointer-focus = true;
             focus-target.focus();

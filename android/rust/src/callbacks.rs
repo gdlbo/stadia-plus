@@ -113,6 +113,53 @@ pub(crate) fn bind_tuning_and_log(ui: &AppWindow, log: &Log) {
             });
         }
     });
+    ui.on_reset_buttons_clicked({
+        let weak = ui.as_weak();
+        let log = log.clone();
+        move || {
+            let Some(ui) = weak.upgrade() else { return };
+            let profile = ui.get_current_profile();
+            if !(0..5).contains(&profile) {
+                return;
+            }
+            let Some(record) = tuning_from_ui(&ui) else {
+                return;
+            };
+            let pending = drain_pending_tuning();
+            spawn_ble(&ui, &log, move || {
+                if let Err(error) = flush_tuning_first(pending) {
+                    return Ok(BleOutcome::TuningFailed(error));
+                }
+                let caps = SESSION_CAPS.load(Ordering::Relaxed) as u16;
+                let mut target = record;
+                for i in 0..16 {
+                    target[tkey::REMAP + i] = i as u8;
+                }
+                let mut cmd = current_cmd;
+                let updated = if caps & (CAP_TUNING_V2 | CAP_RECORD) != 0 {
+                    write_record_span(
+                        &mut cmd,
+                        profile as u8,
+                        caps,
+                        tkey::REMAP,
+                        &target[tkey::REMAP..tkey::REMAP + 16],
+                    )?
+                } else {
+                    let mut last = target;
+                    for i in 0..16 {
+                        last = set_profile_tuning(
+                            &mut cmd,
+                            profile as u8,
+                            (tkey::REMAP + i) as u8,
+                            i as u8,
+                        )?;
+                    }
+                    last
+                };
+                Ok(BleOutcome::Tuning(Some(updated), Some(profile)))
+            });
+        }
+    });
     ui.on_swap_buttons({
         let weak = ui.as_weak();
         let log = log.clone();
@@ -382,7 +429,7 @@ pub(crate) fn bind_tuning_and_log(ui: &AppWindow, log: &Log) {
                         keys.sort_by_key(|&key| if key == 4 { 0 } else { 1 });
                     }
                     for key in keys {
-                        if current.map_or(true, |c| c[key] != saved[key]) {
+                        if current.is_none_or(|c| c[key] != saved[key]) {
                             record =
                                 set_profile_tuning(&mut cmd, profile as u8, key as u8, saved[key])?;
                         }
@@ -543,7 +590,7 @@ pub(crate) fn bind_tuning_and_log(ui: &AppWindow, log: &Log) {
             }
             cancel_pending_tuning();
             if usb_is_open() {
-                spawn_ble(&ui, &log, || usb_action(OP_SDP, "reboot to SDP"));
+                crate::flasher::start_mode_action(&ui, &log, false);
             } else {
                 spawn_ble(&ui, &log, || ble_action(OP_SDP, "reboot to SDP"));
             }

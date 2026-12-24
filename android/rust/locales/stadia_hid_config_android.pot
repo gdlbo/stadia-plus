@@ -56,6 +56,12 @@ msgstr ""
 msgid "Cancel"
 msgstr ""
 
+msgid "Capture"
+msgstr ""
+
+msgid "Guide"
+msgstr ""
+
 msgid "Choose the emulation mode"
 msgstr ""
 
@@ -99,6 +105,9 @@ msgid "Diagnostics unavailable: {}"
 msgstr ""
 
 msgid "Disconnected idle (minutes)"
+msgstr ""
+
+msgid "Dynamic color"
 msgstr ""
 
 msgid "Emulation mode"

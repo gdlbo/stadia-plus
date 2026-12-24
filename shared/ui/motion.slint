@@ -4,10 +4,14 @@
 // helpers below so values sampled at 30-60 Hz glide instead of stepping.
 
 export global M3Motion {
+    in-out property <bool> reduced-motion: false;
+    out property <duration> effects-fast: 100ms;
     out property <duration> effects: 150ms;
+    out property <duration> effects-slow: 250ms;
     out property <duration> standard: 150ms;
     out property <duration> spatial: 420ms;
     out property <duration> spatial-fast: 220ms;
+    out property <duration> spatial-slow: 600ms;
     /// Discrete input state (a button going down) reacts almost instantly...
     out property <duration> press: 45ms;
     /// ...and eases back out a little slower, so a tap is still visible.

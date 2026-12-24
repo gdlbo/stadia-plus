@@ -4,28 +4,33 @@ use std::time::{Duration, Instant};
 
 use jni::objects::{JByteArray, JString};
 use jni::{jni_sig, jni_str};
-use slint::ComponentHandle;
+use slint::{ComponentHandle, ModelRc, VecModel};
 use stadia_core::flasher::{
-    load_flashloader, Flashloader, Progress, ValidatedImage, FLASHLOADER_IMAGE,
+    load_flashloader, Flashloader, FlashloaderFiles, FlashloaderSlot, Progress, ValidatedImage,
 };
 use stadia_core::fuse_checks::{
-    classify_serial, flash_battery_check, post_check, preflight, unlock_state_from_product,
-    CheckId, CheckStatus, FlashBatteryVerdict, ObservedDevice, PostCheck, PreflightInput,
-    PreflightVerdict, SerialVerdict, UnlockState, FLASHLOADER_ID, MIN_FLASH_BATTERY_PERCENT,
-    SDP_ID,
+    classify_serial, device_kind, flash_battery_check, post_check, preflight,
+    unlock_state_from_product, CheckId, CheckStatus, DeviceKind, FlashBatteryVerdict,
+    ObservedDevice, PostCheck, PreflightInput, PreflightVerdict, SerialVerdict, UnlockState,
+    FLASHLOADER_ID, MIN_FLASH_BATTERY_PERCENT, SDP_ID,
 };
-use stadia_core::protocol::OP_SDP;
 
 use crate::activity_log::{self, Log};
 use crate::i18n::{t, tf};
 use crate::jni_bridge::{attach_jvm_thread, java_status, with_java_class, USB_HID_CLASS};
-use crate::transport::{usb_cmd, usb_forget, usb_is_open};
+use crate::transport::{usb_controller_attached, usb_enter_sdp, usb_forget, usb_is_open};
 use crate::tuning::cancel_pending_tuning;
 use crate::worker::toast;
 use crate::{AppWindow, BATTERY_PERCENT, UI_WEAK};
 
 pub(crate) static PENDING_FLASH: Mutex<Option<(Vec<u8>, ValidatedImage)>> = Mutex::new(None);
+pub(crate) static PENDING_FLASHLOADER: Mutex<FlashloaderFiles> = Mutex::new(FlashloaderFiles {
+    flashloader: None,
+    fcb_vendor_id: None,
+    fcb_w25q128jw: None,
+});
 pub(crate) static FLASH_BUSY: AtomicBool = AtomicBool::new(false);
+pub(crate) static FIRMWARE_PAGE_OPEN: AtomicBool = AtomicBool::new(false);
 
 /// FIELD_RETURN unlock checks (detection only; the burn is desktop-only).
 /// The Kotlin side enumerates USB devices; the verdict logic is the shared
@@ -49,10 +54,72 @@ fn fuse_probe() -> Option<ObservedDevice> {
     })
 }
 
-/// Localized checklist + verdict key for the Bootloader status card.
-/// Also the post-check: a locked -> FR Blank transition is announced once
-/// as confirmed, which is how the result of the desktop unlock is verified.
-pub(crate) fn fuse_checks_text() -> (String, &'static str) {
+fn detected_mode() -> &'static str {
+    let Some(device) = fuse_probe() else {
+        return "none";
+    };
+    match device_kind(device.vendor_id, device.product_id) {
+        DeviceKind::Sdp => match unlock_state_from_product(device.product_string.as_deref()) {
+            UnlockState::Unlocked => "sdp_unlocked",
+            UnlockState::Locked => "sdp_locked",
+            UnlockState::Unknown => "sdp_unknown",
+        },
+        DeviceKind::Flashloader => "flashloader",
+        DeviceKind::Bootloader => "bootloader",
+        DeviceKind::Stock
+            if matches!(
+                device.product_string.as_deref(),
+                Some("Stadia BLE" | "Stadia Controller Audio" | "Stadia Xbox Audio")
+            ) =>
+        {
+            "usb_detected"
+        }
+        DeviceKind::Stock => "stock",
+        DeviceKind::Other => "usb_detected",
+    }
+}
+
+fn publish_usb_mode(weak: &slint::Weak<AppWindow>) {
+    let mode = detected_mode();
+    let observed_open = usb_is_open();
+    let unplugged = observed_open && !usb_controller_attached();
+    let weak = weak.clone();
+    let _ = slint::invoke_from_event_loop(move || {
+        let Some(ui) = weak.upgrade() else { return };
+        if FLASH_BUSY.load(Ordering::SeqCst) || ui.get_ble_busy() {
+            return;
+        }
+        ui.set_usb_firmware_mode(mode.into());
+        if (unplugged || !usb_is_open()) && ui.get_connected() && ui.get_transport() == "USB HID" {
+            ui.set_connected(false);
+        }
+    });
+}
+
+pub(crate) fn watch_usb_mode(ui: &AppWindow, stop: std::sync::Arc<AtomicBool>) {
+    let weak = ui.as_weak();
+    std::thread::spawn(move || {
+        attach_jvm_thread();
+        while !stop.load(Ordering::Relaxed) {
+            if !FLASH_BUSY.load(Ordering::SeqCst) {
+                publish_usb_mode(&weak);
+            }
+            std::thread::sleep(Duration::from_millis(750));
+        }
+    });
+}
+
+pub(crate) fn refresh_usb_mode(ui: &AppWindow) {
+    let weak = ui.as_weak();
+    std::thread::spawn(move || {
+        attach_jvm_thread();
+        publish_usb_mode(&weak);
+    });
+}
+
+/// Localized checklist + verdict key + icon-backed check items for the
+/// Bootloader status screen.
+pub(crate) fn fuse_checks_data() -> (String, &'static str, Vec<crate::UnlockCheckItem>) {
     let device = fuse_probe();
     if let Some(serial) = device.as_ref().and_then(|d| d.serial_number.clone()) {
         let mut known = FUSE_SERIAL.lock().unwrap();
@@ -65,12 +132,12 @@ pub(crate) fn fuse_checks_text() -> (String, &'static str) {
     let report = preflight(&PreflightInput {
         device: device.clone(),
         serial_number: serial.clone(),
-        // SDP exposes no telemetry; the card tells the user to charge first.
         battery_percent: None,
         charging: None,
         irreversibility_acknowledged: FUSE_ACKNOWLEDGED.load(Ordering::SeqCst),
     });
     let mut lines = Vec::new();
+    let mut items = Vec::new();
     {
         let mut previous = FUSE_STATE.lock().unwrap();
         if *previous == UnlockState::Locked
@@ -100,9 +167,11 @@ pub(crate) fn fuse_checks_text() -> (String, &'static str) {
         if check.status == CheckStatus::NotApplicable {
             continue;
         }
-        // No ✓/✗ dingbats: Roboto has no glyphs for them and the
-        // Skia font fallback on Android does not reach a symbol font,
-        // so they rendered as tofu boxes. +/!/× are in Roboto.
+        let status = match check.status {
+            CheckStatus::Pass => 0,
+            CheckStatus::Warn => 1,
+            _ => 2,
+        };
         let mark = match check.status {
             CheckStatus::Pass => "+",
             CheckStatus::Warn => "!",
@@ -144,22 +213,160 @@ pub(crate) fn fuse_checks_text() -> (String, &'static str) {
             }
         };
         lines.push(format!("{mark} {text}"));
+        items.push(crate::UnlockCheckItem {
+            status,
+            text: text.into(),
+        });
     }
-    (lines.join("\n"), report.verdict.key())
+    (lines.join("\n"), report.verdict.key(), items)
 }
 
 fn raw_hid_has(vid: u16, pid: u16) -> bool {
     with_java_class(&USB_HID_CLASS, |env, class| {
-        Ok(env
-            .call_static_method(
-                class,
-                jni_str!("hasUsbDevice"),
-                jni_sig!("(II)Z"),
-                &[i32::from(vid).into(), i32::from(pid).into()],
-            )?
-            .z()?)
+        env.call_static_method(
+            class,
+            jni_str!("hasUsbDevice"),
+            jni_sig!("(II)Z"),
+            &[i32::from(vid).into(), i32::from(pid).into()],
+        )?
+        .z()
     })
     .unwrap_or(false)
+}
+
+fn usb_controller_present() -> bool {
+    with_java_class(&USB_HID_CLASS, |env, class| {
+        env.call_static_method(
+            class,
+            jni_str!("hasControllerCandidate"),
+            jni_sig!("()Z"),
+            &[],
+        )?
+        .z()
+    })
+    .unwrap_or(false)
+}
+
+fn wait_for_normal_usb() -> bool {
+    let deadline = Instant::now() + Duration::from_secs(15);
+    while Instant::now() < deadline {
+        match detected_mode() {
+            "usb_detected" if usb_controller_present() => return true,
+            "stock" => return false,
+            _ => std::thread::sleep(Duration::from_millis(500)),
+        }
+    }
+    false
+}
+
+fn wait_for_hid(devices: &[(u16, u16)], wait: Duration, timeout: &str) -> Result<(), String> {
+    let deadline = Instant::now() + wait;
+    loop {
+        if devices.iter().any(|&(vid, pid)| raw_hid_has(vid, pid)) {
+            return Ok(());
+        }
+        if Instant::now() >= deadline {
+            return Err(t(timeout));
+        }
+        std::thread::sleep(Duration::from_millis(250));
+    }
+}
+
+fn wait_for_update_mode(wait: Duration) -> Result<(), String> {
+    wait_for_hid(
+        &[FLASHLOADER_ID, SDP_ID],
+        wait,
+        "The controller did not enter update mode. Keep it connected over USB and retry",
+    )
+}
+
+fn enter_update_mode(weak: &slint::Weak<AppWindow>) -> Result<(), String> {
+    usb_enter_sdp()?;
+    usb_forget()?;
+    let weak = weak.clone();
+    let _ = slint::invoke_from_event_loop(move || {
+        if let Some(ui) = weak.upgrade() {
+            ui.set_connected(false);
+            ui.set_usb_firmware_mode("waiting_for_update_mode".into());
+        }
+    });
+    Ok(())
+}
+
+fn restart_normally() -> Result<(), String> {
+    let sdp_present = raw_hid_has(SDP_ID.0, SDP_ID.1);
+    let loader_present = raw_hid_has(FLASHLOADER_ID.0, FLASHLOADER_ID.1);
+    if sdp_present && loader_present {
+        return Err(t("Connect one controller in update mode at a time"));
+    }
+    if sdp_present {
+        let loader = include_bytes!(
+            "../../../firmware/tools/stadiatool/data/restricted_ivt_flashloader.bin"
+        );
+        raw_hid_request_access(SDP_ID.0, SDP_ID.1)?;
+        raw_hid_open(SDP_ID.0, SDP_ID.1)?;
+        load_flashloader(&mut AndroidRawHidTransport, loader)?;
+        wait_for_hid(
+            &[FLASHLOADER_ID],
+            Duration::from_secs(15),
+            "The flashloader did not appear after loading it",
+        )?;
+    } else if !loader_present {
+        return Err(t("No controller in update mode on USB"));
+    }
+    raw_hid_request_access(FLASHLOADER_ID.0, FLASHLOADER_ID.1)?;
+    raw_hid_open(FLASHLOADER_ID.0, FLASHLOADER_ID.1)?;
+    Flashloader::new(&mut AndroidRawHidTransport).reset()
+}
+
+pub(crate) fn start_mode_action(ui: &AppWindow, log: &Log, reboot_normally: bool) {
+    if ui.get_ble_busy() || FLASH_BUSY.swap(true, Ordering::SeqCst) {
+        return;
+    }
+    cancel_pending_tuning();
+    ui.set_mode_action_busy(true);
+    ui.set_flash_busy(true);
+    ui.set_flash_progress(0.0);
+    if reboot_normally {
+        ui.set_usb_firmware_mode("restarting".into());
+    }
+    ui.set_flash_status(
+        t(if reboot_normally {
+            "Restarting the controller…"
+        } else {
+            "Controller is restarting into update mode…"
+        })
+        .into(),
+    );
+    let weak = ui.as_weak();
+    let log = log.clone();
+    std::thread::spawn(move || {
+        attach_jvm_thread();
+        let result = if reboot_normally {
+            restart_normally().map(|_| t("Restart requested"))
+        } else {
+            enter_update_mode(&weak)
+                .and_then(|_| wait_for_update_mode(Duration::from_secs(15)))
+                .map(|_| t("Update mode (SDP)"))
+        };
+        let reconnect = reboot_normally && result.is_ok() && wait_for_normal_usb();
+        let mode = detected_mode();
+        let _ = slint::invoke_from_event_loop(move || {
+            FLASH_BUSY.store(false, Ordering::SeqCst);
+            let Some(ui) = weak.upgrade() else { return };
+            ui.set_mode_action_busy(false);
+            ui.set_flash_busy(false);
+            ui.set_usb_firmware_mode(mode.into());
+            let failed = result.is_err();
+            let message = result.unwrap_or_else(|err| err);
+            ui.set_flash_status(message.clone().into());
+            toast(&ui, &message, failed);
+            activity_log::push(&ui, &log, message, failed);
+            if reconnect {
+                ui.invoke_connect_clicked();
+            }
+        });
+    });
 }
 
 fn raw_hid_product(vid: u16, pid: u16) -> String {
@@ -175,7 +382,7 @@ fn raw_hid_product(vid: u16, pid: u16) -> String {
         if s.is_null() {
             return Ok(String::new());
         }
-        Ok(env.cast_local::<JString>(s)?.try_to_string(env)?)
+        env.cast_local::<JString>(s)?.try_to_string(env)
     })
     .unwrap_or_default()
 }
@@ -193,7 +400,7 @@ fn raw_hid_request_access(vid: u16, pid: u16) -> Result<(), String> {
         if s.is_null() {
             return Ok(String::new());
         }
-        Ok(env.cast_local::<JString>(s)?.try_to_string(env)?)
+        env.cast_local::<JString>(s)?.try_to_string(env)
     })?;
     if status == "OK" {
         Ok(())
@@ -215,7 +422,7 @@ fn raw_hid_open(vid: u16, pid: u16) -> Result<(), String> {
         if s.is_null() {
             return Ok(String::new());
         }
-        Ok(env.cast_local::<JString>(s)?.try_to_string(env)?)
+        env.cast_local::<JString>(s)?.try_to_string(env)
     })?;
     if status == "OK" {
         Ok(())
@@ -254,7 +461,7 @@ impl stadia_core::flasher::Transport for AndroidRawHidTransport {
             if s.is_null() {
                 return Ok(String::new());
             }
-            Ok(env.cast_local::<JString>(s)?.try_to_string(env)?)
+            env.cast_local::<JString>(s)?.try_to_string(env)
         })?;
         if status == "OK" {
             Ok(())
@@ -283,8 +490,39 @@ impl stadia_core::flasher::Transport for AndroidRawHidTransport {
     }
 }
 
-pub(crate) fn handle_picked_firmware(filename: String, raw: Vec<u8>) {
+pub(crate) fn handle_picked_update_files(files: Vec<(String, Vec<u8>)>) {
+    let _ = slint::invoke_from_event_loop(move || {
+        if FLASH_BUSY.load(Ordering::SeqCst) {
+            return;
+        }
+        let Some(ui) = UI_WEAK.lock().unwrap().as_ref().and_then(|w| w.upgrade()) else {
+            return;
+        };
+        let mut images = Vec::new();
+        for (name, bytes) in files {
+            if FlashloaderSlot::from_filename(&name).is_some() {
+                handle_picked_flashloader(-1, name, bytes);
+            } else if std::path::Path::new(&name)
+                .extension()
+                .is_some_and(|ext| ext.eq_ignore_ascii_case("bin"))
+            {
+                images.push((name, bytes));
+            } else {
+                toast(&ui, &tf("Ignored unknown file: {}", &[&name]), true);
+            }
+        }
+        if images.len() > 1 {
+            toast(&ui, &t("Drop one firmware image at a time"), true);
+        } else if let Some((name, bytes)) = images.pop() {
+            ui.set_flash_armed(false);
+            handle_picked_firmware(name, bytes);
+        }
+    });
+}
+
+fn handle_picked_firmware(filename: String, raw: Vec<u8>) {
     if raw.is_empty() {
+        *PENDING_FLASH.lock().unwrap() = None;
         let _ = slint::invoke_from_event_loop(move || {
             let Some(ui) = UI_WEAK.lock().unwrap().as_ref().and_then(|w| w.upgrade()) else {
                 return;
@@ -330,16 +568,50 @@ pub(crate) fn handle_picked_firmware(filename: String, raw: Vec<u8>) {
     }
 }
 
+pub(crate) fn handle_picked_flashloader(slot: i32, filename: String, raw: Vec<u8>) {
+    let force_slot = if slot >= 0 {
+        FlashloaderSlot::from_index(slot as usize)
+    } else {
+        None
+    };
+    let result = PENDING_FLASHLOADER
+        .lock()
+        .unwrap()
+        .accept(&filename, raw, force_slot);
+    let snapshot = PENDING_FLASHLOADER.lock().unwrap();
+    let flags = snapshot.loaded_flags();
+    let ready = snapshot.is_complete();
+    drop(snapshot);
+    let _ = slint::invoke_from_event_loop(move || {
+        let Some(ui) = UI_WEAK.lock().unwrap().as_ref().and_then(|w| w.upgrade()) else {
+            return;
+        };
+        ui.set_flashloader_loaded(ModelRc::new(VecModel::from(flags.to_vec())));
+        ui.set_flashloader_ready(ready);
+        if let Err(err) = result {
+            toast(&ui, &err, true);
+        }
+    });
+}
+
 pub(crate) fn start_firmware_install(ui: &AppWindow, log: &Log) {
-    if FLASH_BUSY.load(Ordering::SeqCst) {
+    if FLASH_BUSY.load(Ordering::SeqCst) || ui.get_ble_busy() {
         return;
     }
     let Some((image, meta)) = PENDING_FLASH.lock().unwrap().clone() else {
         toast(ui, &t("Select a firmware file first"), true);
         return;
     };
+    let files = PENDING_FLASHLOADER.lock().unwrap().clone();
+    if !files.is_complete() {
+        toast(ui, &t("Choose all 3 flashloader files first"), true);
+        return;
+    }
     let percent = BATTERY_PERCENT.load(Ordering::Relaxed);
-    if percent >= 0 && flash_battery_check(Some(percent as u8)) != FlashBatteryVerdict::Ok {
+    if usb_is_open()
+        && percent >= 0
+        && flash_battery_check(Some(percent as u8)) != FlashBatteryVerdict::Ok
+    {
         toast(
             ui,
             &tf(
@@ -360,7 +632,7 @@ pub(crate) fn start_firmware_install(ui: &AppWindow, log: &Log) {
     ui.set_flash_status(t("Waiting for the controller in update mode…").into());
     std::thread::spawn(move || {
         attach_jvm_thread();
-        let set_status = |text: String, progress: Option<f32>| {
+        let set_status = |text: String, progress: Option<f32>, mode: Option<&'static str>| {
             let weak = weak.clone();
             let _ = slint::invoke_from_event_loop(move || {
                 let Some(ui) = weak.upgrade() else { return };
@@ -368,30 +640,28 @@ pub(crate) fn start_firmware_install(ui: &AppWindow, log: &Log) {
                 if let Some(p) = progress {
                     ui.set_flash_progress(p);
                 }
+                if let Some(mode) = mode {
+                    ui.set_usb_firmware_mode(mode.into());
+                }
             });
         };
         let result: Result<(), String> = (|| {
             if was_usb {
-                let _ = usb_cmd(OP_SDP, &[]);
-                let _ = usb_forget();
-                std::thread::sleep(Duration::from_millis(600));
+                set_status(t("Controller is restarting into update mode…"), None, None);
+                enter_update_mode(&weak)?;
+                set_status(Progress::WaitingForUpdateMode.text(), None, None);
             }
-            let deadline = Instant::now() + Duration::from_secs(60);
-            while !raw_hid_has(FLASHLOADER_ID.0, FLASHLOADER_ID.1)
-                && !raw_hid_has(SDP_ID.0, SDP_ID.1)
-            {
-                if Instant::now() >= deadline {
-                    return Err(t(
-                        "The controller did not enter update mode. Keep it connected over USB and retry",
-                    ));
-                }
-                std::thread::sleep(Duration::from_millis(500));
-            }
+            wait_for_update_mode(Duration::from_secs(if was_usb { 60 } else { 120 }))?;
             if !raw_hid_has(FLASHLOADER_ID.0, FLASHLOADER_ID.1) {
                 raw_hid_request_access(SDP_ID.0, SDP_ID.1)?;
                 let product = raw_hid_product(SDP_ID.0, SDP_ID.1);
                 let state =
                     unlock_state_from_product((!product.is_empty()).then_some(product.as_str()));
+                let mode = match state {
+                    UnlockState::Unlocked => "sdp_unlocked",
+                    UnlockState::Locked => "sdp_locked",
+                    UnlockState::Unknown => "sdp_unknown",
+                };
                 if state != UnlockState::Unlocked && !meta.official {
                     return Err(if state == UnlockState::Locked {
                         t("Controller is locked (SP/SE Blank). Unsigned or custom firmware needs the one-time, permanent FIELD_RETURN eFuse unlock on desktop first")
@@ -406,42 +676,78 @@ pub(crate) fn start_firmware_install(ui: &AppWindow, log: &Log) {
                         UnlockState::Unknown => Progress::UnknownStateOfficialImage.text(),
                     },
                     Some(0.02),
+                    Some(mode),
                 );
-                set_status(Progress::LoadingFlashloader.text(), Some(0.04));
+                let Some(bundle) = files.as_refs() else {
+                    return Err(t("Choose all 3 flashloader files first"));
+                };
+                set_status(Progress::LoadingFlashloader.text(), Some(0.04), None);
                 raw_hid_open(SDP_ID.0, SDP_ID.1)?;
                 let mut sdp = AndroidRawHidTransport;
-                load_flashloader(&mut sdp, FLASHLOADER_IMAGE)?;
+                load_flashloader(&mut sdp, bundle.flashloader)?;
                 drop(sdp);
-                let fl_deadline = Instant::now() + Duration::from_secs(30);
-                while !raw_hid_has(FLASHLOADER_ID.0, FLASHLOADER_ID.1) {
-                    if Instant::now() >= fl_deadline {
-                        return Err(t("The flashloader did not appear after loading it"));
-                    }
-                    std::thread::sleep(Duration::from_millis(500));
-                }
-                std::thread::sleep(Duration::from_millis(600));
+                wait_for_hid(
+                    &[FLASHLOADER_ID],
+                    Duration::from_secs(30),
+                    "The flashloader did not appear after loading it",
+                )?;
             }
-            set_status(Progress::FlashloaderReady.text(), Some(0.05));
+            let Some(bundle) = files.as_refs() else {
+                return Err(t("Choose all 3 flashloader files first"));
+            };
+            set_status(
+                Progress::FlashloaderReady.text(),
+                Some(0.05),
+                Some("flashloader"),
+            );
             raw_hid_request_access(FLASHLOADER_ID.0, FLASHLOADER_ID.1)?;
             raw_hid_open(FLASHLOADER_ID.0, FLASHLOADER_ID.1)?;
             let mut fl = AndroidRawHidTransport;
-            Flashloader::new(&mut fl).flash(&image, &mut |p| {
-                set_status(p.text(), p.fraction());
-            })
+            Flashloader::new(&mut fl).flash(
+                &image,
+                bundle.fcb_vendor_id,
+                bundle.fcb_w25q128jw,
+                &mut |p| {
+                    let mode = matches!(p, Progress::Restarting).then_some("restarting");
+                    set_status(
+                        p.text(),
+                        p.fraction().map(|fraction| fraction.min(0.95)),
+                        mode,
+                    );
+                },
+            )
         })();
-        FLASH_BUSY.store(false, Ordering::SeqCst);
+        let mut reconnect = false;
+        if result.is_ok() && !meta.official {
+            let deadline = Instant::now() + Duration::from_secs(15);
+            while Instant::now() < deadline {
+                if usb_controller_present() {
+                    reconnect = true;
+                    break;
+                }
+                std::thread::sleep(Duration::from_millis(500));
+            }
+        }
+        let mode = detected_mode();
         let _ = slint::invoke_from_event_loop(move || {
+            FLASH_BUSY.store(false, Ordering::SeqCst);
             let Some(ui) = weak.upgrade() else { return };
             ui.set_flash_busy(false);
+            ui.set_usb_firmware_mode(mode.into());
             match result {
                 Ok(()) => {
-                    let msg = t(
-                        "Firmware installed. Wait for the controller to restart, then reconnect",
-                    );
+                    let msg = if reconnect {
+                        t("Firmware installed")
+                    } else {
+                        t("Firmware installed. Wait for the controller to restart, then reconnect")
+                    };
                     ui.set_flash_progress(1.0);
                     ui.set_flash_status(msg.clone().into());
                     toast(&ui, &msg, false);
                     activity_log::push(&ui, &log, msg, false);
+                    if reconnect {
+                        ui.invoke_connect_clicked();
+                    }
                 }
                 Err(err) => {
                     ui.set_flash_status(err.clone().into());

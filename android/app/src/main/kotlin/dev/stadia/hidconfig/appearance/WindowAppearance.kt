@@ -167,10 +167,10 @@ internal class WindowAppearance(
         safeArea(activity.window.decorView.rootWindowInsets)?.let(publishSafeArea)
         activity.findViewById<View>(android.R.id.content).requestApplyInsets()
         publishNightMode(systemDark())
-        // System font size, clamped to what fixed-height rows survive.
+        // System font size, raised now that list rows grow with min-height.
         publishFontScale(
             activity.resources.configuration.fontScale
-                .coerceIn(0.85f, 1.3f),
+                .coerceIn(0.85f, 1.75f),
         )
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
             // Material You palette in the order theme.slint reads it:

@@ -1,16 +1,13 @@
-use std::path::PathBuf;
 use std::time::{Duration, Instant};
 
-use stadia_core::fuse_checks::{
-    flash_battery_check, FlashBatteryVerdict, ObservedDevice, PostCheck, UnlockState,
-    MIN_FLASH_BATTERY_PERCENT,
-};
+use stadia_core::fuse_checks::{ObservedDevice, PostCheck, UnlockState};
 
 use crate::i18n::{t, tf};
 use crate::protocol::*;
 use crate::{ble, hid};
 
 use super::session::{build_status_text, Session, Transport};
+use super::worker_flash::FirmwareMode;
 use super::{
     macro_step_summary, post, push_log, show_info, strings, tuning_model, AppWindow, Log, Request,
 };
@@ -33,47 +30,6 @@ impl From<String> for ConnectError {
 pub(super) enum TargetId {
     Usb(std::ffi::CString),
     Ble(String),
-}
-
-#[derive(Clone, Copy, PartialEq, Eq)]
-pub(super) enum FirmwareMode {
-    CustomUsb,
-    CustomBle,
-    SdpUnlocked,
-    SdpLocked,
-    SdpUnknown,
-    Flashloader,
-    Stock,
-    Bootloader,
-    None,
-}
-
-impl FirmwareMode {
-    fn key(self) -> &'static str {
-        match self {
-            Self::CustomUsb => "custom_usb",
-            Self::CustomBle => "custom_ble",
-            Self::SdpUnlocked => "sdp_unlocked",
-            Self::SdpLocked => "sdp_locked",
-            Self::SdpUnknown => "sdp_unknown",
-            Self::Flashloader => "flashloader",
-            Self::Stock => "stock",
-            Self::Bootloader => "bootloader",
-            Self::None => "none",
-        }
-    }
-
-    fn from_key(value: &str) -> Self {
-        match value.trim() {
-            "sdp_unlocked" => Self::SdpUnlocked,
-            "sdp_locked" => Self::SdpLocked,
-            "sdp_unknown" => Self::SdpUnknown,
-            "flashloader" => Self::Flashloader,
-            "stock" => Self::Stock,
-            "bootloader" => Self::Bootloader,
-            _ => Self::None,
-        }
-    }
 }
 
 pub(super) struct Worker {
@@ -150,254 +106,40 @@ impl Worker {
         });
     }
 
-    pub(super) fn reconnect_after_profile_change(&mut self) {
+    pub(super) fn reconnect_after_profile_change(&mut self, was_usb: bool) {
         self.disconnect("Profile changed · reconnecting");
         self.status(t("Checking controller settings after profile change"));
         self.target = None;
-        std::thread::sleep(Duration::from_secs(2));
-        self.connect(false);
-        if self.session.is_none() {
+        if was_usb {
+            // Let the old USB interface detach, then poll for re-enumeration instead of blindly falling back to BLE.
+            std::thread::sleep(Duration::from_millis(600));
+            let started = Instant::now();
+            while started.elapsed() < Duration::from_secs(6) {
+                if hid::config_targets().is_ok_and(|targets| !targets.is_empty()) {
+                    break;
+                }
+                if started.elapsed() >= Duration::from_millis(1500)
+                    && crate::gamepad::xinput_available()
+                {
+                    break;
+                }
+                std::thread::sleep(Duration::from_millis(250));
+            }
+            self.connect(false);
+        } else {
+            std::thread::sleep(Duration::from_secs(2));
+            self.connect(false);
+        }
+        if self.session.is_none()
+            && should_retry_ble_after_profile_change(
+                was_usb,
+                self.target.as_ref(),
+                crate::gamepad::xinput_available(),
+            )
+        {
             self.connect(true);
         }
-    }
-
-    fn set_flash_state(&self, busy: bool, status: impl Into<String>) {
-        let status = status.into();
-        post(&self.weak, move |ui| {
-            ui.set_flash_busy(busy);
-            ui.set_flash_status(status.into());
-        });
-    }
-
-    fn set_firmware_mode(&mut self, mode: FirmwareMode) {
-        if self.firmware_mode == mode {
-            return;
-        }
-        self.firmware_mode = mode;
-        post(&self.weak, move |ui| {
-            ui.set_firmware_mode(mode.key().into())
-        });
-    }
-
-    pub(super) fn refresh_firmware_mode(&mut self) {
-        // Capture what SDP cannot report later: serial and battery from
-        // the running firmware, for the unlock checks.
-        let session_facts = self.session.as_ref().map(|session| {
-            (
-                session.transport.serial().map(str::to_owned),
-                session
-                    .telemetry
-                    .and_then(|telemetry| telemetry.percent)
-                    .or(session.battery_percent),
-                session.telemetry.and_then(|t| t.charging),
-                session.transport.label() == "USB",
-            )
-        });
-        let mode = if let Some((serial, percent, charging, usb)) = session_facts {
-            if let Some(serial) = serial {
-                self.remember_fuse_serial(serial);
-            }
-            if percent.is_some() {
-                self.fuse_battery_percent = percent;
-            }
-            if charging.is_some() {
-                self.fuse_charging = charging;
-            }
-            self.fuse_device = None;
-            if usb {
-                FirmwareMode::CustomUsb
-            } else {
-                FirmwareMode::CustomBle
-            }
-        } else {
-            let probe = crate::flasher::probe();
-            if let Some(serial) = &probe.serial {
-                self.remember_fuse_serial(serial.clone());
-            }
-            self.fuse_device = probe.device;
-            FirmwareMode::from_key(probe.mode)
-        };
-        self.set_firmware_mode(mode);
-        self.publish_fuse_checks();
-    }
-
-    fn flash_failed(&mut self, status: impl Into<String>, detail: impl Into<String>) {
-        let status = status.into();
-        let detail = detail.into();
-        self.log(format!("Firmware install failed: {detail}"));
-        self.notify_error(t("Firmware install failed"));
-        self.status(t("Firmware install failed"));
-        self.set_flash_state(false, status);
-    }
-
-    fn flash_firmware(&mut self, path: PathBuf) {
-        let (image, bytes) = match crate::tools_data::validate_flash_image(&path)
-            .and_then(|image| std::fs::read(&path).map(|bytes| (image, bytes)))
-        {
-            Ok(pair) => pair,
-            Err(err) => {
-                let message = err.to_string();
-                self.flash_failed(tf("Install failed: {}", &[&message]), message);
-                return;
-            }
-        };
-        // Minimum charge gate, judged on a fresh telemetry read while the
-        // running firmware can still report it. Once in SDP/stock there is
-        // no reading: warn and allow, SDP flashing is the recovery path.
-        if let Some(session) = &mut self.session {
-            if session.transport.label() == "USB" {
-                let _ = session.poll();
-                let percent = session
-                    .telemetry
-                    .and_then(|telemetry| telemetry.percent)
-                    .or(session.battery_percent);
-                if let FlashBatteryVerdict::Low(percent) = flash_battery_check(percent) {
-                    self.flash_failed(
-                        tf(
-                            "Battery {}% is below {}%: charge the controller before flashing",
-                            &[&percent, &MIN_FLASH_BATTERY_PERCENT],
-                        ),
-                        format!(
-                            "battery {percent}% below minimum {MIN_FLASH_BATTERY_PERCENT}% for flashing"
-                        ),
-                    );
-                    return;
-                }
-                if percent.is_none() {
-                    self.log(
-                        "Battery level unknown: flashing anyway, keep the USB cable connected",
-                    );
-                }
-            }
-        }
-        let session_is_usb = match self.session.as_ref() {
-            Some(session) if session.transport.label() != "USB" => {
-                self.flash_failed(
-                    t("Install failed: USB connection required. Bluetooth cannot be used for flashing"),
-                    "session is not USB",
-                );
-                return;
-            }
-            Some(_) => true,
-            None => false,
-        };
-        if !session_is_usb {
-            // No custom settings session: the controller may be on stock firmware,
-            // in SDP, in the flashloader, or merely unplugged. Detect a locked
-            // controller now so the irreversible eFuse requirement is explained
-            // before anything starts.
-            let mode = probe_firmware_mode();
-            self.set_firmware_mode(mode);
-            if mode == FirmwareMode::SdpLocked && !image.official {
-                self.flash_failed(
-                    t("Locked controller (SP/SE Blank): unsigned/custom firmware needs a one-time permanent FIELD_RETURN eFuse unlock. Burning the fuse is done only from this desktop app — follow the unlock guide first, then return here. FR Blank controllers need no unlock, and official signed stock images can be flashed without unlocking"),
-                    "controller is locked and the selected image is not a known Google-signed stock image",
-                );
-                return;
-            }
-            if mode == FirmwareMode::SdpUnknown && !image.official {
-                self.flash_failed(
-                    t("Lock state unknown: the controller in update mode reports neither SP/SE Blank nor FR Blank, so unsigned/custom firmware is not installed. Power the controller off fully, re-enter update mode, and check the unlock state again"),
-                    "controller lock state is unknown and the selected image is not a known Google-signed stock image",
-                );
-                return;
-            }
-        }
-
-        self.log(format!(
-            "Firmware install requested · {} · SHA-256 {}",
-            image.target(),
-            image.sha256
-        ));
-        if session_is_usb {
-            self.set_flash_state(true, t("Preparing controller for update mode…"));
-            self.action(OP_SDP, &[]);
-            if self.session.is_some() {
-                self.set_flash_state(
-                    false,
-                    t("Could not enter update mode. Keep the controller connected over USB and retry"),
-                );
-                self.refresh_firmware_mode();
-                return;
-            }
-            self.log("Update mode requested · waiting for SDP / flashloader");
-            self.set_flash_state(true, t("Controller is restarting into update mode…"));
-        } else {
-            self.log("No custom settings session · waiting for manual SDP / flashloader mode");
-            self.set_flash_state(
-                true,
-                t("Waiting for SDP mode. Follow the update-mode steps while the app watches for the controller…"),
-            );
-        }
-
-        let wait = Duration::from_secs(if session_is_usb { 60 } else { 120 });
-        let result = {
-            let weak = self.weak.clone();
-            let log = self.log.clone();
-            let mut last = None;
-            crate::flasher::install(&bytes, image.official, wait, &mut |step| {
-                // Erase/write counters advance quickly: keep every step in the
-                // status line, but log each kind of step only when it changes.
-                let text = step.text();
-                let kind = std::mem::discriminant(&step);
-                let first = last != Some(kind);
-                last = Some(kind);
-                let log = log.clone();
-                post(&weak, move |ui| {
-                    if first {
-                        push_log(&ui, &log, format!("Firmware: {text}"));
-                    }
-                    ui.set_flash_status(text.into());
-                });
-            })
-        };
-        match result {
-            Ok(()) => {
-                self.set_flash_state(
-                    true,
-                    t("Firmware written. Waiting for the controller to restart…"),
-                );
-                let deadline = Instant::now() + Duration::from_secs(15);
-                while Instant::now() < deadline {
-                    if !hid::config_targets().map(|t| t.is_empty()).unwrap_or(true) {
-                        break;
-                    }
-                    std::thread::sleep(Duration::from_millis(500));
-                }
-                std::thread::sleep(Duration::from_millis(500));
-                self.log(format!(
-                    "Firmware written successfully · {}",
-                    image.target()
-                ));
-                self.status(t("Firmware installed · reconnecting"));
-                self.target = None;
-                self.connect(false);
-                self.refresh_firmware_mode();
-                if self.session.is_some() {
-                    self.set_flash_state(
-                        false,
-                        t("Firmware installed successfully. Controller restarted and connected"),
-                    );
-                    self.notify(t("Firmware installed"));
-                } else {
-                    self.set_flash_state(
-                        false,
-                        t("Firmware written. Reconnect the controller over USB and click Connect to verify"),
-                    );
-                    self.notify(t("Firmware written · reconnect controller"));
-                }
-            }
-            Err(err) => {
-                self.flash_failed(
-                    tf(
-                        "Install failed. Reconnect the controller over USB and retry. {}",
-                        &[&err],
-                    ),
-                    err,
-                );
-                self.refresh_firmware_mode();
-            }
-        }
+        post(&self.weak, |ui| ui.set_ble_busy(false));
     }
 
     pub(super) fn publish(&self, connection_changed: bool) {
@@ -405,6 +147,8 @@ impl Worker {
             post(&self.weak, |ui| {
                 ui.set_connected(false);
                 ui.set_info_text("".into());
+                ui.set_unsaved(false);
+                ui.set_battery_text("".into());
                 ui.set_tools_details(t("Connect a controller to see its details").into());
                 ui.set_tools_detail_rows(slint::ModelRc::default());
                 ui.set_tools_settings(tuning_model(None));
@@ -446,10 +190,23 @@ impl Worker {
             .collect();
         let (info, settings) = (session.info, session.settings);
         let how = session.transport.label();
+        let unsaved = session.unapplied_edit;
+        let battery_pct = session
+            .telemetry
+            .and_then(|t| t.percent)
+            .or(session.battery_percent);
+        let charging = session.telemetry.is_some_and(|t| t.charging == Some(true));
+        let battery_text = match battery_pct {
+            Some(pct) if charging => format!("{pct}% · {}", t("Charging")),
+            Some(pct) => format!("{pct}%"),
+            None => String::new(),
+        };
         post(&self.weak, move |ui| {
             if connection_changed {
                 show_info(&ui, &info, &settings, how);
             }
+            ui.set_unsaved(unsaved);
+            ui.set_battery_text(battery_text.into());
             let text = details
                 .iter()
                 .map(|row| format!("{} · {}", row.label, row.value))
@@ -526,7 +283,7 @@ impl Worker {
         self.publish_targets();
     }
 
-    fn disconnect(&mut self, status: &'static str) {
+    pub(super) fn disconnect(&mut self, status: &'static str) {
         self.session = None;
         self.calibrating_since = None;
         self.status_msgid = Some(status);
@@ -535,7 +292,7 @@ impl Worker {
         post(&self.weak, move |ui| ui.set_status_text(text.into()));
     }
 
-    fn connect(&mut self, via_ble: bool) {
+    pub(super) fn connect(&mut self, via_ble: bool) {
         self.session = None;
         self.calibrating_since = None;
         self.publish(false);
@@ -728,6 +485,10 @@ impl Worker {
             OP_CALIBRATE => t("calibration"),
             _ => t("rumble test"),
         };
+        let was_usb = self
+            .session
+            .as_ref()
+            .is_some_and(|session| session.transport.label() == "USB");
         let result = self
             .session
             .as_ref()
@@ -768,7 +529,7 @@ impl Worker {
                 }
                 match op {
                     OP_SET_PROFILE => {
-                        self.reconnect_after_profile_change();
+                        self.reconnect_after_profile_change(how == "USB");
                     }
                     OP_RESET => {
                         self.disconnect("Reset requested · reconnect");
@@ -790,7 +551,7 @@ impl Worker {
                         "Profile response interrupted · checking controller: {}",
                         &[&err],
                     ));
-                    self.reconnect_after_profile_change();
+                    self.reconnect_after_profile_change(was_usb);
                 } else {
                     self.status(tf("{}: {}", &[&action_text, &err]));
                 }
@@ -841,8 +602,26 @@ impl Worker {
             Request::Profile(profile) => self.action(OP_SET_PROFILE, &[profile]),
             Request::Save => self.action(OP_SAVE, &[]),
             Request::Reset => self.action(OP_RESET, &[]),
-            Request::UpdateMode => self.action(OP_SDP, &[]),
-            Request::Flash(path) => self.flash_firmware(path),
+            Request::UpdateMode => {
+                if matches!(
+                    self.session.as_ref().map(|s| &s.transport),
+                    Some(Transport::Usb(_))
+                ) {
+                    post(&self.weak, |ui| {
+                        ui.set_mode_action_busy(true);
+                        ui.set_flash_progress(0.0);
+                    });
+                    let result = self.enter_usb_update_mode().and_then(|_| {
+                        crate::flasher::wait_for_update_mode(Duration::from_secs(15))
+                    });
+                    self.finish_mode_action(result, "Update mode (SDP)");
+                } else {
+                    self.action(OP_SDP, &[]);
+                }
+            }
+            Request::RefreshFirmwareMode => self.refresh_firmware_mode(),
+            Request::RestartNormally => self.restart_normally(),
+            Request::Flash { image, files } => self.flash_firmware(image, files),
             Request::Calibrate => self.action(OP_CALIBRATE, &[]),
             Request::RangeCalibration(step) => self.range_calibration(step),
             Request::ApplyRecord(record) => self.apply_record(record),
@@ -949,6 +728,10 @@ pub(super) fn should_fallback_to_ble(target: Option<&TargetId>, has_xinput: bool
     target.is_none() && has_xinput
 }
 
-fn probe_firmware_mode() -> FirmwareMode {
-    FirmwareMode::from_key(crate::flasher::probe_mode())
+pub(super) fn should_retry_ble_after_profile_change(
+    was_usb: bool,
+    target: Option<&TargetId>,
+    has_xinput: bool,
+) -> bool {
+    !was_usb && !should_fallback_to_ble(target, has_xinput)
 }

@@ -1,0 +1,123 @@
+import { M3Theme } from "../theme.slint";
+
+component StickResponsePath inherits Path {
+    viewbox-width: 100;
+    viewbox-height: 100;
+    fit: fill;
+}
+
+export component StickTuningPreview inherits HorizontalLayout {
+    in property <int> deadzone;
+    in property <int> outer;
+    in property <int> anti;
+    in property <bool> per-axis;
+    in property <int> curve;
+    in property <int> exponent: 16;
+    in property <bool> live: false;
+    in property <float> raw-x: 0;
+    in property <float> raw-y: 0;
+
+    private property <float> top: max(100 - root.outer, root.deadzone + 0.1);
+    private property <float> span: root.top - root.deadzone;
+    private property <float> start-y: 100 - root.anti;
+
+    // As in stadia_core::shaping, an exponent other than 16 replaces the preset.
+    pure function power-point(t: float) -> string {
+        return " L " + (root.deadzone + t * root.span) + " "
+            + (root.start-y * (1 - Math.pow(t, root.exponent / 16.0)));
+    }
+
+    private property <string> response: root.exponent != 16 ?
+        root.power-point(0.015625) + root.power-point(0.03125) +
+        root.power-point(0.0625) + root.power-point(0.125) +
+        root.power-point(0.1875) + root.power-point(0.25) +
+        root.power-point(0.3125) + root.power-point(0.375) +
+        root.power-point(0.4375) + root.power-point(0.5) +
+        root.power-point(0.5625) + root.power-point(0.625) +
+        root.power-point(0.6875) + root.power-point(0.75) +
+        root.power-point(0.8125) + root.power-point(0.875) + root.power-point(0.9375) + " L " :
+        root.curve == 1 ? " Q " + (root.deadzone + root.span / 2) + " " + root.start-y + " " :
+        root.curve == 2 ? " Q " + (root.deadzone + root.span / 2) + " 0 " : " L ";
+
+    height: 96px;
+    spacing: 12px;
+
+    Rectangle {
+        width: 96px;
+        Rectangle {
+            width: 84px;
+            height: self.width;
+            x: (parent.width - self.width) / 2;
+            y: (parent.height - self.height) / 2;
+            border-radius: root.per-axis ? 0px : self.width / 2;
+            background: M3Theme.surface-container;
+            border-width: 1px;
+            border-color: M3Theme.outline;
+
+            Rectangle {
+                width: parent.width;
+                height: 1px;
+                y: (parent.height - self.height) / 2;
+                background: M3Theme.outline-variant;
+            }
+            Rectangle {
+                width: 1px;
+                height: parent.height;
+                x: (parent.width - self.width) / 2;
+                background: M3Theme.outline-variant;
+            }
+            if root.outer > 0: Rectangle {
+                width: parent.width * root.top / 100;
+                height: self.width;
+                x: (parent.width - self.width) / 2;
+                y: (parent.height - self.height) / 2;
+                border-radius: root.per-axis ? 0px : self.width / 2;
+                border-width: 1px;
+                border-color: M3Theme.on-surface-variant;
+            }
+            if root.deadzone > 0: Rectangle {
+                width: parent.width * root.deadzone / 100;
+                height: self.width;
+                x: (parent.width - self.width) / 2;
+                y: (parent.height - self.height) / 2;
+                border-radius: root.per-axis ? 0px : self.width / 2;
+                background: M3Theme.primary-container;
+                border-width: 1px;
+                border-color: M3Theme.primary;
+            }
+            if root.live: Rectangle {
+                x: (parent.width - self.width) / 2 + clamp(root.raw-x, -1, 1) * (parent.width - 8px) / 2;
+                y: (parent.height - self.height) / 2 - clamp(root.raw-y, -1, 1) * (parent.height - 8px) / 2;
+                width: 8px;
+                height: 8px;
+                border-radius: 4px;
+                background: M3Theme.primary;
+                border-width: 1.5px;
+                border-color: M3Theme.surface-container-lowest;
+            }
+        }
+    }
+
+    Rectangle {
+        horizontal-stretch: 1;
+        StickResponsePath {
+            x: 4px;
+            y: 6px;
+            width: max(1px, parent.width - 8px);
+            height: parent.height - 12px;
+            stroke: M3Theme.outline;
+            stroke-width: 1px;
+            commands: "M 0 0 V 100 H 100 M 0 100 L 100 0";
+        }
+        StickResponsePath {
+            x: 4px;
+            y: 6px;
+            width: max(1px, parent.width - 8px);
+            height: parent.height - 12px;
+            stroke: M3Theme.primary;
+            stroke-width: 2px;
+            commands: "M 0 100 H " + root.deadzone + " V " + root.start-y
+                + root.response + root.top + " 0 H 100";
+        }
+    }
+}

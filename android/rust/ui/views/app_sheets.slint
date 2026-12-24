@@ -1,0 +1,297 @@
+import { M3Theme, M3Type, M3Body, M3Label } from "../theme.slint";
+import { M3Button, ButtonVariant } from "../components/m3_button.slint";
+import { M3Dialog } from "../components/m3_dialog.slint";
+import { M3ListItem } from "../components/m3_list_item.slint";
+import { M3Segmented } from "../components/m3_segmented.slint";
+import { M3Sheet } from "../components/m3_sheet.slint";
+import { M3RadioSheet } from "../components/m3_radio_sheet.slint";
+import { M3SwitchRow } from "../components/m3_switch_row.slint";
+import { Icon } from "../../../../shared/ui/m3_icon.slint";
+import { PadGuide } from "../../../../shared/ui/pad_guide.slint";
+import { Caption } from "common.slint";
+
+export component AppSheets inherits Rectangle {
+    in property <Edges> system-insets;
+    in property <int> log-total;
+    in property <string> app-version;
+    in property <bool> connected;
+    in property <string> transport;
+    in property <string> info-text;
+    in property <bool> ble-busy;
+    in property <bool> ready;
+    in property <bool> has-tuning;
+    in property <int> battery-percent;
+    in property <bool> flash-image-ready;
+    in property <bool> flash-busy;
+    in property <int> remap-button;
+    in property <int> remap-current;
+    in property <string> profile-name;
+
+    in-out property <bool> settings-open;
+    in-out property <bool> log-open;
+    in-out property <int> language-index;
+    in-out property <bool> connect-open;
+    in-out property <bool> remap-sheet-open;
+    in-out property <bool> tuning-menu-open;
+    in-out property <bool> unsaved;
+    in-out property <bool> reset-armed;
+    in-out property <bool> reset-defaults-armed;
+    in-out property <bool> sdp-armed;
+    in-out property <bool> flash-armed;
+
+    callback dynamic-color-changed(bool);
+    callback open-github();
+    callback connect-clicked();
+    callback ble-connect-clicked();
+    callback remap-chosen(int);
+    callback export-tuning-code();
+    callback import-tuning-code();
+    callback reset-clicked();
+    callback tuning-reset();
+    callback sdp-clicked();
+    callback install-firmware-clicked();
+
+    private property <int> profile-index: root.profile-name == "Switch Pro" ? 0 :
+        root.profile-name == "Xbox" ? 1 : root.profile-name == "Stadia Classic" ? 2 :
+        root.profile-name == "Stadia BLE" ? 3 : root.profile-name == "DualSense" ? 4 : -1;
+    private property <[string]> output-names: PadGuide.output-names(root.profile-index);
+
+    M3Sheet {
+        width: root.width;
+        height: root.height;
+        insets: root.system-insets;
+        label: @tr("Settings");
+        open: root.settings-open;
+        closed => { root.settings-open = false; }
+
+        Text {
+            text: @tr("Settings");
+            color: M3Theme.on-surface;
+            font-size: M3Type.title-large;
+            font-weight: 600;
+        }
+
+        Caption { text: @tr("Theme"); }
+
+        M3Segmented {
+            options: [@tr("Auto"), @tr("Light"), @tr("Dark")];
+            selected: M3Theme.mode;
+            chosen(i) => { M3Theme.mode = i; }
+        }
+
+        if M3Theme.dynamic-available: M3SwitchRow {
+            label: @tr("Dynamic color");
+            checked: M3Theme.use-system-colors;
+            clicked => { root.dynamic-color-changed(!M3Theme.use-system-colors); }
+        }
+
+        Caption { text: @tr("Language"); }
+
+        M3Segmented {
+            options: ["English", "Русский", "简体中文"];
+            selected: root.language-index;
+            chosen(i) => { root.language-index = i; }
+        }
+
+        VerticalLayout {
+            spacing: 2px;
+
+            M3ListItem {
+                first: true;
+                last: false;
+                icon: Icon.list;
+                label: @tr("Activity log");
+                supporting: @tr("Entries: {}", root.log-total);
+                clicked => { root.settings-open = false; root.log-open = true; }
+            }
+
+            M3ListItem {
+                first: false;
+                last: true;
+                icon: Icon.link;
+                label: @tr("Open on GitHub");
+                supporting: "github.com/gdlbo/stadia-plus";
+                clicked => { root.open-github(); }
+            }
+        }
+
+        M3Label {
+            text: @tr("Stadia Plus {}", root.app-version);
+            wrap: word-wrap;
+        }
+    }
+
+    M3Sheet {
+        width: root.width;
+        height: root.height;
+        insets: root.system-insets;
+        label: @tr("Connection");
+        open: root.connect-open;
+        closed => { root.connect-open = false; }
+
+        Text {
+            text: @tr("Connection");
+            color: M3Theme.on-surface;
+            font-size: M3Type.title-large;
+            font-weight: 600;
+        }
+
+        M3Body {
+            text: root.connected ? root.transport + (root.info-text != "" ? " · " + root.info-text : "") : @tr("By USB-C cable or Bluetooth LE");
+            wrap: word-wrap;
+        }
+
+        VerticalLayout {
+            spacing: 8px;
+
+            M3Button {
+                label: @tr("USB");
+                icon: Icon.usb;
+                control-height: 56px;
+                fill: true;
+                enabled: !root.ble-busy;
+                clicked => { root.connect-open = false; root.connect-clicked(); }
+            }
+
+            M3Button {
+                label: root.ble-busy ? @tr("Connecting…") : @tr("Bluetooth");
+                icon: Icon.bluetooth;
+                control-height: 56px;
+                fill: true;
+                variant: ButtonVariant.tonal;
+                enabled: !root.ble-busy;
+                clicked => { root.connect-open = false; root.ble-connect-clicked(); }
+            }
+        }
+    }
+
+    // Overflow sheet for Tuning / Buttons (Export, Import, Reset to defaults)
+    M3Sheet {
+        width: root.width;
+        height: root.height;
+        insets: root.system-insets;
+        label: @tr("More actions");
+        open: root.tuning-menu-open;
+        closed => { root.tuning-menu-open = false; }
+
+        Text {
+            text: @tr("Profile: {}", root.profile-name);
+            color: M3Theme.on-surface;
+            font-size: M3Type.title-large;
+            font-weight: 600;
+        }
+
+        VerticalLayout {
+            spacing: 2px;
+
+            M3ListItem {
+                first: true;
+                icon: Icon.copy;
+                label: @tr("Export code");
+                enabled: root.ready && root.has-tuning;
+                clicked => {
+                    root.tuning-menu-open = false;
+                    root.export-tuning-code();
+                }
+            }
+
+            M3ListItem {
+                icon: Icon.swap;
+                label: @tr("Import code");
+                enabled: root.ready && root.has-tuning;
+                clicked => {
+                    root.tuning-menu-open = false;
+                    root.import-tuning-code();
+                }
+            }
+
+            M3ListItem {
+                last: true;
+                icon: Icon.restore;
+                label: @tr("Reset to defaults");
+                destructive: true;
+                enabled: root.ready && root.has-tuning;
+                clicked => {
+                    root.tuning-menu-open = false;
+                    root.reset-defaults-armed = true;
+                }
+            }
+        }
+    }
+
+    // Direct radio picker sheet for button remapping
+    M3RadioSheet {
+        width: root.width;
+        height: root.height;
+        insets: root.system-insets;
+        open: root.remap-sheet-open;
+        heading: root.remap-button >= 0 && root.remap-button < PadGuide.physical-names.length
+            ? @tr("{} sends", PadGuide.physical-names[root.remap-button])
+            : @tr("Button remapping");
+        subtitle: @tr("Profile: {}", root.profile-name);
+        options: root.output-names;
+        selected: root.remap-current;
+        default-index: root.remap-button;
+        closed => { root.remap-sheet-open = false; }
+        chosen(index) => {
+            root.remap-sheet-open = false;
+            root.remap-chosen(index);
+        }
+    }
+
+    M3Dialog {
+        open: root.reset-armed;
+        width: root.width;
+        height: root.height;
+        insets: root.system-insets;
+        heading: @tr("Factory reset?");
+        detail: @tr("This clears saved controller settings. This cannot be undone");
+        confirm-label: @tr("Reset");
+        icon: Icon.restore;
+        destructive: true;
+        ready: root.ready;
+        cancelled => { root.reset-armed = false; }
+        confirmed => { root.reset-armed = false; root.reset-clicked(); }
+    }
+    M3Dialog {
+        open: root.reset-defaults-armed;
+        width: root.width;
+        height: root.height;
+        insets: root.system-insets;
+        heading: @tr("Reset to defaults?");
+        detail: @tr("Sticks, triggers, vibration and button remapping of this profile return to firmware defaults. Press Save to keep them");
+        confirm-label: @tr("Reset");
+        icon: Icon.restore;
+        ready: root.ready;
+        cancelled => { root.reset-defaults-armed = false; }
+        confirmed => { root.reset-defaults-armed = false; root.unsaved = true; root.tuning-reset(); }
+    }
+    M3Dialog {
+        open: root.sdp-armed;
+        width: root.width;
+        height: root.height;
+        insets: root.system-insets;
+        heading: @tr("Reboot to update mode?");
+        detail: root.battery-percent >= 0 && root.battery-percent < 10
+            ? @tr("Battery is below 10%: charge the controller before flashing")
+            : @tr("The controller disconnects and enters Serial Download Protocol mode");
+        confirm-label: @tr("Reboot");
+        icon: Icon.chip;
+        ready: root.ready;
+        cancelled => { root.sdp-armed = false; }
+        confirmed => { root.sdp-armed = false; root.sdp-clicked(); }
+    }
+    M3Dialog {
+        open: root.flash-armed;
+        width: root.width;
+        height: root.height;
+        insets: root.system-insets;
+        heading: @tr("Install firmware?");
+        detail: @tr("Keep the USB cable connected while writing. Custom firmware requires a controller unlocked on the desktop app first");
+        confirm-label: @tr("Install");
+        icon: Icon.chip;
+        ready: root.flash-image-ready && !root.flash-busy;
+        cancelled => { root.flash-armed = false; }
+        confirmed => { root.flash-armed = false; root.install-firmware-clicked(); }
+    }
+}

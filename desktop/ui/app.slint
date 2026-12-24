@@ -1,28 +1,38 @@
 import { Palette } from "std-widgets.slint";
-import { M3Theme, M3Type, M3Motion } from "theme.slint";
+import { M3Theme, M3Type, M3Motion, M3Density } from "theme.slint";
 import { Icon } from "../../shared/ui/m3_icon.slint";
-import { M3IconButton } from "components/m3_icon_button.slint";
-import { M3Status } from "components/m3_status.slint";
-import { M3ScrollView } from "components/m3_scroll_view.slint";
-import { M3PrimaryTabs } from "components/m3_primary_tabs.slint";
+import { M3Button, ButtonVariant } from "components/m3_button.slint";
+import { M3IconButton, IconButtonVariant } from "components/m3_icon_button.slint";
+import { M3Select } from "components/m3_select.slint";
+import { M3SecondaryTabs } from "components/m3_secondary_tabs.slint";
+import { M3OverflowMenu } from "components/m3_overflow_menu.slint";
+import { M3StatusBar } from "components/m3_status_bar.slint";
+import { FirmwareModeText } from "../../shared/ui/firmware_mode.slint";
+import { M3Tooltip } from "components/m3_tooltip.slint";
+import { M3LoadingIndicator, M3WavyProgress } from "../../shared/ui/m3_loading.slint";
+import { M3NavigationRail } from "components/m3_navigation_rail.slint";
 import { M3Dialog } from "components/m3_dialog.slint";
 import { M3Snackbar } from "components/m3_snackbar.slint";
 import { TesterView, PadInput } from "views/tester_view.slint";
 import { SettingsView, DeviceAction } from "views/settings_view.slint";
 import { InputView } from "views/input_view.slint";
-import { ToolsView, ControllerDetail } from "views/tools_view.slint";
+import { ToolsView, ControllerDetail, UnlockCheckItem } from "views/tools_view.slint";
 import { TuningView } from "views/tuning_view.slint";
+import { ButtonsView } from "views/buttons_view.slint";
 import { LogView } from "views/log_view.slint";
+import { AppSettingsView } from "views/app_settings_view.slint";
 
-export { M3Theme, M3Type }
+export { M3Theme, M3Type, M3Density, ControllerDetail, UnlockCheckItem }
+
 export component AppWindow inherits Window {
     callback theme-toggled(int);
+    callback live-pad-toggled(bool);
     title: @tr("Stadia Controller");
     icon: @image-url("../assets/icon.svg");
-    min-width: 480px;
-    min-height: 340px;
-    preferred-width: 1000px;
-    preferred-height: 640px;
+    min-width: 760px;
+    min-height: 520px;
+    preferred-width: 1200px;
+    preferred-height: 760px;
     background: M3Theme.surface;
     default-font-size: M3Type.body-medium;
     init => {
@@ -37,28 +47,41 @@ export component AppWindow inherits Window {
     in-out property <string> status-text: @tr("not connected");
     in-out property <bool> connected: false;
     in-out property <string> info-text: "";
+    in-out property <string> battery-text: "";
+    in-out property <bool> unsaved: false;
+    in-out property <bool> live-pad-open: true;
     in-out property <[string]> profiles;
     in-out property <[string]> profile-details;
     in-out property <int> current-profile: 2;
     in-out property <[string]> log-lines;
     in-out property <string> log-text;
+    in-out property <[string]> host-log-lines;
+    in-out property <string> host-log-text;
+    pure callback filter-log([string], string) -> [string];
     in-out property <bool> ble-busy: false;
-    // 0 = English, 1 = Русский, 2 = 简体中文; Rust owns persistence + select_bundled_translation.
     in property <int> language-index;
     callback language-chosen(int);
 
     in property <string> tools-details: "";
     in property <[ControllerDetail]> tools-detail-rows;
-    in property <string> tools-firmware: "";
+    in property <string> file-name: "";
     in property <string> file-report;
     in property <bool> checking-file;
     in property <bool> image-ready;
     in property <bool> image-official;
+    in property <bool> flashloader-ready: false;
+    in property <[bool]> flashloader-loaded: [false, false, false];
     in property <bool> flash-busy;
+    in property <bool> mode-action-busy;
+    in property <float> flash-progress;
+    out property <bool> firmware-view-open: root.selected-view == 4;
+    callback close-flash-confirmation();
+    close-flash-confirmation => { flash-confirmation.close(); }
     in property <string> flash-status;
     in property <string> flash-target;
     in property <string> firmware-mode: "none";
     in property <string> unlock-checks: "";
+    in property <[UnlockCheckItem]> unlock-check-items: [];
     in property <string> unlock-verdict: "not_in_sdp";
     in-out property <bool> unlock-acknowledged: false;
     callback unlock-acknowledged-changed(bool);
@@ -67,13 +90,17 @@ export component AppWindow inherits Window {
     callback unlock-check-result();
     callback unlock-burn();
     callback check-file();
+    callback clear-file();
+    callback pick-flashloader-files();
+    callback pick-flashloader-slot(int);
     callback flash-now();
-    in property <string> tools-firmware-summary: "";
+    public function show-notice(message: string) {
+        snackbar.show-message(message);
+    }
     in property <string> tools-status: "";
     in property <[int]> tools-settings: [];
     in property <bool> tools-can-calibrate: false;
     in property <bool> tools-can-rumble: false;
-    // -1 unsupported, 0 factory range, 1 recording, 2 calibrated.
     in property <int> tools-range-status: -1;
     in property <int> tools-options: -1;
     in property <int> tools-options-supported: 0;
@@ -89,48 +116,12 @@ export component AppWindow inherits Window {
     in property <int> tools-input-index: 0;
     in property <[string]> tools-config-sources: [@tr("Automatic")];
     in property <int> tools-config-index: 0;
-    in property <int> tools-image-index: 0;
-    in property <[string]> tools-images: [];
     in property <[float]> preview-axes: [];
     in property <[float]> preview-extent: [];
     in property <string> preview-result: "";
     in property <[int]> preview-settings: [
-        4,
-        0,
-        0,
-        0,
-        100,
-        100,
-        3,
-        10,
-        0,
-        1,
-        2,
-        3,
-        4,
-        5,
-        6,
-        7,
-        8,
-        9,
-        10,
-        11,
-        12,
-        13,
-        14,
-        15,
-        16,
-        0,
-        0,
-        0,
-        0,
-        0,
-        30,
-        0,
-        0,
-        0,
-        0,
-        10
+        4, 0, 0, 0, 100, 100, 3, 10, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12,
+        13, 14, 15, 16, 0, 0, 0, 0, 0, 30, 0, 0, 0, 0, 10
     ];
 
     in property <bool> pad-connected: false;
@@ -169,6 +160,8 @@ export component AppWindow inherits Window {
     callback save-clicked();
     callback reset-clicked();
     callback sdp-clicked();
+    callback refresh-firmware-mode();
+    callback restart-normally();
     callback clear-log-clicked();
 
     callback tools-refresh();
@@ -194,51 +187,47 @@ export component AppWindow inherits Window {
     callback tools-import-record(string) -> bool;
     callback tools-input-chosen(int);
     callback tools-config-chosen(int);
-    callback tools-image-chosen(int);
     callback preview-change-setting(int, int);
     callback preview-reset();
 
-    private property <int> selected-view;
-    private property <bool> single-pane: root.width < 840px || root.height < 530px;
-    private property <length> page-inset: root.single-pane ? 12px : 16px;
-    private property <length> pane-gap: 16px;
-    private property <length> tester-min-height: root.single-pane ? 345px : 410px;
-
-    changed single-pane => {
-        if (!root.single-pane && root.selected-view == 5) {
-            root.selected-view = 2;
-            tabs.focus-input();
-        }
-    }
-
-    private property <string> input-source: !root.pad-connected ? @tr("No HID input") : root.pad-kind == "Xbox (XUSB)" ? @tr("Xbox XInput") : @tr("{} HID", root.pad-kind);
+    // 0 Controller, 1 Tuning, 2 Buttons, 3 Test, 4 Firmware, 5 Log, 6 Settings
+    private property <int> selected-view: 0;
+    private property <int> tuning-tab: 0;
+    private property <int> buttons-tab: 0;
+    private property <int> log-tab: 0;
+    private property <int> selected-remap-button: -1;
+    private property <bool> overlay-pad-open: false;
+    private property <bool> expanded-rail: root.width >= 1440px;
+    private property <length> rail-width: root.expanded-rail ? 220px : 80px;
+    private property <length> status-bar-height: 28px;
+    private property <length> command-bar-height: 52px;
+    private property <bool> is-edit-view: root.selected-view == 1 || root.selected-view == 2;
+    private property <bool> has-sub-tabs: root.selected-view == 1 || root.selected-view == 2 || root.selected-view == 5;
+    private property <bool> inline-sub-tabs: root.width >= 1180px;
+    private property <bool> can-dock-live-pad: root.width >= 1040px;
+    private property <bool> show-docked-pad: root.is-edit-view && root.live-pad-open && root.can-dock-live-pad;
+    private property <bool> show-overlay-pad: root.is-edit-view && root.overlay-pad-open && !root.can-dock-live-pad;
+    private property <length> pad-pane-width: 300px;
+    private property <string> active-profile-name: root.connected && root.current-profile >= 0 && root.current-profile < root.profiles.length ? root.profiles[root.current-profile] : "";
+    private property <string> destination-title:
+        root.selected-view == 0 ? @tr("Controller") :
+        root.selected-view == 1 ? @tr("Tuning") :
+        root.selected-view == 2 ? @tr("Buttons") :
+        root.selected-view == 3 ? @tr("Test") :
+        root.selected-view == 4 ? @tr("Firmware") :
+        root.selected-view == 5 ? @tr("Log") : @tr("Settings");
+    private property <length> page-inset: 16px;
+    private property <string> input-source: !root.pad-connected ? @tr("No HID input") :
+        root.pad-kind == "Xbox (XUSB)" ? @tr("Xbox XInput") : @tr("{} HID", root.pad-kind);
     private property <DeviceAction> pending-action: DeviceAction.none;
     private property <bool> device-ready: root.connected && !root.ble-busy && !root.flash-busy;
-    // The polling thread may retain its last report after unplugging the controller.
     private property <PadInput> live-pad: root.pad-connected ? {
-        lx: root.lx,
-        ly: root.ly,
-        rx: root.rx,
-        ry: root.ry,
-        lt: root.lt,
-        rt: root.rt,
-        a: root.pad-a,
-        b: root.pad-b,
-        x: root.pad-x,
-        y: root.pad-y,
-        lb: root.pad-lb,
-        rb: root.pad-rb,
-        ls: root.pad-ls,
-        rs: root.pad-rs,
-        start: root.pad-start,
-        back: root.pad-back,
-        guide: root.pad-guide,
-        up: root.pad-up,
-        down: root.pad-down,
-        left: root.pad-left,
-        right: root.pad-right,
-        capture: root.pad-capture,
-        assistant: root.pad-assistant,
+        lx: root.lx, ly: root.ly, rx: root.rx, ry: root.ry, lt: root.lt, rt: root.rt,
+        a: root.pad-a, b: root.pad-b, x: root.pad-x, y: root.pad-y,
+        lb: root.pad-lb, rb: root.pad-rb, ls: root.pad-ls, rs: root.pad-rs,
+        start: root.pad-start, back: root.pad-back, guide: root.pad-guide,
+        up: root.pad-up, down: root.pad-down, left: root.pad-left, right: root.pad-right,
+        capture: root.pad-capture, assistant: root.pad-assistant,
     } : { };
 
     public function show-notification(message: string) {
@@ -249,341 +238,584 @@ export component AppWindow inherits Window {
         snackbar.show-error(message);
     }
 
+    public function focus-destination(index: int) {
+        rail.focus-destination(index);
+    }
+
     function finish-confirmation(proceed: bool) {
-        let
-        action = root.pending-action;
-        if (action != DeviceAction.none){
+        let action = root.pending-action;
+        if (action != DeviceAction.none) {
             confirmation.close();
             root.pending-action = DeviceAction.none;
             if (proceed && root.device-ready) {
-            if (action == DeviceAction.reset) {
-                root.reset-clicked();
-            } else if (action == DeviceAction.defaults) {
-                root.tools-default-settings();
-            } else {
-                root.sdp-clicked();
+                if (action == DeviceAction.reset) {
+                    root.reset-clicked();
+                } else if (action == DeviceAction.defaults) {
+                    root.tools-default-settings();
+                } else {
+                    root.sdp-clicked();
+                }
             }
-        }
-        if (action != DeviceAction.defaults) {
-            settings.focus-action(action);
-        }
+            if (action != DeviceAction.defaults) {
+                settings.focus-action(action);
+            }
         }
     }
 
-    VerticalLayout {
-        Rectangle {
-            height: 52px;
-            background: M3Theme.surface;
-            animate background {
-                duration: M3Motion.standard;
-                easing: ease-out;
+    // Root keyboard shortcuts: Ctrl+S, Ctrl+Z, Ctrl+1..6, F5
+    FocusScope {
+        width: parent.width;
+        height: parent.height;
+        focus-on-click: false;
+        focus-on-tab-navigation: false;
+
+        key-pressed(event) => {
+            if (event.modifiers.control) {
+                if (event.text == "s" || event.text == "S") {
+                    if (root.device-ready && root.is-edit-view) { root.save-clicked(); return accept; }
+                } else if (event.text == "z" || event.text == "Z") {
+                    if (root.device-ready && root.is-edit-view) { root.tools-undo-settings(); return accept; }
+                } else if (event.text == "1") { root.selected-view = 0; return accept; }
+                else if (event.text == "2") { root.selected-view = 1; return accept; }
+                else if (event.text == "3") { root.selected-view = 2; return accept; }
+                else if (event.text == "4") { root.selected-view = 3; return accept; }
+                else if (event.text == "5") { root.selected-view = 4; return accept; }
+                else if (event.text == "6") { root.selected-view = 5; return accept; }
             }
+            if (event.text == Key.F5) {
+                root.tools-refresh();
+                return accept;
+            }
+            return reject;
+        }
 
-            top-bar := HorizontalLayout {
-                x: 0px;
-                width: parent.width;
-                padding-left: 20px;
-                padding-right: 16px;
-                spacing: 16px;
+        rail := M3NavigationRail {
+            x: 0px;
+            y: 0px;
+            width: root.rail-width;
+            height: root.height - root.status-bar-height;
+            expanded: root.expanded-rail;
+            selected <=> root.selected-view;
+        }
 
-                app-title := Text {
-                    text: @tr("Stadia Controller");
-                    color: M3Theme.on-surface;
-                    font-size: M3Type.title-large;
-                    font-weight: M3Type.title-large-weight;
-                    vertical-alignment: center;
+        // Right workspace column
+        VerticalLayout {
+            x: root.rail-width;
+            y: 0px;
+            width: root.width - root.rail-width;
+            height: root.height - root.status-bar-height;
+
+            // Top Command Bar
+            Rectangle {
+                height: root.command-bar-height;
+                background: M3Theme.surface;
+                animate background {
+                    duration: M3Motion.standard;
+                    easing: ease-out;
                 }
 
-                M3Status {
-                    y: (parent.height - self.height) / 2;
-                    label: root.status-text;
-                    connected: root.connected;
-                    width-limit: max(0px, top-bar.width - app-title.preferred-width - theme-button.width -
-                        top-bar.padding-left - top-bar.padding-right - 3 * top-bar.spacing);
-                }
+                HorizontalLayout {
+                    padding-left: 18px;
+                    padding-right: 14px;
+                    spacing: 10px;
 
-                Rectangle {
-                    horizontal-stretch: 1;
-                }
+                    Text {
+                        text: root.destination-title;
+                        color: M3Theme.on-surface;
+                        font-size: M3Type.title-large;
+                        font-weight: M3Type.title-large-weight;
+                        vertical-alignment: center;
+                    }
 
-                theme-button := M3IconButton {
-                    y: (parent.height - self.height) / 2;
-                    label: M3Theme.is-dark ? @tr("Switch to light theme") : @tr("Switch to dark theme");
-                    icon: M3Theme.is-dark ? Icon.sun : Icon.moon;
-                    clicked => {
-                        // The first launch follows the system; a manual switch pins the choice.
-                        M3Theme.apply-mode(M3Theme.is-dark ? 1 : 2);
-                        root.theme-toggled(M3Theme.mode);
+                    // Contextual secondary tabs inline when wide (>=1180px)
+                    if root.inline-sub-tabs && root.selected-view == 1: VerticalLayout {
+                        alignment: center;
+                        horizontal-stretch: 0;
+                        M3SecondaryTabs {
+                            options: [@tr("Sticks"), @tr("Triggers"), @tr("D-pad"), @tr("Vibration & power"), @tr("Calibration")];
+                            selected: root.tuning-tab;
+                            chosen(i) => { root.tuning-tab = i; }
+                        }
+                    }
+
+                    if root.inline-sub-tabs && root.selected-view == 2: VerticalLayout {
+                        alignment: center;
+                        horizontal-stretch: 0;
+                        M3SecondaryTabs {
+                            options: [@tr("Remap"), @tr("Turbo"), @tr("Macros")];
+                            selected: root.buttons-tab;
+                            chosen(i) => { root.buttons-tab = i; }
+                        }
+                    }
+
+                    if root.inline-sub-tabs && root.selected-view == 5: VerticalLayout {
+                        alignment: center;
+                        horizontal-stretch: 0;
+                        M3SecondaryTabs {
+                            options: [@tr("Activity"), @tr("Host packets")];
+                            selected: root.log-tab;
+                            chosen(i) => { root.log-tab = i; }
+                        }
+                    }
+
+                    Rectangle { horizontal-stretch: 1; }
+
+                    if root.ble-busy: VerticalLayout {
+                        alignment: center;
+                        horizontal-stretch: 0;
+                        M3LoadingIndicator {
+                            contained: true;
+                            container: M3Theme.primary-container;
+                            ink: M3Theme.on-primary-container;
+                            label: @tr("Scanning Bluetooth…");
+                        }
+                    }
+
+                    // Mode switcher dropdown when connected
+                    if root.connected && root.profiles.length > 0: VerticalLayout {
+                        alignment: center;
+                        horizontal-stretch: 0;
+                        M3Select {
+                            width: 142px;
+                            horizontal-stretch: 0;
+                            label: @tr("Controller mode");
+                            model: root.profiles;
+                            current-index: root.current-profile;
+                            enabled: root.device-ready;
+                            chosen(i) => { root.profile-chosen(i); }
+                        }
+                    }
+
+                    if root.is-edit-view: HorizontalLayout {
+                        horizontal-stretch: 0;
+                        spacing: 6px;
+                        alignment: end;
+
+                        VerticalLayout {
+                            alignment: center;
+                            M3Button {
+                                label: @tr("Undo");
+                                variant: ButtonVariant.tonal;
+                                control-height: 32px;
+                                enabled: root.device-ready;
+                                clicked => { root.tools-undo-settings(); }
+                            }
+                        }
+
+                        VerticalLayout {
+                            alignment: center;
+                            M3OverflowMenu {
+                                enabled: root.device-ready && root.tools-settings.length >= 25;
+                                items: [
+                                    { label: @tr("Export code"), icon: Icon.copy, enabled: root.tools-settings.length >= 25, destructive: false },
+                                    { label: @tr("Import code"), icon: Icon.swap, enabled: root.device-ready, destructive: false },
+                                    { label: @tr("Copy to mode…"), icon: Icon.gamepad, enabled: root.tools-settings.length >= 36, destructive: false },
+                                    { label: @tr("Reset to defaults"), icon: Icon.restore, enabled: root.device-ready, destructive: true },
+                                ];
+                                item-clicked(index) => {
+                                    if (index == 0) {
+                                        root.selected-view = 1;
+                                        tuning.shared-text = root.tools-export-record(root.tools-settings);
+                                        tuning.share-mode = 1;
+                                        tuning.import-failed = false;
+                                    } else if (index == 1) {
+                                        root.selected-view = 1;
+                                        tuning.shared-text = "";
+                                        tuning.share-mode = 2;
+                                        tuning.import-failed = false;
+                                    } else if (index == 2) {
+                                        root.selected-view = 1;
+                                        tuning.share-mode = 3;
+                                    } else if (index == 3) {
+                                        if (root.device-ready && root.pending-action == DeviceAction.none) {
+                                            root.pending-action = DeviceAction.defaults;
+                                            confirmation.show();
+                                        }
+                                    }
+                                }
+                            }
+                        }
+
+                        VerticalLayout {
+                            alignment: center;
+                            M3Button {
+                                label: root.unsaved ? @tr("Save •") : @tr("Save");
+                                icon: Icon.save;
+                                variant: ButtonVariant.filled;
+                                control-height: 32px;
+                                enabled: root.device-ready;
+                                clicked => { root.save-clicked(); }
+                            }
+                        }
+
+                        VerticalLayout {
+                            alignment: center;
+                            Rectangle {
+                                width: 32px;
+                                height: 32px;
+
+                                pad-toggle := M3IconButton {
+                                    width: 32px;
+                                    height: 32px;
+                                    icon: Icon.gamepad;
+                                    variant: (root.can-dock-live-pad ? root.live-pad-open : root.overlay-pad-open) ? IconButtonVariant.tonal : IconButtonVariant.standard;
+                                    label: @tr("Toggle live pad");
+                                    clicked => {
+                                        if (root.can-dock-live-pad) {
+                                            root.live-pad-open = !root.live-pad-open;
+                                            root.live-pad-toggled(root.live-pad-open);
+                                        } else {
+                                            root.overlay-pad-open = !root.overlay-pad-open;
+                                        }
+                                    }
+                                }
+
+                                M3Tooltip {
+                                    width: 32px;
+                                    height: 32px;
+                                    text: @tr("Live pad");
+                                    anchor-hovered: pad-toggle.is-hovered;
+                                }
+                            }
+                        }
                     }
                 }
             }
-        }
 
-        Rectangle {
-            height: 1px;
-            background: M3Theme.outline-variant;
-        }
+            // Secondary tab row below command bar on narrower windows (<1180px)
+            if !root.inline-sub-tabs && root.has-sub-tabs: Rectangle {
+                height: 38px;
+                background: M3Theme.surface;
 
-        Rectangle {
-            vertical-stretch: 1;
+                HorizontalLayout {
+                    padding-left: 14px;
+                    padding-right: 14px;
+                    alignment: start;
+
+                    if root.selected-view == 1: M3SecondaryTabs {
+                        options: [@tr("Sticks"), @tr("Triggers"), @tr("D-pad"), @tr("Vibration & power"), @tr("Calibration")];
+                        selected: root.tuning-tab;
+                        chosen(i) => { root.tuning-tab = i; }
+                    }
+                    if root.selected-view == 2: M3SecondaryTabs {
+                        options: [@tr("Remap"), @tr("Turbo"), @tr("Macros")];
+                        selected: root.buttons-tab;
+                        chosen(i) => { root.buttons-tab = i; }
+                    }
+                    if root.selected-view == 5: M3SecondaryTabs {
+                        options: [@tr("Activity"), @tr("Host packets")];
+                        selected: root.log-tab;
+                        chosen(i) => { root.log-tab = i; }
+                    }
+                }
+            }
+
+            if root.checking-file || (root.flash-busy && !root.firmware-view-open): M3WavyProgress {
+                height: 6px;
+                indeterminate: true;
+                ink: M3Theme.primary;
+                track: M3Theme.surface-container-highest;
+                label: root.flash-status;
+            }
 
             Rectangle {
-                width: min(parent.width - 2 * root.page-inset, root.single-pane ? 700px : 1376px);
-                x: (parent.width - self.width) / 2;
-                y: root.page-inset;
-                height: parent.height - 2 * root.page-inset;
+                height: 1px;
+                background: M3Theme.outline-variant.with-alpha(0.7);
+            }
 
-                tester-scroll := M3ScrollView {
-                    x: 0px;
-                    y: root.single-pane ? tabs.height + root.pane-gap : 0px;
-                    width: root.single-pane ? parent.width :
-                        min(parent.width - root.pane-gap - 404px, 492px + max(0px, parent.width - 968px) * 0.4);
+            // Content body + optional right live-pad pane
+            Rectangle {
+                vertical-stretch: 1;
+                clip: true;
+
+                // Main view container
+                main-area := Rectangle {
+                    x: root.page-inset;
+                    y: root.page-inset;
+                    width: parent.width - 2 * root.page-inset - (root.show-docked-pad ? root.pad-pane-width + 14px : 0px);
                     height: parent.height - self.y;
-                    visible: !root.single-pane || root.selected-view == 5;
-                    enabled: self.visible;
-                    content-height: tester.height;
 
-                    tester := TesterView {
-                        x: 0px;
-                        y: 0px;
-                        width: tester-scroll.visible-width - (tester-scroll.visible-height < root.tester-min-height ? 12px : 0px);
-                        height: clamp(tester-scroll.visible-height, root.tester-min-height, self.width * 0.7 + 212px);
+                    settings := SettingsView {
+                        width: parent.width;
+                        height: parent.height;
+                        active: root.selected-view == 0;
+                        visible: self.active;
+                        connected: root.connected;
+                        ble-busy: root.ble-busy;
+                        flash-busy: root.flash-busy;
+                        firmware-mode: root.firmware-mode;
+                        info: root.info-text;
+                        battery-text: root.battery-text;
+                        profiles: root.profiles;
+                        profile-details: root.profile-details;
+                        current-profile: root.current-profile;
+                        detail-rows: root.tools-detail-rows;
+                        details: root.tools-details;
+                        status: root.tools-status;
+                        options: root.tools-options;
+                        options-supported: root.tools-options-supported;
+                        console-active: root.tools-console-active;
+                        set-option(bit, on) => { if (root.device-ready) { root.tools-set-option(bit, on); } }
+                        connect => { if (!root.ble-busy) { root.connect-clicked(); } }
+                        scan => { if (!root.ble-busy) { root.ble-connect-clicked(); } }
+                        refresh => { root.tools-refresh(); }
+                        choose-profile(i) => {
+                            if (root.device-ready && i >= 0 && i < root.profiles.length) {
+                                root.profile-chosen(i);
+                            }
+                        }
+                        save => { if (root.device-ready) { root.save-clicked(); } }
+                        restart-normally => { root.restart-normally(); }
+                        request-confirmation(action) => {
+                            if (root.device-ready && root.pending-action == DeviceAction.none) {
+                                root.pending-action = action;
+                                confirmation.show();
+                            }
+                        }
+                    }
+
+                    tuning := TuningView {
+                        width: parent.width;
+                        height: parent.height;
+                        tab: root.tuning-tab;
+                        visible: root.selected-view == 1;
+                        enabled: self.visible;
+                        settings: root.tools-settings;
+                        profile-index: root.current-profile;
+                        profiles: root.profiles;
+                        connected: root.connected;
+                        can-calibrate: root.tools-can-calibrate;
+                        can-rumble: root.tools-can-rumble;
+                        range-status: root.tools-range-status;
+                        status: root.tools-status;
+                        options: root.tools-options;
+                        options-supported: root.tools-options-supported;
+                        socd-supported: root.tools-socd-supported;
+                        live: root.pad-connected;
+                        lx: root.lx;
+                        ly: root.ly;
+                        rx: root.rx;
+                        ry: root.ry;
+                        lt: root.lt;
+                        rt: root.rt;
+                        set-option(bit, on) => { root.tools-set-option(bit, on); }
+                        change-setting(key, value) => { root.tools-change-setting(key, value); }
+                        calibrate => { root.tools-calibrate(); }
+                        range-calibration(step) => { root.tools-range-calibration(step); }
+                        rumble(motor) => { root.tools-rumble(motor); }
+                        copy-to-profile(profile) => { root.tools-copy-to-profile(profile); }
+                        export-record(values) => { return root.tools-export-record(values); }
+                        import-record(text) => { return root.tools-import-record(text); }
+                        notify(message) => { snackbar.show-message(message); }
+                    }
+
+                    ButtonsView {
+                        width: parent.width;
+                        height: parent.height;
+                        tab: root.buttons-tab;
+                        visible: root.selected-view == 2;
+                        enabled: self.visible;
+                        settings: root.tools-settings;
+                        profile-index: root.current-profile;
+                        profiles: root.profiles;
+                        connected: root.connected;
+                        selected-remap-button <=> root.selected-remap-button;
+                        macro-supported: root.tools-macro-supported;
+                        macro-slot: root.tools-macro-slot;
+                        macro-enabled: root.tools-macro-enabled;
+                        macro-trigger: root.tools-macro-trigger;
+                        macro-steps: root.tools-macro-steps;
+                        change-setting(key, value) => { root.tools-change-setting(key, value); }
+                        reset-buttons => { root.tools-reset-buttons(); }
+                        macro-select(slot) => { root.tools-macro-select(slot); }
+                        macro-set-enabled(on) => { root.tools-macro-set-enabled(on); }
+                        macro-set-trigger(mask) => { root.tools-macro-set-trigger(mask); }
+                        macro-add-step(b, lx, ly, rx, ry, lt, rt, d) => { root.tools-macro-add-step(b, lx, ly, rx, ry, lt, rt, d); }
+                        macro-remove-step(idx) => { root.tools-macro-remove-step(idx); }
+                        macro-clear-steps => { root.tools-macro-clear-steps(); }
+                        macro-save => { root.tools-macro-save(); }
+                    }
+
+                    InputView {
+                        width: parent.width;
+                        height: parent.height;
+                        visible: root.selected-view == 3;
+                        enabled: self.visible;
                         input-source: root.input-source;
                         latency: root.pad-latency;
                         pad: root.live-pad;
+                        live: root.pad-connected;
+                        pressed: root.pad-pressed;
+                        values: root.pad-values;
+                        report: root.raw-report;
+                        lx: root.lx;
+                        ly: root.ly;
+                        rx: root.rx;
+                        ry: root.ry;
+                        lt: root.lt;
+                        rt: root.rt;
+                        preview-axes: root.preview-axes;
+                        preview-extent: root.preview-extent;
+                        preview-settings: root.preview-settings;
+                    }
+
+                    ToolsView {
+                        width: parent.width;
+                        height: parent.height;
+                        visible: root.selected-view == 4;
+                        enabled: self.visible;
+                        installed: root.connected ? root.info-text : @tr("Connect a controller to read its version");
+                        file-name: root.file-name;
+                        file-report: root.file-report;
+                        checking-file: root.checking-file;
+                        image-ready: root.image-ready;
+                        image-official: root.image-official;
+                        flash-busy: root.flash-busy;
+                        mode-action-busy: root.mode-action-busy;
+                        flash-progress: root.flash-progress;
+                        flash-status: root.flash-status;
+                        firmware-mode: root.firmware-mode;
+                        refresh-firmware-mode => { root.refresh-firmware-mode(); }
+                        connect-usb => { root.connect-clicked(); }
+                        restart-normally => { root.restart-normally(); }
+                        reboot-to-update-mode => {
+                            if (root.device-ready && root.pending-action == DeviceAction.none) {
+                                root.pending-action = DeviceAction.reboot;
+                                confirmation.show();
+                            }
+                        }
+                        unlock-checks: root.unlock-checks;
+                        unlock-check-items: root.unlock-check-items;
+                        unlock-verdict: root.unlock-verdict;
+                        unlock-acknowledged: root.unlock-acknowledged;
+                        unlock-acknowledged-changed(acknowledged) => {
+                            root.unlock-acknowledged = acknowledged;
+                            root.unlock-acknowledged-changed(acknowledged);
+                        }
+                        unlock-post-check: root.unlock-post-check;
+                        unlock-post-verdict: root.unlock-post-verdict;
+                        check-unlock-result => { root.unlock-check-result(); }
+                        burn-fuse => { root.unlock-burn(); }
+                        notify(message) => { snackbar.show-message(message); }
+                        can-flash: !root.ble-busy && root.firmware-mode != "custom_ble" && !((root.firmware-mode == "sdp_locked" || root.firmware-mode == "sdp_unknown") && root.image-ready && !root.image-official);
+                        flashloader-ready: root.flashloader-ready;
+                        flashloader-loaded: root.flashloader-loaded;
+                        check-file => { root.check-file(); }
+                        clear-file => { root.clear-file(); }
+                        pick-flashloader-files => { root.pick-flashloader-files(); }
+                        pick-flashloader-slot(slot) => { root.pick-flashloader-slot(slot); }
+                        install-firmware => {
+                            if (root.image-ready && root.flashloader-ready && !root.flash-busy && !root.ble-busy && root.firmware-mode != "custom_ble" && !((root.firmware-mode == "sdp_locked" || root.firmware-mode == "sdp_unknown") && !root.image-official)) {
+                                flash-confirmation.show();
+                            }
+                        }
+                    }
+
+                    LogView {
+                        width: parent.width;
+                        height: parent.height;
+                        active: root.selected-view == 5;
+                        visible: self.active;
+                        tab: root.log-tab;
+                        connected: root.connected;
+                        lines: root.log-lines;
+                        text: root.log-text;
+                        host-lines: root.host-log-lines;
+                        host-text: root.host-log-text;
+                        filter(lines, query) => { root.filter-log(lines, query) }
+                        copied => { snackbar.show-message(@tr("Log copied")); }
+                        host-log => { root.tools-host-log(); }
+                        clear-host-log => { root.tools-clear-host-log(); }
+                        clear => {
+                            if (root.log-lines.length > 0) {
+                                root.clear-log-clicked();
+                                snackbar.show-message(@tr("Log cleared"));
+                            }
+                        }
+                    }
+
+                    AppSettingsView {
+                        width: parent.width;
+                        height: parent.height;
+                        active: root.selected-view == 6;
+                        visible: self.active;
+                        language-index: root.language-index;
+                        live-pad-open <=> root.live-pad-open;
+                        input-details: root.tools-input-details;
+                        input-sources: root.tools-input-sources;
+                        input-index: root.tools-input-index;
+                        config-sources: root.tools-config-sources;
+                        config-index: root.tools-config-index;
+                        theme-toggled(mode) => { root.theme-toggled(mode); }
+                        language-chosen(index) => { root.language-chosen(index); }
+                        live-pad-toggled(open) => { root.live-pad-toggled(open); }
+                        input-chosen(index) => { root.tools-input-chosen(index); }
+                        config-chosen(index) => { root.tools-config-chosen(index); }
+                        notify(message) => { snackbar.show-message(message); }
                     }
                 }
 
-                VerticalLayout {
-                    x: root.single-pane ? 0px : tester-scroll.width + root.pane-gap;
-                    width: parent.width - self.x;
-                    height: parent.height;
-                    spacing: 16px;
+                // Docked Live Pad supporting pane (Tuning & Buttons only, >=1040px)
+                if root.show-docked-pad: TesterView {
+                    x: parent.width - root.pad-pane-width - root.page-inset;
+                    y: root.page-inset;
+                    width: root.pad-pane-width;
+                    height: min(parent.height - 2 * root.page-inset, 356px);
+                    compact: true;
+                    input-source: root.input-source;
+                    latency: root.pad-latency;
+                    pressed: root.pad-connected && root.pad-pressed != "" ? root.pad-pressed : "";
+                    pad: root.live-pad;
+                    interactive: root.selected-view == 2 && root.buttons-tab == 0;
+                    selected-button: root.selected-remap-button;
+                    button-clicked(index) => { root.selected-remap-button = index; }
+                }
 
-                    tabs := M3PrimaryTabs {
-                        selected <=> root.selected-view;
-                        show-tester: root.single-pane;
-                        tester-key(key) => { return tester-scroll.page-scroll(key); }
-                    }
+                // Overlay Live Pad drawer (Tuning & Buttons on narrower windows <1040px)
+                if root.show-overlay-pad: Rectangle {
+                    x: parent.width - self.width - root.page-inset;
+                    y: root.page-inset;
+                    width: 280px;
+                    height: min(parent.height - 2 * root.page-inset, 336px);
+                    border-radius: 16px;
+                    background: M3Theme.surface-container-low;
 
-                    Rectangle {
-                        vertical-stretch: 1;
-                        visible: root.selected-view != 5;
-
-                        settings := SettingsView {
-                            width: parent.width;
-                            height: parent.height;
-                            active: root.selected-view == 0;
-                            visible: self.active;
-                            opacity: self.active ? 1 : 0;
-                            animate opacity {
-                                duration: M3Motion.standard;
-                                easing: ease-out;
-                            }
-
-                            connected: root.connected;
-                            ble-busy: root.ble-busy;
-                            info: root.info-text;
-                            profiles: root.profiles;
-                            profile-details: root.profile-details;
-                            current-profile: root.current-profile;
-                            language-index: root.language-index;
-                            language-chosen(index) => { root.language-chosen(index); }
-                            options: root.tools-options;
-                            options-supported: root.tools-options-supported;
-                            console-active: root.tools-console-active;
-                            set-option(bit, on) => { if (root.device-ready) { root.tools-set-option(bit, on); } }
-                            connect => { if (!root.ble-busy) { root.connect-clicked(); } }
-                            scan => { if (!root.ble-busy) { root.ble-connect-clicked(); } }
-                            choose-profile(i) => {
-                                if (root.device-ready && i >= 0 && i < root.profiles.length) {
-                                    root.profile-chosen(i);
-                                }
-                            }
-                            save => {
-                                if (root.device-ready) {
-                                    root.save-clicked();
-                                }
-                            }
-                            request-confirmation(action) => {
-                                if (root.device-ready && root.pending-action == DeviceAction.none) {
-                                    root.pending-action = action;
-                                    confirmation.show();
-                                }
-                            }
-                        }
-
-                        TuningView {
-                            width: parent.width;
-                            height: parent.height;
-                            visible: root.selected-view == 1;
-                            enabled: self.visible;
-                            opacity: self.visible ? 1 : 0;
-                            animate opacity {
-                                duration: M3Motion.standard;
-                                easing: ease-out;
-                            }
-
-                            settings: root.tools-settings;
-                            profile-index: root.current-profile;
-                            profiles: root.profiles;
-                            connected: root.connected;
-                            can-calibrate: root.tools-can-calibrate;
-                            can-rumble: root.tools-can-rumble;
-                            range-status: root.tools-range-status;
-                            status: root.tools-status;
-                            options: root.tools-options;
-                            options-supported: root.tools-options-supported;
-                            set-option(bit, on) => { root.tools-set-option(bit, on); }
-                            socd-supported: root.tools-socd-supported;
-                            macro-supported: root.tools-macro-supported;
-                            macro-slot: root.tools-macro-slot;
-                            macro-enabled: root.tools-macro-enabled;
-                            macro-trigger: root.tools-macro-trigger;
-                            macro-steps: root.tools-macro-steps;
-                            macro-select(slot) => { root.tools-macro-select(slot); }
-                            macro-set-enabled(on) => { root.tools-macro-set-enabled(on); }
-                            macro-set-trigger(mask) => { root.tools-macro-set-trigger(mask); }
-                            macro-add-step(buttons, lx, ly, rx, ry, lt, rt, duration) => {
-                                root.tools-macro-add-step(buttons, lx, ly, rx, ry, lt, rt, duration);
-                            }
-                            macro-remove-step(index) => { root.tools-macro-remove-step(index); }
-                            macro-clear-steps => { root.tools-macro-clear-steps(); }
-                            macro-save => { root.tools-macro-save(); }
-                            change-setting(key, value) => { root.tools-change-setting(key, value); }
-                            undo-settings => { root.tools-undo-settings(); }
-                            default-settings => {
-                                if (root.device-ready && root.pending-action == DeviceAction.none) {
-                                    root.pending-action = DeviceAction.defaults;
-                                    confirmation.show();
-                                }
-                            }
-                            save => { if (root.device-ready) { root.save-clicked(); } }
-                            calibrate => { root.tools-calibrate(); }
-                            range-calibration(step) => { root.tools-range-calibration(step); }
-                            rumble(motor) => { root.tools-rumble(motor); }
-                            copy-to-profile(profile) => { root.tools-copy-to-profile(profile); }
-                            reset-buttons => { root.tools-reset-buttons(); }
-                            export-record(values) => { return root.tools-export-record(values); }
-                            import-record(text) => { return root.tools-import-record(text); }
-                            notify(message) => { snackbar.show-message(message); }
-                        }
-
-                        InputView {
-                            width: parent.width;
-                            height: parent.height;
-                            visible: root.selected-view == 2;
-                            enabled: self.visible;
-                            opacity: self.visible ? 1 : 0;
-                            animate opacity {
-                                duration: M3Motion.standard;
-                                easing: ease-out;
-                            }
-
-                            live: root.pad-connected;
-                            xinput: root.pad-kind == "Xbox (XUSB)";
-                            pressed: root.pad-pressed;
-                            values: root.pad-values;
-                            report: root.raw-report;
-                            lx: root.lx;
-                            ly: root.ly;
-                            rx: root.rx;
-                            ry: root.ry;
-                            lt: root.lt;
-                            rt: root.rt;
-                            preview-axes: root.preview-axes;
-                            preview-extent: root.preview-extent;
-                            preview-result: root.preview-result;
-                            preview-settings: root.preview-settings;
-                            preview-change-setting(key, value) => { root.preview-change-setting(key, value); }
-                            preview-reset => { root.preview-reset(); }
-                        }
-
-                        ToolsView {
-                            width: parent.width;
-                            height: parent.height;
-                            visible: root.selected-view == 3;
-                            enabled: self.visible;
-                            details: root.tools-details;
-                            detail-rows: root.tools-detail-rows;
-                            firmware: root.tools-firmware;
-                            installed: root.connected ? root.info-text : @tr("Connect a controller to read its version");
-                            file-report: root.file-report;
-                            checking-file: root.checking-file;
-                            image-ready: root.image-ready;
-                            image-official: root.image-official;
-                            flash-busy: root.flash-busy;
-                            flash-status: root.flash-status;
-                            firmware-mode: root.firmware-mode;
-                            unlock-checks: root.unlock-checks;
-                            unlock-verdict: root.unlock-verdict;
-                            unlock-acknowledged: root.unlock-acknowledged;
-                            unlock-acknowledged-changed(acknowledged) => {
-                                root.unlock-acknowledged = acknowledged;
-                                root.unlock-acknowledged-changed(acknowledged);
-                            }
-                            unlock-post-check: root.unlock-post-check;
-                            unlock-post-verdict: root.unlock-post-verdict;
-                            check-unlock-result => { root.unlock-check-result(); }
-                            burn-fuse => { root.unlock-burn(); }
-                            notify(message) => { snackbar.show-message(message); }
-                            can-flash: !root.ble-busy && root.firmware-mode != "custom_ble" && !((root.firmware-mode == "sdp_locked" || root.firmware-mode == "sdp_unknown") && root.image-ready && !root.image-official);
-                            check-file => { root.check-file(); }
-                            install-firmware => {
-                                if (root.image-ready && !root.flash-busy && !root.ble-busy && root.firmware-mode != "custom_ble" && !((root.firmware-mode == "sdp_locked" || root.firmware-mode == "sdp_unknown") && !root.image-official)) {
-                                    flash-confirmation.show();
-                                }
-                            }
-                            firmware-summary: root.tools-firmware-summary;
-                            status: root.tools-status;
-                            input-details: root.tools-input-details;
-                            input-sources: root.tools-input-sources;
-                            input-index: root.tools-input-index;
-                            config-sources: root.tools-config-sources;
-                            config-index: root.tools-config-index;
-                            images: root.tools-images;
-                            image-index: root.tools-image-index;
-                            connected: root.connected;
-                            refresh => { root.tools-refresh(); }
-                            host-log => { root.tools-host-log(); }
-                            clear-host-log => { root.tools-clear-host-log(); }
-                            input-chosen(index) => { root.tools-input-chosen(index); }
-                            config-chosen(index) => { root.tools-config-chosen(index); }
-                            image-chosen(index) => { root.tools-image-chosen(index); }
-                        }
-
-                        LogView {
-                            width: parent.width;
-                            height: parent.height;
-                            x: 0;
-                            active: root.selected-view == 4;
-                            visible: self.active;
-                            opacity: self.active ? 1 : 0;
-                            animate opacity {
-                                duration: M3Motion.standard;
-                                easing: ease-out;
-                            }
-
-                            lines: root.log-lines;
-                            text: root.log-text;
-                            copied => { snackbar.show-message(@tr("Log copied")); }
-                            clear => {
-                                if (root.log-lines.length > 0) {
-                                    root.clear-log-clicked();
-                                    snackbar.show-message(@tr("Log cleared"));
-                                }
-                            }
-                        }
+                    TesterView {
+                        width: parent.width;
+                        height: parent.height;
+                        compact: true;
+                        input-source: root.input-source;
+                        latency: root.pad-latency;
+                        pressed: root.pad-connected && root.pad-pressed != "" ? root.pad-pressed : "";
+                        pad: root.live-pad;
+                        interactive: root.selected-view == 2 && root.buttons-tab == 0;
+                        selected-button: root.selected-remap-button;
+                        button-clicked(index) => { root.selected-remap-button = index; }
                     }
                 }
             }
+        }
+
+        M3StatusBar {
+            x: 0px;
+            y: root.height - root.status-bar-height;
+            width: root.width;
+            height: root.status-bar-height;
+            connected: root.connected;
+            maintenance: !root.connected && FirmwareModeText.detected(root.firmware-mode);
+            status-text: self.maintenance ? FirmwareModeText.status(root.firmware-mode) : root.status-text;
+            profile-name: root.active-profile-name;
+            info-text: root.info-text;
+            battery-text: root.battery-text;
+            latency: root.pad-latency;
+            unsaved: root.unsaved;
         }
     }
 
     snackbar := M3Snackbar {
         width: min(self.preferred-width, root.width - 2 * root.page-inset);
         x: root.width - self.width - root.page-inset;
-        y: root.height - self.height - (self.showing ? root.page-inset : 8px);
+        y: root.height - root.status-bar-height - self.height - (self.showing ? 12px : 6px);
     }
 
     confirmation := PopupWindow {
@@ -606,6 +838,8 @@ export component AppWindow inherits Window {
                 @tr("The controller will disconnect and enter Serial Download Protocol mode for firmware updates"));
             confirm-label: root.pending-action == DeviceAction.reset ? @tr("Factory reset") :
                 (root.pending-action == DeviceAction.defaults ? @tr("Reset tuning") : @tr("Reboot to SDP"));
+            icon: root.pending-action == DeviceAction.reboot ? Icon.chip : Icon.restore;
+            destructive: root.pending-action != DeviceAction.reboot;
             ready: root.device-ready;
 
             cancelled => { root.finish-confirmation(false); }
@@ -625,8 +859,10 @@ export component AppWindow inherits Window {
             width: parent.width;
             height: parent.height;
             heading: @tr("Install firmware?");
-            detail: @tr("Write {}?\n\n{}. This erases the selected partition, writes the image and restarts the controller. Keep the USB cable connected until installation finishes", root.flash-target, root.firmware-mode == "custom_usb" ? @tr("The controller will restart into update mode automatically") : @tr("The app cannot reboot a stock controller by itself: follow the SDP steps in the guide now — it will wait for the controller"));
+            detail: @tr("Write {}?\n\n{}. This erases the selected partition, writes the image and restarts the controller. Keep the USB cable connected until installation finishes", root.flash-target, root.firmware-mode == "custom_usb" ? @tr("The controller will restart into update mode automatically") : FirmwareModeText.can-restart(root.firmware-mode) ? @tr("The controller is ready for installation") : @tr("The app cannot reboot a stock controller by itself: follow the SDP steps in the guide now — it will wait for the controller"));
             confirm-label: @tr("Install firmware");
+            icon: Icon.chip;
+            destructive: false;
             ready: root.image-ready && !root.flash-busy;
 
             cancelled => { flash-confirmation.close(); }

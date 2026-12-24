@@ -3,7 +3,8 @@ import {
     M3Type,
     M3Motion,
 } from "../theme.slint";
-import { Icon, M3Icon } from "../../../../shared/ui/m3_icon.slint";
+import { Icon } from "../../../../shared/ui/m3_icon.slint";
+import { M3IconTile } from "../../../../shared/ui/m3_icon_tile.slint";
 import { M3ScrollView } from "../components/m3_scroll_view.slint";
 
 export global TuningBits {
@@ -22,6 +23,7 @@ export component Page inherits Rectangle {
     in property <int> index;
     in property <int> current;
     in property <length> bottom-space: 0px;
+    in property <length> bottom-inset: 0px;
     private property <bool> active: root.index == root.current;
     visible: root.opacity > 0.01;
     opacity: root.active ? 1 : 0;
@@ -41,7 +43,7 @@ export component Page inherits Rectangle {
             padding-left: 16px;
             padding-right: 16px;
             padding-top: 8px;
-            padding-bottom: root.bottom-space;
+            padding-bottom: root.bottom-space + root.bottom-inset;
             spacing: 12px;
             @children
         }
@@ -82,20 +84,8 @@ export component Expander inherits Rectangle {
     }
 }
 
-export component IconTile inherits Rectangle {
-    in property <Icon> icon;
-    in property <length> size: 40px;
-    width: root.size;
-    height: root.size;
-    border-radius: root.size / 3;
-    background: M3Theme.secondary-container;
-
-    M3Icon {
-        x: (parent.width - self.width) / 2;
-        y: (parent.height - self.height) / 2;
-        width: root.size * 0.55;
-        height: self.width;
-        icon: root.icon;
-        ink: M3Theme.on-secondary-container;
-    }
+export component IconTile inherits M3IconTile {
+    size: 40px;
+    container: M3Theme.secondary-container;
+    ink: M3Theme.on-secondary-container;
 }

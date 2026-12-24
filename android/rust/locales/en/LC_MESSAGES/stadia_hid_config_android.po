@@ -57,6 +57,12 @@ msgstr "Calibrate sticks and test input"
 msgid "Cancel"
 msgstr "Cancel"
 
+msgid "Capture"
+msgstr "Capture"
+
+msgid "Guide"
+msgstr "Guide"
+
 msgid "Choose the emulation mode"
 msgstr "Choose the emulation mode"
 
@@ -101,6 +107,9 @@ msgstr "Diagnostics unavailable: {}"
 
 msgid "Disconnected idle (minutes)"
 msgstr "Disconnected idle (minutes)"
+
+msgid "Dynamic color"
+msgstr "Dynamic color"
 
 msgid "Emulation mode"
 msgstr "Emulation mode"
@@ -986,3 +995,354 @@ msgstr "macro write status {}"
 
 msgid "Macro {} saved · {} steps"
 msgstr "Macro {} saved · {} steps"
+
+msgid "1 · Choose .bin file"
+msgstr "1 · Choose .bin file"
+
+msgid "2 · Install"
+msgstr "2 · Install"
+
+msgid "Android only checks the lock state. Unlocking (burning FIELD_RETURN) is one-time, irreversible, and desktop-only"
+msgstr "Android only checks the lock state. Unlocking (burning FIELD_RETURN) is one-time, irreversible, and desktop-only"
+
+msgid "Assistant + Capture + Stadia 1 s"
+msgstr "Assistant + Capture + Stadia 1 s"
+
+msgid "Assistant + D-pad up / down"
+msgstr "Assistant + D-pad up / down"
+
+msgid "Assistant + Options + Menu 5 s"
+msgstr "Assistant + Options + Menu 5 s"
+
+msgid "Assistant alone"
+msgstr "Assistant alone"
+
+msgid "Assistant three times"
+msgstr "Assistant three times"
+
+msgid "Buttons"
+msgstr "Buttons"
+
+msgid "Calibrate stick centers: let go of the sticks. Save in the app to keep it"
+msgstr "Calibrate stick centers: let go of the sticks. Save in the app to keep it"
+
+msgid "Check lock state (unlock is desktop-only)"
+msgstr "Check lock state (unlock is desktop-only)"
+
+msgid "Checks"
+msgstr "Checks"
+
+msgid "Choose a mode: the light blinks amber, then press a face button (list below). Stadia or Capture cancels; it times out after 15 s"
+msgstr "Choose a mode: the light blinks amber, then press a face button (list below). Stadia or Capture cancels; it times out after 15 s"
+
+msgid "Circle"
+msgstr "Circle"
+
+msgid "Connect the controller by USB in update mode (SDP) and tap Check status. FR Blank means unlocked, SP/SE Blank means locked"
+msgstr "Connect the controller by USB in update mode (SDP) and tap Check status. FR Blank means unlocked, SP/SE Blank means locked"
+
+msgid "Create"
+msgstr "Create"
+
+msgid "Cross"
+msgstr "Cross"
+
+msgid "Custom firmware requires a controller unlocked on the desktop app first; Google-signed stock images work on locked controllers too"
+msgstr "Custom firmware requires a controller unlocked on the desktop app first; Google-signed stock images work on locked controllers too"
+
+msgid "D-pad down"
+msgstr "D-pad down"
+
+msgid "D-pad left"
+msgstr "D-pad left"
+
+msgid "D-pad right"
+msgstr "D-pad right"
+
+msgid "D-pad right + B"
+msgstr "D-pad right + B"
+
+msgid "D-pad up"
+msgstr "D-pad up"
+
+msgid "Default"
+msgstr "Default"
+
+msgid "Diagnostics"
+msgstr "Diagnostics"
+
+msgid "Disconnect from the current host (the pairing is kept)"
+msgstr "Disconnect from the current host (the pairing is kept)"
+
+msgid "Forget the pairing of this mode and pair again"
+msgstr "Forget the pairing of this mode and pair again"
+
+msgid "Hold Assistant 1 s"
+msgstr "Hold Assistant 1 s"
+
+msgid "Hold Options while plugging in USB, then hold Options + Assistant + A + Y about 1 s. The light stays off; the update tool finds the controller"
+msgstr "Hold Options while plugging in USB, then hold Options + Assistant + A + Y about 1 s. The light stays off; the update tool finds the controller"
+
+msgid "Install a .bin image over USB"
+msgstr "Install a .bin image over USB"
+
+msgid "L stick"
+msgstr "L stick"
+
+msgid "LED"
+msgstr "LED"
+
+msgid "Light brightness"
+msgstr "Light brightness"
+
+msgid "Locked"
+msgstr "Locked"
+
+msgid "Menu"
+msgstr "Menu"
+
+msgid "More actions"
+msgstr "More actions"
+
+msgid "No app connection? Tap Assistant, then hold 3 s to switch modes on the controller"
+msgstr "No app connection? Tap Assistant, then hold 3 s to switch modes on the controller"
+
+msgid "No host packets recorded"
+msgstr "No host packets recorded"
+
+msgid "Options"
+msgstr "Options"
+
+msgid "Power off"
+msgstr "Power off"
+
+msgid "Profile: {} · changes apply at once"
+msgstr "Profile: {} · changes apply at once"
+
+msgid "R stick"
+msgstr "R stick"
+
+msgid "Raw"
+msgstr "Raw"
+
+msgid "Remap buttons, turbo and macros"
+msgstr "Remap buttons, turbo and macros"
+
+msgid "Remapped"
+msgstr "Remapped"
+
+msgid "Reset all"
+msgstr "Reset all"
+
+msgid "Same for both sticks"
+msgstr "Same for both sticks"
+
+msgid "Select an item from Device and service"
+msgstr "Select an item from Device and service"
+
+msgid "Sends Assistant in Stadia modes; reserved for gestures in other modes"
+msgstr "Sends Assistant in Stadia modes; reserved for gestures in other modes"
+
+msgid "Share"
+msgstr "Share"
+
+msgid "Show the current mode on the light: 1 pulse Stadia Classic or Switch, 2 Xbox or Stadia BLE, 3 DualSense"
+msgstr "Show the current mode on the light: 1 pulse Stadia Classic or Switch, 2 Xbox or Stadia BLE, 3 DualSense"
+
+msgid "Square"
+msgstr "Square"
+
+msgid "Stadia + Y"
+msgstr "Stadia + Y"
+
+msgid "Tap Assistant, then hold it 3 s"
+msgstr "Tap Assistant, then hold it 3 s"
+
+msgid "Touchpad"
+msgstr "Touchpad"
+
+msgid "Triangle"
+msgstr "Triangle"
+
+msgid "Tuned"
+msgstr "Tuned"
+
+msgid "Unknown"
+msgstr "Unknown"
+
+msgid "Unlocked"
+msgstr "Unlocked"
+
+msgid "Vibration, light and power"
+msgstr "Vibration, light and power"
+
+msgid "View"
+msgstr "View"
+
+msgid "{} sends"
+msgstr "{} sends"
+
+msgid "2 · Flashloader files (required, 3)"
+msgstr "2 · Flashloader files (required, 3)"
+
+msgid "3 · Install"
+msgstr "3 · Install"
+
+msgid "Choose 3 files"
+msgstr "Choose 3 files"
+
+msgid "Not chosen"
+msgstr "Not chosen"
+
+msgid "Flashloader files ready (3/3)"
+msgstr "Flashloader files ready (3/3)"
+
+msgid "Files live in firmware/tools/stadiatool/data/ in the stadia-plus repository"
+msgstr "Files live in firmware/tools/stadiatool/data/ in the stadia-plus repository"
+
+msgid "Choose all 3 flashloader files first"
+msgstr "Choose all 3 flashloader files first"
+
+msgid "Ignored unknown file: {}"
+msgstr "Ignored unknown file: {}"
+
+msgid "Rejected {}: expected {} ({} bytes), got {}"
+msgstr "Rejected {}: expected {} ({} bytes), got {}"
+
+msgid "Firmware update"
+msgstr "Firmware update"
+
+msgid "Firmware image (.bin)"
+msgstr "Firmware image (.bin)"
+
+msgid "Choose a .bin firmware image — validated before anything is written"
+msgstr "Choose a .bin firmware image — validated before anything is written"
+
+msgid "Flashloader files (required, 3)"
+msgstr "Flashloader files (required, 3)"
+
+msgid "Controller state"
+msgstr "Controller state"
+
+msgid "Custom firmware · USB connected"
+msgstr "Custom firmware · USB connected"
+
+msgid "Custom firmware · Bluetooth (use USB to flash)"
+msgstr "Custom firmware · Bluetooth (use USB to flash)"
+
+msgid "SDP mode · FR Blank — permanently unlocked"
+msgstr "SDP mode · FR Blank — permanently unlocked"
+
+msgid "SDP mode · SP/SE Blank — locked (secure boot)"
+msgstr "SDP mode · SP/SE Blank — locked (secure boot)"
+
+msgid "No controller detected"
+msgstr "No controller detected"
+
+msgid "Keep the USB cable connected until installation finishes"
+msgstr "Keep the USB cable connected until installation finishes"
+
+msgid "Bluetooth cannot be used for flashing. Connect the controller over USB"
+msgstr "Bluetooth cannot be used for flashing. Connect the controller over USB"
+
+msgid "This controller is locked (SP/SE Blank) and the image is unsigned/custom. Unlock it on the desktop app first"
+msgstr "This controller is locked (SP/SE Blank) and the image is unsigned/custom. Unlock it on the desktop app first"
+
+msgid "Choose a .bin firmware image in step 1"
+msgstr "Choose a .bin firmware image in step 1"
+
+msgid "Choose all 3 flashloader files in step 2"
+msgstr "Choose all 3 flashloader files in step 2"
+
+msgid "Install writes the selected image to the controller via USB (SDP → flashloader). On stock firmware, follow the SDP steps below"
+msgstr "Install writes the selected image to the controller via USB (SDP → flashloader). On stock firmware, follow the SDP steps below"
+
+msgid "Stock firmware / SDP update mode"
+msgstr "Stock firmware / SDP update mode"
+
+msgid "If the controller is not running our custom firmware, put it into NXP SDP mode manually:"
+msgstr "If the controller is not running our custom firmware, put it into NXP SDP mode manually:"
+
+msgid "1. Unplug the USB cable. If the controller is on, hold the Stadia button (center) for about 4 seconds to power it off first"
+msgstr "1. Unplug the USB cable. If the controller is on, hold the Stadia button (center) for about 4 seconds to power it off first"
+
+msgid "2. Hold Options (three dots, left of the pad) while plugging USB-C back in, then release Options. The status light should stay off"
+msgstr "2. Hold Options (three dots, left of the pad) while plugging USB-C back in, then release Options. The status light should stay off"
+
+msgid "3. Press and hold Options + Assistant + A + Y together for about 1 second"
+msgstr "3. Press and hold Options + Assistant + A + Y together for about 1 second"
+
+msgid "Stuck or the controller is not detected? Unplug it, hold the Stadia button for about 4 seconds to power it off, then repeat from step 1"
+msgstr "Stuck or the controller is not detected? Unplug it, hold the Stadia button for about 4 seconds to power it off, then repeat from step 1"
+
+msgid "Firmware installed"
+msgstr "Firmware installed"
+
+msgid "Controller is restarting into update mode…"
+msgstr "Controller is restarting into update mode…"
+
+msgid "Google bootloader"
+msgstr "Google bootloader"
+
+msgid "Stock or other firmware · USB"
+msgstr "Stock or other firmware · USB"
+
+msgid "USB controller detected"
+msgstr "USB controller detected"
+
+msgid "Update mode (SDP)"
+msgstr "Update mode (SDP)"
+
+msgid "Reboot normally"
+msgstr "Reboot normally"
+
+msgid "Restart requested"
+msgstr "Restart requested"
+
+msgid "Connect one controller in update mode at a time"
+msgstr "Connect one controller in update mode at a time"
+
+msgid "Unplug the controller, turn it off, then reconnect without holding any buttons"
+msgstr "Unplug the controller, turn it off, then reconnect without holding any buttons"
+
+msgid "Connect USB"
+msgstr "Connect USB"
+
+msgid "Choose update files"
+msgstr "Choose update files"
+
+msgid "Drop the firmware image and flashloader files here"
+msgstr "Drop the firmware image and flashloader files here"
+
+msgid "Drop one firmware image at a time"
+msgstr "Drop one firmware image at a time"
+
+msgid "SDP mode · lock state unknown"
+msgstr "SDP mode · lock state unknown"
+
+msgid "Flashloader ready (15A2:0073)"
+msgstr "Flashloader ready (15A2:0073)"
+
+msgid "Bootloader mode (18D1:946B)"
+msgstr "Bootloader mode (18D1:946B)"
+
+msgid "Validated before anything is written"
+msgstr "Validated before anything is written"
+
+msgid "Flashloader files"
+msgstr "Flashloader files"
+
+msgid "Firmware .bin image"
+msgstr "Firmware .bin image"
+
+msgid "Controller in update mode"
+msgstr "Controller in update mode"
+
+msgid "Missing"
+msgstr "Missing"
+
+msgid "Valid"
+msgstr "Valid"
+
+msgid "Invalid"
+msgstr "Invalid"

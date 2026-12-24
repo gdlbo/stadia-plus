@@ -16,7 +16,7 @@ pub struct ConfigTarget {
     pub serial: Option<String>,
 }
 
-fn is_configuration_interface(info: &DeviceInfo) -> bool {
+pub(crate) fn is_configuration_interface(info: &DeviceInfo) -> bool {
     let known = matches!(
         (info.vendor_id(), info.product_id()),
         (0x18D1, 0x9400)
@@ -133,6 +133,17 @@ impl Controller {
         payload: &[u8],
         tagged_save: bool,
     ) -> Result<Response, String> {
+        self.exchange(op, payload, tagged_save, false)?
+            .ok_or_else(|| tf("no reply for op {}", &[&format!("0x{op:02X}")]))
+    }
+
+    fn exchange(
+        &self,
+        op: u8,
+        payload: &[u8],
+        tagged_save: bool,
+        may_disconnect: bool,
+    ) -> Result<Option<Response>, String> {
         let (f, tag) = request_frame(op, payload, tagged_save);
         let mut out = Vec::with_capacity(REPORT_SIZE + 1);
         out.push(REPORT_ID);
@@ -140,7 +151,9 @@ impl Controller {
         // The firmware stages the command and answers from its main loop, so a
         // reply can still be the previous frame. Retry the whole exchange with
         // a short poll per attempt; never return a reply for a different op.
-        let attempts = if matches!(
+        let attempts = if may_disconnect {
+            3
+        } else if matches!(
             op,
             OP_CALIBRATE | OP_TEST_RUMBLE | OP_SAVE | OP_RESET | OP_SDP
         ) {
@@ -148,33 +161,41 @@ impl Controller {
         } else {
             3
         };
-        let reply_ms = if matches!(op, OP_SAVE | OP_RESET) {
+        let reply_ms = if may_disconnect {
+            500
+        } else if matches!(op, OP_SAVE | OP_RESET) {
             900
         } else {
             150
         };
-        for _attempt in 0..attempts {
-            self.dev
-                .send_feature_report(&out)
-                .map_err(|e| format!("set_report: {e}"))?;
+        for attempt in 0..attempts {
+            if let Err(e) = self.dev.send_feature_report(&out) {
+                if may_disconnect && attempt > 0 {
+                    // A previous SDP request may already have replaced this interface.
+                    return Ok(None);
+                }
+                return Err(format!("set_report: {e}"));
+            }
             // Give the main loop a moment before the first GET.
             std::thread::sleep(std::time::Duration::from_millis(6));
             let deadline = std::time::Instant::now() + std::time::Duration::from_millis(reply_ms);
             loop {
                 let mut rsp = [0u8; REPORT_SIZE + 1];
                 rsp[0] = REPORT_ID;
-                let n = self
-                    .dev
-                    .get_feature_report(&mut rsp)
-                    .map_err(|e| format!("get_report: {e}"))?;
-                let data: &[u8] = if n >= REPORT_SIZE + 1 && rsp[0] == REPORT_ID {
+                let n = match self.dev.get_feature_report(&mut rsp) {
+                    Ok(n) => n,
+                    // SDP can replace the USB interface before GET_REPORT.
+                    Err(_) if may_disconnect => return Ok(None),
+                    Err(e) => return Err(format!("get_report: {e}")),
+                };
+                let data: &[u8] = if n > REPORT_SIZE && rsp[0] == REPORT_ID {
                     &rsp[1..REPORT_SIZE + 1]
                 } else {
                     &rsp[..n.min(REPORT_SIZE)]
                 };
                 if let Ok(r) = parse(data) {
                     if r.matches(op, tag) {
-                        return Ok(r);
+                        return Ok(Some(r));
                     }
                 }
                 if std::time::Instant::now() >= deadline {
@@ -183,7 +204,7 @@ impl Controller {
                 std::thread::sleep(std::time::Duration::from_millis(2));
             }
         }
-        Err(tf("no reply for op {}", &[&format!("0x{op:02X}")]))
+        Ok(None)
     }
 
     pub fn info(&self) -> Result<Info, String> {
@@ -221,10 +242,7 @@ impl Controller {
         Ok(self.command(OP_RESET, &[])?.status)
     }
 
-    pub fn enter_sdp(&self) -> Result<u8, String> {
-        match self.command(OP_SDP, &[]) {
-            Ok(r) => Ok(r.status),
-            Err(_) => Ok(0), // device resets before the reply arrives
-        }
+    pub fn enter_sdp(&self) -> Result<Option<u8>, String> {
+        Ok(self.exchange(OP_SDP, &[], false, true)?.map(|r| r.status))
     }
 }

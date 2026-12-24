@@ -1,10 +1,13 @@
 import { M3Theme, M3Shape, M3Motion, M3Title, M3Body } from "../theme.slint";
 import { M3Button, ButtonVariant } from "m3_button.slint";
+import { Icon, M3Icon } from "../../../shared/ui/m3_icon.slint";
 
 export component M3Dialog inherits Rectangle {
     in property <string> heading;
     in property <string> detail;
     in property <string> confirm-label;
+    in property <Icon> icon: Icon.warning;
+    in property <bool> destructive: true;
     in property <bool> ready: true;
     private property <bool> entered;
 
@@ -54,28 +57,55 @@ export component M3Dialog inherits Rectangle {
             border-radius: M3Shape.radius-xl;
             background: M3Theme.surface-container-high;
             opacity: root.entered ? 1 : 0;
-            y: (parent.height - self.height) / 2 + (root.entered ? 0px : 12px);
+            y: (parent.height - self.height) / 2 + (root.entered ? 0px : 14px);
             animate opacity {
-                duration: M3Motion.standard;
-                easing: ease-out;
+                duration: M3Motion.reduced-motion ? 0ms : M3Motion.effects;
+                easing: M3Motion.standard-ease;
+            }
+            animate y {
+                duration: M3Motion.reduced-motion ? 0ms : M3Motion.spatial-fast;
+                easing: M3Motion.emphasized;
             }
 
             dialog-content := VerticalLayout {
                 padding: 24px;
                 spacing: 12px;
 
+                HorizontalLayout {
+                    alignment: center;
+
+                    Rectangle {
+                        width: 44px;
+                        height: 44px;
+                        border-radius: 14px;
+                        background: root.destructive ? M3Theme.error-container : M3Theme.primary-container;
+
+                        M3Icon {
+                            x: (parent.width - self.width) / 2;
+                            y: (parent.height - self.height) / 2;
+                            width: 22px;
+                            height: 22px;
+                            icon: root.icon;
+                            ink: root.destructive ? M3Theme.on-error-container : M3Theme.on-primary-container;
+                        }
+                    }
+                }
+
                 M3Title {
                     text: root.heading;
+                    font-size: 16px;
                     horizontal-alignment: center;
                 }
 
                 M3Body {
                     text: root.detail;
                     wrap: word-wrap;
+                    horizontal-alignment: center;
                 }
 
                 HorizontalLayout {
                     alignment: end;
+                    padding-top: 4px;
                     spacing: 8px;
 
                     cancel := M3Button {
@@ -88,7 +118,9 @@ export component M3Dialog inherits Rectangle {
 
                     confirm := M3Button {
                         label: root.confirm-label;
-                        variant: ButtonVariant.danger;
+                        variant: ButtonVariant.filled;
+                        background: !root.ready ? M3Theme.disabled-container : root.destructive ? M3Theme.error : M3Theme.primary;
+                        ink: !root.ready ? M3Theme.disabled-label : root.destructive ? M3Theme.on-error : M3Theme.on-primary;
                         enabled: root.ready;
                         clicked => {
                             root.confirmed();

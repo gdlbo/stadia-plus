@@ -1,27 +1,44 @@
-import { M3Theme, M3Shape, M3Label } from "../theme.slint";
+import { M3Theme, M3Shape, M3Label, M3Motion } from "../theme.slint";
 
 export component M3Status inherits Rectangle {
     in property <string> label;
     in property <bool> connected;
     in property <length> width-limit: 416px;
 
-    height: 28px;
+    height: 30px;
     width: min(content.preferred-width, root.width-limit, 416px);
+    border-radius: M3Shape.radius-full;
+    background: root.connected ? M3Theme.surface-container-high : M3Theme.surface-container;
+    animate background {
+        duration: M3Motion.reduced-motion ? 0ms : M3Motion.effects;
+        easing: M3Motion.standard-ease;
+    }
 
     content := HorizontalLayout {
+        padding-left: 10px;
+        padding-right: 12px;
         spacing: 8px;
+
         Rectangle {
             y: (parent.height - self.height) / 2;
-            width: 6px;
-            height: 6px;
+            width: 8px;
+            height: 8px;
             border-radius: M3Shape.radius-full;
-            background: root.connected ? M3Theme.success : M3Theme.error;
+            background: root.connected ? M3Theme.success : transparent;
+            border-width: root.connected ? 0px : 2px;
+            border-color: M3Theme.outline;
+            animate background {
+                duration: M3Motion.reduced-motion ? 0ms : M3Motion.effects;
+                easing: M3Motion.standard-ease;
+            }
         }
 
         M3Label {
             text: root.label;
+            color: root.connected ? M3Theme.on-surface : M3Theme.on-surface-variant;
             min-width: 0px;
-            font-weight: 400;
+            font-size: 11px;
+            font-weight: 700;
             vertical-alignment: center;
             overflow: elide;
         }

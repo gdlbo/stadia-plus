@@ -11,25 +11,30 @@ export component M3FilterChip inherits M3Control {
     accessible-label: root.label;
     accessible-checkable: true;
     accessible-checked: root.checked;
-    height: 32px;
-    min-width: row.preferred-width + 24px;
-    preferred-width: self.min-width;
+    height: 30px;
+    min-width: 48px;
+    preferred-width: row.preferred-width + 24px;
     horizontal-stretch: 0;
-    border-radius: 8px;
+    clip: true;
+    border-radius: root.checked ? self.height / 2 : M3Shape.radius-sm;
+    animate border-radius {
+        duration: M3Motion.reduced-motion ? 0ms : M3Motion.spatial-fast;
+        easing: M3Motion.spring;
+    }
     outlined: !root.checked;
-    background: !root.enabled ? M3Theme.disabled-container : root.checked ? M3Theme.secondary-container : transparent;
+    background: !root.enabled ? M3Theme.disabled-container : root.checked ? M3Theme.secondary-container : M3Theme.surface-container;
     ink: !root.enabled ? M3Theme.disabled-label : root.checked ? M3Theme.on-secondary-container : M3Theme.on-surface-variant;
     clicked => {
         root.toggled(!root.checked);
     }
 
     row := HorizontalLayout {
-        x: 12px;
-        width: parent.width - 24px;
-        spacing: 6px;
+        x: 10px;
+        width: max(0px, parent.width - 20px);
+        spacing: 5px;
         alignment: center;
         Rectangle {
-            width: root.checked ? 16px : 0px;
+            width: root.checked ? 14px : 0px;
             clip: true;
             animate width {
                 duration: M3Motion.spatial-fast;
@@ -37,8 +42,8 @@ export component M3FilterChip inherits M3Control {
             }
             M3Icon {
                 x: 0;
-                width: 16px;
-                height: 16px;
+                width: 14px;
+                height: 14px;
                 icon: Icon.check;
                 ink: root.ink;
             }
@@ -47,9 +52,10 @@ export component M3FilterChip inherits M3Control {
         Text {
             text: root.label;
             color: root.ink;
-            font-size: M3Type.label-large;
-            font-weight: M3Type.label-large-weight;
+            font-size: M3Type.label-medium;
+            font-weight: 500;
             vertical-alignment: center;
+            overflow: elide;
         }
     }
 }

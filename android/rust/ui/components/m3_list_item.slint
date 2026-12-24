@@ -6,6 +6,7 @@ import { Icon, M3Icon } from "../../../../shared/ui/m3_icon.slint";
 export component M3ListItem inherits M3Control {
     in property <string> label;
     in property <string> supporting;
+    in property <string> value;
     in property <Icon> icon: Icon.none;
     in property <bool> destructive;
     in property <bool> chevron: true;
@@ -16,19 +17,21 @@ export component M3ListItem inherits M3Control {
     in property <bool> first;
     in property <bool> last;
 
-    height: root.supporting == "" ? 56px : 68px;
-    border-top-left-radius: root.first ? M3Shape.radius-lg : M3Shape.radius-xs;
-    border-top-right-radius: root.first ? M3Shape.radius-lg : M3Shape.radius-xs;
-    border-bottom-left-radius: root.last ? M3Shape.radius-lg : M3Shape.radius-xs;
-    border-bottom-right-radius: root.last ? M3Shape.radius-lg : M3Shape.radius-xs;
+    height: max(root.supporting == "" ? 56px : 68px, row-content.preferred-height);
+    border-top-left-radius: root.first ? M3Shape.radius-group-outer : M3Shape.radius-group-inner;
+    border-top-right-radius: root.first ? M3Shape.radius-group-outer : M3Shape.radius-group-inner;
+    border-bottom-left-radius: root.last ? M3Shape.radius-group-outer : M3Shape.radius-group-inner;
+    border-bottom-right-radius: root.last ? M3Shape.radius-group-outer : M3Shape.radius-group-inner;
     background: M3Theme.surface-container-low;
     ink: !root.enabled ? M3Theme.disabled-label : root.destructive ? M3Theme.error : M3Theme.on-surface;
     accessible-label: root.label;
 
-    HorizontalLayout {
+    row-content := HorizontalLayout {
         padding-left: 16px;
         padding-right: 12px;
-        spacing: 16px;
+        padding-top: 10px;
+        padding-bottom: 10px;
+        spacing: 14px;
         if root.icon != Icon.none: Rectangle {
             width: 24px;
             M3Icon {
@@ -48,13 +51,24 @@ export component M3ListItem inherits M3Control {
                 color: root.ink;
                 font-size: M3Type.title-small;
                 font-weight: 500;
-                overflow: elide;
+                wrap: word-wrap;
             }
 
             if root.supporting != "": Text {
                 text: root.supporting;
                 color: M3Theme.on-surface-variant;
                 font-size: M3Type.label-medium;
+                wrap: word-wrap;
+            }
+        }
+
+        if root.value != "": VerticalLayout {
+            alignment: center;
+            Text {
+                text: root.value;
+                color: M3Theme.on-surface-variant;
+                font-size: M3Type.label-medium;
+                font-weight: 500;
                 overflow: elide;
             }
         }

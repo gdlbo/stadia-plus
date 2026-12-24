@@ -1,18 +1,13 @@
-import {
-    M3Theme,
-    M3Shape,
-    M3Type,
-    M3Body,
-} from "../theme.slint";
-import { M3Button, ButtonVariant } from "../components/m3_button.slint";
-import { M3Section } from "../components/m3_card.slint";
+import { M3Type, M3Body } from "../theme.slint";
+import { M3Button, ButtonShape, ButtonVariant } from "../components/m3_button.slint";
+import { M3CollapsibleSection } from "../components/m3_collapsible_section.slint";
 import { M3Slider } from "../components/m3_slider.slint";
 import { M3Segmented } from "../components/m3_segmented.slint";
-import { M3Switch } from "../components/m3_switch.slint";
-import { M3Control } from "../components/m3_control.slint";
+import { M3SwitchRow } from "../components/m3_switch_row.slint";
+import { M3ToggleChip } from "../components/m3_toggle_chip.slint";
 import { Caption, TuningBits } from "common.slint";
 
-export component MacrosSection inherits M3Section {
+export component MacrosSection inherits M3CollapsibleSection {
     in property <bool> ready;
     in property <int> macro-slot;
     in property <bool> macro-enabled;
@@ -37,6 +32,7 @@ export component MacrosSection inherits M3Section {
     private property <int> step-duration: 100;
 
     heading: @tr("Macros");
+    summary: root.ready ? @tr("Steps ({})", root.macro-steps.length) : "";
 
     M3Segmented {
         options: ["1", "2", "3", "4"];
@@ -45,22 +41,11 @@ export component MacrosSection inherits M3Section {
         chosen(i) => { root.macro-select(i); }
     }
 
-    HorizontalLayout {
-        spacing: 8px;
-        Text {
-            horizontal-stretch: 1;
-            vertical-alignment: center;
-            text: @tr("Macro enabled");
-            color: M3Theme.on-surface;
-            font-size: M3Type.title-small;
-            font-weight: 500;
-        }
-        M3Switch {
-            checked: root.macro-enabled;
-            label: @tr("Macro enabled");
-            enabled: root.ready;
-            clicked => { root.macro-set-enabled(!root.macro-enabled); }
-        }
+    M3SwitchRow {
+        checked: root.macro-enabled;
+        label: @tr("Macro enabled");
+        enabled: root.ready;
+        clicked => { root.macro-set-enabled(!root.macro-enabled); }
     }
 
     Caption {
@@ -72,29 +57,15 @@ export component MacrosSection inherits M3Section {
         for name[i] in [
             "A", "B", "X", "Y", "LB", "RB", "L3", "R3",
             "Start", "Back", "Up", "Down", "Left", "Right", "Capture"
-        ]: M3Control {
+        ]: M3ToggleChip {
             private property <int> bit: i >= 10 ? i + 1 : i;
             row: floor(i / 5);
             col: mod(i, 5);
-            height: 36px;
-            border-top-left-radius: M3Shape.radius-sm;
-            border-top-right-radius: M3Shape.radius-sm;
-            border-bottom-left-radius: M3Shape.radius-sm;
-            border-bottom-right-radius: M3Shape.radius-sm;
-            background: TuningBits.has-bit(root.macro-trigger, pow(2, self.bit)) ? M3Theme.secondary-container : transparent;
-            outlined: !TuningBits.has-bit(root.macro-trigger, pow(2, self.bit));
-            ink: TuningBits.has-bit(root.macro-trigger, pow(2, self.bit)) ? M3Theme.on-secondary-container : M3Theme.on-surface-variant;
+            label: name;
+            label-size: M3Type.label-small;
+            checked: TuningBits.has-bit(root.macro-trigger, pow(2, self.bit));
             enabled: root.ready;
             clicked => { root.macro-toggle-trigger(self.bit); }
-
-            Text {
-                text: name;
-                color: parent.ink;
-                font-size: M3Type.label-small;
-                font-weight: 600;
-                horizontal-alignment: center;
-                vertical-alignment: center;
-            }
         }
     }
 
@@ -112,7 +83,8 @@ export component MacrosSection inherits M3Section {
         }
         M3Button {
             label: @tr("Remove");
-            variant: ButtonVariant.text;
+            variant: ButtonVariant.tonal;
+            control-height: 36px;
             enabled: root.ready;
             clicked => { root.macro-remove-step(idx); }
         }
@@ -127,29 +99,15 @@ export component MacrosSection inherits M3Section {
         for name[i] in [
             "A", "B", "X", "Y", "LB", "RB", "L3", "R3",
             "Start", "Back", "Up", "Down", "Left", "Right", "Capture"
-        ]: M3Control {
+        ]: M3ToggleChip {
             private property <int> bit: i >= 10 ? i + 1 : i;
             row: floor(i / 5);
             col: mod(i, 5);
-            height: 36px;
-            border-top-left-radius: M3Shape.radius-sm;
-            border-top-right-radius: M3Shape.radius-sm;
-            border-bottom-left-radius: M3Shape.radius-sm;
-            border-bottom-right-radius: M3Shape.radius-sm;
-            background: TuningBits.has-bit(root.step-buttons, pow(2, self.bit)) ? M3Theme.secondary-container : transparent;
-            outlined: !TuningBits.has-bit(root.step-buttons, pow(2, self.bit));
-            ink: TuningBits.has-bit(root.step-buttons, pow(2, self.bit)) ? M3Theme.on-secondary-container : M3Theme.on-surface-variant;
+            label: name;
+            label-size: M3Type.label-small;
+            checked: TuningBits.has-bit(root.step-buttons, pow(2, self.bit));
             enabled: root.ready;
             clicked => { root.step-buttons = TuningBits.toggle-bit(root.step-buttons, pow(2, self.bit)); }
-
-            Text {
-                text: name;
-                color: parent.ink;
-                font-size: M3Type.label-small;
-                font-weight: 600;
-                horizontal-alignment: center;
-                vertical-alignment: center;
-            }
         }
     }
 
@@ -164,11 +122,12 @@ export component MacrosSection inherits M3Section {
     }
 
     HorizontalLayout {
-        spacing: 8px;
+        spacing: 3px;
         M3Button {
             horizontal-stretch: 1;
             label: @tr("Add step");
             variant: ButtonVariant.tonal;
+            shape: ButtonShape.leading;
             enabled: root.ready;
             clicked => {
                 root.macro-add-step(root.step-buttons, root.step-lx, root.step-ly, root.step-rx, root.step-ry, root.step-lt, root.step-rt, root.step-duration);
@@ -177,7 +136,8 @@ export component MacrosSection inherits M3Section {
         M3Button {
             horizontal-stretch: 1;
             label: @tr("Clear steps");
-            variant: ButtonVariant.outlined;
+            variant: ButtonVariant.tonal;
+            shape: ButtonShape.trailing;
             enabled: root.ready;
             clicked => { root.macro-clear-steps(); }
         }

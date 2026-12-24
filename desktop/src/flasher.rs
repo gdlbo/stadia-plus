@@ -12,7 +12,8 @@ use stadia_core::fuse_checks::{
 };
 
 pub use stadia_core::flasher::{
-    load_flashloader, Flashloader, Progress, Transport, FLASHLOADER_IMAGE,
+    load_flashloader, Flashloader, FlashloaderBundle, FlashloaderFiles, FlashloaderSlot, Progress,
+    Transport,
 };
 
 /// One HID enumeration, for the UI mode key and the FIELD_RETURN unlock
@@ -44,9 +45,11 @@ pub fn probe() -> Probe {
         };
     };
     let (mut flashloader, mut sdp, mut stock, mut bootloader) = (None, None, None, None);
+    let mut configuration_usb = false;
     let mut fallback_serials = Vec::new();
     for info in api.device_list() {
         let id = (info.vendor_id(), info.product_id());
+        configuration_usb |= crate::hid::is_configuration_interface(info);
         let observed = ObservedDevice {
             vendor_id: id.0,
             product_id: id.1,
@@ -80,8 +83,10 @@ pub fn probe() -> Probe {
         (mode, Some(d))
     } else if let Some(d) = stock {
         ("stock", Some(d))
-    } else if let Some(d) = bootloader {
-        ("bootloader", Some(d))
+    } else if bootloader.is_some() || google_bootloader_present() {
+        ("bootloader", bootloader)
+    } else if configuration_usb {
+        ("usb_detected", None)
     } else {
         ("none", None)
     };
@@ -94,6 +99,45 @@ pub fn probe() -> Probe {
         device,
         serial,
     }
+}
+
+#[cfg(windows)]
+fn google_bootloader_present() -> bool {
+    use windows::core::w;
+    use windows::Win32::Devices::DeviceAndDriverInstallation::{
+        CM_Get_Device_ID_ListW, CM_Get_Device_ID_List_SizeW, CM_GETIDLIST_FILTER_ENUMERATOR,
+        CM_GETIDLIST_FILTER_PRESENT, CR_SUCCESS,
+    };
+
+    let flags = CM_GETIDLIST_FILTER_ENUMERATOR | CM_GETIDLIST_FILTER_PRESENT;
+    let mut len = 0;
+    // The size API counts UTF-16 code units including the terminating NULs.
+    unsafe {
+        if CM_Get_Device_ID_List_SizeW(&mut len, w!("USB"), flags) != CR_SUCCESS {
+            return false;
+        }
+        let mut ids = vec![0; len as usize];
+        CM_Get_Device_ID_ListW(w!("USB"), &mut ids, flags) == CR_SUCCESS
+            && ids.split(|&c| c == 0).any(|id| {
+                let id = String::from_utf16_lossy(id);
+                id.split('\\')
+                    .nth(1)
+                    .is_some_and(|hardware| hardware.eq_ignore_ascii_case("VID_18D1&PID_946B"))
+            })
+    }
+}
+
+#[cfg(not(windows))]
+fn google_bootloader_present() -> bool {
+    std::fs::read_dir("/sys/bus/usb/devices")
+        .into_iter()
+        .flatten()
+        .flatten()
+        .any(|entry| {
+            let path = entry.path();
+            std::fs::read_to_string(path.join("idVendor")).is_ok_and(|s| s.trim() == "18d1")
+                && std::fs::read_to_string(path.join("idProduct")).is_ok_and(|s| s.trim() == "946b")
+        })
 }
 
 pub fn probe_mode() -> &'static str {
@@ -163,10 +207,7 @@ fn open_hid(id: (u16, u16), wait: Duration) -> Result<HidTransport, String> {
                 .filter(|d| d.vendor_id() == id.0 && d.product_id() == id.1)
                 .collect();
             entries.sort_by_key(|d| d.usage_page() != 0xFF00);
-            match entries.first() {
-                None => None,
-                Some(entry) => Some(api.open_path(entry.path())),
-            }
+            entries.first().map(|entry| api.open_path(entry.path()))
         };
         match attempt {
             None => {
@@ -215,11 +256,47 @@ fn sdp_product() -> Option<String> {
     product
 }
 
+pub fn wait_for_update_mode(wait: Duration) -> Result<(), String> {
+    let deadline = Instant::now() + wait;
+    loop {
+        if device_present(FLASHLOADER_ID) || device_present(SDP_ID) {
+            return Ok(());
+        }
+        if Instant::now() >= deadline {
+            return Err(crate::i18n::t(
+                "The controller did not enter update mode. Keep it connected over USB and retry",
+            ));
+        }
+        std::thread::sleep(Duration::from_millis(250));
+    }
+}
+
+pub fn restart_normally() -> Result<(), String> {
+    let sdp_present = device_present(SDP_ID);
+    let loader_present = device_present(FLASHLOADER_ID);
+    if sdp_present && loader_present {
+        return Err(crate::i18n::t(
+            "Connect one controller in update mode at a time",
+        ));
+    }
+    if sdp_present {
+        let loader =
+            include_bytes!("../../firmware/tools/stadiatool/data/restricted_ivt_flashloader.bin");
+        let mut sdp = open_hid(SDP_ID, Duration::from_secs(5))?;
+        load_flashloader(&mut sdp, loader)?;
+    } else if !loader_present {
+        return Err(crate::i18n::t("No controller in update mode on USB"));
+    }
+    let mut transport = open_hid(FLASHLOADER_ID, Duration::from_secs(15))?;
+    Flashloader::new(&mut transport).reset()
+}
+
 /// `official` marks a known Google-signed stock image, the only kind a locked
 /// (SP/SE Blank) controller accepts without the one-time FIELD_RETURN unlock.
 pub fn install(
     image: &[u8],
     official: bool,
+    files: FlashloaderBundle<'_>,
     wait: Duration,
     progress: &mut dyn FnMut(Progress),
 ) -> Result<(), String> {
@@ -227,18 +304,7 @@ pub fn install(
 
     if !device_present(FLASHLOADER_ID) {
         progress(Progress::WaitingForUpdateMode);
-        let deadline = Instant::now() + wait;
-        loop {
-            if device_present(FLASHLOADER_ID) || device_present(SDP_ID) {
-                break;
-            }
-            if Instant::now() >= deadline {
-                return Err(t(
-                    "The controller did not enter update mode. Keep it connected over USB and retry",
-                ));
-            }
-            std::thread::sleep(Duration::from_millis(500));
-        }
+        wait_for_update_mode(wait)?;
     }
     if !device_present(FLASHLOADER_ID) {
         // Fail closed on an unreadable lock state too: only FR Blank
@@ -259,7 +325,7 @@ pub fn install(
         });
         progress(Progress::LoadingFlashloader);
         let mut sdp = open_hid(SDP_ID, Duration::from_secs(5))?;
-        load_flashloader(&mut sdp, FLASHLOADER_IMAGE)?;
+        load_flashloader(&mut sdp, files.flashloader)?;
         drop(sdp);
         let deadline = Instant::now() + wait.max(Duration::from_secs(30));
         while !device_present(FLASHLOADER_ID) {
@@ -272,7 +338,12 @@ pub fn install(
     }
     progress(Progress::FlashloaderReady);
     let mut transport = open_hid(FLASHLOADER_ID, Duration::from_secs(30))?;
-    Flashloader::new(&mut transport).flash(image, progress)
+    Flashloader::new(&mut transport).flash(
+        image,
+        files.fcb_vendor_id,
+        files.fcb_w25q128jw,
+        progress,
+    )
 }
 
 #[cfg(test)]

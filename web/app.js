@@ -17,12 +17,12 @@ import {
   parseOptions,
   statusName,
   flashBatteryCheck,
-} from "./protocol.js?v=20261223f";
+} from "./protocol.js?v=20261224a";
 import {
   sdpUnlockState,
   pickHidDevice,
   outputReportSizes,
-} from "./flasher.js?v=20261223f";
+} from "./flasher.js?v=20261224a";
 import {
   LANGS,
   LANG_LABELS,
@@ -35,11 +35,11 @@ import {
   fmtMB,
   fmtMs,
   buildTimes,
-} from "./i18n.js?v=20261223f";
-import { createTuningUi } from "./tuning_ui.js?v=20261223f";
-import { createTestUi } from "./test_ui.js?v=20261223f";
-import { createFlashUi } from "./flash_ui.js?v=20261223f";
-import { createMacrosUi } from "./macros_ui.js?v=20261223f";
+} from "./i18n.js?v=20261224a";
+import { createTuningUi } from "./tuning_ui.js?v=20261224a";
+import { createTestUi } from "./test_ui.js?v=20261224a";
+import { createFlashUi } from "./flash_ui.js?v=20261224a";
+import { createMacrosUi } from "./macros_ui.js?v=20261224a";
 
 const $ = (id) => document.getElementById(id);
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));

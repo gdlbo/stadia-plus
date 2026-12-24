@@ -1,0 +1,355 @@
+import { M3ScrollView } from "../components/m3_scroll_view.slint";
+import { M3Theme, M3Shape, M3Body, M3Label, M3Title, M3Motion } from "../theme.slint";
+import { M3Card } from "../components/m3_card.slint";
+import { M3Select } from "../components/m3_select.slint";
+import { M3Slider } from "../components/m3_slider.slint";
+import { M3Button, ButtonShape, ButtonVariant } from "../components/m3_button.slint";
+import { Icon, M3Icon } from "../../../shared/ui/m3_icon.slint";
+import { PadGuide } from "../../../shared/ui/pad_guide.slint";
+import { Keys, Hint, ChipGrid } from "tuning_sticks.slint";
+import { MacroEditor } from "tuning_macros.slint";
+
+component RemapRow inherits Rectangle {
+    in property <string> name;
+    in property <[string]> outputs;
+    in property <int> target;
+    in property <int> own;
+    in property <bool> enabled;
+    in property <bool> selected;
+    callback row-selected();
+    callback chosen(int);
+    private property <bool> changed: root.target != root.own;
+
+    height: 38px;
+    border-radius: M3Shape.radius-sm;
+    background: root.selected ? M3Theme.primary-container.with-alpha(0.55) :
+        root.changed ? M3Theme.secondary-container.with-alpha(0.45) : transparent;
+    border-width: root.selected ? 1px : 0px;
+    border-color: M3Theme.primary.with-alpha(0.6);
+    animate background {
+        duration: M3Motion.effects-fast;
+        easing: ease-out;
+    }
+
+    TouchArea {
+        clicked => { root.row-selected(); }
+    }
+
+    HorizontalLayout {
+        padding-left: 8px;
+        padding-right: 4px;
+        spacing: 6px;
+
+        M3Body {
+            width: 78px;
+            text: root.name;
+            color: M3Theme.on-surface;
+            font-size: 12px;
+            font-weight: root.changed || root.selected ? 600 : 400;
+            vertical-alignment: center;
+            overflow: elide;
+        }
+
+        M3Icon {
+            width: 12px;
+            height: 12px;
+            y: (parent.height - self.height) / 2;
+            icon: Icon.arrow_right;
+            ink: M3Theme.on-surface-variant;
+        }
+
+        M3Select {
+            preferred-width: 140px;
+            label: @tr("{} sends", root.name);
+            model: root.outputs;
+            current-index: root.target < root.outputs.length ? root.target : -1;
+            placeholder: @tr("Nothing");
+            enabled: root.enabled;
+            chosen(index) => {
+                root.row-selected();
+                root.chosen(index);
+            }
+        }
+
+        VerticalLayout {
+            width: 56px;
+            alignment: center;
+
+            M3Button {
+                label: @tr("Reset");
+                variant: ButtonVariant.tonal;
+                control-height: 26px;
+                visible: root.changed;
+                enabled: root.enabled && root.changed;
+                clicked => { root.chosen(root.own); }
+            }
+        }
+    }
+}
+
+// Buttons destination: 0 Remap, 1 Turbo, 2 Macros.
+// Assistant (index 16) is excluded from remap and macro triggers.
+export component ButtonsView inherits M3ScrollView {
+    in property <int> tab: 0;
+    in property <[int]> settings;
+    in property <int> profile-index: 2;
+    in property <[string]> profiles;
+    in property <bool> connected;
+    in-out property <int> selected-remap-button: -1;
+    in property <bool> macro-supported: false;
+    in property <int> macro-slot: 0;
+    in property <bool> macro-enabled: false;
+    in property <int> macro-trigger: 0;
+    in property <[string]> macro-steps: [];
+
+    callback change-setting(int, int);
+    callback reset-buttons();
+    callback macro-select(int);
+    callback macro-set-enabled(bool);
+    callback macro-set-trigger(int);
+    callback macro-add-step(int, int, int, int, int, int, int, int);
+    callback macro-remove-step(int);
+    callback macro-clear-steps();
+    callback macro-save();
+
+    private property <bool> ready: root.settings.length >= 25;
+    private property <bool> extended: root.settings.length >= 36;
+    private property <[string]> outputs: PadGuide.output-names(root.profile-index);
+    private property <string> profile-name: root.profile-index >= 0 && root.profile-index < root.profiles.length ? root.profiles[root.profile-index] : "";
+    private property <bool> two-col: root.visible-width >= 680px;
+
+    function swap(a: int, b: int) {
+        let first = root.settings[Keys.remap + a];
+        root.change-setting(Keys.remap + a, root.settings[Keys.remap + b]);
+        root.change-setting(Keys.remap + b, first);
+    }
+
+    content-height: sections.preferred-height;
+
+    sections := VerticalLayout {
+        width: root.visible-width;
+        padding-right: 12px;
+        padding-bottom: 16px;
+        spacing: 12px;
+
+        if !root.connected || !root.ready: M3Card {
+            preferred-height: notice.preferred-height;
+            notice := VerticalLayout {
+                padding: 16px;
+                spacing: 4px;
+                M3Title {
+                    text: @tr("Buttons");
+                    font-size: 14px;
+                }
+                Hint {
+                    text: !root.connected
+                        ? @tr("Connect the controller in the Controller tab to change its settings")
+                        : @tr("Tuning is not available on this controller yet. Install Stadia+ firmware from the Firmware tab");
+                }
+            }
+        }
+
+        // Tab 0: Remap (16 physical buttons, 2 columns at >=680px)
+        if root.tab == 0 && root.ready: M3Card {
+            preferred-height: remap-body.preferred-height;
+
+            remap-body := VerticalLayout {
+                padding: 16px;
+                spacing: 10px;
+
+                HorizontalLayout {
+                    spacing: 10px;
+
+                    VerticalLayout {
+                        horizontal-stretch: 1;
+                        spacing: 2px;
+                        M3Title {
+                            text: @tr("Button remapping");
+                            font-size: 14px;
+                        }
+                        Hint {
+                            text: @tr("Names follow the {} mode. Click a button on the live pad to select it", root.profile-name);
+                        }
+                    }
+
+                    HorizontalLayout {
+                        spacing: 4px;
+                        alignment: end;
+
+                        M3Button {
+                            label: @tr("Swap A / B");
+                            variant: ButtonVariant.tonal;
+                            shape: ButtonShape.leading;
+                            enabled: root.connected && root.ready;
+                            clicked => { root.swap(0, 1); }
+                        }
+                        M3Button {
+                            label: @tr("Swap X / Y");
+                            variant: ButtonVariant.tonal;
+                            shape: ButtonShape.middle;
+                            enabled: root.connected && root.ready;
+                            clicked => { root.swap(2, 3); }
+                        }
+                        M3Button {
+                            label: @tr("Reset buttons");
+                            variant: ButtonVariant.tonal;
+                            shape: ButtonShape.trailing;
+                            enabled: root.connected && root.ready;
+                            clicked => { root.reset-buttons(); }
+                        }
+                    }
+                }
+
+                if root.two-col: HorizontalLayout {
+                    spacing: 16px;
+
+                    VerticalLayout {
+                        horizontal-stretch: 1;
+                        spacing: 2px;
+                        for i in 8: RemapRow {
+                            name: PadGuide.physical-names[i];
+                            outputs: root.outputs;
+                            target: root.settings[Keys.remap + i];
+                            own: i;
+                            selected: root.selected-remap-button == i;
+                            enabled: root.connected && root.ready;
+                            row-selected => { root.selected-remap-button = i; }
+                            chosen(index) => { root.change-setting(Keys.remap + i, index); }
+                        }
+                    }
+
+                    Rectangle {
+                        width: 1px;
+                        background: M3Theme.outline-variant.with-alpha(0.45);
+                    }
+
+                    VerticalLayout {
+                        horizontal-stretch: 1;
+                        spacing: 2px;
+                        for j in 8: RemapRow {
+                            private property <int> idx: j + 8;
+                            name: PadGuide.physical-names[self.idx];
+                            outputs: root.outputs;
+                            target: root.settings[Keys.remap + self.idx];
+                            own: self.idx;
+                            selected: root.selected-remap-button == self.idx;
+                            enabled: root.connected && root.ready;
+                            row-selected => { root.selected-remap-button = self.idx; }
+                            chosen(index) => { root.change-setting(Keys.remap + self.idx, index); }
+                        }
+                    }
+                }
+
+                if !root.two-col: VerticalLayout {
+                    spacing: 2px;
+                    for name[i] in PadGuide.physical-names: RemapRow {
+                        name: name;
+                        outputs: root.outputs;
+                        target: root.settings[Keys.remap + i];
+                        own: i;
+                        selected: root.selected-remap-button == i;
+                        enabled: root.connected && root.ready;
+                        row-selected => { root.selected-remap-button = i; }
+                        chosen(index) => { root.change-setting(Keys.remap + i, index); }
+                    }
+                }
+            }
+        }
+
+        // Tab 1: Turbo
+        if root.tab == 1 && root.ready: M3Card {
+            preferred-height: turbo-body.preferred-height;
+
+            turbo-body := VerticalLayout {
+                padding: 16px;
+                spacing: 12px;
+
+                M3Title {
+                    text: @tr("Turbo");
+                    font-size: 14px;
+                }
+
+                if root.extended: VerticalLayout {
+                    spacing: 12px;
+
+                    Hint {
+                        text: @tr("Held turbo buttons repeat on their own. Chosen by output, so a remapped button keeps its turbo");
+                    }
+
+                    ChipGrid {
+                        labels: root.outputs;
+                        checked: [
+                            Keys.has-bit(root.settings[Keys.turbo], 1),
+                            Keys.has-bit(root.settings[Keys.turbo], 2),
+                            Keys.has-bit(root.settings[Keys.turbo], 4),
+                            Keys.has-bit(root.settings[Keys.turbo], 8),
+                            Keys.has-bit(root.settings[Keys.turbo], 16),
+                            Keys.has-bit(root.settings[Keys.turbo], 32),
+                            Keys.has-bit(root.settings[Keys.turbo], 64),
+                            Keys.has-bit(root.settings[Keys.turbo], 128),
+                            Keys.has-bit(root.settings[Keys.turbo + 1], 1),
+                            Keys.has-bit(root.settings[Keys.turbo + 1], 2),
+                            Keys.has-bit(root.settings[Keys.turbo + 1], 4),
+                            Keys.has-bit(root.settings[Keys.turbo + 1], 8),
+                            Keys.has-bit(root.settings[Keys.turbo + 1], 16),
+                            Keys.has-bit(root.settings[Keys.turbo + 1], 32),
+                            Keys.has-bit(root.settings[Keys.turbo + 1], 64),
+                            Keys.has-bit(root.settings[Keys.turbo + 1], 128),
+                        ];
+                        enabled: root.connected && root.ready;
+                        chip-width: 142px;
+                        toggled(i, on) => {
+                            let key = Keys.turbo + floor(i / 8);
+                            let bit = Keys.bits[Math.mod(i, 8)];
+                            root.change-setting(key, Keys.with-bit(root.settings[key], bit, on));
+                        }
+                    }
+
+                    M3Slider {
+                        label: @tr("Turbo speed");
+                        unit: @tr(" per s");
+                        minimum: 2;
+                        maximum: 30;
+                        value: max(2, root.settings[Keys.turbo-rate]);
+                        enabled: root.connected && root.ready;
+                        released(v) => { root.change-setting(Keys.turbo-rate, v); }
+                    }
+                }
+
+                if !root.extended: Hint {
+                    text: @tr("Turbo is not available on this controller firmware. Update from the Firmware tab");
+                }
+            }
+        }
+
+        // Tab 2: Macros (list-detail)
+        if root.tab == 2 && root.ready: VerticalLayout {
+            spacing: 10px;
+
+            if root.macro-supported: MacroEditor {
+                macro-slot: root.macro-slot;
+                macro-enabled: root.macro-enabled;
+                macro-trigger: root.macro-trigger;
+                macro-steps: root.macro-steps;
+                enabled: root.connected;
+                macro-select(slot) => { root.macro-select(slot); }
+                macro-set-enabled(on) => { root.macro-set-enabled(on); }
+                macro-set-trigger(mask) => { root.macro-set-trigger(mask); }
+                macro-add-step(b, lx, ly, rx, ry, lt, rt, d) => { root.macro-add-step(b, lx, ly, rx, ry, lt, rt, d); }
+                macro-remove-step(idx) => { root.macro-remove-step(idx); }
+                macro-clear-steps() => { root.macro-clear-steps(); }
+                macro-save() => { root.macro-save(); }
+            }
+
+            if !root.macro-supported: M3Card {
+                preferred-height: macro-hint.preferred-height;
+                macro-hint := VerticalLayout {
+                    padding: 16px;
+                    spacing: 4px;
+                    M3Title { text: @tr("Macros"); font-size: 14px; }
+                    Hint { text: @tr("Macros are not available on this controller firmware. Update from the Firmware tab"); }
+                }
+            }
+        }
+    }
+}
