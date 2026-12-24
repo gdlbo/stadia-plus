@@ -24,6 +24,8 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - uses: actions/configure-pages@v6
+      - name: Stamp build commit
+        run: printf '%s' "$GITHUB_SHA" > web/build-commit.txt
       - uses: actions/upload-pages-artifact@v5
         with:
           path: web
