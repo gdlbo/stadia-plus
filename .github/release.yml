@@ -1,0 +1,25 @@
+# Categories for the generated release notes (see docs/releases.md).
+# Pull requests are grouped by label; everything else lands in Other Changes.
+changelog:
+  exclude:
+    labels:
+      - ignore-for-release
+  categories:
+    - title: Firmware
+      labels:
+        - firmware
+    - title: Desktop app
+      labels:
+        - desktop
+    - title: Android app
+      labels:
+        - android
+    - title: Web app
+      labels:
+        - web
+    - title: Documentation
+      labels:
+        - documentation
+    - title: Other Changes
+      labels:
+        - "*"
