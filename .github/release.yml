@@ -1,4 +1,4 @@
-# Categories for the generated release notes (see docs/releases.md).
+# Categories for the generated release notes.
 # Pull requests are grouped by label; everything else lands in Other Changes.
 changelog:
   exclude:
@@ -14,9 +14,6 @@ changelog:
     - title: Android app
       labels:
         - android
-    - title: Web app
-      labels:
-        - web
     - title: Documentation
       labels:
         - documentation
